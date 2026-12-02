@@ -6,9 +6,9 @@ const BANKS_MIN_WIDTH = '37.5rem';
 export const GAP_STYLES = `
   /*
    * Gaps are sized to the widest choice they accept (--cutie-gap-fill-width,
-   * set by the controller), so filling one never reflows the text. The top
-   * margin reserves the slot for the correct-answer overline, and the gap sits
-   * on the text baseline, so the slot only adds room above the line.
+   * set by the controller), so filling one never reflows the text. The gap
+   * sits on the text baseline. Its correct answer, once shown, follows it
+   * (see markInlineAnswer), so nothing is reserved before then.
    */
   .cutie-gap {
     position: relative;
@@ -16,25 +16,17 @@ export const GAP_STYLES = `
     align-items: center;
     justify-content: center;
     min-width: max(4em, var(--cutie-gap-fill-width, 0px));
-    min-height: 1.5em;
-    padding: 0.125em 0.5em;
-    margin: var(--cutie-overline-slot) 0.25em 0;
+    /* Short enough to leave room between gaps on adjacent lines (see --cutie-inline-control-line-height) */
+    line-height: 1.3;
+    /* 2px (not 0.125em) so a filled gap's 4px border fits in it at any font size */
+    padding: 2px 0.5em;
+    margin: 0 0.25em;
     border: 2px solid var(--cutie-border);
     border-radius: 4px;
     background-color: var(--cutie-bg-alt);
     cursor: pointer;
     vertical-align: baseline;
     transition: border-color 0.2s, background-color 0.2s, border-style 0.2s;
-  }
-
-  /* The correct answer, centered in the slot above the gap, clear of its border */
-  .cutie-gap .cutie-correct-answer-overline {
-    position: absolute;
-    bottom: calc(100% + 2px + 0.25em);
-    left: 50%;
-    transform: translateX(-50%);
-    white-space: nowrap;
-    pointer-events: none;
   }
 
   .cutie-gap:focus {
@@ -46,9 +38,14 @@ export const GAP_STYLES = `
     background-color: var(--cutie-bg-alt);
   }
 
-  /* Filled gaps match word bank item styling */
+  /*
+   * A filled gap has a chosen option box's border (4px primary) in every
+   * state, as a filled match slot; 2px less padding keeps its size
+   */
   .cutie-gap--filled {
     border-color: var(--cutie-primary);
+    border-width: 4px;
+    padding: 0 calc(0.5em - 2px);
     background-color: var(--cutie-bg);
     cursor: grab;
   }
@@ -63,13 +60,16 @@ export const GAP_STYLES = `
     background-color: var(--cutie-bg-alt);
   }
 
+  /* A target for the picked-up choice, filled or not: 2px dashed, at an empty gap's padding, so its size holds */
   .cutie-gap--drop-target {
     border: 2px dashed var(--cutie-primary);
+    padding: 2px 0.5em;
     background-color: var(--cutie-bg);
   }
 
   .cutie-gap--drag-over {
     border: 2px dashed var(--cutie-primary);
+    padding: 2px 0.5em;
     background-color: var(--cutie-bg-alt);
     transform: scale(1.05);
   }
@@ -94,21 +94,33 @@ export const GAP_STYLES = `
     color: var(--cutie-feedback-incorrect);
   }
 
-  /* Disabled state for filled gaps */
-  .cutie-gap-match-interaction--disabled .cutie-gap--filled {
+  /* While a submission is pending */
+  .cutie-gap-match-interaction--disabled:not(.cutie-gap-match-interaction--readonly) .cutie-gap--filled {
     background-color: var(--cutie-bg-alt);
     border-color: var(--cutie-border);
     cursor: default;
     opacity: 0.8;
   }
 
-  .cutie-gap-match-interaction--disabled .cutie-gap--filled:hover {
+  .cutie-gap-match-interaction--disabled:not(.cutie-gap-match-interaction--readonly) .cutie-gap--filled:hover {
     background-color: var(--cutie-bg-alt);
     border-color: var(--cutie-border);
   }
 
-  .cutie-gap-match-interaction--disabled .cutie-gap:focus {
+  .cutie-gap-match-interaction--disabled:not(.cutie-gap-match-interaction--readonly) .cutie-gap:focus {
     outline: none;
+  }
+
+  /*
+   * Read only (the response is final): every gap exactly as the learner left
+   * it (a filled gap keeps its primary border and white fill, an empty one
+   * its grey), with no hover; the gaps take focus for review
+   */
+  .cutie-gap-match-interaction--readonly .cutie-gap--filled,
+  .cutie-gap-match-interaction--readonly .cutie-gap--filled:hover {
+    border-color: var(--cutie-primary);
+    background-color: var(--cutie-bg);
+    cursor: default;
   }
 
   .cutie-gap-match-interaction--disabled .cutie-gap:not(.cutie-gap--filled) {
@@ -207,8 +219,9 @@ export const GAP_MATCH_INTERACTION_STYLES = `
     border-color: var(--cutie-border);
   }
 
+  /* Read-only word bank: plain, but legible (no opacity) */
   .cutie-gap-text[disabled] {
-    opacity: 0.6;
+    border: 2px solid var(--cutie-border);
     cursor: not-allowed;
     background-color: var(--cutie-bg-alt);
     border-color: var(--cutie-border);
@@ -223,14 +236,25 @@ export const GAP_MATCH_INTERACTION_STYLES = `
     outline: none;
   }
 
+  /*
+   * Read only, the word bank is uniformly quiet: reference, not something to
+   * act on. Every token muted alike (no used/unused distinction: the gaps
+   * show what was used), normal weight.
+   */
+  .cutie-gap-match-interaction--readonly .cutie-gap-text,
+  .cutie-gap-match-interaction--readonly .cutie-gap-text:hover {
+    border: 2px solid var(--cutie-text-muted);
+    background-color: var(--cutie-bg);
+    color: var(--cutie-text-muted);
+    font-weight: 400;
+    opacity: 1;
+    cursor: default;
+  }
+
   .cutie-gap-img-content {
     max-height: 2em;
     max-width: 4em;
     object-fit: contain;
-  }
-
-  .cutie-gap-match-content {
-    line-height: 2;
   }
 
   /*

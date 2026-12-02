@@ -8,8 +8,30 @@ import { announce } from '../../utils/liveRegion.js';
 import { registry } from '../registry.js';
 import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext } from '../types.js';
 import { parseInputWidth } from '../vocabUtils.js';
-import { readCorrectResponse, wrapInlineCorrectAnswer } from './evaluation/index.js';
+import {
+  isAccepted,
+  isAloneInCell,
+  markInlineAnswer,
+  placeInText,
+  readCorrectResponse,
+} from './evaluation/index.js';
 import { getDefaultValue } from './responseUtils.js';
+
+/**
+ * Whether a learner's value is one of the correct response's values as
+ * written: numbers by value (so "3.0" is "3"), text exactly once trimmed.
+ * Anything else (another case, an alternative a mapping accepts, a value
+ * within a tolerance) isn't claimed: the correct value is shown beside it.
+ */
+function isCorrectValue(value: string, correctResponse: string[], baseType: string | null | undefined): boolean {
+  const trimmed = value.trim();
+  if (trimmed === '') return false;
+  if (baseType === 'integer' || baseType === 'float') {
+    const number = Number(trimmed);
+    return correctResponse.some((correct) => Number(correct) === number);
+  }
+  return correctResponse.includes(trimmed);
+}
 
 /**
  * Handler for qti-text-entry-interaction elements.
@@ -81,16 +103,16 @@ class TextEntryInteractionHandler implements ElementHandler {
     // Width precedence: qti-input-width-N > expected-length > default 10ch
     const inputWidth = parseInputWidth(element);
     if (inputWidth !== null) {
-      input.style.width = `${inputWidth + 2}ch`;
+      input.style.setProperty('--cutie-input-width', `${inputWidth + 2}ch`);
     } else {
       const expectedLength = element.getAttribute('expected-length');
       if (expectedLength) {
         const length = parseInt(expectedLength, 10);
         if (!isNaN(length) && length > 0) {
-          input.style.width = `${length + 2}ch`;
+          input.style.setProperty('--cutie-input-width', `${length + 2}ch`);
         }
       } else {
-        input.style.width = '10ch';
+        input.style.setProperty('--cutie-input-width', '10ch');
       }
     }
 
@@ -117,12 +139,19 @@ class TextEntryInteractionHandler implements ElementHandler {
       input.setAttribute('aria-describedby', constraintId);
     }
 
-    // The correct answer of a finished attempt, above the input, describing it
-    let placed: HTMLElement = input;
+    // The correct answer of a finished attempt, in the text right after the
+    // input (see markInlineAnswer): the learner's value as the correct or an
+    // accepted answer, or else the correct value
     const correctResponse = readCorrectResponse(element, responseIdentifier, context.styleManager);
-    if (correctResponse) {
-      placed = wrapInlineCorrectAnswer(input, `correct-answer-${responseIdentifier}`, correctResponse.join(', '));
-    }
+    const answerMark = correctResponse
+      ? markInlineAnswer(input, `correct-answer-${responseIdentifier}`, {
+        answered: input.value.trim() !== '',
+        matches: isCorrectValue(input.value, correctResponse, baseType),
+        accepted: isAccepted(element),
+        placement: isAloneInCell(element) ? 'cell' : 'inText',
+        correctValues: correctResponse,
+      })
+      : null;
 
     // Register response accessor with itemState if available
     if (context.itemState) {
@@ -176,28 +205,37 @@ class TextEntryInteractionHandler implements ElementHandler {
       });
 
       // Observe interaction enabled state to enable/disable input
+      // Read only (the response is final), the input is readonly rather than
+      // disabled: focusable, and the learner's answer at full contrast
       const observer = (state: { interactionState: InteractionState }) => {
-        input.disabled = state.interactionState !== 'enabled';
+        input.disabled = state.interactionState === 'disabled';
+        input.readOnly = state.interactionState === 'readonly';
       };
 
       context.itemState.addObserver(observer);
 
-      // Set initial disabled state
-      input.disabled = context.itemState.interactionState !== 'enabled';
+      // Set initial state
+      observer({ interactionState: context.itemState.interactionState });
     }
 
-    fragment.appendChild(wrapInlineRequired(placed, indicator));
+    const placed = wrapInlineRequired(input, indicator);
+    fragment.appendChild(placed);
+    if (answerMark) placeInText(placed, answerMark, { anchor: true });
 
     return fragment;
   }
 }
 
 const TEXT_ENTRY_INTERACTION_STYLES = `
-  /* The top margin reserves the slot for the correct-answer overline, above the text line */
+  /*
+   * Short enough to leave room between controls on adjacent lines (see
+   * --cutie-inline-control-line-height)
+   */
   .cutie-text-entry-interaction {
     display: inline-block;
-    margin: var(--cutie-overline-slot) 0.25em 0;
-    padding: 0.25em 0.5em;
+    margin: 0 0.25em;
+    padding: 0.125em 0.5em;
+    line-height: 1.3;
     border: 1px solid var(--cutie-border);
     border-radius: 3px;
     font-size: inherit;
@@ -208,6 +246,10 @@ const TEXT_ENTRY_INTERACTION_STYLES = `
   .cutie-text-entry-interaction:focus {
     outline: var(--cutie-focus-ring);
     outline-offset: var(--cutie-focus-ring-offset);
+  }
+
+  /* Only an editable entry changes its border on focus: a read-only one keeps its state's border */
+  .cutie-text-entry-interaction:focus:not(:read-only) {
     border-color: var(--cutie-primary);
   }
 
@@ -217,13 +259,44 @@ const TEXT_ENTRY_INTERACTION_STYLES = `
 
   .cutie-text-entry-interaction[aria-invalid="true"]:focus {
     outline-color: var(--cutie-feedback-incorrect);
+  }
+
+  .cutie-text-entry-interaction[aria-invalid="true"]:focus:not(:read-only) {
     border-color: var(--cutie-feedback-incorrect);
   }
 
+  /* While a submission is pending */
   .cutie-text-entry-interaction:disabled {
     background-color: var(--cutie-bg-alt);
     cursor: not-allowed;
     opacity: 0.6;
+  }
+
+  /*
+   * Read only (the response is final): exactly as the learner left it, at
+   * full text contrast; only the cursor says it can't be edited
+   */
+  .cutie-text-entry-interaction:read-only:not(:disabled) {
+    background-color: var(--cutie-bg);
+    color: var(--cutie-text);
+    -webkit-text-fill-color: var(--cutie-text);
+    cursor: default;
+  }
+
+  /*
+   * Its width from qti-input-width-N, expected-length, or 10ch. Read only,
+   * it grows to its value (never clipped, under text spacing too), and no
+   * wider than its line.
+   */
+  .cutie-text-entry-interaction {
+    width: var(--cutie-input-width, 10ch);
+  }
+
+  .cutie-text-entry-interaction:read-only:not(:disabled) {
+    field-sizing: content;
+    width: auto;
+    min-width: var(--cutie-input-width, 10ch);
+    max-width: 100%;
   }
 
   .cutie-text-entry-interaction:disabled:focus {

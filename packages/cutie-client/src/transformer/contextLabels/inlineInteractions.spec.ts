@@ -124,8 +124,8 @@ describe('labelInlineInteractions', () => {
       const descSpan1 = p.querySelector(`#${descId1}`)!;
       const descSpan2 = p.querySelector(`#${descId2}`)!;
 
-      expect(descSpan1.textContent).toBe('blank 1 of 2');
-      expect(descSpan2.textContent).toBe('blank 2 of 2');
+      expect(descSpan1.textContent).toBe('Blank 1 of 2.');
+      expect(descSpan2.textContent).toBe('Blank 2 of 2.');
       expect(descSpan1.classList.contains('cutie-sr-only')).toBe(true);
       expect(descSpan1.getAttribute('aria-hidden')).toBe('true');
     });
@@ -320,8 +320,8 @@ describe('labelInlineInteractions', () => {
       // Description spans
       const descId1 = select.getAttribute('aria-describedby')!;
       const descId2 = input.getAttribute('aria-describedby')!;
-      expect(p.querySelector(`#${descId1}`)!.textContent).toBe('blank 1 of 2');
-      expect(p.querySelector(`#${descId2}`)!.textContent).toBe('blank 2 of 2');
+      expect(p.querySelector(`#${descId1}`)!.textContent).toBe('Blank 1 of 2.');
+      expect(p.querySelector(`#${descId2}`)!.textContent).toBe('Blank 2 of 2.');
     });
   });
 
@@ -427,7 +427,7 @@ describe('labelInlineInteractions', () => {
       labelInlineInteractions(fragment, testIdGenerator);
 
       const input = fragment.querySelector('input')!;
-      expect(input.getAttribute('aria-label')).toBe('blank');
+      expect(input.getAttribute('aria-label')).toBe('Blank');
       // Should not have aria-labelledby since there are no text spans
       expect(input.hasAttribute('aria-labelledby')).toBe(false);
     });
@@ -440,8 +440,8 @@ describe('labelInlineInteractions', () => {
       labelInlineInteractions(fragment, testIdGenerator);
 
       const inputs = fragment.querySelectorAll('input');
-      expect(inputs[0]!.getAttribute('aria-label')).toBe('blank 1 of 2');
-      expect(inputs[1]!.getAttribute('aria-label')).toBe('blank 2 of 2');
+      expect(inputs[0]!.getAttribute('aria-label')).toBe('Blank 1 of 2');
+      expect(inputs[1]!.getAttribute('aria-label')).toBe('Blank 2 of 2');
     });
 
     it('skips already-annotated interactions (has aria-labelledby)', () => {
@@ -522,7 +522,7 @@ describe('labelInlineInteractions', () => {
       expect(contextSpans.length).toBe(0);
 
       // Should fall back to aria-label
-      expect(input.getAttribute('aria-label')).toBe('blank');
+      expect(input.getAttribute('aria-label')).toBe('Blank');
     });
 
     it('unwraps orphan context spans after last interaction', () => {
@@ -842,8 +842,8 @@ describe('interactions in table cells', () => {
     const [first, second] = Array.from(fragment.querySelectorAll('select'));
     expect(labelParts(fragment, first!)).toEqual(['Temperature']);
     expect(labelParts(fragment, second!)).toEqual(['Temperature']);
-    expect(fragment.getElementById(first!.getAttribute('aria-describedby')!)!.textContent).toBe('blank 1 of 2');
-    expect(fragment.getElementById(second!.getAttribute('aria-describedby')!)!.textContent).toBe('blank 2 of 2');
+    expect(fragment.getElementById(first!.getAttribute('aria-describedby')!)!.textContent).toBe('Blank 1 of 2.');
+    expect(fragment.getElementById(second!.getAttribute('aria-describedby')!)!.textContent).toBe('Blank 2 of 2.');
   });
 
   it('falls back to "blank" in a table with spanned cells', () => {
@@ -854,12 +854,12 @@ describe('interactions in table cells', () => {
 
     const select = fragment.querySelector('select')!;
     expect(select.hasAttribute('aria-labelledby')).toBe(false);
-    expect(select.getAttribute('aria-label')).toBe('blank');
+    expect(select.getAttribute('aria-label')).toBe('Blank');
   });
 
   it('falls back to "blank" in a table with no headers', () => {
     const fragment = annotateTable(`<table><tr><td>Temperature</td><td>${SELECT}</td></tr></table>`);
 
-    expect(fragment.querySelector('select')!.getAttribute('aria-label')).toBe('blank');
+    expect(fragment.querySelector('select')!.getAttribute('aria-label')).toBe('Blank');
   });
 });

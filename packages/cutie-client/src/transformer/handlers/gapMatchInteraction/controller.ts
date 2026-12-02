@@ -23,6 +23,7 @@ export class GapMatchController {
   choiceContents = new Map<string, string>();
   choiceElements = new Map<string, HTMLElement>();
   gapElements = new Map<string, HTMLElement>();
+  private readOnly = false;
   choiceBanks: HTMLElement[];
   private context: TransformContext;
   container: HTMLElement;
@@ -628,10 +629,7 @@ export class GapMatchController {
       gapElement.setAttribute('draggable', 'true');
 
       const content = this.choiceContents.get(choiceId) ?? '';
-      const gapIndex = Array.from(this.gapElements.keys()).indexOf(gapId) + 1;
-
-      // Update ARIA label
-      gapElement.setAttribute('aria-label', `Gap ${gapIndex}, contains: ${content}. Drag or click to move.`);
+      this.labelGap(gapId);
 
       // Update gap content
       const contentSpan = gapElement.querySelector('.cutie-gap-content');
@@ -769,6 +767,47 @@ export class GapMatchController {
     // Clear any selection when disabled
     if (!enabled) {
       this.clearSelection();
+    }
+  }
+
+  /**
+   * Name a filled gap by its position and content, with how to move it
+   * unless the response is read only
+   */
+  private labelGap(gapId: string): void {
+    const gapElement = this.gapElements.get(gapId);
+    const choiceId = this.gapAssignments.get(gapId);
+    if (!gapElement || !choiceId) return;
+    const content = this.choiceContents.get(choiceId) ?? '';
+    const gapIndex = Array.from(this.gapElements.keys()).indexOf(gapId) + 1;
+    const instruction = this.readOnly ? '' : ' Drag or click to move.';
+    gapElement.setAttribute('aria-label', `Gap ${gapIndex}, contains: ${content}.${instruction}`);
+  }
+
+  /**
+   * Make the interaction read-only while the response is final (call after
+   * setEnabled(false)): the gaps become tab stops again, aria-disabled and
+   * without the instruction to move them, so the learner can review the
+   * placements from the keyboard, and the word bank's tokens are
+   * aria-disabled whatever they held.
+   */
+  setReadOnly(readOnly: boolean): void {
+    this.readOnly = readOnly;
+    this.container.classList.toggle('cutie-gap-match-interaction--readonly', readOnly);
+    for (const gapId of this.gapAssignments.keys()) this.labelGap(gapId);
+
+    if (!readOnly) {
+      for (const element of this.gapElements.values()) element.removeAttribute('aria-disabled');
+      for (const [choiceId] of this.choiceElements) this.updateChoiceExhaustion(choiceId);
+      return;
+    }
+
+    for (const element of this.gapElements.values()) {
+      element.setAttribute('tabindex', '0');
+      element.setAttribute('aria-disabled', 'true');
+    }
+    for (const element of this.choiceElements.values()) {
+      element.setAttribute('aria-disabled', 'true');
     }
   }
 

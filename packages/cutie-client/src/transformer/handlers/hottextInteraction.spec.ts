@@ -584,17 +584,41 @@ describe('hottextInteraction', () => {
     const button = (container: HTMLElement, identifier: string) =>
       container.querySelector<HTMLElement>(`[data-hottext-identifier="${identifier}"]`)!;
 
-    it('marks correct answers and incorrect selections, with their meaning first in the name', () => {
+    /**
+     * The mark right after a hottext, after the comma read but not drawn and
+     * a no-break space, so the label never starts a line on its own
+     */
+    const markAfter = (container: HTMLElement, identifier: string): Element | null => {
+      const lead = button(container, identifier).nextElementSibling;
+      if (!lead?.classList.contains('cutie-answer-lead')) return null;
+      expect(lead.textContent).toBe('\u2060,\u00a0');
+      return lead.nextElementSibling;
+    };
+
+    it('marks each hottext in the key right after it, and gives every chosen or key hottext its state', () => {
       const container = renderEvaluated(['A', 'C'], ['A', 'B']);
 
-      expect(button(container, 'A').classList.contains('cutie-answer-mark--correct')).toBe(true);
-      expect(button(container, 'B').classList.contains('cutie-answer-mark--correct')).toBe(true);
-      expect(button(container, 'C').classList.contains('cutie-answer-mark--incorrect')).toBe(true);
-      expect(button(container, 'D').classList.contains('cutie-answer-mark')).toBe(false);
+      // A: selected and correct; B: correct, missed; C: selected, not correct; D: neither
+      // A per-control mark: the learner's own correct pick says "Correct"
+      expect(markAfter(container, 'A')!.textContent).toBe('Correct.');
+      expect(markAfter(container, 'B')!.textContent).toBe('Correct answer.');
+      expect(markAfter(container, 'C')).toBeNull();
+      expect(markAfter(container, 'D')).toBeNull();
 
-      expect(button(container, 'B').textContent).toBe('Correct answer: Item B');
-      expect(button(container, 'C').textContent).toBe('Incorrect answer: Item C');
-      expect(button(container, 'D').textContent).toBe('Item D');
+      expect(['A', 'B', 'C', 'D'].map((id) => button(container, id).dataset.cutieAnswer))
+        .toEqual(['yours-correct', 'missed', 'yours', undefined]);
+      expect(container.textContent).not.toMatch(/incorrect/i);
+    });
+
+    it('keeps each hottext\'s name its own text, its mark read after it and describing it', () => {
+      const container = renderEvaluated(['A', 'C'], ['A', 'B']);
+      const mark = markAfter(container, 'A')!;
+      expect(button(container, 'A').textContent).toBe('Item A');
+      expect(mark.hasAttribute('aria-hidden')).toBe(false);
+      // The hottext is a tab stop: described by its own mark too
+      expect(button(container, 'A').getAttribute('aria-describedby')).toBe(mark.id);
+      // A chosen hottext outside the key says so by being pressed: no description
+      expect(button(container, 'C').hasAttribute('aria-describedby')).toBe(false);
     });
 
     it('keeps the response and identifiers intact with marks drawn', () => {
@@ -661,10 +685,27 @@ describe('hottextInteraction', () => {
       const tabStops = () => buttons.map((b) => b.getAttribute('tabindex'));
 
       buttons[2]!.click();
-      itemState.setInteractionState('readonly');
+      itemState.setInteractionState('disabled');
       expect(tabStops()).toEqual(['-1', '-1', '-1', '-1']);
       itemState.setInteractionState('enabled');
       expect(tabStops()).toEqual(['-1', '-1', '0', '-1']);
+    });
+
+    it('keeps the tab stops, aria-disabled, while read only, so the response can be reviewed', () => {
+      const doc = createQtiDocument(
+        `<qti-hottext-interaction response-identifier="RESPONSE" max-choices="1">${passage}</qti-hottext-interaction>`,
+        SINGLE_DECL
+      );
+      const container = render(doc, itemState);
+      const buttons = Array.from(container.querySelectorAll<HTMLElement>('.cutie-hottext'));
+
+      buttons[2]!.click();
+      itemState.setInteractionState('readonly');
+      expect(buttons.map((b) => b.getAttribute('tabindex'))).toEqual(['-1', '-1', '0', '-1']);
+      expect(buttons.every((b) => b.getAttribute('aria-disabled') === 'true')).toBe(true);
+      // Activation is still refused
+      buttons[1]!.click();
+      expect(itemState.collectAll().responses).toEqual({ RESPONSE: buttons[2]!.getAttribute('data-hottext-identifier') });
     });
 
     it('starts out of the tab order when rendered disabled', () => {

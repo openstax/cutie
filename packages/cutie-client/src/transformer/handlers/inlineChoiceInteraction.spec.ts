@@ -1,3 +1,4 @@
+/* spell-checker: ignore textbox */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ItemStateImpl } from '../../state/itemState.js';
 import { registry } from '../registry.js';
@@ -180,7 +181,9 @@ describe('inlineChoiceInteraction', () => {
 
       const indicator = container.querySelector('.cutie-required-indicator');
       expect(indicator).not.toBeNull();
-      expect(indicator!.textContent).toBe('*');
+      // The "*" is drawn by CSS; the indicator's text is its message, a sentence
+      expect(indicator!.textContent).toBe('Selection required.');
+      expect(indicator!.hasAttribute('aria-label')).toBe(false);
       expect(indicator!.getAttribute('title')).toBe('Selection required');
     });
 
@@ -568,26 +571,111 @@ describe('inlineChoiceInteraction evaluation', () => {
     return container;
   }
 
+  /**
+   * The mark after the select: bound to it in one anchor when it labels the
+   * learner's choice, or right after it when it draws a key value (and
+   * labels that)
+   */
+  const markOf = (container: HTMLElement) => {
+    const mark = container.querySelector<HTMLElement>('.cutie-answer-mark')!;
+    const select = container.querySelector('select')!;
+    if (mark.querySelector('.cutie-answer-value')) {
+      expect(container.querySelector('.cutie-answer-anchor')).toBeNull();
+      expect(select.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    } else {
+      expect(mark.parentElement!.classList.contains('cutie-answer-anchor')).toBe(true);
+      expect(mark.parentElement!.contains(select)).toBe(true);
+    }
+    return mark;
+  };
+  const textOf = (mark: Element) => mark.textContent!.replace('⁠', '');
+
   it('renders nothing when there is no correct response', () => {
     const container = render('', '<qti-default-value><qti-value>LYON</qti-value></qti-default-value>');
-    expect(container.querySelector('.cutie-correct-answer-overline')).toBeNull();
-    expect(container.querySelector('.cutie-inline-correct-answer')).toBeNull();
+    expect(container.querySelector('.cutie-answer-mark')).toBeNull();
   });
 
-  it('shows the correct choice above the select by its displayed text, describing it', () => {
+  it('gives the correct choice by its displayed text right after the select, read in order', () => {
     const container = render(
       '',
       `<qti-default-value><qti-value>LYON</qti-value></qti-default-value>
        <qti-correct-response><qti-value>PARIS</qti-value></qti-correct-response>`,
     );
     const select = container.querySelector('select')!;
-    expect(select.parentElement!.classList.contains('cutie-inline-correct-answer')).toBe(true);
-    const overline = container.querySelector('.cutie-correct-answer-overline')!;
-    expect(overline.getAttribute('aria-hidden')).toBe('true');
-    expect(select.getAttribute('aria-describedby')).toContain(overline.id);
-    // The correct answer only: nothing says whether the response matches it
-    expect(overline.textContent).toBe('Correct answer: Paris');
-    expect(overline.querySelector('.cutie-feedback-icon')).toBeNull();
+    const mark = markOf(container);
+    expect(textOf(mark)).toBe('Correct answer: Paris.');
+    expect(mark.hasAttribute('aria-hidden')).toBe(false);
+    expect(select.hasAttribute('aria-describedby')).toBe(false);
+    // The learner's answer stays in the select
     expect(select.value).toBe('LYON');
+  });
+
+  it('marks the select as the correct answer when the learner chose it', () => {
+    const container = render(
+      '',
+      `<qti-default-value><qti-value>PARIS</qti-value></qti-default-value>
+       <qti-correct-response><qti-value>PARIS</qti-value></qti-correct-response>`,
+    );
+    expect(textOf(markOf(container))).toBe('Correct.');
+    expect(container.querySelector<HTMLElement>('.cutie-inline-choice-value')!.dataset.cutieAnswer).toBe('yours-correct');
+  });
+
+  it('marks the select as accepted when core says the key accepts the choice', () => {
+    const container = render(
+      'data-cutie-key-match="accepted"',
+      `<qti-default-value><qti-value>LYON</qti-value></qti-default-value>
+       <qti-correct-response><qti-value>PARIS</qti-value></qti-correct-response>`,
+    );
+    expect(textOf(markOf(container))).toBe('Correct.');
+    expect(container.querySelector<HTMLElement>('.cutie-inline-choice-value')!.dataset.cutieAnswer).toBe('yours-accepted');
+  });
+
+  it('keeps the required indicator once read only, ahead of the mark', () => {
+    const container = render(
+      'required="true"',
+      '<qti-correct-response><qti-value>PARIS</qti-value></qti-correct-response>',
+    );
+    const select = container.querySelector('select')!;
+    const indicator = container.querySelector<HTMLElement>('.cutie-required-indicator')!;
+    itemState.setInteractionState('readonly');
+    expect(indicator.hidden).toBe(false);
+    expect(select.getAttribute('aria-describedby')).toBe('constraint-R1');
+    expect(select.getAttribute('aria-required')).toBe('true');
+    expect(indicator.compareDocumentPosition(markOf(container)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The select itself stays natively disabled: it has no read-only state
+    expect(select.disabled).toBe(true);
+  });
+
+  it('shows a read-only value box in place of the select once final, described by its hint then its mark', () => {
+    const container = render(
+      'required="true"',
+      `<qti-default-value><qti-value>LYON</qti-value></qti-default-value>
+       <qti-correct-response><qti-value>PARIS</qti-value></qti-correct-response>`,
+    );
+    const select = container.querySelector('select')!;
+    const box = container.querySelector<HTMLElement>('.cutie-inline-choice-value')!;
+    // While answering, the select
+    expect(box.hidden).toBe(true);
+    expect(select.hidden).toBe(false);
+
+    itemState.setInteractionState('readonly');
+    expect(select.hidden).toBe(true);
+    expect(box.hidden).toBe(false);
+    // The learner's choice as text, focusable, read only
+    expect(box.textContent).toBe('Lyon');
+    expect(box.tabIndex).toBe(0);
+    expect(box.getAttribute('role')).toBe('textbox');
+    expect(box.getAttribute('aria-readonly')).toBe('true');
+    expect(box.getAttribute('aria-required')).toBe('true');
+    // Its state and its description: the hint, then the mark
+    const mark = markOf(container);
+    expect(box.dataset.cutieAnswer).toBe('yours');
+    expect(box.getAttribute('aria-describedby')).toBe(`constraint-R1 ${mark.id}`);
+    // Never part of a context label
+    expect(box.hasAttribute('data-cutie-not-label')).toBe(true);
+
+    itemState.setInteractionState('enabled');
+    expect(select.hidden).toBe(false);
+    expect(box.hidden).toBe(true);
   });
 });

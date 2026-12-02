@@ -3,11 +3,17 @@ import {
   type ConstraintMessage,
   createConstraintMessage,
 } from '../../../errors/validationDisplay.js';
-import { addAriaDescribedBy } from '../../../utils/aria.js';
 import { announce } from '../../../utils/liveRegion.js';
 import type { ElementHandler, InteractionState, TransformContext } from '../../types.js';
 import { parseChoicesContainerWidth } from '../../vocabUtils.js';
-import { createCorrectAnswerOverline, parseDirectedPair, readCorrectResponse } from '../evaluation/index.js';
+import {
+  isAccepted,
+  isAloneInCell,
+  markInlineAnswer,
+  parseDirectedPair,
+  placeInText,
+  readCorrectResponse,
+} from '../evaluation/index.js';
 import { getDefaultValue } from '../responseUtils.js';
 import { GapMatchController } from './controller.js';
 import { GAP_MATCH_INTERACTION_STYLES } from './styles.js';
@@ -349,8 +355,9 @@ export class GapMatchInteractionHandler implements ElementHandler {
       controller.initializeFromDefaults(defaults);
     }
 
-    // Draw the correct answer: above each gap, in the slot every gap reserves for
-    // it, the choice that belongs there (described by the gap)
+    // Draw the correct answer: in the text right after each gap (see
+    // markInlineAnswer), the learner's placement as the correct or an
+    // accepted answer, or else the choice (or alternatives) that belong there
     if (correctResponse) {
       const correctByGap = new Map<string, string[]>();
       for (const pair of correctResponse.map(parseDirectedPair)) {
@@ -363,13 +370,20 @@ export class GapMatchInteractionHandler implements ElementHandler {
         const correctChoiceIds = gapId ? correctByGap.get(gapId) : undefined;
         if (!gapId || !correctChoiceIds) continue;
 
-        const value = correctChoiceIds
-          .map((choiceId) => choiceButtons.get(choiceId)?.content ?? choiceId)
-          .join(', ');
-        const overline = createCorrectAnswerOverline(value);
-        overline.id = `correct-answer-${responseIdentifier}-${gapId}`;
-        gapElement.appendChild(overline);
-        addAriaDescribedBy(gapElement, overline.id);
+        const placed = gapElement.getAttribute('data-choice-identifier');
+        // The QTI gap: where it sits, and core's key-match stamp
+        const source = Array.from(element.getElementsByTagName('qti-gap'))
+          .find((gap) => gap.getAttribute('identifier') === gapId);
+        const mark = markInlineAnswer(gapElement as HTMLElement, `correct-answer-${responseIdentifier}-${gapId}`, {
+          answered: placed !== null,
+          matches: placed !== null && correctChoiceIds.includes(placed),
+          accepted: placed !== null && isAccepted(source),
+          correctValues: correctChoiceIds
+            .map((choiceId) => choiceButtons.get(choiceId)?.content ?? choiceId),
+          placement: source && isAloneInCell(source) ? 'cell' : 'inText',
+          valueShape: 'box',
+        });
+        placeInText(gapElement, mark, { anchor: true });
       }
     }
 
@@ -407,12 +421,13 @@ export class GapMatchInteractionHandler implements ElementHandler {
       // Observe interaction enabled state
       const observer = (state: { interactionState: InteractionState }) => {
         controller.setEnabled(state.interactionState === 'enabled');
+        controller.setReadOnly(state.interactionState === 'readonly');
       };
 
       context.itemState.addObserver(observer);
 
       // Set initial state
-      controller.setEnabled(context.itemState.interactionState === 'enabled');
+      observer({ interactionState: context.itemState.interactionState });
     }
 
     fragment.appendChild(container);

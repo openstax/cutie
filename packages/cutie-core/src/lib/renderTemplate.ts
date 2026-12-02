@@ -10,6 +10,7 @@ import {
 } from './content.js';
 import { canEvaluate } from './deliveryOptions.js';
 import { ResponseEvaluation } from './evaluateResponses.js';
+import { markKeyMatches } from './keyMatch.js';
 import { getCorrectResponse } from './responseDeclarations.js';
 import { inlineDockedStimuli } from './stimulus.js';
 import { evaluateTry } from './tries.js';
@@ -258,12 +259,14 @@ function removeWithheldFeedback(root: Element, withheld: FeedbackIdentity[]): vo
  * - `'correctness'`: a data-cutie-evaluation attribute ("correct", "incorrect" or
  *   "partial") on the item body, judging the attempt as a whole (see evaluateTry)
  * - `'correctResponse'`: the verdict, plus a qti-correct-response holding this
- *   attempt's correct value in each response declaration that has one
+ *   attempt's correct value in each response declaration that has one, and a
+ *   data-cutie-key-match mark on each control holding a learner value the
+ *   answer key's qti-mapping accepts (see markKeyMatches)
  *
  * The verdict judges the item, never a single interaction: response processing
  * can combine responses, so a response judged on its own can mislead.
- * Nothing else about how responses are judged (mappings, the correct response
- * under `'correctness'`) reaches the template.
+ * Nothing else about how responses are judged (mapped values, the correct
+ * response under `'correctness'`) reaches the template.
  */
 function applyEvaluation(root: Element, itemDoc: Document, state: AttemptState): void {
   const { showEvaluation } = state.options;
@@ -273,6 +276,7 @@ function applyEvaluation(root: Element, itemDoc: Document, state: AttemptState):
 
   if (showEvaluation === 'correctResponse') {
     addCorrectResponses(root, itemDoc);
+    markKeyMatches(root, itemDoc, state.variables);
   }
 }
 

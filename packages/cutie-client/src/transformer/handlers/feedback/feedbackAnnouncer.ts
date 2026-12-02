@@ -20,6 +20,19 @@ export function beginFeedbackRender(state: Map<string, unknown>): void {
  */
 export function endFeedbackRender(state: Map<string, unknown>): void {
   state.set(SHOWN_KEYS_STATE_KEY, state.get(RENDER_KEYS_STATE_KEY) ?? new Set<string>());
+  state.delete(WITHHELD_STATE_KEY);
+}
+
+/** Whether the render in progress announces no feedback */
+const WITHHELD_STATE_KEY = 'feedbackAnnouncementsWithheld';
+
+/**
+ * Don't announce the feedback the render in progress shows (it is still
+ * tracked, and stays on the page): the verdict's announcement already
+ * points the learner to the question. Cleared when the render ends.
+ */
+export function withholdFeedbackAnnouncements(state: Map<string, unknown>): void {
+  state.set(WITHHELD_STATE_KEY, true);
 }
 
 /**
@@ -57,7 +70,7 @@ export function announceFeedback(
   const shownKeys = (context.state.get(SHOWN_KEYS_STATE_KEY) as Set<string> | undefined) ?? new Set<string>();
   const isUpdate = context.state.get('isUpdate') === true;
 
-  if (!isUpdate || shownKeys.has(key)) return;
+  if (!isUpdate || shownKeys.has(key) || context.state.get(WITHHELD_STATE_KEY) === true) return;
 
   // Nesting guard: skip if an ancestor feedback element is also new
   if (hasNewFeedbackAncestor(sourceElement, shownKeys)) return;

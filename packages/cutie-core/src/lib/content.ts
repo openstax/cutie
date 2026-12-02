@@ -1,3 +1,4 @@
+/* spell-checker: ignore hottext */
 import { XMLSerializer } from '@xmldom/xmldom';
 import { AssetRequest, AssetResolver, ProcessingOptions } from '../types.js';
 import { collectAssetReferences } from './collectAssetReferences.js';
@@ -24,9 +25,16 @@ export const RETRY_MESSAGE_ATTRIBUTE = 'data-cutie-retry-message';
 export const PREVIEW_ATTRIBUTE = 'data-cutie-preview';
 
 /**
+ * Marks a control holding a learner value the answer key accepts (see
+ * markKeyMatches): on a text entry or inline choice interaction, a simple
+ * choice, a hottext, or a gap.
+ */
+export const KEY_MATCH_ATTRIBUTE = 'data-cutie-key-match';
+
+/**
  * The attributes cutie-core adds for the client.
  */
-const RESERVED_ATTRIBUTES = [VERDICT_ATTRIBUTE, RETRY_MESSAGE_ATTRIBUTE, PREVIEW_ATTRIBUTE];
+const RESERVED_ATTRIBUTES = [VERDICT_ATTRIBUTE, RETRY_MESSAGE_ATTRIBUTE, PREVIEW_ATTRIBUTE, KEY_MATCH_ATTRIBUTE];
 
 /**
  * Removes any authored copy of the attributes cutie-core adds for the client,

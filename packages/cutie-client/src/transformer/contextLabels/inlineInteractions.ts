@@ -61,11 +61,39 @@ function isInteraction(node: Node): node is HTMLElement {
 }
 
 /**
- * Content hidden from assistive technology: never label text, however it sits
- * beside an interaction
+ * Content that is never label text, however it sits beside an interaction:
+ * content hidden from assistive technology, and content that speaks for
+ * itself and marks itself so (data-cutie-not-label, e.g. the marks drawn
+ * after an interaction once answers are shown)
  */
-function isAriaHidden(node: Node): boolean {
-  return node.nodeType === Node.ELEMENT_NODE && (node as Element).getAttribute('aria-hidden') === 'true';
+function isNotLabelText(node: Node): boolean {
+  if (node.nodeType !== Node.ELEMENT_NODE) return false;
+  const el = node as Element;
+  return el.getAttribute('aria-hidden') === 'true' || el.hasAttribute('data-cutie-not-label');
+}
+
+/**
+ * A drop-down's read-only value box, shown in its place once the response
+ * is final (data-cutie-value-box): it takes the drop-down's label and
+ * position, with its own text in place of the drop-down's value
+ */
+function valueBoxOf(el: Element): HTMLElement | null {
+  const id = el.getAttribute('data-cutie-value-box');
+  if (!id) return null;
+  return Array.from(el.parentElement?.children ?? []).find((child): child is HTMLElement => child.id === id) ?? null;
+}
+
+/** Give a drop-down's value box the label the drop-down just got */
+function mirrorLabel(el: Element): void {
+  const box = valueBoxOf(el);
+  if (!box) return;
+  for (const attribute of ['aria-labelledby', 'aria-label']) {
+    const value = el.getAttribute(attribute);
+    if (value === null) continue;
+    box.setAttribute(attribute, attribute === 'aria-labelledby'
+      ? value.split(' ').map((id) => (id === el.id ? box.id : id)).join(' ')
+      : value);
+  }
 }
 
 function isInlineElement(node: Node): boolean {
@@ -310,7 +338,7 @@ function processContainer(
       continue;
     }
 
-    if (isAriaHidden(node)) {
+    if (isNotLabelText(node)) {
       // Not label text: close the current group (keeping DOM order) and skip it
       flushAndTrack(currentGroup, generateId, tracker, allSpanIds);
       currentGroup = [];
@@ -498,6 +526,7 @@ export function labelInlineInteractions(
       // Only set aria-labelledby if there are context spans
       if (record.beforeSpanIds.length > 0 || record.afterSpanIds.length > 0) {
         el.setAttribute('aria-labelledby', labelParts.join(' '));
+        mirrorLabel(el);
         annotated = true;
         for (const id of record.beforeSpanIds) referencedSpanIds.add(id);
         for (const id of record.afterSpanIds) referencedSpanIds.add(id);
@@ -511,11 +540,12 @@ export function labelInlineInteractions(
         // Fallback: no surrounding text or headers — no cutie-sr-only spans created,
         // so don't set annotated (avoids unnecessary style injection)
         if (interactions.length > 1) {
-          el.setAttribute('aria-label', `blank ${i + 1} of ${interactions.length}`);
+          el.setAttribute('aria-label', `Blank ${i + 1} of ${interactions.length}`);
         } else {
-          el.setAttribute('aria-label', 'blank');
+          el.setAttribute('aria-label', 'Blank');
         }
       }
+      mirrorLabel(el);
     }
 
     // Unwrap orphan context spans that no aria-labelledby references
@@ -546,11 +576,15 @@ export function labelInlineInteractions(
         descSpan.id = generateId();
         descSpan.className = 'cutie-sr-only';
         descSpan.setAttribute('aria-hidden', 'true');
-        descSpan.textContent = `blank ${i + 1} of ${interactions.length}`;
+        // A sentence, so it doesn't run into the description before it
+        descSpan.textContent = `Blank ${i + 1} of ${interactions.length}.`;
 
         appendTarget.appendChild(descSpan);
-        const existing = el.getAttribute('aria-describedby');
-        el.setAttribute('aria-describedby', existing ? `${existing} ${descSpan.id}` : descSpan.id);
+        for (const target of [el, valueBoxOf(el)]) {
+          if (!target) continue;
+          const existing = target.getAttribute('aria-describedby');
+          target.setAttribute('aria-describedby', existing ? `${existing} ${descSpan.id}` : descSpan.id);
+        }
       }
     }
   }

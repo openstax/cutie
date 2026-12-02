@@ -1574,7 +1574,7 @@ describe('extendedTextInteraction evaluation', () => {
     expect(container.querySelector('#constraint-R1')).toBeNull();
 
     const summary = container.querySelector('.cutie-correct-answer-summary')!;
-    expect(summary.querySelector('.cutie-correct-answer')!.textContent).toBe('Correct answer: world');
+    expect(summary.querySelector('.cutie-correct-answer')!.textContent!.replace('\u2060', '')).toBe('Correct answer: world.');
     expect(textarea.getAttribute('aria-describedby')).toContain(summary.id);
     expect(textarea.value).toBe('hello');
   });

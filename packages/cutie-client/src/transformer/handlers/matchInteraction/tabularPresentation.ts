@@ -1,7 +1,5 @@
-// cspell:ignore overlines
-import { prependAriaLabelledBy } from '../../../utils/aria.js';
 import type { TransformContext } from '../../types.js';
-import { createCorrectAnswerOverline, createIncorrectAnswerOverline } from '../evaluation/index.js';
+import { answerMarkId, markAnswer } from '../evaluation/index.js';
 import { choiceLabelId, renderChoiceContent } from './choices.js';
 import type { DirectedPair, MatchPresentation, PresentationInput } from './presentation.js';
 import { TabularMatchController } from './tabularController.js';
@@ -89,12 +87,17 @@ export function createTable(input: PresentationInput): MatchPresentation {
   const scroller = document.createElement('div');
   scroller.className = 'cutie-match-table-scroll';
   scroller.appendChild(table);
-  container.appendChild(scroller);
+  // The frame draws a shadow at an edge with more to scroll to, over the cells
+  const frame = document.createElement('div');
+  frame.className = 'cutie-match-table-frame';
+  frame.appendChild(scroller);
+  container.appendChild(frame);
   makeScrollable(scroller, container, context);
 
   return {
     controller,
     drawKey: (pairs) => drawKey(table, pairs, responseIdentifier),
+    setReadOnly: (readOnly) => controller.setReadOnly(readOnly),
   };
 }
 
@@ -102,12 +105,24 @@ export function createTable(input: PresentationInput): MatchPresentation {
  * Wide tables scroll rather than overflow the item. While the table overflows,
  * the scroll container is a named region in the tab order, so it can be
  * scrolled from the keyboard even when its inputs can't take focus (when the
- * response is read-only).
+ * response is read-only), and its frame shows which edges have more to
+ * scroll to (data-cutie-more-start / -end, see the frame's shadows).
  */
 function makeScrollable(scroller: HTMLElement, container: HTMLElement, context: TransformContext): void {
   if (typeof ResizeObserver === 'undefined') return;
 
+  const frame = scroller.parentElement;
+  const showEdges = () => {
+    const more = scroller.scrollWidth - scroller.clientWidth;
+    // scrollLeft runs negative in right-to-left content
+    const scrolled = Math.abs(scroller.scrollLeft);
+    frame?.toggleAttribute('data-cutie-more-start', more > 1 && scrolled > 1);
+    frame?.toggleAttribute('data-cutie-more-end', more > 1 && scrolled < more - 1);
+  };
+  scroller.addEventListener('scroll', showEdges, { passive: true });
+
   const update = () => {
+    showEdges();
     if (scroller.scrollWidth > scroller.clientWidth) {
       scroller.setAttribute('tabindex', '0');
       scroller.setAttribute('role', 'region');
@@ -132,38 +147,33 @@ function makeScrollable(scroller: HTMLElement, container: HTMLElement, context: 
 }
 
 /**
- * The correct-answer key of a table, as in a choice interaction: above each
- * cell of the correct response, the "correct answer" overline, and above
- * each selected cell that isn't, the "incorrect answer" overline. Every cell
- * gets the overline's slot, so the inputs stay level whichever cells are
- * marked. The overline is hidden from the accessibility tree and comes first
- * in the input's name instead ("Correct answer <row> <column>"), so it isn't
- * read twice.
+ * The correct-answer key of a table, as in a choice interaction: each cell
+ * in the correct response gets its mark (see markAnswer) under its input,
+ * outside the label so it is read in its own right, and describing the
+ * input. The checked input alone says which cells are the learner's; nothing
+ * is drawn on the cell. Nothing is reserved before answers are shown: rows
+ * with marked cells grow by the mark's height.
+ *
+ * Draws nothing when no pair of the correct response could be read.
  */
 function drawKey(table: HTMLTableElement, pairs: DirectedPair[], responseIdentifier: string): void {
+  if (pairs.length === 0) return;
   const correct = new Set(pairs.map(({ source, target }) => `${source} ${target}`));
   table.classList.add('cutie-match-table--evaluated');
 
   table.querySelectorAll<HTMLElement>('.cutie-match-cell').forEach((cell, index) => {
     const input = cell.querySelector('input');
-    if (!input) return;
+    const td = cell.closest('td');
+    if (!input || !td) return;
 
-    const slot = document.createElement('span');
-    slot.className = 'cutie-match-cell-overline';
-    cell.prepend(slot);
-
-    let overline: HTMLElement | null = null;
-    if (correct.has(input.value)) {
-      overline = createCorrectAnswerOverline();
-    } else if (correct.size > 0 && input.checked) {
-      overline = createIncorrectAnswerOverline();
-    }
-    if (!overline) return;
-
-    overline.id = `correct-answer-${responseIdentifier}-cell-${index}`;
-    overline.setAttribute('aria-hidden', 'true');
-    slot.appendChild(overline);
-    prependAriaLabelledBy(input, overline.id);
+    const mark = markAnswer({
+      host: td,
+      describes: input,
+      facts: { yours: input.checked, correct: correct.has(input.value) },
+      placement: 'cell',
+      id: answerMarkId(responseIdentifier, `cell-${index}`),
+    });
+    if (mark) td.appendChild(mark);
   });
 }
 

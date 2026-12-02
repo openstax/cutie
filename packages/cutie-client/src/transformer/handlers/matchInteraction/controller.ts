@@ -1,4 +1,3 @@
-import { addAriaDescribedBy } from '../../../utils/aria.js';
 import {
   announce,
   focusNext,
@@ -17,7 +16,6 @@ interface TargetSlots {
   slots: HTMLElement[];
   // MatchAssociations.capacity, cached when the controller initializes
   capacity: number;
-  describedBy: string[];
 }
 
 /** A source in hand: picked from a bank (fromSlot null) or out of a slot. */
@@ -107,7 +105,7 @@ export class MatchController implements MatchView {
    */
   registerTarget(choice: AssociableChoice, slotsContainer: HTMLElement): void {
     this.model.addTarget(choice);
-    this.targets.set(choice.id, { container: slotsContainer, slots: [], capacity: 0, describedBy: [] });
+    this.targets.set(choice.id, { container: slotsContainer, slots: [], capacity: 0 });
   }
 
   /**
@@ -131,19 +129,6 @@ export class MatchController implements MatchView {
       this.updateExhaustionState(sourceId);
     }
     this.restoreRovingTabindex();
-  }
-
-  /**
-   * Describe every slot of a target column (present and future) by an element,
-   * e.g. the column's correct-answer key.
-   */
-  describeTarget(targetId: string, describedById: string): void {
-    const target = this.targets.get(targetId);
-    if (!target) return;
-    target.describedBy.push(describedById);
-    for (const slot of target.slots) {
-      addAriaDescribedBy(slot, describedById);
-    }
   }
 
   /**
@@ -278,10 +263,6 @@ export class MatchController implements MatchView {
     content.className = 'cutie-match-slot-content';
     content.style.display = 'none';
     slot.appendChild(content);
-
-    for (const id of this.targets.get(targetId)?.describedBy ?? []) {
-      addAriaDescribedBy(slot, id);
-    }
 
     this.wireSlotEvents(slot);
     return slot;
@@ -729,6 +710,22 @@ export class MatchController implements MatchView {
     element.classList.toggle('cutie-match-choice--exhausted', exhausted);
     element.setAttribute('aria-disabled', String(exhausted));
     element.setAttribute('draggable', String(this.enabled && !exhausted));
+  }
+
+  /**
+   * Make the sources read-only while the response is final: every source
+   * option is aria-disabled, whatever it held (call after setEnabled(false)).
+   */
+  setReadOnly(readOnly: boolean): void {
+    for (const sourceId of this.model.sourceIds) {
+      const element = this.sourceElements.get(sourceId);
+      if (!element) continue;
+      if (readOnly) {
+        element.setAttribute('aria-disabled', 'true');
+      } else {
+        this.updateExhaustionState(sourceId);
+      }
+    }
   }
 
   /**

@@ -951,7 +951,7 @@ describe('gapMatchInteraction evaluation', () => {
 
   it('renders nothing when there is no correct response', () => {
     const container = render('', '<qti-default-value><qti-value>C1 G1</qti-value></qti-default-value>');
-    expect(container.querySelector('.cutie-correct-answer-overline')).toBeNull();
+    expect(container.querySelector('.cutie-inline-answer-mark')).toBeNull();
   });
 
   it('restores a response without announcing its placements', () => {
@@ -961,7 +961,14 @@ describe('gapMatchInteraction evaluation', () => {
     expect(announce).not.toHaveBeenCalled();
   });
 
-  it('shows the correct choice above each gap, described by the gap', () => {
+  /** The mark after a gap, past the comma read but not drawn */
+  const markAfter = (gap: Element) => {
+    expect(gap.nextElementSibling!.classList.contains('cutie-answer-lead')).toBe(true);
+    return gap.nextElementSibling!.nextElementSibling as HTMLElement;
+  };
+  const textOf = (mark: Element) => mark.textContent!.replace('\u2060', '');
+
+  it('gives the correct choice right after each gap whose placement differs, read in order', () => {
     const container = render(
       '',
       `<qti-default-value><qti-value>C1 G1</qti-value></qti-default-value>
@@ -970,15 +977,63 @@ describe('gapMatchInteraction evaluation', () => {
     const gaps = Array.from(container.querySelectorAll<HTMLElement>('.cutie-gap'));
     expect(gaps).toHaveLength(2);
     for (const [gap, label] of [[gaps[0]!, 'Choice 2'], [gaps[1]!, 'Choice 1']] as const) {
-      const overline = gap.querySelector('.cutie-correct-answer-overline--value')!;
-      // Visible value, with a hidden prefix for the description
-      expect(overline.querySelector('.cutie-correct-answer-sr-only')!.textContent).toBe('Correct answer: ');
-      expect(overline.textContent).toBe(`Correct answer: ${label}`);
-      expect(gap.getAttribute('aria-describedby')).toContain(overline.id);
+      const mark = markAfter(gap);
+      // The mark labels its own key value, not the gap: not bound to the gap
+      expect(mark.parentElement!.classList.contains('cutie-answer-anchor')).toBe(false);
+      expect(mark.querySelector('.cutie-answer-value--box')!.textContent).toBe(label);
+      // The gaps are focusable: each is described by its own mark
+      expect(gap.getAttribute('aria-describedby')).toContain(mark.id);
+      expect(textOf(mark)).toBe(`Correct answer: ${label}.`);
+      expect(mark.hasAttribute('aria-hidden')).toBe(false);
     }
     // The learner's placement is untouched
     expect(gaps[0]!.getAttribute('data-choice-identifier')).toBe('C1');
     expect(gaps[0]!.querySelector('.cutie-gap-content')!.textContent).toBe('Choice 1');
+  });
+
+  it('marks a gap as the correct answer when the learner placed a choice that belongs there', () => {
+    const container = render(
+      '',
+      `<qti-default-value><qti-value>C2 G1</qti-value></qti-default-value>
+       <qti-correct-response><qti-value>C2 G1</qti-value><qti-value>C1 G2</qti-value></qti-correct-response>`,
+    );
+    const gap = container.querySelector<HTMLElement>('.cutie-gap[data-identifier="G1"]')!;
+    expect(textOf(markAfter(gap))).toBe('Correct.');
+    expect(gap.dataset.cutieAnswer).toBe('yours-correct');
+  });
+
+  it('marks a gap as accepted when core says the key accepts its placement', () => {
+    const doc = createQtiDocument(`
+      <qti-response-declaration identifier="R1" cardinality="multiple" base-type="directedPair">
+        <qti-default-value><qti-value>C1 G1</qti-value></qti-default-value>
+        <qti-correct-response><qti-value>C2 G1</qti-value></qti-correct-response>
+      </qti-response-declaration>
+      ${BASIC_GAP_MATCH_QTI.replace('<qti-gap identifier="G1"', '<qti-gap data-cutie-key-match="accepted" identifier="G1"')}
+    `);
+    const container = document.createElement('div');
+    container.appendChild(transformInteraction(doc, itemState));
+    const gap = container.querySelector<HTMLElement>('.cutie-gap[data-identifier="G1"]')!;
+    expect(textOf(markAfter(gap))).toBe('Correct.');
+    expect(gap.dataset.cutieAnswer).toBe('yours-accepted');
+  });
+
+  it('drops the instruction to move a filled gap while read only, and restores it', () => {
+    const container = render('', '<qti-default-value><qti-value>C1 G1</qti-value></qti-default-value>');
+    const gap = container.querySelector<HTMLElement>('.cutie-gap[data-identifier="G1"]')!;
+    expect(gap.getAttribute('aria-label')).toBe('Gap 1, contains: Choice 1. Drag or click to move.');
+    itemState.setInteractionState('readonly');
+    expect(gap.getAttribute('aria-label')).toBe('Gap 1, contains: Choice 1.');
+    itemState.setInteractionState('enabled');
+    expect(gap.getAttribute('aria-label')).toBe('Gap 1, contains: Choice 1. Drag or click to move.');
+  });
+
+  it('keeps the gaps focusable and the bank aria-disabled while read only', () => {
+    const container = render('', '<qti-default-value><qti-value>C1 G1</qti-value></qti-default-value>');
+    itemState.setInteractionState('readonly');
+    const gaps = Array.from(container.querySelectorAll<HTMLElement>('.cutie-gap'));
+    expect(gaps.every((gap) => gap.getAttribute('tabindex') === '0' && gap.getAttribute('aria-disabled') === 'true')).toBe(true);
+    expect(Array.from(container.querySelectorAll('.cutie-gap-text')).every((token) => token.getAttribute('aria-disabled') === 'true')).toBe(true);
+    expect(container.querySelector('.cutie-gap-match-interaction--readonly')).not.toBeNull();
   });
 });
 

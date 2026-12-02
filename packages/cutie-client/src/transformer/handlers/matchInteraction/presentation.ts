@@ -36,4 +36,6 @@ export interface PresentationInput {
 export interface MatchPresentation {
   controller: MatchView;
   drawKey(pairs: DirectedPair[]): void;
+  /** Make the controls read-only while the response is final, where the presentation has a read-only state */
+  setReadOnly?(readOnly: boolean): void;
 }

@@ -52,24 +52,33 @@ const BASE_STYLES = `
     --cutie-feedback-incorrect: #d32f2f;
     --cutie-feedback-info: #4a90e2;
     --cutie-line-height: 1.5;
+    /*
+     * Line height of a block holding inline controls (text entries,
+     * drop-downs, gaps), in every state: room for a control between the
+     * controls on the lines above and below
+     */
+    --cutie-inline-control-line-height: 2.25;
     /* Size of supporting text around interactions: errors, validation messages, counters */
     --cutie-supporting-text-size: 0.85em;
     /* Width of the colored leading border that marks feedback */
     --cutie-feedback-rail-width: 0.5em;
-    /*
-     * Room reserved above an answer option (a choice's text, a gap) for its
-     * correct-answer overline, so showing the overline shifts nothing.
-     * Clearance from the line above, the overline's line box (see
-     * .cutie-correct-answer-overline--value), and a gap above the option.
-     */
-    --cutie-overline-clearance: 0.5em;
-    --cutie-overline-slot: calc(var(--cutie-overline-clearance) + 0.875em * 1.5 + 0.25em);
     /* Keyboard focus indicator, shared by every focusable control */
     --cutie-focus-ring: 3px solid var(--cutie-primary);
     --cutie-focus-ring-offset: 2px;
     color: var(--cutie-text);
     background-color: var(--cutie-bg);
     line-height: var(--cutie-line-height);
+    /* Native controls draw for a light theme unless ThemeOptions.colorScheme says dark */
+    color-scheme: light;
+  }
+
+  /*
+   * A block of text holding inline controls: the same line height before and
+   * after submitting, so nothing moves, with at least 4px between controls
+   * on adjacent lines
+   */
+  .cutie-item-container :is(p, li, dd, dt, td, th, blockquote, figcaption, div):has(> :is(.cutie-text-entry-interaction, .cutie-inline-choice-interaction, .cutie-gap, .cutie-inline-required, .cutie-answer-anchor)) {
+    line-height: var(--cutie-inline-control-line-height);
   }
 
   .cutie-item-container img {

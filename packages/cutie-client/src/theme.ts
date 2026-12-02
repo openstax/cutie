@@ -19,6 +19,11 @@
  * | `feedbackCorrectColor` | Icons, borders, correct-answer text | 4.5:1 (AA) | `bgColor`, `bgAltColor` |
  * | `feedbackIncorrectColor` | Icons, borders, error text | 4.5:1 (AA) | `bgColor`, `bgAltColor` |
  * | `feedbackInfoColor` | Icons, borders | 3:1 (1.4.11) | `bgColor` |
+ *
+ * `colorScheme` isn't a color: it tells the browser whether the theme is
+ * light or dark (CSS `color-scheme`), so native controls (checkboxes, radios,
+ * selects, inputs) draw themselves to match. Set it to `'dark'` for a theme
+ * with a dark `bgColor`.
  */
 export interface ThemeOptions {
   /** Primary content text (default `#333`). Must meet 4.5:1 against `bgColor` and `bgAltColor`. */
@@ -43,9 +48,11 @@ export interface ThemeOptions {
   feedbackIncorrectColor?: string;
   /** Info feedback icon and border color (default `#4a90e2`). Must meet 3:1 against `bgColor`. */
   feedbackInfoColor?: string;
+  /** Whether the theme is light or dark, for native controls (CSS `color-scheme`, default `'light'`). */
+  colorScheme?: 'light' | 'dark';
 }
 
-const CSS_VAR_MAP: Array<[keyof ThemeOptions, string]> = [
+const CSS_VAR_MAP: Array<[Exclude<keyof ThemeOptions, 'colorScheme'>, string]> = [
   ['textColor', '--cutie-text'],
   ['textMutedColor', '--cutie-text-muted'],
   ['bgColor', '--cutie-bg'],
@@ -69,6 +76,9 @@ export function applyThemeVars(container: HTMLElement, options?: ThemeOptions): 
       container.style.setProperty(prop, value);
     }
   }
+  if (options?.colorScheme) {
+    container.style.setProperty('color-scheme', options.colorScheme);
+  }
 }
 
 /**
@@ -78,4 +88,5 @@ export function removeThemeVars(container: HTMLElement): void {
   for (const [, prop] of CSS_VAR_MAP) {
     container.style.removeProperty(prop);
   }
+  container.style.removeProperty('color-scheme');
 }

@@ -625,8 +625,8 @@ describe('mountItem inline interaction labels', () => {
       const [first, second] = Array.from(container.querySelectorAll('input'));
       expect(labelText(first!)).toBe('First then');
       expect(labelText(second!)).toBe('then');
-      expect(document.getElementById(first!.getAttribute('aria-describedby')!)!.textContent).toBe('blank 1 of 2');
-      expect(document.getElementById(second!.getAttribute('aria-describedby')!)!.textContent).toBe('blank 2 of 2');
+      expect(document.getElementById(first!.getAttribute('aria-describedby')!)!.textContent).toBe('Blank 1 of 2.');
+      expect(document.getElementById(second!.getAttribute('aria-describedby')!)!.textContent).toBe('Blank 2 of 2.');
     });
 
     it('falls back to "blank" with no text around it', () => {
@@ -634,7 +634,7 @@ describe('mountItem inline interaction labels', () => {
 
       const input = q(container, 'input');
       expect(input.hasAttribute('aria-labelledby')).toBe(false);
-      expect(input.getAttribute('aria-label')).toBe('blank');
+      expect(input.getAttribute('aria-label')).toBe('Blank');
     });
   });
 });

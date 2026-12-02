@@ -4,16 +4,25 @@
  * correct response (correctAnswerDisplay).
  */
 export {
+  type AnswerFacts,
+  type AnswerMark,
+  answerMarkId,
+  answerMarkOf,
+  bindAnchorPunctuation,
   cloneLabel,
-  createCorrectAnswer,
-  createCorrectAnswerOverline,
+  CORRECT_ANSWER_TEXT,
   createCorrectAnswerSummary,
-  createIncorrectAnswerOverline,
-  createSrText,
   type CorrectAnswerSummaryOptions,
+  type InlineAnswerOptions,
+  isAccepted,
+  isAloneInCell,
+  markAnswer,
+  type MarkAnswerOptions,
+  markInlineAnswer,
+  type MarkPlacement,
   parseDirectedPair,
+  placeInText,
   readCorrectResponse,
   registerCorrectAnswerStyles,
-  wrapInlineCorrectAnswer,
 } from './correctAnswerDisplay.js';
 export { createItemVerdict, getVerdict, type Verdict } from './itemVerdict.js';

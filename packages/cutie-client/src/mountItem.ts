@@ -5,7 +5,7 @@ import { registerBaseStyles } from './styles/index.js';
 import { applyThemeVars, removeThemeVars, type ThemeOptions } from './theme.js';
 import { labelInteractionsFromContext, SR_ONLY_STYLES } from './transformer/contextLabels/index.js';
 import { createTransformContext, transformChildren, transformNode } from './transformer/elementTransformer.js';
-import { createItemVerdict } from './transformer/handlers/evaluation/index.js';
+import { bindAnchorPunctuation, createItemVerdict } from './transformer/handlers/evaluation/index.js';
 import { beginFeedbackRender, endFeedbackRender } from './transformer/handlers/feedback/feedbackAnnouncer.js';
 import { DefaultStyleManager } from './transformer/styleManager.js';
 import type { InteractionState, ResponseData, TransformContext } from './transformer/types.js';
@@ -137,6 +137,10 @@ export function mountItem(
       fragment.appendChild(transformNode(modalFeedback, context));
     }
     endFeedbackRender(state);
+
+    // Bind each correct-answer label to the sentence's punctuation after it,
+    // now that the text around every control is in place
+    bindAnchorPunctuation(fragment);
 
     // Label interactions once the whole body is built, so each one is
     // labelled with all of its surrounding content in place
