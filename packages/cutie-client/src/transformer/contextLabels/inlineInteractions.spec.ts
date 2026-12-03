@@ -919,6 +919,19 @@ describe('gap-match gaps', () => {
     expect(gap.hasAttribute('aria-labelledby')).toBe(false);
   });
 
+  it('gives each of several bare gaps in a block its position, keeping their names', () => {
+    const fragment = fragmentFromHtml(`<div>${gapHtml('g1')}<br>${gapHtml('g2')}</div>`);
+
+    expect(labelInlineInteractions(fragment, testIdGenerator)).toBe(true);
+
+    for (const [id, position] of [['g1', 'blank 1 of 2'], ['g2', 'blank 2 of 2']]) {
+      const gap = fragment.getElementById(id!)!;
+      expect(gap.getAttribute('aria-label')).toBe('empty');
+      expect(gap.hasAttribute('aria-labelledby')).toBe(false);
+      expect(fragment.getElementById(gap.getAttribute('aria-describedby')!)!.textContent).toBe(position);
+    }
+  });
+
   it('labels a gap in a table cell by its headers, then by what it holds', () => {
     const fragment = fragmentFromHtml(`<table>
       <tr><th>Finding</th><th>Status</th></tr>

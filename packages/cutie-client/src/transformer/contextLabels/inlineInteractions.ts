@@ -474,6 +474,8 @@ export function labelInlineInteractions(
 
   for (const container of blockContainers) {
     const { interactions, spanIds: generatedSpanIds } = processContainer(container, generateId);
+    // Controls with no context or headers that keep their own name
+    const selfNamed = new Set<Element>();
 
     if (interactions.length === 0) continue;
 
@@ -515,7 +517,9 @@ export function labelInlineInteractions(
           el.setAttribute('aria-labelledby', `${el.getAttribute('aria-labelledby')} ${el.id}`);
         }
         annotated = true;
-      } else if (!namesItself) {
+      } else if (namesItself) {
+        selfNamed.add(el);
+      } else {
         // Fallback: no surrounding text or headers — no cutie-sr-only spans created,
         // so don't set annotated (avoids unnecessary style injection)
         if (interactions.length > 1) {
@@ -547,8 +551,10 @@ export function labelInlineInteractions(
         const record = interactions[i]!;
         const el = record.element;
 
-        // Only add describedby if we also have labelledby (not fallback)
-        if (!el.hasAttribute('aria-labelledby')) continue;
+        // Only add describedby to controls named by context, or that name
+        // themselves (a gap-match gap) — the fallback name already has the
+        // position
+        if (!el.hasAttribute('aria-labelledby') && !selfNamed.has(el)) continue;
 
         const descSpan = document.createElement('span');
         descSpan.id = generateId();
@@ -557,6 +563,7 @@ export function labelInlineInteractions(
         descSpan.textContent = `blank ${i + 1} of ${interactions.length}`;
 
         appendTarget.appendChild(descSpan);
+        annotated = true;
         const existing = el.getAttribute('aria-describedby');
         el.setAttribute('aria-describedby', existing ? `${existing} ${descSpan.id}` : descSpan.id);
       }

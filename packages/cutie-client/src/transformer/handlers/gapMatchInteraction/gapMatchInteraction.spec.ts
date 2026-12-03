@@ -313,7 +313,7 @@ describe('gapMatchInteraction', () => {
 
       expect(gap('G1').getAttribute('tabindex')).toBe('0');
       expect(gap('G1').getAttribute('aria-disabled')).toBe('false');
-      expect(gap('G2').hasAttribute('tabindex')).toBe(false);
+      expect(gap('G2').getAttribute('tabindex')).toBe('-1');
       expect(gap('G2').getAttribute('aria-disabled')).toBe('true');
     });
 
@@ -345,7 +345,7 @@ describe('gapMatchInteraction', () => {
       press(gap('G1'), 'Backspace');
 
       expect(gap('G1').classList.contains('cutie-gap--filled')).toBe(false);
-      expect(gap('G1').hasAttribute('tabindex')).toBe(false);
+      expect(gap('G1').getAttribute('tabindex')).toBe('-1');
       expect(document.activeElement).toBe(choice('C1'));
       expect(choice('C1').getAttribute('tabindex')).toBe('0');
       expect(choice('C2').getAttribute('tabindex')).toBe('-1');
@@ -358,7 +358,7 @@ describe('gapMatchInteraction', () => {
       press(gap('G1'), 'Delete');
 
       expect(gap('G1').classList.contains('cutie-gap--selected')).toBe(false);
-      expect(gap('G2').hasAttribute('tabindex')).toBe(false);
+      expect(gap('G2').getAttribute('tabindex')).toBe('-1');
     });
 
     it('returns focus to the bank choice where the selection began on Escape', () => {
@@ -391,6 +391,38 @@ describe('gapMatchInteraction', () => {
       expect(document.activeElement).toBe(gap('G1'));
     });
 
+    it('keeps a focused gap focusable when it stops being a Tab stop', () => {
+      // Selecting C1 makes the empty G1 a target; ending the attempt takes
+      // away its Tab stop while it has focus
+      choice('C1').click();
+      gap('G1').focus();
+      itemState.setInteractionState('disabled');
+
+      expect(gap('G1').getAttribute('tabindex')).toBe('-1');
+      expect(document.activeElement).toBe(gap('G1'));
+    });
+
+    it('does not double the period after a choice that ends a sentence', () => {
+      const own = document.createElement('div');
+      own.appendChild(transformInteraction(createQtiDocument(`
+        <qti-gap-match-interaction response-identifier="R2">
+          <qti-gap-text identifier="P1" match-max="1">Water.</qti-gap-text>
+          <p>Fill in <qti-gap identifier="PG"></qti-gap></p>
+        </qti-gap-match-interaction>
+      `), itemState));
+      document.body.appendChild(own);
+      try {
+        own.querySelector<HTMLElement>('.cutie-gap-text')!.click();
+        own.querySelector<HTMLElement>('.cutie-gap')!.click();
+
+        expect(own.querySelector('.cutie-gap')!.getAttribute('aria-label')).toBe(
+          'contains Water. Press Enter to pick up, or Backspace to remove.'
+        );
+      } finally {
+        own.remove();
+      }
+    });
+
     it('marks the selected choice with aria-selected, not aria-pressed', () => {
       expect(choice('C1').getAttribute('aria-selected')).toBe('false');
 
@@ -410,7 +442,7 @@ describe('gapMatchInteraction', () => {
       expect(gap('G1').getAttribute('tabindex')).toBe('0');
       expect(gap('G1').getAttribute('aria-disabled')).toBe('true');
       expect(gap('G1').getAttribute('aria-label')).toBe('contains Choice 1.');
-      expect(gap('G2').hasAttribute('tabindex')).toBe(false);
+      expect(gap('G2').getAttribute('tabindex')).toBe('-1');
 
       itemState.setInteractionState('enabled');
       expect(gap('G1').getAttribute('aria-disabled')).toBe('false');
@@ -544,14 +576,14 @@ describe('gapMatchInteraction', () => {
         const parameterGap = container.querySelector<HTMLElement>('.cutie-gap[data-identifier="GP1"]')!;
 
         // Before selection, no gap is filled, so none is in the tab order.
-        expect(actionGap.hasAttribute('tabindex')).toBe(false);
-        expect(parameterGap.hasAttribute('tabindex')).toBe(false);
+        expect(actionGap.getAttribute('tabindex')).toBe('-1');
+        expect(parameterGap.getAttribute('tabindex')).toBe('-1');
 
         actionChoice.click();
 
         // Only the gap sharing the choice's match-group becomes focusable.
         expect(actionGap.getAttribute('tabindex')).toBe('0');
-        expect(parameterGap.hasAttribute('tabindex')).toBe(false);
+        expect(parameterGap.getAttribute('tabindex')).toBe('-1');
       } finally {
         container.remove();
       }
@@ -570,7 +602,7 @@ describe('gapMatchInteraction', () => {
 
         // Toggling the same choice off clears the selection.
         actionChoice.click();
-        expect(actionGap.hasAttribute('tabindex')).toBe(false);
+        expect(actionGap.getAttribute('tabindex')).toBe('-1');
       } finally {
         container.remove();
       }
@@ -952,6 +984,21 @@ describe('gapMatchInteraction', () => {
       expect(container.querySelector('[role="listbox"]')!.getAttribute('aria-label')).toBe('Available choices');
       // With no headed bank, the gaps aren't named by a heading either
       expect(container.querySelector('.cutie-gap[data-identifier="GC"]')!.getAttribute('aria-label')).toBe('empty');
+    });
+
+    it('names an ungrouped gap with the ungrouped bank heading', () => {
+      const container = transformToContainer(`
+        <qti-gap-match-interaction response-identifier="R1">
+          <qti-gap-text identifier="A1" match-max="1" match-group="cause">Cause A</qti-gap-text>
+          <qti-gap-text identifier="U1" match-max="1">Other A</qti-gap-text>
+          <h3 data-for-match-group="cause">Condition</h3>
+          <h3 data-for-match-group="">Other</h3>
+          <p><qti-gap identifier="GC" match-group="cause"></qti-gap> <qti-gap identifier="GU"></qti-gap></p>
+        </qti-gap-match-interaction>
+      `);
+
+      expect(container.querySelector('.cutie-gap[data-identifier="GU"]')!.getAttribute('aria-label'))
+        .toBe('Other, empty');
     });
 
     it('names each gap with the heading of its word bank', () => {

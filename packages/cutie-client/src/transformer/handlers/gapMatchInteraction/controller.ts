@@ -11,6 +11,13 @@ import {
 import type { TransformContext } from '../../types.js';
 
 /**
+ * End text with a period unless it already ends a sentence
+ */
+function endSentence(text: string): string {
+  return /[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`;
+}
+
+/**
  * Controller for managing gap match interaction state and behavior.
  * Handles all drag/drop and keyboard interactions.
  */
@@ -227,7 +234,8 @@ export class GapMatchController {
 
   /**
    * Bring a gap's Tab stop, disabled state and name up to date. Actionable gaps
-   * are Tab stops; the rest are taken out of the Tab order. After the attempt
+   * are Tab stops; the rest are taken out of the Tab order but stay focusable,
+   * so a gap that loses its Tab stop while focused keeps focus. After the attempt
    * ends, filled and described gaps stay Tab stops (marked disabled) so the
    * answer and its evaluation can be reviewed.
    */
@@ -240,7 +248,7 @@ export class GapMatchController {
     if (actionable || reviewable) {
       gap.setAttribute('tabindex', '0');
     } else {
-      gap.removeAttribute('tabindex');
+      gap.setAttribute('tabindex', '-1');
     }
     gap.setAttribute('aria-disabled', String(!actionable));
     gap.setAttribute('aria-label', this.gapLabel(gapId));
@@ -262,7 +270,7 @@ export class GapMatchController {
     let state = 'empty';
     if (choiceId) {
       const hint = this.enabled ? ' Press Enter to pick up, or Backspace to remove.' : '';
-      state = `contains ${this.choiceContents.get(choiceId) ?? ''}.${hint}`;
+      state = `contains ${endSentence(this.choiceContents.get(choiceId) ?? '')}${hint}`;
     }
     const heading = this.gapHeadings.get(gapId);
     return heading ? `${heading}, ${state}` : state;
@@ -420,7 +428,7 @@ export class GapMatchController {
         const held = this.selectedChoice;
         const fromGap = this.selectedFromGap;
         this.clearSelection();
-        if (held && !element.hasAttribute('tabindex')) {
+        if (held && element.getAttribute('tabindex') !== '0') {
           if (fromGap) {
             this.gapElements.get(fromGap)?.focus();
           } else {

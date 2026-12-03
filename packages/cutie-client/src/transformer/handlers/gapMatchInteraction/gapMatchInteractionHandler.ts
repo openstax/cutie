@@ -332,14 +332,15 @@ export class GapMatchInteractionHandler implements ElementHandler {
     controller.initRovingTabindex();
 
     // Find and register all gap elements in the transformed content. A gap is
-    // named by the heading of the first of its groups that has a headed bank.
+    // named by the heading of the first of its groups that has a headed bank
+    // (an ungrouped gap, by the ungrouped bank's heading).
     const gapElements = contentContainer.querySelectorAll('.cutie-gap');
     for (const gapElement of gapElements) {
       const gapId = gapElement.getAttribute('data-identifier');
       if (gapId) {
         const matchGroup = gapElement.getAttribute('data-match-group') ?? '';
         const matchGroups = matchGroup ? matchGroup.split(/\s+/) : [];
-        const heading = matchGroups
+        const heading = (matchGroups.length ? matchGroups : [''])
           .map((key) => headingTextForGroup.get(key))
           .find((text) => text !== undefined);
         controller.registerGap(gapId, gapElement as HTMLElement, matchGroups, heading);
