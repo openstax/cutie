@@ -40,6 +40,8 @@ Take a full-page screenshot, then verify each interaction:
 
 ## Stacking (Grid Layout) — With Labels
 
+Stacking is responsive: up to N columns where each is at least 12em, fewer where they don't fit (at 320px, one column; at about 560px, a 3-column layout steps down to 2). Check the order at each width: across then down for horizontal stacking, down then across for vertical. Nothing may overflow its box or the page.
+
 5. **Vertical + stacking-2** (`qti-choices-stacking-2` + `qti-labels-lower-alpha qti-labels-suffix-parenthesis`)
    - [ ] Choices arranged in 2-column grid
    - [ ] Column-major order: a), b), c) down the left column, then d), e), f) down the right

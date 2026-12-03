@@ -1,6 +1,8 @@
 /* spell-checker: ignore hottext */
+import { parseResponseValue } from '../utils/typeParser.js';
 import { KEY_MATCH_ATTRIBUTE } from './content.js';
 import {
+  compareResponseValues,
   findMapEntry,
   getCorrectResponse,
   getResponseDeclaration,
@@ -9,10 +11,15 @@ import {
 } from './responseDeclarations.js';
 
 /**
- * Marks the controls holding a learner value the answer key accepts, so the
- * client can say "accepted answer" of a value the item's qti-mapping credits
- * like its correct response without being written in it (another case, an
- * alternative spelling, two effects in either order).
+ * Marks the controls holding a learner value the answer key gives full
+ * credit, so the client can say "Correct" of it without comparing values
+ * itself (data-cutie-key-match):
+ * - `correct`: the value is one of the correct response's values, compared
+ *   as core compares responses (by base type: "3.7" is the integer 3; a
+ *   formula as math)
+ * - `accepted`: otherwise, the item's qti-mapping credits it like its correct
+ *   response without it being written there (another case, an alternative
+ *   spelling, two effects in either order)
  *
  * Only the declarations are read: each response declaration's qti-mapping
  * and qti-correct-response, and the learner's response. Response processing
@@ -21,17 +28,18 @@ import {
  * some other way is the author's to keep consistent with its key.
  *
  * A learner value is accepted when it hits a map entry worth at least the
- * key value K: the most that a correct value it stands in for maps to, so
+ * key value K: the most that a correct value it stands in for maps to (its
+ * entry's value, or the mapping's default value when it hits none), so
  * "accepted" always means the key gives the value at least what it gives any
  * correct value there. The correct values it stands in for:
  * - for a gap match (directedPair "choice gap"), those for the same gap, so
  *   each gap is judged on its own (in the rationale triads the cause maps to
  *   2 and each effect to 1 in either effect gap)
  * - otherwise, every correct value of the declaration.
- * No stamp when there is no mapping or correct response, when no correct
- * value hits an entry, when K isn't positive, or for a value that misses
- * every entry (the default value is never a match) or hits one below K.
- * Mapped values themselves are never sent.
+ * No `accepted` stamp when there is no mapping or correct response, when K
+ * isn't positive, or for a value that misses every entry (the default value
+ * never makes a learner value a match) or hits one below K. Mapped values
+ * themselves are never sent.
  *
  * The attribute goes on the element that holds the value:
  * - qti-text-entry-interaction, qti-inline-choice-interaction: the interaction
@@ -50,10 +58,12 @@ export function markKeyMatches(root: Element, itemDoc: Document, variables: Reco
     const identifier = interaction.getAttribute('response-identifier');
     if (!identifier) continue;
 
-    const accepted = acceptedValues(itemDoc, identifier, variables[identifier], tag === 'qti-gap-match-interaction');
-    for (const value of accepted) {
-      for (const holder of holdersOf(interaction, value)) {
-        holder.setAttribute(KEY_MATCH_ATTRIBUTE, 'accepted');
+    const response = variables[identifier];
+    const correct = correctValues(itemDoc, identifier, response);
+    const accepted = acceptedValues(itemDoc, identifier, response, tag === 'qti-gap-match-interaction');
+    for (const [values, stamp] of [[accepted, 'accepted'], [correct, 'correct']] as const) {
+      for (const value of values) {
+        for (const holder of holdersOf(interaction, value)) holder.setAttribute(KEY_MATCH_ATTRIBUTE, stamp);
       }
     }
   }
@@ -66,6 +76,22 @@ const KEYED_INTERACTIONS = new Set([
   'qti-hottext-interaction',
   'qti-gap-match-interaction',
 ]);
+
+/**
+ * The learner's values for a declaration that are among its correct
+ * response's values, compared as core compares responses.
+ */
+function correctValues(itemDoc: Document, identifier: string, response: unknown): string[] {
+  const declaration = getResponseDeclaration(itemDoc, identifier);
+  const correct = getCorrectResponse(itemDoc, identifier);
+  if (!declaration || correct === null || response === null || response === undefined) return [];
+  const baseType = declaration.getAttribute('base-type') || 'identifier';
+  const correctList = Array.isArray(correct) ? correct : [correct];
+  return toList(response).filter((value) => {
+    const parsed = parseResponseValue(value, baseType);
+    return correctList.some((key) => compareResponseValues(itemDoc, identifier, parsed, key));
+  });
+}
 
 /**
  * The learner's values for a declaration that the answer key accepts.
@@ -94,15 +120,13 @@ function acceptedValues(
 }
 
 /**
- * K: the most a correct value maps to, among those that hit an entry, or
- * null when none does or it isn't positive.
+ * K: the most a correct value maps to (its entry's value, or the mapping's
+ * default value when it hits none), or null when there is none or it isn't
+ * positive.
  */
 function keyValue(correct: string[], mapping: ResponseMapping): number | null {
-  const values = correct
-    .map((value) => findMapEntry(value, mapping)?.mappedValue)
-    .filter((value): value is number => value !== undefined);
-  if (values.length === 0) return null;
-  const key = Math.max(...values);
+  if (correct.length === 0) return null;
+  const key = Math.max(...correct.map((value) => findMapEntry(value, mapping)?.mappedValue ?? mapping.defaultValue));
   return key > 0 ? key : null;
 }
 

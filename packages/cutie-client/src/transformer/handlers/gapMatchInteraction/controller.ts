@@ -1,4 +1,4 @@
-import { addAriaDescribedBy, removeAriaDescribedBy } from '../../../utils/aria.js';
+import { addAriaDescribedBy, createPunctuation, removeAriaDescribedBy } from '../../../utils/aria.js';
 import {
   announce,
   clearDropTargetHighlights,
@@ -654,10 +654,7 @@ export class GapMatchController {
       const placeholderSpan = gapElement.querySelector('.cutie-gap-placeholder');
 
       if (contentSpan && placeholderSpan) {
-        const period = document.createElement('span');
-        period.style.fontSize = '0';
-        period.textContent = '.';
-        contentSpan.replaceChildren(content, period);
+        contentSpan.replaceChildren(content, createPunctuation('.'));
         (contentSpan as HTMLElement).style.display = '';
         (placeholderSpan as HTMLElement).style.display = 'none';
       }

@@ -993,12 +993,16 @@ describe('gapMatchInteraction evaluation', () => {
     expect(gaps[0]!.querySelector('.cutie-gap-content')!.textContent).toBe('Choice 1.');
   });
 
-  it('marks a gap as the correct answer when the learner placed a choice that belongs there', () => {
-    const container = render(
-      '',
-      `<qti-default-value><qti-value>C2 G1</qti-value></qti-default-value>
-       <qti-correct-response><qti-value>C2 G1</qti-value><qti-value>C1 G2</qti-value></qti-correct-response>`,
-    );
+  it('marks a gap as the correct answer when core stamps its placement correct', () => {
+    const doc = createQtiDocument(`
+      <qti-response-declaration identifier="R1" cardinality="multiple" base-type="directedPair">
+        <qti-default-value><qti-value>C2 G1</qti-value></qti-default-value>
+        <qti-correct-response><qti-value>C2 G1</qti-value><qti-value>C1 G2</qti-value></qti-correct-response>
+      </qti-response-declaration>
+      ${BASIC_GAP_MATCH_QTI.replace('<qti-gap identifier="G1"', '<qti-gap data-cutie-key-match="correct" identifier="G1"')}
+    `);
+    const container = document.createElement('div');
+    container.appendChild(transformInteraction(doc, itemState));
     const gap = container.querySelector<HTMLElement>('.cutie-gap[data-identifier="G1"]')!;
     expect(textOf(markAfter(gap))).toBe('Correct.');
     expect(gap.dataset.cutieAnswer).toBe('yours-correct');

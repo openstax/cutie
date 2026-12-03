@@ -232,11 +232,12 @@ function drawKey(
       });
       if (mark) {
         // The slot and its mark in one box, so the mark sits inside the
-        // slot's border (see styles); the mark still follows the slot
+        // slot's border, at the bottom (see styles); the mark comes first,
+        // so it's read before the slot's value
         const pair = document.createElement('div');
         pair.className = 'cutie-match-slot-pair';
         slot.replaceWith(pair);
-        pair.append(slot, mark);
+        pair.append(mark, slot);
       }
     }
 

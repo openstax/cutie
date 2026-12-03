@@ -10,28 +10,12 @@ import type { ElementHandler, InteractionState, ResponseAccessorOptions, Transfo
 import { parseInputWidth } from '../vocabUtils.js';
 import {
   combineInText,
-  isAccepted,
+  keyMatchOf,
   markInlineAnswer,
   readCorrectResponse,
 } from './evaluation/index.js';
 import { createInlineValueBox } from './inlineValueBox.js';
 import { getDefaultValue } from './responseUtils.js';
-
-/**
- * Whether a learner's value is one of the correct response's values as
- * written: numbers by value (so "3.0" is "3"), text exactly once trimmed.
- * Anything else (another case, an alternative a mapping accepts, a value
- * within a tolerance) isn't claimed: the correct value is shown beside it.
- */
-function isCorrectValue(value: string, correctResponse: string[], baseType: string | null | undefined): boolean {
-  const trimmed = value.trim();
-  if (trimmed === '') return false;
-  if (baseType === 'integer' || baseType === 'float') {
-    const number = Number(trimmed);
-    return correctResponse.some((correct) => Number(correct) === number);
-  }
-  return correctResponse.includes(trimmed);
-}
 
 /**
  * Handler for qti-text-entry-interaction elements.
@@ -150,13 +134,13 @@ class TextEntryInteractionHandler implements ElementHandler {
 
     // The correct answer of a finished attempt, in one box with the value
     // box (see markInlineAnswer, combineInText): the learner's value as the
-    // correct or an accepted answer, or else the correct value
+    // correct or an accepted answer, as core judged it (see keyMatchOf; the
+    // client compares no values), or else the correct value
     const correctResponse = readCorrectResponse(element, responseIdentifier, context.styleManager);
     const answerMark = correctResponse
       ? markInlineAnswer(valueBox, `correct-answer-${responseIdentifier}`, {
         answered: input.value.trim() !== '',
-        matches: isCorrectValue(input.value, correctResponse, baseType),
-        accepted: isAccepted(element),
+        keyMatch: keyMatchOf(element),
         correctValues: correctResponse,
       })
       : null;

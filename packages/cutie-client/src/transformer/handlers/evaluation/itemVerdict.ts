@@ -1,6 +1,5 @@
 import { announce } from '../../../utils/liveRegion.js';
 import type { TransformContext } from '../../types.js';
-import { withholdFeedbackAnnouncements } from '../feedback/feedbackAnnouncer.js';
 import { registerFeedbackBlockStyles } from '../feedback/feedbackBlock.js';
 import { createFeedbackIcon } from '../feedback/feedbackIcons.js';
 
@@ -61,10 +60,11 @@ export function getVerdict(itemBody: Element): Verdict | null {
  * after the first (a render that resumes the attempt shows it without
  * announcing it): with the retry message on a fresh try; once finished, as a
  * sentence, followed by a pointer to the marked correct answers, or else to
- * the feedback, when the question shows them. A finishing render's authored
- * feedback isn't announced (see withholdFeedbackAnnouncements).
+ * the feedback, when the question shows them. It reports whether it
+ * announced a finishing verdict, so the caller can leave that render's
+ * authored feedback unannounced (see beginFeedbackRender).
  */
-export function createItemVerdict(itemBody: Element, context: TransformContext): HTMLDivElement | null {
+export function createItemVerdict(itemBody: Element, context: TransformContext): ItemVerdict | null {
   const verdict = getVerdict(itemBody);
   if (!verdict) return null;
 
@@ -97,9 +97,15 @@ export function createItemVerdict(itemBody: Element, context: TransformContext):
         ? ` ${ANSWERS_SHOWN_TEXT}`
         : showsFeedback(itemBody) ? ` ${FEEDBACK_SHOWN_TEXT}` : '';
       announce(context, `${verdictText}.${pointer}`);
-      withholdFeedbackAnnouncements(context.state);
+      return { element: block, announcedFinish: true };
     }
   }
 
-  return block;
+  return { element: block, announcedFinish: false };
+}
+
+export interface ItemVerdict {
+  element: HTMLDivElement;
+  /** The verdict of a finished attempt was announced, pointing to the question */
+  announcedFinish: boolean;
 }

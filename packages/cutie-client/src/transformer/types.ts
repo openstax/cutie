@@ -48,6 +48,10 @@ export type ResponseData = Record<string, unknown>;
  * - `'disabled'`: nothing for now, as while a submission is pending; the controls show disabled
  * - `'readonly'`: nothing, as the response is final (submitted, under review, or a preview);
  *   interactions may show the response as content in place of their controls
+ *
+ * A template carrying a qti-correct-response (a finished attempt that shows
+ * the correct answers) must be shown `'readonly'`: its marks describe
+ * focusable review displays that only that state draws.
  */
 export type InteractionState = 'enabled' | 'disabled' | 'readonly';
 

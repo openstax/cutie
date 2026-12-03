@@ -692,9 +692,9 @@ describe('textEntryInteraction evaluation', () => {
     expect(container.querySelector('input')!.value).toBe('york');
   });
 
-  it('marks the input as the correct answer when the learner\'s value is a correct value as written', () => {
+  it('marks the input as the correct answer when core stamps the learner\'s value correct', () => {
     const container = render(
-      '',
+      'data-cutie-key-match="correct"',
       `<qti-default-value><qti-value>York</qti-value></qti-default-value>
        <qti-correct-response><qti-value>York</qti-value></qti-correct-response>`,
     );
@@ -713,17 +713,15 @@ describe('textEntryInteraction evaluation', () => {
     expect(boxOf(container).dataset.cutieAnswer).toBe('yours-accepted');
   });
 
-  it('compares numbers by value', () => {
-    const doc = createQtiDocument(`
-      <qti-response-declaration identifier="R1" cardinality="single" base-type="float">
-        <qti-default-value><qti-value>3.0</qti-value></qti-default-value>
-        <qti-correct-response><qti-value>3</qti-value></qti-correct-response>
-      </qti-response-declaration>
-      <p><qti-text-entry-interaction response-identifier="R1"></qti-text-entry-interaction></p>
-    `);
-    const container = document.createElement('div');
-    container.appendChild(transformInteraction(doc, itemState));
-    expect(textOf(markOf(container))).toBe('Correct.');
+  it('compares no values itself: only core\'s stamp says a value is correct', () => {
+    const declaration = `<qti-default-value><qti-value>3.0</qti-value></qti-default-value>
+       <qti-correct-response><qti-value>3</qti-value></qti-correct-response>`;
+    // Core judges "3.0" as it judges responses (see cutie-core's markKeyMatches)
+    expect(textOf(markOf(render('data-cutie-key-match="correct"', declaration)))).toBe('Correct.');
+    // Without its stamp, even a value written exactly as the key's shows the key
+    const unstamped = render('', `<qti-default-value><qti-value>3</qti-value></qti-default-value>
+       <qti-correct-response><qti-value>3</qti-value></qti-correct-response>`);
+    expect(textOf(markOf(unstamped))).toBe('Correct answer: 3.');
   });
 
   it('gives the correct value for an empty blank', () => {

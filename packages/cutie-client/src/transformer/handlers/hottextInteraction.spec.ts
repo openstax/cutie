@@ -372,6 +372,40 @@ describe('hottextInteraction', () => {
       expect(itemState.collectAll().responses).toEqual({ RESPONSE: 'A' });
     });
 
+    it('lets arrow keys reach every hottext once final, a missed correct one included, selecting nothing', () => {
+      const doc = createQtiDocument(
+        `<qti-hottext-interaction response-identifier="RESPONSE" max-choices="1">${passage}</qti-hottext-interaction>`,
+        `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+          <qti-default-value><qti-value>A</qti-value></qti-default-value>
+          <qti-correct-response><qti-value>C</qti-value></qti-correct-response>
+        </qti-response-declaration>`
+      );
+      const container = attach(render(doc, itemState));
+      itemState.setInteractionState('readonly');
+      const buttons = container.querySelectorAll<HTMLElement>('.cutie-hottext');
+      const key = (button: HTMLElement, name: string) =>
+        button.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
+
+      // Only the pick is a tab stop; arrows move on from it to the missed C
+      buttons[0]!.focus();
+      key(buttons[0]!, 'ArrowDown');
+      key(buttons[1]!, 'ArrowDown');
+      expect(document.activeElement).toBe(buttons[2]);
+      // Nothing is selected on the way, and Enter or Space are still refused
+      key(buttons[2]!, 'Enter');
+      key(buttons[2]!, ' ');
+      expect(buttons[0]!.getAttribute('aria-checked')).toBe('true');
+      expect(buttons[2]!.getAttribute('aria-checked')).toBe('false');
+      expect(itemState.collectAll().responses).toEqual({ RESPONSE: 'A' });
+
+      // Disabled (a submission pending), the keys do nothing at all
+      itemState.setInteractionState('disabled');
+      buttons[2]!.focus();
+      key(buttons[2]!, 'ArrowUp');
+      expect(document.activeElement).toBe(buttons[2]);
+      expect(itemState.collectAll().responses).toEqual({ RESPONSE: 'A' });
+    });
+
     it('applies a scalar default and makes the checked radio the tab stop', () => {
       const doc = createQtiDocument(
         `<qti-hottext-interaction response-identifier="RESPONSE" max-choices="1">${passage}</qti-hottext-interaction>`,

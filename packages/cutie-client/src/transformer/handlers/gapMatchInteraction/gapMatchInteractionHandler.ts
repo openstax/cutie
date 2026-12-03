@@ -8,7 +8,7 @@ import type { ElementHandler, InteractionState, TransformContext } from '../../t
 import { parseChoicesContainerWidth } from '../../vocabUtils.js';
 import {
   combineInText,
-  isAccepted,
+  keyMatchOf,
   markInlineAnswer,
   parseDirectedPair,
   readCorrectResponse,
@@ -372,8 +372,7 @@ export class GapMatchInteractionHandler implements ElementHandler {
           .find((gap) => gap.getAttribute('identifier') === gapId);
         const mark = markInlineAnswer(gapElement as HTMLElement, `correct-answer-${responseIdentifier}-${gapId}`, {
           answered: placed !== null,
-          matches: placed !== null && correctChoiceIds.includes(placed),
-          accepted: placed !== null && isAccepted(source),
+          keyMatch: keyMatchOf(source),
           correctValues: correctChoiceIds
             .map((choiceId) => choiceButtons.get(choiceId)?.content ?? choiceId),
           valueShape: 'box',

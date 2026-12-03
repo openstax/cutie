@@ -84,8 +84,12 @@ function isNotLabelText(node: Node): boolean {
 function valueBoxOf(el: Element): HTMLElement | null {
   const id = el.getAttribute('data-cutie-value-box');
   if (!id) return null;
-  // Beside the control, or in the box it shares with its mark (see combineInText)
-  return Array.from(el.parentElement?.querySelectorAll<HTMLElement>('[id]') ?? []).find((node) => node.id === id) ?? null;
+  // Wherever it sits under the labelling root (the fragment or document being labelled)
+  const root = el.getRootNode() as Document | DocumentFragment | Element;
+  const found = 'getElementById' in root
+    ? root.getElementById(id)
+    : Array.from(root.querySelectorAll('[id]')).find((node) => node.id === id);
+  return (found as HTMLElement | null | undefined) ?? null;
 }
 
 /** Give a control's value box the label the control just got */
@@ -131,6 +135,10 @@ function isBlockElement(node: Node): boolean {
 
 function containsInteraction(el: Element): boolean {
   return el.querySelector(INTERACTION_SELECTOR) !== null;
+}
+
+function containsNotLabelText(el: Element): boolean {
+  return el.querySelector('[aria-hidden="true"], [data-cutie-not-label]') !== null;
 }
 
 function textHasSentenceBoundary(text: string): boolean {
@@ -352,15 +360,9 @@ function processContainer(
     }
 
     if (isNotLabelText(node)) {
-      // Not label text: close the current group (keeping DOM order) and skip
-      // it, but for an interaction it holds (a gap in the box it shares with
-      // its mark, see combineInText)
+      // Not label text: close the current group (keeping DOM order) and skip it
       flushAndTrack(currentGroup, generateId, tracker, allSpanIds);
       currentGroup = [];
-      if (containsInteraction(node as Element)) {
-        const result = processContainer(node, generateId, tracker);
-        allSpanIds.push(...result.spanIds);
-      }
       continue;
     }
 
@@ -380,7 +382,10 @@ function processContainer(
     if (isInlineElement(node)) {
       const el = node as Element;
 
-      if (containsInteraction(el) || textHasSentenceBoundary(el.textContent ?? '')) {
+      // Recurse into it where it holds an interaction, a sentence boundary, or
+      // content that isn't label text (e.g. a control's value and mark, see
+      // combineInText), so each part is labelled, split or skipped on its own
+      if (containsInteraction(el) || containsNotLabelText(el) || textHasSentenceBoundary(el.textContent ?? '')) {
         // Flush current group, recurse into element, start new group
         flushAndTrack(currentGroup, generateId, tracker, allSpanIds);
         currentGroup = [];

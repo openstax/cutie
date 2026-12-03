@@ -59,7 +59,7 @@ scoring, feedback, and accessibility.
    - [ ] Each click selects the choice and moves focus to its radio, as a label would; the focus ring shows on the box
 
 3. Submit (with correct answers shown), then inspect the same choice.
-   - [ ] The markup is the same: the only addition is the "Correct answer" mark, after the content div (drawn on the first line, at the right)
+   - [ ] The markup is the same: the only addition is the "Correct answer" mark, first in the content div (read first, drawn in the bottom-right corner of the box, after the text and any explanation)
    - [ ] The input's name is unchanged; the mark is its description
 
 ## Keyboard Navigation

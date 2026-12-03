@@ -607,9 +607,9 @@ describe('inlineChoiceInteraction evaluation', () => {
     expect(select.value).toBe('LYON');
   });
 
-  it('marks the select as the correct answer when the learner chose it', () => {
+  it('marks the select as the correct answer when core stamps the learner\'s choice correct', () => {
     const container = render(
-      '',
+      'data-cutie-key-match="correct"',
       `<qti-default-value><qti-value>PARIS</qti-value></qti-default-value>
        <qti-correct-response><qti-value>PARIS</qti-value></qti-correct-response>`,
     );

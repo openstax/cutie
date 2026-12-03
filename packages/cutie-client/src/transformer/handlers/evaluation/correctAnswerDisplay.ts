@@ -44,7 +44,7 @@
  * description: their native state (checked, pressed, the value) says they're
  * the learner's.
  */
-import { addAriaDescribedBy } from '../../../utils/aria.js';
+import { addAriaDescribedBy, createPunctuation } from '../../../utils/aria.js';
 import type { StyleManager } from '../../types.js';
 import { getCorrectResponse, toValueList } from '../responseUtils.js';
 
@@ -154,16 +154,27 @@ function isKey(mark: AnswerMark): boolean {
 }
 
 /**
- * Whether cutie-core marked an element as holding a value the answer key
- * accepts (see cutie-core's markKeyMatches).
+ * How cutie-core judged the value an element holds against the answer key
+ * (see cutie-core's markKeyMatches): `correct`, one of the correct
+ * response's values, compared as core compares responses; `accepted`, a
+ * value the key's mapping credits like a correct one; or null. The client
+ * compares no values itself.
  */
+export type KeyMatch = 'correct' | 'accepted';
+
+export function keyMatchOf(element: Element | null | undefined): KeyMatch | null {
+  const stamp = element?.getAttribute('data-cutie-key-match');
+  return stamp === 'correct' || stamp === 'accepted' ? stamp : null;
+}
+
+/** Whether cutie-core marked an element as holding a value the answer key accepts (see keyMatchOf) */
 export function isAccepted(element: Element | null | undefined): boolean {
-  return element?.getAttribute('data-cutie-key-match') === 'accepted';
+  return keyMatchOf(element) === 'accepted';
 }
 
 /**
  * Where a mark goes:
- * - `block`: on an option box's first line, at its inline end (a choice)
+ * - `block`: in an option box, at its bottom inline-end corner (a choice)
  * - `cell`: under an input in a table cell, or a slot in a match column
  * - `inText`: in running text, right after a hottext or an inline control
  */
@@ -302,8 +313,9 @@ function markParts(
   const keyed = document.createElement('span');
   keyed.className = `cutie-answer-keyed cutie-answer-keyed--${shape}`;
   if (shape === 'slot') {
-    // As a missed option box: the value, then its label
-    keyed.append(...keyValues(values, joiner, shape), createLead(), keyTag(CORRECT_ANSWER_TEXT));
+    // As a missed option box: its label, read first ("Correct answer,
+    // Source 1"), then the value (drawn label last: see the match styles)
+    keyed.append(keyTag(CORRECT_ANSWER_TEXT), createLead(), ...keyValues(values, joiner, shape));
   } else {
     // The label and the values in one chip (see .cutie-answer-keyed); a
     // narrow chip breaks at the space after the label first
@@ -328,7 +340,7 @@ function keyValues(values: (Node | string)[], joiner: 'or' | 'and', shape: KeyVa
 
 /**
  * The comma between a thing and its label, read but not drawn ("1776,
- * Correct answer."), opened by a word joiner so the label never starts a
+ * Correct answer.", or label first in a slot: "Correct answer, Source 1."), opened by a word joiner so the label never starts a
  * line away from what it labels.
  */
 function createLead(options?: { noBreak?: boolean }): HTMLSpanElement {
@@ -349,20 +361,6 @@ function createLead(options?: { noBreak?: boolean }): HTMLSpanElement {
 
 /** U+00A0 NO-BREAK SPACE */
 const NO_BREAK_SPACE = '\u00a0';
-
-/**
- * Punctuation read but not drawn (spacing does that on screen): zero-size
- * inline text rather than the usual visually hidden box, since an absolutely
- * positioned box is read as a separate chunk ("Correct answer ."), and
- * inline text joins the words around it. These are the one difference
- * between what a mark says and what it shows.
- */
-function createPunctuation(text: string): HTMLSpanElement {
-  const span = document.createElement('span');
-  span.className = 'cutie-answer-punctuation';
-  span.textContent = text;
-  return span;
-}
 
 /** "Correct answer", in the key color */
 function keyTag(text: string): HTMLSpanElement {
@@ -404,7 +402,6 @@ export function combineInText(value: HTMLElement, mark: HTMLElement): void {
   const box = document.createElement('span');
   box.className = 'cutie-answer-combined';
   if (value.dataset.cutieAnswer === 'missed') box.classList.add('cutie-answer-combined--empty');
-  box.setAttribute('data-cutie-not-label', '');
   const key = document.createElement('span');
   key.className = 'cutie-answer-combined__key';
   key.setAttribute('data-cutie-not-label', '');
@@ -417,10 +414,8 @@ export function combineInText(value: HTMLElement, mark: HTMLElement): void {
 export interface InlineAnswerOptions {
   /** The learner gave a value */
   answered: boolean;
-  /** The learner's value is a correct value as written */
-  matches: boolean;
-  /** cutie-core marked the learner's value as accepted by the key (see isAccepted) */
-  accepted: boolean;
+  /** cutie-core's judgement of the learner's value (see keyMatchOf) */
+  keyMatch: KeyMatch | null;
   /** The correct values as displayed, any one of which is correct */
   correctValues: string[];
   /** The shape of the control, which a key value it doesn't hold is drawn in (see KeyValueShape) */
@@ -435,10 +430,12 @@ export interface InlineAnswerOptions {
  *   element of its own, in the control's shape, then "Correct answer"
  */
 export function markInlineAnswer(control: HTMLElement, id: string, options: InlineAnswerOptions): HTMLElement {
-  const keeps = options.answered && (options.matches || options.accepted);
+  const correct = options.answered && options.keyMatch === 'correct';
+  const accepted = options.answered && options.keyMatch === 'accepted';
+  const keeps = correct || accepted;
   return markAnswer({
     host: control,
-    facts: { yours: options.answered, correct: options.matches || !options.answered, accepted: options.accepted },
+    facts: { yours: options.answered, correct: correct || !options.answered, accepted },
     placement: 'inText',
     id,
     correctValues: keeps ? undefined : options.correctValues,
@@ -520,7 +517,7 @@ const EVALUATION_STYLES = `
     white-space: nowrap;
   }
 
-  /* On an option box's first line, at its inline end, at the option text's size; the choice interaction places it */
+  /* In an option box, at its bottom inline-end corner, at the option text's size; the choice interaction places it */
   .cutie-answer-mark--block {
     line-height: 1.5;
   }
@@ -656,15 +653,13 @@ const EVALUATION_STYLES = `
     line-height: inherit;
   }
 
-  /* Read, not drawn; preserved, so the browser keeps them in the accessible text at a line end */
-  .cutie-answer-punctuation,
+  /*
+   * Read, not drawn; preserved, so the browser keeps it in the accessible
+   * text at a line end, and never broken from what it follows (as
+   * createPunctuation's period)
+   */
   .cutie-answer-comma {
     font-size: 0;
-    white-space: pre-wrap;
-  }
-
-  /* The comma never breaks from what it follows */
-  .cutie-answer-comma {
     white-space: pre;
   }
 

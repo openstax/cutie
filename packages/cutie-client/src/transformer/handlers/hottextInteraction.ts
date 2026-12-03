@@ -396,11 +396,16 @@ class HottextInteractionHandler implements ElementHandler {
     const reported = <E extends Event>(listener: (event: E) => void) =>
       reportResponseChanges(context, getResponse, listener);
 
+    // Read only (the response is final), arrow keys still move focus through a
+    // single-select group, so every hottext can be reviewed, but select nothing;
+    // aria-disabled alone can't tell that from disabled
+    let readOnly = false;
+
     for (const button of buttons) {
       button.addEventListener('click', reported(() => activate(button)));
 
       button.addEventListener('keydown', reported((event: KeyboardEvent) => {
-        if (isDisabled(button)) return;
+        if (isDisabled(button) && !readOnly) return;
 
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
@@ -419,7 +424,7 @@ class HottextInteractionHandler implements ElementHandler {
         const moved = isNext
           ? focusNext(radioMap, id)
           : focusPrev(radioMap, id);
-        if (moved) {
+        if (moved && !readOnly) {
           selectExclusive(moved);
           if (checkValidity()) clearErrors();
         }
@@ -444,7 +449,7 @@ class HottextInteractionHandler implements ElementHandler {
       // aria-disabled, so the learner can review them from the keyboard
       const updateInteractionState = (state: { interactionState: InteractionState }) => {
         const isEnabled = state.interactionState === 'enabled';
-        const readOnly = state.interactionState === 'readonly';
+        readOnly = state.interactionState === 'readonly';
         for (const button of buttons) {
           if (isEnabled) {
             button.removeAttribute('aria-disabled');

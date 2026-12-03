@@ -203,9 +203,9 @@ describe('markAnswer', () => {
     // Each value takes the shape of the control it stands for
     expect(or.querySelector('.cutie-answer-value--field')).not.toBeNull();
     expect(values('or', ['A'], 'box').querySelector('.cutie-answer-value--box')).not.toBeNull();
-    // A slot's key value is an option of its own: the value, then its label, with no colon
+    // A slot's key value is an option of its own: its label, read first, then the value, with no colon
     const slot = values('or', ['A'], 'slot');
-    expect(spokenText(slot)).toBe('A, Correct answer.');
+    expect(spokenText(slot)).toBe('Correct answer, A.');
     expect(slot.querySelector('.cutie-answer-tag')!.textContent).toBe('Correct answer');
   });
 
@@ -224,19 +224,19 @@ describe('markInlineAnswer', () => {
   const inline = (options: Partial<Parameters<typeof markInlineAnswer>[2]>) => {
     const input = document.createElement('input');
     const element = markInlineAnswer(input, 'e', {
-      answered: true, matches: false, accepted: false, correctValues: ['York'], ...options,
+      answered: true, keyMatch: null, correctValues: ['York'], ...options,
     });
     return { input, element };
   };
 
   it('says "Correct" of the learner\'s matching value, a per-control mark', () => {
-    const { input, element } = inline({ matches: true });
+    const { input, element } = inline({ keyMatch: 'correct' });
     expect(spokenText(element)).toBe('Correct.');
     expect(input.dataset.cutieAnswer).toBe('yours-correct');
   });
 
   it('says "Correct" of an accepted value too, with no correct value beside it', () => {
-    const { input, element } = inline({ accepted: true });
+    const { input, element } = inline({ keyMatch: 'accepted' });
     expect(spokenText(element)).toBe('Correct.');
     expect(element.querySelector('.cutie-answer-value')).toBeNull();
     expect(input.dataset.cutieAnswer).toBe('yours-accepted');
@@ -282,17 +282,19 @@ describe('markInlineAnswer', () => {
     box.textContent = value;
     p.append(before, box, after);
     const element = markInlineAnswer(box, 'e', {
-      answered: value !== '', matches: false, accepted: false, correctValues: ['York'], ...options,
+      answered: value !== '', keyMatch: null, correctValues: ['York'], ...options,
     });
     return { p, box, element };
   };
 
   it('combines the value and its mark in one box, the value first, after a comma read but not drawn', () => {
-    const { p, box, element } = inSentence('', 'York', '.', { matches: true });
+    const { p, box, element } = inSentence('', 'York', '.', { keyMatch: 'correct' });
     combineInText(box, element);
     const combined = p.firstElementChild!;
     expect(combined.classList.contains('cutie-answer-combined')).toBe(true);
-    expect(combined.hasAttribute('data-cutie-not-label')).toBe(true);
+    // The box itself is no label text boundary: its parts are (the lead, the
+    // key half), and the value is the control's own
+    expect(combined.hasAttribute('data-cutie-not-label')).toBe(false);
     const [value, lead, key] = Array.from(combined.children);
     expect(value).toBe(box);
     expect(box.classList.contains('cutie-answer-combined__value')).toBe(true);

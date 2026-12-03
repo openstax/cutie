@@ -5,13 +5,18 @@ import type { TransformContext } from '../../types.js';
 const SHOWN_KEYS_STATE_KEY = 'feedbackShownKeys';
 /** The feedback the render in progress shows */
 const RENDER_KEYS_STATE_KEY = 'feedbackRenderKeys';
+/** Whether the render in progress announces no feedback (it is still tracked, and stays on the page) */
+const WITHHELD_STATE_KEY = 'feedbackAnnouncementsWithheld';
 
 /**
- * Starts tracking the feedback a render shows. `mountItem` calls it before
- * transforming the item.
+ * Starts tracking the feedback a render shows, and sets whether that render
+ * announces it: `mountItem` calls it before transforming the item, with
+ * `announce: false` when the verdict's own announcement already points the
+ * learner to the question. The only writer of the announcer's state.
  */
-export function beginFeedbackRender(state: Map<string, unknown>): void {
+export function beginFeedbackRender(state: Map<string, unknown>, options?: { announce?: boolean }): void {
   state.set(RENDER_KEYS_STATE_KEY, new Set<string>());
+  state.set(WITHHELD_STATE_KEY, options?.announce === false);
 }
 
 /**
@@ -20,19 +25,6 @@ export function beginFeedbackRender(state: Map<string, unknown>): void {
  */
 export function endFeedbackRender(state: Map<string, unknown>): void {
   state.set(SHOWN_KEYS_STATE_KEY, state.get(RENDER_KEYS_STATE_KEY) ?? new Set<string>());
-  state.delete(WITHHELD_STATE_KEY);
-}
-
-/** Whether the render in progress announces no feedback */
-const WITHHELD_STATE_KEY = 'feedbackAnnouncementsWithheld';
-
-/**
- * Don't announce the feedback the render in progress shows (it is still
- * tracked, and stays on the page): the verdict's announcement already
- * points the learner to the question. Cleared when the render ends.
- */
-export function withholdFeedbackAnnouncements(state: Map<string, unknown>): void {
-  state.set(WITHHELD_STATE_KEY, true);
 }
 
 /**

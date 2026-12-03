@@ -74,20 +74,19 @@ describe('inline control names', () => {
     gap: 'A bicycle has blank wheels.',
   };
 
-  it('names each inline control the same while answering and once final, empty or filled, with "blank" where it sits', () => {
-    const states: [boolean, boolean, InteractionState][] = [
-      [false, false, 'enabled'], [true, false, 'enabled'], [false, true, 'readonly'], [true, true, 'readonly'],
-    ];
-    for (const [filled, finished, interactionState] of states) {
+  // One mount per test: the same name while answering and once final, empty or filled
+  it.each([
+    [false, false, 'enabled'], [true, false, 'enabled'], [false, true, 'readonly'], [true, true, 'readonly'],
+  ] as [boolean, boolean, InteractionState][])(
+    'names each inline control with "blank" where it sits (filled %s, finished %s, %s)',
+    (filled, finished, interactionState) => {
       mounted = mountItem(container, item({ filled, finished }), { interactionState });
       const found = controls();
       for (const kind of ['text', 'choice', 'gap'] as const) {
-        expect(nameOf(found[kind]), `${kind} ${filled ? 'filled' : 'empty'} ${interactionState}`).toBe(EXPECTED[kind]);
+        expect(nameOf(found[kind]), kind).toBe(EXPECTED[kind]);
       }
-      mounted.unmount();
-      mounted = undefined;
-    }
-  });
+    },
+  );
 
   it('keeps the learner\'s value and every mark out of every name, exposing the value apart from it', () => {
     mounted = mountItem(container, item({ filled: true, finished: true }), { interactionState: 'readonly' });

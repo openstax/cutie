@@ -21,6 +21,8 @@ export function createInlineValueBox(
   const box = document.createElement('span');
   box.className = 'cutie-inline-value';
   box.id = `${control.id}-value`;
+  // A combobox with no aria-controls: there is no popup to point at, read only
+  // (ARIA 1.3 no longer requires it)
   box.setAttribute('role', role);
   box.setAttribute('aria-readonly', 'true');
   if (role === 'combobox') box.setAttribute('aria-expanded', 'false');

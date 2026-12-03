@@ -84,24 +84,37 @@ async function finish(itemXml: string, response: unknown, options: DeliveryOptio
   return new DOMParser().parseFromString(result.template, 'text/xml') as unknown as Document;
 }
 
+/** Each stamped holder as "identifier=stamp" (correct or accepted) */
 const marked = (doc: Document, tag: string): string[] =>
   Array.from(doc.getElementsByTagName(tag))
-    .filter((element) => element.getAttribute('data-cutie-key-match') === 'accepted')
-    .map((element) => element.getAttribute('identifier') || element.getAttribute('response-identifier') || '');
+    .filter((element) => element.hasAttribute('data-cutie-key-match'))
+    .map((element) => `${element.getAttribute('identifier') || element.getAttribute('response-identifier')}=${element.getAttribute('data-cutie-key-match')}`);
 
 describe('markKeyMatches', () => {
   test('marks a text entry whose value hits a case-insensitive map entry in another case', async () => {
     const doc = await finish(textEntryItem, 'Hydrogen');
-    expect(marked(doc, 'qti-text-entry-interaction')).toEqual(['RESPONSE']);
+    expect(marked(doc, 'qti-text-entry-interaction')).toEqual(['RESPONSE=accepted']);
   });
 
-  test('marks the canonical correct value too (the client chooses the wording)', async () => {
+  test('stamps a correct value "correct", so the client compares nothing', async () => {
     const doc = await finish(textEntryItem, 'hydrogen');
-    expect(marked(doc, 'qti-text-entry-interaction')).toEqual(['RESPONSE']);
+    expect(marked(doc, 'qti-text-entry-interaction')).toEqual(['RESPONSE=correct']);
+  });
+
+  test('compares a correct value as core does, by base type', async () => {
+    const integerItem = wrap(
+      `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer">
+        <qti-correct-response><qti-value>3</qti-value></qti-correct-response>
+      </qti-response-declaration>`,
+      '<p>Count: <qti-text-entry-interaction response-identifier="RESPONSE"/></p>',
+    );
+    // Core reads "3.7" as the integer 3, as response processing would
+    expect(marked(await finish(integerItem, '3.7'), 'qti-text-entry-interaction')).toEqual(['RESPONSE=correct']);
+    expect(marked(await finish(integerItem, '4'), 'qti-text-entry-interaction')).toEqual([]);
   });
 
   test('marks a case-sensitive entry only in its own case', async () => {
-    expect(marked(await finish(textEntryItem, 'H'), 'qti-text-entry-interaction')).toEqual(['RESPONSE']);
+    expect(marked(await finish(textEntryItem, 'H'), 'qti-text-entry-interaction')).toEqual(['RESPONSE=accepted']);
     expect(marked(await finish(textEntryItem, 'h'), 'qti-text-entry-interaction')).toEqual([]);
   });
 
@@ -115,23 +128,24 @@ describe('markKeyMatches', () => {
 
   test('judges each gap on its own: effects swapped between the effect gaps are accepted', async () => {
     const doc = await finish(triadItem, ['hypoglycemia G1', 'tremors G2', 'glucose G3']);
-    expect(marked(doc, 'qti-gap')).toEqual(['G1', 'G2', 'G3']);
+    expect(marked(doc, 'qti-gap')).toEqual(['G1=correct', 'G2=accepted', 'G3=accepted']);
   });
 
   test('marks the effects but not a wrong cause, whatever response processing makes of the score', async () => {
     const doc = await finish(triadItem, ['hyperglycemia G1', 'glucose G2', 'tremors G3']);
-    expect(marked(doc, 'qti-gap')).toEqual(['G2', 'G3']);
+    expect(marked(doc, 'qti-gap')).toEqual(['G2=correct', 'G3=correct']);
   });
 
   test('marks choices that hit a positive entry, not those mapped below the key value', async () => {
     const doc = await finish(choiceItem, ['A', 'C']);
-    expect(marked(doc, 'qti-simple-choice')).toEqual(['A']);
+    expect(marked(doc, 'qti-simple-choice')).toEqual(['A=correct']);
   });
 
-  test('stamps nothing without a mapping', async () => {
+  test('stamps only correct values without a mapping', async () => {
     const item = textEntryItem.replace(/<qti-mapping[\s\S]*?<\/qti-mapping>/, '')
       .replace(mapScore(), '<qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value></qti-response-if></qti-response-condition>');
-    expect(marked(await finish(item, 'hydrogen'), 'qti-text-entry-interaction')).toEqual([]);
+    expect(marked(await finish(item, 'hydrogen'), 'qti-text-entry-interaction')).toEqual(['RESPONSE=correct']);
+    expect(marked(await finish(item, 'Hydrogen'), 'qti-text-entry-interaction')).toEqual([]);
   });
 
   test('stamps nothing unless the correct response is shown', async () => {
@@ -185,7 +199,7 @@ describe('markKeyMatches', () => {
 
     test('a half-credit distractor is not accepted', async () => {
       const item = wrap(declaration('multiple', 'identifier', ['A', 'B'], { A: 1, B: 1, D: 0.5 }), choices, mapScore());
-      expect(marked(await finish(item, ['A', 'D']), 'qti-simple-choice')).toEqual(['A']);
+      expect(marked(await finish(item, ['A', 'D']), 'qti-simple-choice')).toEqual(['A=correct']);
     });
 
     test('a weaker alternative for one gap is not accepted, an equal one is', async () => {
@@ -195,29 +209,39 @@ describe('markKeyMatches', () => {
         mapScore(),
       );
       // Z in G1 earns 1 of the 2 X earns there; Z in G2 earns what Y earns there
-      expect(marked(await finish(item, ['Z G1', 'Y G2']), 'qti-gap')).toEqual(['G2']);
-      expect(marked(await finish(item, ['X G1', 'Z G2']), 'qti-gap')).toEqual(['G1', 'G2']);
+      expect(marked(await finish(item, ['Z G1', 'Y G2']), 'qti-gap')).toEqual(['G2=correct']);
+      expect(marked(await finish(item, ['X G1', 'Z G2']), 'qti-gap')).toEqual(['G1=correct', 'G2=accepted']);
     });
 
     test('with weighted correct values, a value worth less than the best one is not accepted', async () => {
       const item = wrap(declaration('multiple', 'identifier', ['A', 'B'], { A: 2, B: 1, C: 1 }), choices, mapScore());
       // C earns what B earns, but less than A: the key value is the best correct value's
-      expect(marked(await finish(item, ['A', 'B', 'C']), 'qti-simple-choice')).toEqual(['A']);
+      expect(marked(await finish(item, ['A', 'B', 'C']), 'qti-simple-choice')).toEqual(['A=correct', 'B=correct']);
     });
 
-    test('stamps nothing when the correct values map to nothing positive', async () => {
+    test('accepts nothing when the correct values map to nothing positive', async () => {
       const item = wrap(declaration('multiple', 'identifier', ['A'], { A: 0, B: 0 }), choices, mapScore());
-      expect(marked(await finish(item, ['A', 'B']), 'qti-simple-choice')).toEqual([]);
+      expect(marked(await finish(item, ['A', 'B']), 'qti-simple-choice')).toEqual(['A=correct']);
     });
 
-    test('stamps nothing when the correct value is missing from the mapping', async () => {
+    test('accepts nothing when the correct value, missing from the mapping, maps to a default of 0', async () => {
       const item = wrap(declaration('multiple', 'identifier', ['A'], { B: 1 }), choices, mapScore());
       expect(marked(await finish(item, ['B']), 'qti-simple-choice')).toEqual([]);
     });
 
     test('never counts the default value as a match, even a positive one', async () => {
       const item = wrap(declaration('multiple', 'identifier', ['A'], { A: 1 }, 1), choices, mapScore());
-      expect(marked(await finish(item, ['A', 'C']), 'qti-simple-choice')).toEqual(['A']);
+      expect(marked(await finish(item, ['A', 'C']), 'qti-simple-choice')).toEqual(['A=correct']);
+    });
+
+    test('counts a correct value missing from the mapping at the default value', async () => {
+      // A maps to the default 1 (it hits no entry), so the key value is 1, not
+      // B's 0.5: C, worth 0.5, is not accepted
+      const item = wrap(declaration('multiple', 'identifier', ['A', 'B'], { B: 0.5, C: 0.5 }, 1), choices, mapScore());
+      expect(marked(await finish(item, ['A', 'C']), 'qti-simple-choice')).toEqual(['A=correct']);
+      // and a value worth the key value is
+      const equal = wrap(declaration('multiple', 'identifier', ['A', 'B'], { B: 0.5, C: 1 }, 1), choices, mapScore());
+      expect(marked(await finish(equal, ['C']), 'qti-simple-choice')).toEqual(['C=accepted']);
     });
   });
 
@@ -233,7 +257,7 @@ describe('markKeyMatches', () => {
         </qti-inline-choice-interaction>.</p>`,
         mapScore(),
       );
-      expect(marked(await finish(item, 'B'), 'qti-inline-choice-interaction')).toEqual(['RESPONSE']);
+      expect(marked(await finish(item, 'B'), 'qti-inline-choice-interaction')).toEqual(['RESPONSE=accepted']);
     });
 
     test('stamps hottexts by identifier', async () => {
@@ -247,7 +271,7 @@ describe('markKeyMatches', () => {
         </p></qti-hottext-interaction>`,
         mapScore(),
       );
-      expect(marked(await finish(item, ['H2', 'H3']), 'qti-hottext')).toEqual(['H2']);
+      expect(marked(await finish(item, ['H2', 'H3']), 'qti-hottext')).toEqual(['H2=accepted']);
     });
 
     test('strips authored copies on choices, gaps and hottexts', async () => {

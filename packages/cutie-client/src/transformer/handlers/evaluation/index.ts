@@ -15,6 +15,8 @@ export {
   type CorrectAnswerSummaryOptions,
   type InlineAnswerOptions,
   isAccepted,
+  type KeyMatch,
+  keyMatchOf,
   markAnswer,
   type MarkAnswerOptions,
   markInlineAnswer,
@@ -24,4 +26,4 @@ export {
   readCorrectResponse,
   registerCorrectAnswerStyles,
 } from './correctAnswerDisplay.js';
-export { createItemVerdict, getVerdict, type Verdict } from './itemVerdict.js';
+export { createItemVerdict, getVerdict, type ItemVerdict, type Verdict } from './itemVerdict.js';

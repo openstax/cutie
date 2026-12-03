@@ -57,6 +57,7 @@ import * as extendedTextScored from './extended-text-scored.js';
 import * as extendedTextScoredRich from './extended-text-scored-rich.js';
 import * as variantChoiceLabels from './variant-choice-labels.js';
 import * as variantChoiceLayout from './variant-choice-layout.js';
+import * as variantChoiceLayoutRealistic from './variant-choice-layout-realistic.js';
 import * as variantExtendedTextLayouts from './variant-extended-text-layouts.js';
 import * as variantExtendedTextPattern from './variant-extended-text-pattern.js';
 import * as variantGapMatchLayout from './variant-gap-match-layout.js';
@@ -119,6 +120,7 @@ export const templateExamples = [
 export const variantExamples = [
   variantChoiceLabels,
   variantChoiceLayout,
+  variantChoiceLayoutRealistic,
   variantExtendedTextLayouts,
   variantExtendedTextPattern,
   variantGapMatchLayout,

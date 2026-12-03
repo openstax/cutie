@@ -979,7 +979,7 @@ describe('matchInteraction evaluation', () => {
       `<qti-default-value><qti-value>S1 T2</qti-value></qti-default-value>
        <qti-correct-response><qti-value>S1 T1</qti-value><qti-value>S2 T1</qti-value></qti-correct-response>`,
     );
-    expect(marksIn(container, 'T1')).toEqual(['Source 1, Correct answer.', 'Source 2, Correct answer.']);
+    expect(marksIn(container, 'T1')).toEqual(['Correct answer, Source 1.', 'Correct answer, Source 2.']);
     // A placed source outside the key: its slot gets its state, and no words
     expect(marksIn(container, 'T2')).toEqual([]);
     expect(column(container, 'T2').querySelector<HTMLElement>('.cutie-match-slot--filled')!.dataset.cutieAnswer).toBe('yours');
@@ -996,10 +996,10 @@ describe('matchInteraction evaluation', () => {
     const mark = column(container, 'T1').querySelector('.cutie-match-slots > .cutie-answer-mark')!;
     const img = mark.querySelector('.cutie-answer-value img')!;
     expect(img.getAttribute('alt')).toBe('Source one');
-    // One mark per source: the source in a slot-shaped box, the label after it
+    // One mark per source: the label, then the source in a slot-shaped box
     const values = Array.from(mark.querySelectorAll('.cutie-answer-value--slot'));
     expect(values.map((value) => value.textContent)).toEqual(['']);
-    expect(marksIn(container, 'T1')).toEqual([', Correct answer.', 'Source 2, Correct answer.']);
+    expect(marksIn(container, 'T1')).toEqual(['Correct answer, .', 'Correct answer, Source 2.']);
   });
 
   it('makes every source option aria-disabled while read only, and restores them', () => {
@@ -1024,7 +1024,7 @@ describe('matchInteraction evaluation', () => {
        <qti-correct-response><qti-value>S1 T1</qti-value></qti-correct-response>`,
     );
     const slot = column(container, 'T1').querySelector<HTMLElement>('.cutie-match-slot--filled')!;
-    const mark = slot.nextElementSibling!;
+    const mark = slot.previousElementSibling!;
     expect(slot.getAttribute('aria-describedby')).toContain(mark.id);
   });
 
@@ -1040,14 +1040,14 @@ describe('matchInteraction evaluation', () => {
          <qti-value>PAR2 T_PARAMS</qti-value>
        </qti-correct-response>`,
     );
-    expect(marksIn(container, 'T_ACTIONS')).toEqual(['Correct.', 'Action 2, Correct answer.']);
-    expect(marksIn(container, 'T_CONDITION')).toEqual(['Condition 1, Correct answer.']);
-    expect(marksIn(container, 'T_PARAMS')).toEqual(['Parameter 2, Correct answer.']);
+    expect(marksIn(container, 'T_ACTIONS')).toEqual(['Correct.', 'Correct answer, Action 2.']);
+    expect(marksIn(container, 'T_CONDITION')).toEqual(['Correct answer, Condition 1.']);
+    expect(marksIn(container, 'T_PARAMS')).toEqual(['Correct answer, Parameter 2.']);
 
     const slots = Array.from(column(container, 'T_ACTIONS').querySelectorAll<HTMLElement>('.cutie-match-slot'));
     expect(slots.map((slot) => slot.dataset.cutieAnswer)).toEqual(['yours-correct', undefined]);
-    // Each mark follows its slot, in the tree and not hidden
-    expect(slots[0]!.nextElementSibling!.classList.contains('cutie-answer-mark')).toBe(true);
+    // Each mark comes before its slot (read first), in the tree and not hidden
+    expect(slots[0]!.previousElementSibling!.classList.contains('cutie-answer-mark')).toBe(true);
     expect(container.querySelector('.cutie-answer-mark[aria-hidden]')).toBeNull();
   });
 });

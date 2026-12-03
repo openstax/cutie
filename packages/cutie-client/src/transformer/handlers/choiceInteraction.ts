@@ -6,12 +6,13 @@ import {
   createConstraintMessage,
   type NoticeConstraintMessage,
 } from '../../errors/validationDisplay.js';
-import { CONTENT_CONTAINER } from '../../styles/breakpoints.js';
 import { addAriaDescribedBy, removeAriaDescribedBy } from '../../utils/aria.js';
 import { announce } from '../../utils/liveRegion.js';
+import { isReadOnly, readOnlyInputs } from '../../utils/readOnlyInputs.js';
 import { initializeRovingTabindex, updateRovingTabindex } from '../../utils/rovingTabindex.js';
 import { registry } from '../registry.js';
 import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext } from '../types.js';
+import { applyChoiceLayout } from './choiceLayout.js';
 import { answerMarkId, isAccepted, markAnswer, readCorrectResponse } from './evaluation/index.js';
 import { getDefaultValue } from './responseUtils.js';
 
@@ -92,56 +93,6 @@ function capSelections(
 }
 
 /**
- * Make the inputs read-only while the response is final (interaction state
- * `'readonly'`), rather than natively disabled: a disabled checkbox or radio
- * loses its checked glyph's color and its focus, so the learner's own answer
- * would be hard to see and impossible to review from the keyboard. A read-only
- * input stays enabled and focusable, is aria-disabled, and every change is
- * cancelled (a click, Space, or an arrow key on a radio group, which the
- * browser turns into a click).
- *
- * Registered before any other click listener, so a cancelled click reaches
- * none of them (see capSelections).
- *
- * Returns a function setting whether the inputs are read-only.
- */
-function readOnlyInputs(inputs: HTMLInputElement[]): (readOnly: boolean) => void {
-  // The checked state the response was made read-only with. Cancelling a
-  // click restores the clicked input; a radio's click also unchecks the
-  // group's other radios first, and not every engine restores those, so they
-  // are put back here.
-  let held: boolean[] = [];
-
-  for (const input of inputs) {
-    input.addEventListener('click', (e) => {
-      if (!isReadOnly(input)) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      inputs.forEach((other, index) => {
-        if (other !== input) other.checked = held[index] ?? other.checked;
-      });
-    });
-  }
-
-  return (readOnly: boolean) => {
-    held = readOnly ? inputs.map((input) => input.checked) : [];
-    for (const input of inputs) {
-      if (readOnly) {
-        input.dataset.readOnly = 'true';
-        input.setAttribute('aria-disabled', 'true');
-      } else if (input.dataset.readOnly) {
-        delete input.dataset.readOnly;
-        input.removeAttribute('aria-disabled');
-      }
-    }
-  };
-}
-
-function isReadOnly(input: HTMLInputElement): boolean {
-  return input.dataset.readOnly === 'true';
-}
-
-/**
  * The label of the nth choice (from 0) under the interaction's
  * qti-labels-decimal / -lower-alpha / -upper-alpha class and its
  * qti-labels-suffix-period / -parenthesis class: "A.", "1)", "c". Empty
@@ -178,17 +129,20 @@ const INTERACTIVE = 'a[href], button, input, select, textarea, summary, [content
  * <div class="cutie-simple-choice">
  *   <span class="cutie-simple-choice-prefix" id="…-prefix">A.</span>
  *   <input type="radio|checkbox" id="…" aria-labelledby="…-prefix …-text">
- *   <div class="cutie-simple-choice-content" id="…-text">
- *     choice text, with any feedback where the author put it
+ *   <div class="cutie-simple-choice-content">
+ *     <!-- once answers are shown: the answer mark -->
+ *     <div class="cutie-simple-choice-text" id="…-text">
+ *       choice text, with any feedback where the author put it
+ *     </div>
  *   </div>
- *   <!-- once answers are shown: the answer mark -->
  * </div>
  * ```
  *
  * In QTI, qti-simple-choice holds flow content (paragraphs, lists, tables,
  * feedback), which neither a <label> nor a <span> may contain, so the choice
- * is a <div>. The input is named by its label and the whole choice content,
- * feedback included (feedback is also announced on its own when shown). A
+ * is a <div>. The input is named by its label and the whole choice text,
+ * feedback included (feedback is also announced on its own when shown), and
+ * never by the mark, which sits next to the text, not in it. A
  * click anywhere else on the choice clicks the input, as a label would;
  * keyboard behavior stays the native radio or checkbox's own.
  */
@@ -215,15 +169,18 @@ function createChoice(
   prefix.id = `${id}-prefix`;
   prefix.textContent = options.label;
 
+  const content = document.createElement('div');
+  content.className = 'cutie-simple-choice-content';
   const text = document.createElement('div');
-  text.className = 'cutie-simple-choice-content';
+  text.className = 'cutie-simple-choice-text';
   text.id = `${id}-text`;
   if (options.context.transformChildren) {
     text.appendChild(options.context.transformChildren(choiceElement));
   }
+  content.append(text);
   input.setAttribute('aria-labelledby', `${prefix.id} ${text.id}`);
 
-  box.append(prefix, input, text);
+  box.append(prefix, input, content);
 
   box.addEventListener('click', (event) => {
     const target = event.target as Element | null;
@@ -341,31 +298,18 @@ class ChoiceInteractionHandler implements ElementHandler {
       choicesContainer.appendChild(box);
     }
 
-    // Apply grid layout for stacking classes (qti-choices-stacking-N where N=1-5)
-    const stackingMatch = sourceClasses?.match(/qti-choices-stacking-(\d)/);
-    if (stackingMatch) {
-      const cols = parseInt(stackingMatch[1], 10);
-      if (cols > 1) {
-        const isHorizontal =
-          sourceClasses?.includes('qti-orientation-horizontal') ||
-          (!sourceClasses?.includes('qti-orientation-') && orientation === 'horizontal');
-        const rows = Math.ceil(choiceElements.length / cols);
-
-        choicesContainer.style.display = 'grid';
-        choicesContainer.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
-
-        if (!isHorizontal) {
-          // Vertical (default): column-major flow ("reverse N" reading order)
-          choicesContainer.style.gridTemplateRows = `repeat(${rows}, auto)`;
-          choicesContainer.style.gridAutoFlow = 'column';
-        }
-
-        // Legend (prompt) spans all columns
-        const legend = choicesContainer.querySelector('legend');
-        if (legend) {
-          legend.style.gridColumn = '1 / -1';
-        }
-      }
+    // Stacking (qti-choices-stacking-N, N = 2-5): up to N columns, fewer
+    // where they don't fit, in "Z" order (horizontal) or "reverse N"
+    // (vertical); see applyChoiceLayout
+    const columns = Number(sourceClasses?.match(/qti-choices-stacking-(\d)/)?.[1] ?? 1);
+    if (columns > 1) {
+      applyChoiceLayout({
+        container,
+        group: choicesContainer,
+        styleManager: context.styleManager,
+        stacking: { columns, order: container.classList.contains('qti-orientation-horizontal') ? 'row' : 'col' },
+        count: inputElements.length,
+      });
     }
 
     container.appendChild(choicesContainer);
@@ -407,18 +351,17 @@ class ChoiceInteractionHandler implements ElementHandler {
       }
     }
 
-    // Draw the correct answer: a choice in the key gets its mark, in its own
-    // box, right after the choice's text and before its explanation: the only
-    // change to the choice's markup once answers are shown. The mark follows
-    // what it marks, outside the input's name, and describes the input, which
-    // stays focusable. It's drawn on the first line, or on a line of its own
-    // at the top of a narrow box.
+    // Draw the correct answer: a choice in the key gets its mark, first in
+    // its content, beside the choice's text: the only change to the choice's
+    // markup once answers are shown. The mark is outside the input's name
+    // (the text alone names it) and describes the input, which stays
+    // focusable. It's read first and drawn last, at the box's bottom corner.
     if (correctResponse) {
       container.classList.add('cutie-choice-interaction--answers-shown');
       inputElements.forEach((input, index) => {
         const box = input.closest<HTMLElement>('.cutie-simple-choice');
-        const text = box?.querySelector(':scope > .cutie-simple-choice-content');
-        if (!box || !text) return;
+        const content = box?.querySelector(':scope > .cutie-simple-choice-content');
+        if (!box || !content) return;
 
         const mark = markAnswer({
           host: box,
@@ -431,12 +374,12 @@ class ChoiceInteractionHandler implements ElementHandler {
           placement: 'block',
           id: answerMarkId(responseIdentifier, index),
         });
-        if (mark) text.after(mark);
+        if (mark) content.prepend(mark);
       });
     }
 
     // While the response is final, the inputs are read-only rather than disabled
-    const setReadOnly = readOnlyInputs(inputElements);
+    const readOnlySet = readOnlyInputs(inputElements);
 
     // For single-select (radio), use roving tabindex to ensure Tab always
     // enters the group at the correct radio. Without this, browsers remember
@@ -549,7 +492,7 @@ class ChoiceInteractionHandler implements ElementHandler {
         inputElements.forEach((input) => {
           input.disabled = state.interactionState === 'disabled';
         });
-        setReadOnly(readOnly);
+        readOnlySet.set(readOnly);
         syncCap?.();
         // Chosen, once final: the box around each checked input (see cutie-simple-choice--chosen)
         inputElements.forEach((input) => {
@@ -597,6 +540,19 @@ const CHOICE_INTERACTION_STYLES = `
     flex-wrap: wrap;
   }
 
+  /*
+   * Stacked choices (qti-choices-stacking-N): a grid whose columns and rows
+   * the interaction's width decides (see applyChoiceLayout), so the
+   * interaction is a size container
+   */
+  .cutie-choice-interaction--stacked {
+    container: cutie-choice-interaction / inline-size;
+  }
+
+  .cutie-choice-interaction .cutie-simple-choice-group--stacked > legend {
+    grid-column: 1 / -1;
+  }
+
   /* Remove default fieldset styling for clean appearance */
   .cutie-choice-interaction fieldset.cutie-simple-choice-group {
     border: none;
@@ -614,7 +570,7 @@ const CHOICE_INTERACTION_STYLES = `
 
   /*
    * A choice: a block container (see createChoice) laid out on a grid, the
-   * same in every state: an optional choice label (::before), the input, the
+   * same in every state: an optional choice label (the prefix), the input, the
    * choice text, then, under the text, the choice's explanation. Once answers
    * are shown its mark joins it (see below). Empty tracks collapse, so the
    * spacing is on the items, not a gap.
@@ -659,20 +615,20 @@ const CHOICE_INTERACTION_STYLES = `
    * the text before it gives up its bottom margin, so the gap is 1em whatever
    * either is written as.
    */
-  .cutie-choice-interaction .cutie-simple-choice-content > :is(.cutie-feedback-block, qti-feedback-block) {
+  .cutie-choice-interaction .cutie-simple-choice-text > :is(.cutie-feedback-block, qti-feedback-block) {
     margin-top: 1em;
     font-weight: 400;
   }
 
-  .cutie-choice-interaction .cutie-simple-choice-content > :has(+ :is(.cutie-feedback-block, qti-feedback-block)) {
+  .cutie-choice-interaction .cutie-simple-choice-text > :has(+ :is(.cutie-feedback-block, qti-feedback-block)) {
     margin-bottom: 0;
   }
 
-  .cutie-choice-interaction .cutie-simple-choice-content > :is(.cutie-feedback-block, qti-feedback-block) > :first-child {
+  .cutie-choice-interaction .cutie-simple-choice-text > :is(.cutie-feedback-block, qti-feedback-block) > :first-child {
     margin-top: 0;
   }
 
-  .cutie-choice-interaction .cutie-simple-choice-content > :is(.cutie-feedback-block, qti-feedback-block) > :last-child {
+  .cutie-choice-interaction .cutie-simple-choice-text > :is(.cutie-feedback-block, qti-feedback-block) > :last-child {
     margin-bottom: 0;
   }
 
@@ -731,12 +687,16 @@ const CHOICE_INTERACTION_STYLES = `
     opacity: 0.4;
   }
 
-  /* Block content (e.g. <p>) lines up with the input like bare text does */
-  .cutie-choice-interaction .cutie-simple-choice-content > :first-child {
+  /*
+   * Block content (e.g. <p>) lines up with the input like bare text does. Not
+   * an explanation: after bare text it's the first element, but not first
+   * in the text, and keeps its gap
+   */
+  .cutie-choice-interaction .cutie-simple-choice-text > :first-child:not(.cutie-feedback-block, qti-feedback-block) {
     margin-top: 0;
   }
 
-  .cutie-choice-interaction .cutie-simple-choice-content > :last-child {
+  .cutie-choice-interaction .cutie-simple-choice-text > :last-child {
     margin-bottom: 0;
   }
 
@@ -774,8 +734,8 @@ const CHOICE_INTERACTION_STYLES = `
    * markAnswer): the only change to the markup. Two signals, each one shape
    * (see correctAnswerDisplay.ts):
    * - Chosen: the checked input and the primary border, as while answering.
-   * - In the answer key: "Correct answer" on the first line, at its inline
-   *   end; a missed one (in the key, not chosen) keeps its 2px grey border.
+   * - In the answer key: "Correct answer" at the bottom of the box, at its
+   *   inline end; a missed one (in the key, not chosen) keeps its 2px grey border.
    * So a right pick has both, a wrong pick only the first, a missed answer
    * only the second. An option with neither (not chosen, not in the key)
    * steps back: its border turns a lighter grey (the border color mixed
@@ -783,195 +743,33 @@ const CHOICE_INTERACTION_STYLES = `
    * the same width, so nothing moves. Read only, it is an inactive control
    * (no 3:1 needed); forced colors draw it in their own border color.
    */
-  .cutie-choice-interaction {
-    /* Room "Correct answer" takes on an option's first line */
-    --cutie-choice-mark-width: 7.75em;
-  }
-
-  .cutie-choice-interaction .cutie-simple-choice {
-    position: relative;
-  }
-
   .cutie-choice-interaction--answers-shown .cutie-simple-choice:not([data-cutie-answer]) {
     border-color: color-mix(in srgb, var(--cutie-border) 50%, var(--cutie-bg));
   }
 
   /*
-   * "Correct answer" on the first line, at its inline end, at the option
-   * text's size and weight (the box's padding). A float at the start of the
-   * choice text keeps that first line clear of it; later lines and the
-   * explanation use the full width.
+   * "Correct answer", at the option text's size: first in the choice's
+   * content, so it's read first, but drawn last, at the bottom of the box at
+   * its inline end, after the text and any explanation. The content fills the
+   * box's height, so in a grid row (stretched to its tallest box) every label
+   * sits in its box's bottom corner, and the option texts of a row still line
+   * up on their first line. The same in every layout.
    */
-  .cutie-choice-interaction .cutie-simple-choice > .cutie-answer-mark--block {
-    position: absolute;
-    inset-block-start: calc(0.7em + 2px);
-    inset-inline-end: calc(1em + 2px);
+  .cutie-choice-interaction .cutie-simple-choice > .cutie-simple-choice-content:has(> .cutie-answer-mark--block) {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cutie-choice-interaction .cutie-simple-choice-content > .cutie-answer-mark--block {
+    order: 1;
+    align-self: flex-end;
+    margin-block-start: auto;
+    padding-block-start: 0.5em;
     text-align: end;
   }
 
-  .cutie-choice-interaction .cutie-simple-choice:has(> input:checked) > .cutie-answer-mark--block {
-    inset-block-start: 0.7em;
-    inset-inline-end: 1em;
-  }
-
-  .cutie-choice-interaction .cutie-simple-choice:has(> .cutie-answer-mark--block) > .cutie-simple-choice-content::before {
-    content: '';
-    float: inline-end;
-    width: var(--cutie-choice-mark-width);
-    height: 1lh;
-  }
-
-  /*
-   * Only where a box is genuinely narrow (under about 20em: too narrow to
-   * keep a useful run of option text, about 8em, beside the label on its
-   * first line) does the label take its own row, at the top of the box, at
-   * the inline end, above the option text and its explanation, so the
-   * option text never wraps for it. Only that box grows; every other box
-   * keeps its in-progress shape. A box's width isn't queryable without
-   * scoping the choice-label counters, so it is worked out from the item's
-   * width and the number of grid columns. Options in a horizontal row sized
-   * to their text have no room to spare at any width: a labelled one always
-   * takes the label above (and a row with one may step its top edge there,
-   * rather than reshape every option).
-   */
-  @container ${CONTENT_CONTAINER} (width < 20em) {
-    .cutie-choice-interaction .cutie-simple-choice-group > .cutie-simple-choice > .cutie-answer-mark--block {
-      position: static;
-      grid-area: mark;
-      justify-self: end;
-      text-align: end;
-    }
-
-    .cutie-choice-interaction .cutie-simple-choice-group > .cutie-simple-choice:has(> .cutie-answer-mark--block) {
-      grid-template-areas:
-        "mark mark mark"
-        "prefix control text";
-    }
-
-    .cutie-choice-interaction .cutie-simple-choice-group > .cutie-simple-choice:has(> .cutie-answer-mark--block) > .cutie-simple-choice-content::before {
-      display: none;
-    }
-  }
-
-  @container ${CONTENT_CONTAINER} (width < 40.5em) {
-    .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(2,"] > .cutie-simple-choice > .cutie-answer-mark--block {
-      position: static;
-      grid-area: mark;
-      justify-self: end;
-      text-align: end;
-    }
-
-    .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(2,"] > .cutie-simple-choice:has(> .cutie-answer-mark--block) {
-      grid-template-areas:
-        "mark mark mark"
-        "prefix control text";
-    }
-
-    .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(2,"] > .cutie-simple-choice:has(> .cutie-answer-mark--block) > .cutie-simple-choice-content::before {
-      display: none;
-    }
-
-    /* The other options keep their in-progress shape: aligned on their text, not stretched */
-    .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(2,"]:has(> .cutie-simple-choice > .cutie-answer-mark--block) {
-      align-items: last baseline;
-    }
-  }
-
-  @container ${CONTENT_CONTAINER} (width < 61em) {
-    .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(3,"] > .cutie-simple-choice > .cutie-answer-mark--block {
-      position: static;
-      grid-area: mark;
-      justify-self: end;
-      text-align: end;
-    }
-
-    .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(3,"] > .cutie-simple-choice:has(> .cutie-answer-mark--block) {
-      grid-template-areas:
-        "mark mark mark"
-        "prefix control text";
-    }
-
-    .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(3,"] > .cutie-simple-choice:has(> .cutie-answer-mark--block) > .cutie-simple-choice-content::before {
-      display: none;
-    }
-
-    /* The other options keep their in-progress shape: aligned on their text, not stretched */
-    .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(3,"]:has(> .cutie-simple-choice > .cutie-answer-mark--block) {
-      align-items: last baseline;
-    }
-  }
-
-  @container ${CONTENT_CONTAINER} (width < 81.5em) {
-    .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(4,"] > .cutie-simple-choice > .cutie-answer-mark--block {
-      position: static;
-      grid-area: mark;
-      justify-self: end;
-      text-align: end;
-    }
-
-    .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(4,"] > .cutie-simple-choice:has(> .cutie-answer-mark--block) {
-      grid-template-areas:
-        "mark mark mark"
-        "prefix control text";
-    }
-
-    .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(4,"] > .cutie-simple-choice:has(> .cutie-answer-mark--block) > .cutie-simple-choice-content::before {
-      display: none;
-    }
-
-    /* The other options keep their in-progress shape: aligned on their text, not stretched */
-    .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(4,"]:has(> .cutie-simple-choice > .cutie-answer-mark--block) {
-      align-items: last baseline;
-    }
-  }
-
-  @container ${CONTENT_CONTAINER} (width < 102em) {
-    .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(5,"] > .cutie-simple-choice > .cutie-answer-mark--block {
-      position: static;
-      grid-area: mark;
-      justify-self: end;
-      text-align: end;
-    }
-
-    .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(5,"] > .cutie-simple-choice:has(> .cutie-answer-mark--block) {
-      grid-template-areas:
-        "mark mark mark"
-        "prefix control text";
-    }
-
-    .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(5,"] > .cutie-simple-choice:has(> .cutie-answer-mark--block) > .cutie-simple-choice-content::before {
-      display: none;
-    }
-
-    /* The other options keep their in-progress shape: aligned on their text, not stretched */
-    .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(5,"]:has(> .cutie-simple-choice > .cutie-answer-mark--block) {
-      align-items: last baseline;
-    }
-  }
-
-  .cutie-choice-interaction.qti-orientation-horizontal .cutie-simple-choice-group:not([style*="grid"]) > .cutie-simple-choice > .cutie-answer-mark--block {
-    position: static;
-    grid-area: mark;
-    justify-self: end;
-    text-align: end;
-  }
-
-  .cutie-choice-interaction.qti-orientation-horizontal .cutie-simple-choice-group:not([style*="grid"]) > .cutie-simple-choice:has(> .cutie-answer-mark--block) {
-    grid-template-areas:
-      "mark mark mark"
-      "prefix control text";
-  }
-
-  .cutie-choice-interaction.qti-orientation-horizontal .cutie-simple-choice-group:not([style*="grid"]) > .cutie-simple-choice:has(> .cutie-answer-mark--block) > .cutie-simple-choice-content::before {
-    display: none;
-  }
-
-  /* The other options keep their in-progress shape: aligned on their text, not stretched */
-  .cutie-choice-interaction.qti-orientation-horizontal .cutie-simple-choice-group:not([style*="grid"]):has(> .cutie-simple-choice > .cutie-answer-mark--block) {
-    align-items: last baseline;
-  }
-
-  .cutie-choice-interaction .cutie-simple-choice-group[style*="grid"] > .cutie-simple-choice > .cutie-answer-mark--block .cutie-answer-tag--key {
+  .cutie-choice-interaction .cutie-simple-choice-group--stacked .cutie-answer-mark--block .cutie-answer-tag--key {
     white-space: normal;
   }
 

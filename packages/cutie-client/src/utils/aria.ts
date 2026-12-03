@@ -46,3 +46,20 @@ export function prependAriaLabelledBy(element: Element, id: string): void {
 export function removeAriaLabelledBy(element: Element, id: string): void {
   writeIds(element, 'aria-labelledby', readIds(element, 'aria-labelledby').filter((existing) => existing !== id));
 }
+
+/**
+ * Punctuation read but not drawn (spacing does that on screen): zero-size
+ * inline text rather than the usual visually hidden box, since an absolutely
+ * positioned box is read as a separate chunk ("Correct answer ."), and inline
+ * text joins the words around it. Styled inline, so it works wherever it's
+ * used, whatever stylesheets are registered; preserved (pre-wrap), so the
+ * browser keeps it in the accessible text at a line end.
+ */
+export function createPunctuation(text: string): HTMLSpanElement {
+  const span = document.createElement('span');
+  span.className = 'cutie-answer-punctuation';
+  span.style.fontSize = '0';
+  span.style.whiteSpace = 'pre-wrap';
+  span.textContent = text;
+  return span;
+}

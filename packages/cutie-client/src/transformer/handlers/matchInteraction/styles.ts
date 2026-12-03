@@ -403,12 +403,13 @@ export const MATCH_INTERACTION_STYLES = `
 
   /*
    * Answers shown, aligned with the option boxes: a mark sits inside its
-   * slot's border, at the top, centered like the slot's text, above it (the box is
-   * narrow, so the label takes its own line, as on a narrow option box). A
-   * placed source the key gives full credit says "Correct". Then, set apart
-   * from the learner's slots, each source the column is missing, in a box of
-   * the slot's size with a slot's 2px grey edge (never another placed answer),
-   * holding its value and, in the same place, "Correct answer" (see drawKey).
+   * slot's border, at the bottom, centered like the slot's text, under it
+   * (the box is narrow, so the label takes its own line). It's first in the
+   * markup, so it's read before the slot's value. A placed source the key
+   * gives full credit says "Correct". Then, set apart from the learner's
+   * slots, each source the column is missing, in a box of the slot's size
+   * with a slot's 2px grey edge (never another placed answer), holding its
+   * value and, in the same place, "Correct answer" (see drawKey).
    */
   .cutie-match-slot-pair {
     position: relative;
@@ -416,18 +417,18 @@ export const MATCH_INTERACTION_STYLES = `
     flex-direction: column;
   }
 
-  /* Room for the mark's line (1.5em) above the slot's text */
+  /* Room for the mark's line (1.5em) under the slot's text */
   .cutie-match-slot-pair > .cutie-match-slot {
-    padding-top: calc(var(--cutie-match-slot-padding-block) + 2px + 1.5em);
+    padding-bottom: calc(var(--cutie-match-slot-padding-block) + 2px + 1.5em);
   }
 
   .cutie-match-slot-pair > .cutie-match-slot--filled {
-    padding-top: calc(var(--cutie-match-slot-padding-block) + 1.5em);
+    padding-bottom: calc(var(--cutie-match-slot-padding-block) + 1.5em);
   }
 
   .cutie-match-slot-pair > .cutie-answer-mark {
     position: absolute;
-    inset-block-start: calc(var(--cutie-match-slot-padding-block) + 4px);
+    inset-block-end: calc(var(--cutie-match-slot-padding-block) + 4px);
     inset-inline: calc(var(--cutie-match-slot-padding-inline) + 4px);
     margin: 0;
     line-height: 1.5;
@@ -469,9 +470,9 @@ export const MATCH_INTERACTION_STYLES = `
     line-height: 0;
   }
 
-  /* The label first, centered like the slot's text, as in a learner's slot */
+  /* The label (first in the markup) drawn under the value, centered, as in a learner's slot */
   .cutie-match-slots > .cutie-answer-mark .cutie-answer-keyed > .cutie-answer-tag {
-    order: -1;
+    order: 1;
     align-self: center;
   }
 
