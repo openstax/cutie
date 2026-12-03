@@ -376,76 +376,42 @@ function keyTag(text: string): HTMLSpanElement {
 const WORD_JOINER = '⁠';
 
 /**
- * Place a mark right after what it marks. In running text (an `inText`
- * mark) it's preceded by a comma read but not drawn ("1776, Correct
- * answer."), opened by a word joiner that keeps the mark on the line of what
- * it marks. A control (an inline-block) can break from anything after it, so
- * `anchor` wraps the control and a label that follows it in a span that
- * doesn't wrap: the label keeps its first word on the control's line, and
- * wraps after it. A mark that draws a key value labels that value, not the
- * control, so it binds itself (see markParts) and may start a new line.
+ * Place a mark right after what it marks (passage text). In running text
+ * (an `inText` mark) it's preceded by a comma read but not drawn ("1776,
+ * Correct."), opened by a word joiner that keeps the mark on the line of
+ * what it marks. A mark that draws a key value labels that value, not the
+ * text, so it binds itself (see markParts) and may start a new line.
  */
-export function placeInText(target: Element, mark: HTMLElement, options?: { anchor?: boolean }): void {
+export function placeInText(target: Element, mark: HTMLElement): void {
   if (!mark.classList.contains('cutie-answer-mark--in-text')) {
     target.after(mark);
     return;
   }
-  // A key chip carries its own label and may start a line; any other label
-  // outside an anchor (after passage text) is bound to the text before it
   const keyed = mark.querySelector('.cutie-answer-keyed') !== null;
-  if (!options?.anchor || keyed) {
-    target.after(createLead({ noBreak: !keyed }), mark);
-    return;
-  }
-  const lead = createLead();
-  const anchor = document.createElement('span');
-  anchor.className = 'cutie-answer-anchor';
-  target.replaceWith(anchor);
-  anchor.append(target, lead, mark);
-  // The sentence's punctuation after the label joins the anchor once the
-  // whole item is built (see bindAnchorPunctuation)
-}
-
-/** Closing punctuation that belongs with the word before it */
-const CLOSING_PUNCTUATION = /^[.,;:!?)\]…»”’]+/u;
-
-/**
- * Move the sentence's closing punctuation right after each anchored label
- * (see placeInText) into the anchor, so it follows the label wherever the
- * anchor wraps and is never stranded at a line start or past the control's
- * edge; and note which in-text key chips punctuation follows. Run once the whole item body is built, when the text after each
- * control is in place. Reading order and the text are unchanged.
- */
-export function bindAnchorPunctuation(root: ParentNode): void {
-  for (const anchor of root.querySelectorAll('.cutie-answer-anchor')) {
-    const next = anchor.nextSibling;
-    if (!next || next.nodeType !== Node.TEXT_NODE) continue;
-    const match = CLOSING_PUNCTUATION.exec(next.textContent ?? '');
-    if (!match) continue;
-    next.textContent = (next.textContent ?? '').slice(match[0].length);
-    anchor.append(match[0]);
-  }
-  // An in-text key chip can't break from punctuation after it (the line
-  // breaking rules keep them together); it only keeps its trailing space off
-  // when punctuation follows (see .cutie-answer-mark--before-punctuation)
-  for (const mark of root.querySelectorAll('.cutie-answer-mark--in-text.cutie-answer-mark--keyed')) {
-    const next = mark.nextSibling;
-    if (next?.nodeType === Node.TEXT_NODE && CLOSING_PUNCTUATION.test(next.textContent ?? '')) {
-      mark.classList.add('cutie-answer-mark--before-punctuation');
-    }
-  }
+  target.after(createLead({ noBreak: !keyed }), mark);
 }
 
 /**
- * Whether a QTI interaction is the only content of its table cell, so its
- * mark goes under it (placement `cell`) rather than in a sentence.
+ * Combine an inline control's read-only value (a value box, a gap) and its
+ * mark into one box, outlined as a field: the learner's value, a slim
+ * divider, then the mark ("Correct", or "Correct answer: …"); for an empty
+ * blank, the mark alone. The value stays the focusable, named element the
+ * mark describes, and is read first ("1776, Correct."); the box shows its
+ * focus. The box is one unit in the sentence: it moves to the next line
+ * whole, and its text wraps inside its outline when wider than the line.
  */
-export function isAloneInCell(element: Element): boolean {
-  const parent = element.parentElement;
-  if (!parent || !['td', 'th'].includes(parent.tagName.toLowerCase())) return false;
-  return Array.from(parent.childNodes).every((node) =>
-    node === element || (node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() === '')
-  );
+export function combineInText(value: HTMLElement, mark: HTMLElement): void {
+  const box = document.createElement('span');
+  box.className = 'cutie-answer-combined';
+  if (value.dataset.cutieAnswer === 'missed') box.classList.add('cutie-answer-combined--empty');
+  box.setAttribute('data-cutie-not-label', '');
+  const key = document.createElement('span');
+  key.className = 'cutie-answer-combined__key';
+  key.setAttribute('data-cutie-not-label', '');
+  key.append(mark);
+  value.replaceWith(box);
+  value.classList.add('cutie-answer-combined__value');
+  box.append(value, createLead(), key);
 }
 
 export interface InlineAnswerOptions {
@@ -457,15 +423,13 @@ export interface InlineAnswerOptions {
   accepted: boolean;
   /** The correct values as displayed, any one of which is correct */
   correctValues: string[];
-  /** `inText` in a sentence (default), `cell` when the control is alone in a table cell (see isAloneInCell) */
-  placement?: 'inText' | 'cell';
   /** The shape of the control, which a key value it doesn't hold is drawn in (see KeyValueShape) */
   valueShape?: KeyValueShape;
 }
 
 /**
  * Mark an inline control (a text entry, an inline choice, a gap) and create
- * the mark for the caller to place after it (see placeInText):
+ * the mark for the caller to combine with it (see combineInText):
  * - "Correct answer" when the learner's value is a correct or accepted one
  * - otherwise (a different value, or an empty blank) the key's value as an
  *   element of its own, in the control's shape, then "Correct answer"
@@ -475,7 +439,7 @@ export function markInlineAnswer(control: HTMLElement, id: string, options: Inli
   return markAnswer({
     host: control,
     facts: { yours: options.answered, correct: options.matches || !options.answered, accepted: options.accepted },
-    placement: options.placement ?? 'inText',
+    placement: 'inText',
     id,
     correctValues: keeps ? undefined : options.correctValues,
     valueShape: options.valueShape,
@@ -566,18 +530,13 @@ const EVALUATION_STYLES = `
     line-height: 1.5;
   }
 
-  /* Under a slot, or an input in a table cell, centered */
+  /* Under a slot or a table cell's control, centered */
   .cutie-answer-mark--cell {
     display: block;
     margin-top: 0.25em;
     line-height: 1.4;
     text-align: center;
     text-wrap: balance;
-  }
-
-  /* Under an inline control in a cell, lined up with the control, at the start */
-  :is(input, select, .cutie-inline-required, .cutie-gap, .cutie-inline-choice-value) + .cutie-answer-mark--cell {
-    text-align: start;
   }
 
   /*
@@ -588,44 +547,113 @@ const EVALUATION_STYLES = `
    */
 
   /*
-   * A control and its label are one unit: the anchor is an inline block, so
-   * where the pair (control, required "*", label) doesn't fit at the end of
-   * a line it moves to the next line whole, and the label never starts a
-   * line on its own. Only where the pair is wider than a whole line does the
-   * label wrap inside it, under the control. It leaves room after it for the
-   * sentence's punctuation, which can't break from it, so a "." or "," is
-   * never stranded on a line of its own either. A text entry, a gap or a
-   * drop-down's value box may take the anchor's full width (WCAG 1.4.10) and
-   * wraps its own text inside. The label is one unit (nowrap).
+   * A control's value and its mark in one box (see combineInText), outlined
+   * as a field, the same for every inline control (a text entry, a
+   * drop-down, a gap). An inline block: where it doesn't fit at the end of a
+   * line it moves to the next line whole, and inside it the value and the
+   * mark run as text, wrapping within the outline (and leaving room for a
+   * required "*"). The sentence's punctuation after it may break onto the
+   * next line. On its first line's baseline, so a box that wraps grows
+   * downward, clear of the line above.
    */
-  .cutie-answer-anchor {
+  .cutie-answer-combined {
     display: inline-block;
+    box-sizing: border-box;
     max-width: calc(100% - 0.5em);
+    margin: 0 0.25em;
+    padding: 0.125em 0.5em;
+    border: 1px solid var(--cutie-border);
+    border-radius: 3px;
+    background-color: var(--cutie-bg);
+    color: var(--cutie-text);
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
     vertical-align: baseline;
+    baseline-source: first;
   }
 
-  /*
-   * (Less the control's own side margins.) Only a max-width here: a
-   * percentage minimum would count as zero when the anchor sizes itself to
-   * its content, and the control would then wrap away from its label.
-   */
-  .cutie-answer-anchor :is(.cutie-text-entry-interaction, .cutie-gap, .cutie-inline-choice-value) {
-    max-width: calc(100% - 0.5em);
-  }
-
-  /*
-   * A gap is as wide as its widest choice; on a narrow screen no wider than
-   * the item (in container units, not a percentage, so the anchor still
-   * sizes to it), so its label and the sentence's punctuation stay beside
-   * or under it rather than past the edge
-   */
-  .cutie-answer-anchor .cutie-gap {
-    min-width: min(max(4em, var(--cutie-gap-fill-width, 0px)), 100cqi - 1em);
-  }
-
-  /* A required "*" stays on the control's line: the control leaves it room */
-  .cutie-inline-required > :is(.cutie-text-entry-interaction, .cutie-gap, .cutie-inline-choice-value) {
+  .cutie-inline-required > .cutie-answer-combined {
     max-width: calc(100% - 1.5em);
+  }
+
+  .cutie-answer-combined:has(> .cutie-answer-combined__value:focus-visible) {
+    outline: var(--cutie-focus-ring);
+    outline-offset: var(--cutie-focus-ring-offset);
+  }
+
+  /*
+   * The value gives its own box, type and states up to the combined one: it
+   * is text in it, with no hover or pressed look (a gap's included)
+   */
+  .cutie-item-container .cutie-answer-combined > .cutie-answer-combined__value,
+  .cutie-item-container .cutie-answer-combined > .cutie-answer-combined__value:is(:hover, :active) {
+    position: static;
+    display: inline;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    outline: none;
+    transform: none;
+    font-weight: inherit;
+    line-height: inherit;
+    cursor: default;
+  }
+
+  /* The divider: a slim line at the mark's start, wherever on a line the mark starts */
+  .cutie-answer-combined__key {
+    margin-inline-start: 0.5em;
+    padding-inline-start: 0.5em;
+    border-inline-start: 1px solid var(--cutie-border);
+  }
+
+  /* An empty blank: the box holds the mark alone (the value stays, empty, to take focus) */
+  .cutie-answer-combined--empty {
+    position: relative;
+  }
+
+  .cutie-item-container .cutie-answer-combined--empty > .cutie-answer-combined__value {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .cutie-answer-combined--empty > .cutie-answer-combined__key {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .cutie-answer-combined .cutie-inline-value:empty::before {
+    content: none;
+  }
+
+  .cutie-answer-combined .cutie-gap-content {
+    font-weight: inherit;
+  }
+
+  /* The lead (", ") is read between value and mark, not drawn: the divider separates them */
+  .cutie-answer-combined > .cutie-answer-lead {
+    font-size: 0;
+  }
+
+  /* The mark is text in the box, not a chip of its own */
+  .cutie-answer-combined .cutie-answer-mark {
+    margin: 0;
+  }
+
+  .cutie-answer-combined .cutie-answer-keyed {
+    display: inline;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    line-height: inherit;
   }
 
   /* Read, not drawn; preserved, so the browser keeps them in the accessible text at a line end */
@@ -650,7 +678,6 @@ const EVALUATION_STYLES = `
   .cutie-answer-keyed {
     display: inline-block;
     box-sizing: border-box;
-    /* Room after it for the sentence's punctuation, as after an anchor */
     max-width: calc(100% - 0.5em);
     /*
      * A 1px edge in the border color, in every mode: it shows where the key
@@ -667,27 +694,6 @@ const EVALUATION_STYLES = `
     white-space: normal;
     overflow-wrap: anywhere;
     vertical-align: baseline;
-    /*
-     * On its first line's baseline: a key box that wraps (in a narrow item)
-     * grows downward, clear of the controls on the line above, instead of
-     * upward into them. Browsers without support keep the last line's.
-     */
-    baseline-source: first;
-  }
-
-  /*
-   * A normal space's worth after it, as after a learner's control, unless
-   * the sentence's punctuation follows it (see bindAnchorPunctuation), which
-   * then sits against the chip as after a word
-   */
-  .cutie-answer-mark--in-text:has(> .cutie-answer-keyed):not(.cutie-answer-mark--before-punctuation) {
-    margin-inline-end: 0.25em;
-  }
-
-  /* Standing for a gap or a slot, whose border is 2px */
-  .cutie-answer-keyed--box {
-    padding-block: calc(0.125em + 1px);
-    border-radius: 4px;
   }
 
   /* Without its fill (forced colors), the chip's padding would leave the value floating in gaps */

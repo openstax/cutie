@@ -2,8 +2,12 @@
 /**
  * Inline Interaction Labels
  *
- * Labels inline interactions (textEntryInteraction, inlineChoiceInteraction)
- * with aria-labelledby referencing spans wrapped around surrounding visible text.
+ * Labels inline interactions (text entries, inline choices, gaps) with
+ * aria-labelledby referencing spans wrapped around surrounding visible text,
+ * with a hidden word, "blank", where the control sits: never the control
+ * itself, so the name stays the same whatever the control holds and in
+ * every state (the learner's answer is its value, or for a gap, its
+ * description).
  * An interaction with no surrounding text is labelled by the headers of the
  * table cell it's in, if any. This provides accessible labels per WCAG 4.1.2
  * and 3.3.2.
@@ -20,7 +24,10 @@ import { defaultGenerateId } from './ids.js';
 import { labelByTableHeaders } from './tableHeaders.js';
 
 const INTERACTION_SELECTOR =
-  'input.cutie-text-entry-interaction, select.cutie-inline-choice-interaction';
+  'input.cutie-text-entry-interaction, select.cutie-inline-choice-interaction, span.cutie-gap[data-identifier]';
+
+/** The word that stands for the control in its name */
+const BLANK_TEXT = 'blank';
 
 const SENTENCE_BOUNDARY = /[.!?]\s+/;
 
@@ -54,10 +61,7 @@ const ATOMIC_TAGS = new Set(['math', 'img', 'svg', 'picture', 'canvas', 'iframe'
 function isInteraction(node: Node): node is HTMLElement {
   if (node.nodeType !== Node.ELEMENT_NODE) return false;
   const el = node as HTMLElement;
-  return (
-    (el.tagName === 'INPUT' && el.classList.contains('cutie-text-entry-interaction')) ||
-    (el.tagName === 'SELECT' && el.classList.contains('cutie-inline-choice-interaction'))
-  );
+  return el.matches(INTERACTION_SELECTOR);
 }
 
 /**
@@ -73,27 +77,36 @@ function isNotLabelText(node: Node): boolean {
 }
 
 /**
- * A drop-down's read-only value box, shown in its place once the response
- * is final (data-cutie-value-box): it takes the drop-down's label and
- * position, with its own text in place of the drop-down's value
+ * A control's read-only value box (a text entry's, a drop-down's), shown in
+ * its place once the response is final (data-cutie-value-box): it takes the
+ * control's label and position, with its own text in place of its value
  */
 function valueBoxOf(el: Element): HTMLElement | null {
   const id = el.getAttribute('data-cutie-value-box');
   if (!id) return null;
-  return Array.from(el.parentElement?.children ?? []).find((child): child is HTMLElement => child.id === id) ?? null;
+  // Beside the control, or in the box it shares with its mark (see combineInText)
+  return Array.from(el.parentElement?.querySelectorAll<HTMLElement>('[id]') ?? []).find((node) => node.id === id) ?? null;
 }
 
-/** Give a drop-down's value box the label the drop-down just got */
+/** Give a control's value box the label the control just got */
 function mirrorLabel(el: Element): void {
   const box = valueBoxOf(el);
   if (!box) return;
   for (const attribute of ['aria-labelledby', 'aria-label']) {
     const value = el.getAttribute(attribute);
-    if (value === null) continue;
-    box.setAttribute(attribute, attribute === 'aria-labelledby'
-      ? value.split(' ').map((id) => (id === el.id ? box.id : id)).join(' ')
-      : value);
+    if (value !== null) box.setAttribute(attribute, value);
   }
+}
+
+/** A hidden "blank", read in the name where the control sits */
+function createBlank(container: Node, generateId: () => string): string {
+  const blank = document.createElement('span');
+  blank.id = generateId();
+  blank.className = 'cutie-sr-only';
+  blank.setAttribute('aria-hidden', 'true');
+  blank.textContent = BLANK_TEXT;
+  container.appendChild(blank);
+  return blank.id;
 }
 
 function isInlineElement(node: Node): boolean {
@@ -339,9 +352,15 @@ function processContainer(
     }
 
     if (isNotLabelText(node)) {
-      // Not label text: close the current group (keeping DOM order) and skip it
+      // Not label text: close the current group (keeping DOM order) and skip
+      // it, but for an interaction it holds (a gap in the box it shares with
+      // its mark, see combineInText)
       flushAndTrack(currentGroup, generateId, tracker, allSpanIds);
       currentGroup = [];
+      if (containsInteraction(node as Element)) {
+        const result = processContainer(node, generateId, tracker);
+        allSpanIds.push(...result.spanIds);
+      }
       continue;
     }
 
@@ -516,16 +535,16 @@ export function labelInlineInteractions(
         el.id = generateId();
       }
 
-      // Build aria-labelledby from before spans + self + after spans
-      const labelParts = [
-        ...record.beforeSpanIds,
-        el.id,
-        ...record.afterSpanIds,
-      ];
-
-      // Only set aria-labelledby if there are context spans
+      // Only set aria-labelledby if there are context spans: before spans,
+      // "blank" where the control sits, after spans
       if (record.beforeSpanIds.length > 0 || record.afterSpanIds.length > 0) {
+        const labelParts = [
+          ...record.beforeSpanIds,
+          createBlank(container, generateId),
+          ...record.afterSpanIds,
+        ];
         el.setAttribute('aria-labelledby', labelParts.join(' '));
+        el.removeAttribute('aria-label');
         mirrorLabel(el);
         annotated = true;
         for (const id of record.beforeSpanIds) referencedSpanIds.add(id);

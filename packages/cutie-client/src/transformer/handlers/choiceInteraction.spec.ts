@@ -1182,17 +1182,19 @@ describe('choiceInteraction evaluation', () => {
 
     afterEach(() => document.body.replaceChildren());
 
-    it('names the input by the choice\'s text only, never by its feedback', () => {
+    it('names the input by its label and the whole choice content, its feedback included, left where the author put it', () => {
       const container = renderFeedbackItem();
       const input = container.querySelector('input[value="A"]')!;
-      expect(accessibleName(input)).toBe('Alpha');
+      expect(input.getAttribute('aria-labelledby')).toBe(`${input.id}-prefix ${input.id}-text`);
+      expect(accessibleName(input).replace(/\s+/g, ' ')).toBe('AlphaBecause.');
       expect(container.querySelector('label')).toBeNull();
-      const feedback = container.querySelector('.cutie-simple-choice > :is(.cutie-feedback-block, qti-feedback-block)');
+      const feedback = container.querySelector('.cutie-simple-choice-content > :is(.cutie-feedback-block, qti-feedback-block)');
       expect(feedback).not.toBeNull();
       expect(feedback!.textContent).toContain('Because.');
+      expect(container.querySelector('.cutie-simple-choice > :is(.cutie-feedback-block, qti-feedback-block)')).toBeNull();
     });
 
-    it('leaves feedback nested anywhere in the choice text out of the name', () => {
+    it('names the input by feedback nested anywhere in the choice text too, moving nothing', () => {
       const doc = createQtiDocument(`
         <qti-response-declaration identifier="R1" cardinality="single" base-type="identifier"/>
         <qti-choice-interaction response-identifier="R1" max-choices="1">
@@ -1203,8 +1205,12 @@ describe('choiceInteraction evaluation', () => {
       container.appendChild(transformInteraction(doc, itemState));
       document.body.appendChild(container);
       const nameOf = (value: string) => accessibleName(container.querySelector(`input[value="${value}"]`)!).replace(/\s+/g, ' ');
-      expect(nameOf('A')).toBe('False');
-      expect(nameOf('B')).toBe('True enough today');
+      expect(nameOf('A')).toBe('False Incorrect. Consider…');
+      expect(nameOf('B')).toBe('True enough Right. today');
+      for (const value of ['A', 'B']) {
+        const input = container.querySelector(`input[value="${value}"]`)!;
+        expect(input.getAttribute('aria-labelledby')).toBe(`${input.id}-prefix ${input.id}-text`);
+      }
       // Nothing moved: the inline feedback is still drawn in the text
       expect(container.querySelector('input[value="A"] ~ .cutie-simple-choice-content .cutie-feedback-inline, input[value="A"] ~ .cutie-simple-choice-content qti-feedback-inline')).not.toBeNull();
     });
@@ -1263,10 +1269,15 @@ describe('choiceInteraction evaluation', () => {
     });
 
     it('keeps the same structure before and after submission: answers only add the mark', () => {
-      const before = shape(renderFeedbackItem());
+      const container = renderFeedbackItem();
+      const before = shape(container);
+      // The prefix, the input and the content, which holds the feedback, in every state
+      expect(before).toEqual(['SPAN.cutie-simple-choice-prefix INPUT. DIV.cutie-simple-choice-content', 'SPAN.cutie-simple-choice-prefix INPUT. DIV.cutie-simple-choice-content']);
+      expect(container.querySelector('.cutie-simple-choice-content > :is(.cutie-feedback-block, qti-feedback-block)')).not.toBeNull();
       document.body.replaceChildren();
       const after = renderFeedbackItem('<qti-correct-response><qti-value>A</qti-value></qti-correct-response>');
       expect(shape(after)).toEqual(before);
+      expect(after.querySelector('.cutie-simple-choice-content > :is(.cutie-feedback-block, qti-feedback-block)')).not.toBeNull();
       expect(after.querySelectorAll('.cutie-simple-choice > .cutie-answer-mark')).toHaveLength(1);
     });
   });
@@ -1277,7 +1288,7 @@ describe('choiceInteraction evaluation', () => {
     expect(container.querySelector('.cutie-choice-interaction--answers-shown')).toBeNull();
   });
 
-  it('puts a choice\'s mark between its text and its explanation, outside the input\'s name', () => {
+  it('puts a choice\'s mark after its text (its explanation inside), outside the input\'s name', () => {
     const doc = createQtiDocument(`
       <qti-response-declaration identifier="R1" cardinality="single" base-type="identifier">
         <qti-default-value><qti-value>B</qti-value></qti-default-value>
@@ -1291,10 +1302,11 @@ describe('choiceInteraction evaluation', () => {
     const container = document.createElement('div');
     container.appendChild(transformInteraction(doc, itemState));
     const review = reviewOf(container, 'A');
-    const explanation = review.querySelector(':scope > :is(.cutie-feedback-block, qti-feedback-block)');
-    expect(explanation).not.toBeNull();
-    expect(review.querySelector('.cutie-simple-choice-content')!.contains(explanation!)).toBe(false);
-    expect(explanation!.previousElementSibling!.classList.contains('cutie-answer-mark')).toBe(true);
+    const text = review.querySelector(':scope > .cutie-simple-choice-content')!;
+    expect(text.querySelector(':scope > :is(.cutie-feedback-block, qti-feedback-block)')).not.toBeNull();
+    const mark = review.querySelector(':scope > .cutie-answer-mark')!;
+    expect(mark.previousElementSibling).toBe(text);
+    expect(text.contains(mark)).toBe(false);
   });
 
   it('puts each choice\'s mark in its box after its label, outside it, in the tree and describing its input', () => {

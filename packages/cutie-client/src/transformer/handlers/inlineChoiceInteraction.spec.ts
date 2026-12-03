@@ -572,20 +572,17 @@ describe('inlineChoiceInteraction evaluation', () => {
   }
 
   /**
-   * The mark after the select: bound to it in one anchor when it labels the
-   * learner's choice, or right after it when it draws a key value (and
-   * labels that)
+   * The mark: in one box with the value box, after it (see combineInText),
+   * in the select's place
    */
   const markOf = (container: HTMLElement) => {
     const mark = container.querySelector<HTMLElement>('.cutie-answer-mark')!;
-    const select = container.querySelector('select')!;
-    if (mark.querySelector('.cutie-answer-value')) {
-      expect(container.querySelector('.cutie-answer-anchor')).toBeNull();
-      expect(select.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    } else {
-      expect(mark.parentElement!.classList.contains('cutie-answer-anchor')).toBe(true);
-      expect(mark.parentElement!.contains(select)).toBe(true);
-    }
+    const box = container.querySelector('.cutie-inline-choice-value')!;
+    const combined = mark.closest('.cutie-answer-combined')!;
+    expect(combined.contains(box)).toBe(true);
+    expect(box.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // In the select's place, right after it
+    expect(container.querySelector('select')!.compareDocumentPosition(combined) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     return mark;
   };
   const textOf = (mark: Element) => mark.textContent!.replace('⁠', '');
@@ -630,7 +627,7 @@ describe('inlineChoiceInteraction evaluation', () => {
     expect(container.querySelector<HTMLElement>('.cutie-inline-choice-value')!.dataset.cutieAnswer).toBe('yours-accepted');
   });
 
-  it('keeps the required indicator once read only, ahead of the mark', () => {
+  it('keeps the required indicator once read only, after the box holding the value and the mark', () => {
     const container = render(
       'required="true"',
       '<qti-correct-response><qti-value>PARIS</qti-value></qti-correct-response>',
@@ -641,7 +638,7 @@ describe('inlineChoiceInteraction evaluation', () => {
     expect(indicator.hidden).toBe(false);
     expect(select.getAttribute('aria-describedby')).toBe('constraint-R1');
     expect(select.getAttribute('aria-required')).toBe('true');
-    expect(indicator.compareDocumentPosition(markOf(container)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(markOf(container).compareDocumentPosition(indicator) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The select itself stays natively disabled: it has no read-only state
     expect(select.disabled).toBe(true);
   });
@@ -664,9 +661,12 @@ describe('inlineChoiceInteraction evaluation', () => {
     // The learner's choice as text, focusable, read only
     expect(box.textContent).toBe('Lyon');
     expect(box.tabIndex).toBe(0);
-    expect(box.getAttribute('role')).toBe('textbox');
+    // In the select's role, a combobox, read only
+    expect(box.getAttribute('role')).toBe('combobox');
+    expect(box.getAttribute('aria-expanded')).toBe('false');
     expect(box.getAttribute('aria-readonly')).toBe('true');
-    expect(box.getAttribute('aria-required')).toBe('true');
+    // Not required once final: the hint stays as its description
+    expect(box.hasAttribute('aria-required')).toBe(false);
     // Its state and its description: the hint, then the mark
     const mark = markOf(container);
     expect(box.dataset.cutieAnswer).toBe('yours');

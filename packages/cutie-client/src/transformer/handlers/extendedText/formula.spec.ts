@@ -191,6 +191,11 @@ describe('formulaInteraction', () => {
 
       const mathField = container.querySelector('.cutie-formula-field') as HTMLElement & { disabled: boolean };
       expect(mathField.disabled).toBe(true);
+      // Out of the tab order while disabled, back in once enabled
+      expect(mathField.tabIndex).toBe(-1);
+      itemState.setInteractionState('enabled');
+      expect(mathField.disabled).toBe(false);
+      expect(mathField.tabIndex).toBe(0);
     });
   });
 

@@ -30,7 +30,7 @@ describe('answer marks in a mounted item', () => {
   /** An element's accessible name from its aria-labelledby, as a browser computes it */
   const nameOf = (element: Element): string =>
     (element.getAttribute('aria-labelledby') ?? '').split(/\s+/)
-      .map((id) => (id === element.id ? (element as HTMLInputElement).value : container.querySelector(`[id="${id}"]`)?.textContent ?? ''))
+      .map((id) => (id === element.id && element instanceof HTMLInputElement ? element.value : container.querySelector(`[id="${id}"]`)?.textContent ?? ''))
       .join(' ');
 
   it('keeps one blank\'s mark out of its neighbor\'s name', () => {
@@ -43,13 +43,14 @@ describe('answer marks in a mounted item', () => {
   </qti-item-body>
 </qti-assessment-item>`);
 
-    const [first, second] = Array.from(container.querySelectorAll('input'));
+    // Once final, each blank is its read-only value box, in one box with its mark
+    const [first, second] = Array.from(container.querySelectorAll('.cutie-inline-value'));
     const marks = Array.from(container.querySelectorAll('.cutie-answer-mark'));
     expect(marks).toHaveLength(2);
 
     // Each blank keeps the sentence around it as its name, never a mark's words
-    for (const input of [first!, second!]) {
-      const name = nameOf(input);
+    for (const box of [first!, second!]) {
+      const name = nameOf(box);
       expect(name).not.toMatch(/Your answer|Correct answer/);
     }
     expect(nameOf(second!)).toContain('bonded to one atom of');
@@ -133,32 +134,37 @@ describe('answer marks in a mounted item', () => {
       expect(hint.textContent).not.toBe('');
     }
 
-    // A control carrying both: the hint first, then the mark
-    const input = container.querySelector('input.cutie-text-entry-interaction')!;
-    expect(descriptions(input)).toEqual(['Response required.', 'Correct answer: hydrogen.', 'Blank 1 of 2.']);
-    expect(input.getAttribute('aria-required') ?? 'true').toBe('true');
+    // A control carrying both: the hint first, then the mark (a text entry,
+    // once final, is a read-only value box in its place, as a drop-down)
+    const input = container.querySelector<HTMLInputElement>('input.cutie-text-entry-interaction')!;
+    const entry = container.querySelector<HTMLElement>(`[id="${input.getAttribute('data-cutie-value-box')}"]`)!;
+    expect(input.hidden).toBe(true);
+    expect(entry.hidden).toBe(false);
+    expect(descriptions(entry)).toEqual(['Response required.', 'Correct answer: hydrogen.', 'Blank 1 of 2.']);
+    expect(entry.getAttribute('role')).toBe('textbox');
+    expect(entry.getAttribute('aria-readonly')).toBe('true');
+    expect(nameOf(entry)).toContain('Water is');
 
     // Marks describe their own controls; a chosen control outside the key has none
     const choice = (value: string) => container.querySelector(`.cutie-choice-interaction input[value="${value}"]`)!;
     expect(descriptions(choice('B'))).toEqual(['Correct answer.']);
     expect(choice('A').hasAttribute('aria-describedby')).toBe(false);
-    expect(descriptions(container.querySelector('.cutie-gap')!)).toEqual(['Correct answer: two.']);
+    // A gap is described by what it holds, then its mark
+    expect(descriptions(container.querySelector('.cutie-gap')!)).toEqual(['one.', 'Correct answer: two.']);
     expect(descriptions(container.querySelector('[data-hottext-identifier="H2"]')!)).toEqual(['Correct answer.']);
     expect(container.querySelector('[data-hottext-identifier="H1"]')!.hasAttribute('aria-describedby')).toBe(false);
     const cell = (value: string) => container.querySelector(`.cutie-match-table input[value="${value}"]`)!;
     expect(descriptions(cell('S1 T2'))).toEqual(['Correct answer.']);
     expect(cell('S1 T1').hasAttribute('aria-describedby')).toBe(false);
 
-    // A drop-down shows a read-only value box in its place: named like it (with its own value), described by hint, mark, position
+    // A drop-down shows a read-only value box in its place: named exactly like it, described by hint, mark, position
     const select = container.querySelector('select')!;
     const box = container.querySelector<HTMLElement>('.cutie-inline-choice-value')!;
     expect(select.hidden).toBe(true);
     expect(box.hidden).toBe(false);
     expect(descriptions(box)).toEqual(['Selection required.', 'Correct answer: Paris.', 'Blank 2 of 2.']);
-    const labelIds = box.getAttribute('aria-labelledby')!.split(' ');
-    expect(labelIds).toContain(box.id);
-    expect(labelIds).not.toContain(select.id);
-    expect(nameOf(box)).toContain('France\'s capital is');
+    expect(box.getAttribute('aria-labelledby')).toBe(select.getAttribute('aria-labelledby'));
+    expect(nameOf(box).replace(/\s+/g, ' ')).toBe('France\'s capital is blank .');
   });
 
   it('ends every description piece in a sentence', () => {
@@ -207,7 +213,8 @@ describe('answer marks in a mounted item', () => {
     const stateRules = rules.filter(({ selector }) =>
       /data-cutie-answer|cutie-answer-|answers-shown|--evaluated|--readonly/.test(selector) && !/:focus/.test(selector));
     expect(stateRules.length).toBeGreaterThan(10);
-    const withOutline = stateRules.filter(({ body }) => /(^|[;\s])outline(-[a-z]+)?\s*:/.test(body)).map(({ selector }) => selector);
+    // (A reset to none draws nothing: the value in a combined box gives its ring to the box)
+    const withOutline = stateRules.filter(({ body }) => /(^|[;\s])outline(-[a-z]+)?\s*:(?!\s*none)/.test(body)).map(({ selector }) => selector);
     expect(withOutline).toEqual([]);
   });
 

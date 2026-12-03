@@ -7,11 +7,10 @@ import { announce } from '../../../utils/liveRegion.js';
 import type { ElementHandler, InteractionState, TransformContext } from '../../types.js';
 import { parseChoicesContainerWidth } from '../../vocabUtils.js';
 import {
+  combineInText,
   isAccepted,
-  isAloneInCell,
   markInlineAnswer,
   parseDirectedPair,
-  placeInText,
   readCorrectResponse,
 } from '../evaluation/index.js';
 import { getDefaultValue } from '../responseUtils.js';
@@ -336,15 +335,12 @@ export class GapMatchInteractionHandler implements ElementHandler {
 
     // Find and register all gap elements in the transformed content
     const gapElements = contentContainer.querySelectorAll('.cutie-gap');
-    let gapIndex = 1;
     for (const gapElement of gapElements) {
       const gapId = gapElement.getAttribute('data-identifier');
       if (gapId) {
-        gapElement.setAttribute('aria-label', `Gap ${gapIndex}, empty`);
         const matchGroup = gapElement.getAttribute('data-match-group') ?? '';
         const matchGroups = matchGroup ? matchGroup.split(/\s+/) : [];
         controller.registerGap(gapId, gapElement as HTMLElement, matchGroups);
-        gapIndex++;
       }
     }
 
@@ -355,8 +351,8 @@ export class GapMatchInteractionHandler implements ElementHandler {
       controller.initializeFromDefaults(defaults);
     }
 
-    // Draw the correct answer: in the text right after each gap (see
-    // markInlineAnswer), the learner's placement as the correct or an
+    // Draw the correct answer: in one box with each gap (see
+    // markInlineAnswer, combineInText), the learner's placement as the correct or an
     // accepted answer, or else the choice (or alternatives) that belong there
     if (correctResponse) {
       const correctByGap = new Map<string, string[]>();
@@ -380,10 +376,9 @@ export class GapMatchInteractionHandler implements ElementHandler {
           accepted: placed !== null && isAccepted(source),
           correctValues: correctChoiceIds
             .map((choiceId) => choiceButtons.get(choiceId)?.content ?? choiceId),
-          placement: source && isAloneInCell(source) ? 'cell' : 'inText',
           valueShape: 'box',
         });
-        placeInText(gapElement, mark, { anchor: true });
+        combineInText(gapElement as HTMLElement, mark);
       }
     }
 

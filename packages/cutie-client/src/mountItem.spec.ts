@@ -549,7 +549,7 @@ describe('mountItem inline interaction labels', () => {
     mounted = mountItem(container, itemXml(TEXT_ENTRY_DECLARATIONS, body));
   };
 
-  /** The text an interaction's aria-labelledby names, without the interaction itself */
+  /** The text an interaction's aria-labelledby names (with "blank" where it sits) */
   function labelText(el: HTMLElement): string {
     return (el.getAttribute('aria-labelledby') ?? '')
       .split(' ')
@@ -572,7 +572,7 @@ describe('mountItem inline interaction labels', () => {
   it('labels an interaction from the text of its block', () => {
     mountBody('<p>Answer: <qti-text-entry-interaction response-identifier="R1"/></p>');
 
-    expect(labelText(q(container, 'input'))).toBe('Answer:');
+    expect(labelText(q(container, 'input'))).toBe('Answer: blank');
     expect(document.head.textContent).toContain('.cutie-sr-only');
   });
 
@@ -609,13 +609,13 @@ describe('mountItem inline interaction labels', () => {
     it('labels an interaction from the text around it', () => {
       mountBody('Enter the dose <qti-text-entry-interaction response-identifier="R1"/> in mg.');
 
-      expect(labelText(q(container, 'input'))).toBe('Enter the dose in mg.');
+      expect(labelText(q(container, 'input'))).toBe('Enter the dose blank in mg.');
     });
 
     it('labels an interaction inside an inline element', () => {
       mountBody('<span>Dose <qti-text-entry-interaction response-identifier="R1"/></span>');
 
-      expect(labelText(q(container, 'input'))).toBe('Dose');
+      expect(labelText(q(container, 'input'))).toBe('Dose blank');
     });
 
     it('labels each of several interactions and gives their positions', () => {
@@ -623,8 +623,8 @@ describe('mountItem inline interaction labels', () => {
         then <qti-text-entry-interaction response-identifier="R2"/>`);
 
       const [first, second] = Array.from(container.querySelectorAll('input'));
-      expect(labelText(first!)).toBe('First then');
-      expect(labelText(second!)).toBe('then');
+      expect(labelText(first!)).toBe('First blank then');
+      expect(labelText(second!)).toBe('then blank');
       expect(document.getElementById(first!.getAttribute('aria-describedby')!)!.textContent).toBe('Blank 1 of 2.');
       expect(document.getElementById(second!.getAttribute('aria-describedby')!)!.textContent).toBe('Blank 2 of 2.');
     });

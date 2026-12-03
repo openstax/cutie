@@ -651,20 +651,20 @@ describe('textEntryInteraction evaluation', () => {
     return container;
   }
 
+  /** The read-only value box that takes the input's place once final */
+  const boxOf = (container: HTMLElement) => container.querySelector<HTMLElement>('.cutie-inline-value')!;
+
   /**
-   * The mark after the input: bound to it in one anchor when it labels the
-   * input, or right after it when it draws a key value (and labels that)
+   * The mark: in one box with the value box, after it (see combineInText),
+   * in the input's place
    */
   const markOf = (container: HTMLElement) => {
     const mark = container.querySelector<HTMLElement>('.cutie-answer-mark')!;
-    const input = container.querySelector('input')!;
-    if (mark.querySelector('.cutie-answer-value')) {
-      expect(container.querySelector('.cutie-answer-anchor')).toBeNull();
-      expect(input.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    } else {
-      expect(mark.parentElement!.classList.contains('cutie-answer-anchor')).toBe(true);
-      expect(mark.parentElement!.contains(input)).toBe(true);
-    }
+    const combined = mark.closest('.cutie-answer-combined')!;
+    expect(combined.contains(boxOf(container))).toBe(true);
+    expect(boxOf(container).compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // In the input's place, right after it
+    expect(container.querySelector('input')!.compareDocumentPosition(combined) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     return mark;
   };
   const textOf = (mark: Element) => mark.textContent!.replace('⁠', '');
@@ -674,21 +674,22 @@ describe('textEntryInteraction evaluation', () => {
     expect(container.querySelector('.cutie-answer-mark')).toBeNull();
   });
 
-  it('gives the correct value right after the input, read in order, when the learner\'s value differs', () => {
+  it('gives the correct value after the learner\'s value, read in order, when it differs', () => {
     const container = render(
       '',
       `<qti-default-value><qti-value>york</qti-value></qti-default-value>
        <qti-correct-response><qti-value>York</qti-value></qti-correct-response>`,
     );
-    const input = container.querySelector('input')!;
+    const box = boxOf(container);
     const mark = markOf(container);
     // Another case isn't claimed to match on the client: core's key mark decides
     expect(textOf(mark)).toBe('Correct answer: York.');
-    expect(input.dataset.cutieAnswer).toBe('yours');
+    expect(box.dataset.cutieAnswer).toBe('yours');
     expect(mark.hasAttribute('aria-hidden')).toBe(false);
-    // The input stays focusable (read only), so its mark describes it too
-    expect(input.getAttribute('aria-describedby')).toBe(mark.id);
-    expect(input.value).toBe('york');
+    // The value box is focusable, so its mark describes it too
+    expect(box.getAttribute('aria-describedby')).toBe(mark.id);
+    expect(box.textContent).toBe('york');
+    expect(container.querySelector('input')!.value).toBe('york');
   });
 
   it('marks the input as the correct answer when the learner\'s value is a correct value as written', () => {
@@ -698,7 +699,7 @@ describe('textEntryInteraction evaluation', () => {
        <qti-correct-response><qti-value>York</qti-value></qti-correct-response>`,
     );
     expect(textOf(markOf(container))).toBe('Correct.');
-    expect(container.querySelector('input')!.dataset.cutieAnswer).toBe('yours-correct');
+    expect(boxOf(container).dataset.cutieAnswer).toBe('yours-correct');
   });
 
   it('marks the input as accepted when core says the key accepts the value', () => {
@@ -709,7 +710,7 @@ describe('textEntryInteraction evaluation', () => {
     );
     expect(textOf(markOf(container))).toBe('Correct.');
     expect(container.querySelector('.cutie-answer-value')).toBeNull();
-    expect(container.querySelector('input')!.dataset.cutieAnswer).toBe('yours-accepted');
+    expect(boxOf(container).dataset.cutieAnswer).toBe('yours-accepted');
   });
 
   it('compares numbers by value', () => {
@@ -739,21 +740,30 @@ describe('textEntryInteraction evaluation', () => {
     expect(textOf(markOf(container))).toBe('Correct answer: a or b.');
   });
 
-  it('is read only once the response is final: focusable, not disabled, its required indicator kept', () => {
+  it('shows a read-only value box in its place once the response is final, its required indicator kept', () => {
     const container = render(
       'pattern-mask=".+" data-patternmask-message="Response required"',
       '<qti-default-value><qti-value>York</qti-value></qti-default-value>',
     );
     const input = container.querySelector('input')!;
+    const box = boxOf(container);
     expect(input.getAttribute('aria-describedby')).toBe('constraint-R1');
+    expect(box.hidden).toBe(true);
     itemState.setInteractionState('readonly');
-    expect(input.readOnly).toBe(true);
-    expect(input.disabled).toBe(false);
+    expect(input.hidden).toBe(true);
+    expect(box.hidden).toBe(false);
+    // The learner's value as text, focusable, read only, described by the hint
+    expect(box.textContent).toBe('York');
+    expect(box.tabIndex).toBe(0);
+    expect(box.getAttribute('role')).toBe('textbox');
+    expect(box.getAttribute('aria-readonly')).toBe('true');
+    expect(box.getAttribute('aria-describedby')).toBe('constraint-R1');
+    expect(input.getAttribute('data-cutie-value-box')).toBe(box.id);
     expect(container.querySelector<HTMLElement>('.cutie-required-indicator')!.hidden).toBe(false);
-    expect(input.getAttribute('aria-describedby')).toBe('constraint-R1');
     itemState.setInteractionState('disabled');
     expect(input.disabled).toBe(true);
-    expect(input.readOnly).toBe(false);
+    expect(input.hidden).toBe(false);
+    expect(box.hidden).toBe(true);
   });
 
   it('is described by its constraint hint first, then its mark', () => {
@@ -763,12 +773,11 @@ describe('textEntryInteraction evaluation', () => {
        <qti-correct-response><qti-value>York</qti-value></qti-correct-response>`,
     );
     itemState.setInteractionState('readonly');
-    const input = container.querySelector('input')!;
+    const box = boxOf(container);
     const mark = markOf(container);
-    expect(input.getAttribute('aria-describedby')).toBe(`constraint-R1 ${mark.id}`);
-    // The required indicator sits right after the input, before the mark
+    expect(box.getAttribute('aria-describedby')).toBe(`constraint-R1 ${mark.id}`);
+    // The required indicator sits right after the box holding the value and the mark
     const indicator = container.querySelector('.cutie-required-indicator')!;
-    expect(indicator.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(input.compareDocumentPosition(indicator) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(mark.compareDocumentPosition(indicator) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

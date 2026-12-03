@@ -167,42 +167,6 @@ function choiceLabel(classes: string | null, index: number): string {
   return label;
 }
 
-/** Rendered or source feedback, block or inline */
-const FEEDBACK = '.cutie-feedback-block, qti-feedback-block, .cutie-feedback-inline, qti-feedback-inline';
-const BLOCK_FEEDBACK = '.cutie-feedback-block, qti-feedback-block';
-
-/**
- * The ids of the parts of a choice's text that aren't feedback, for
- * aria-labelledby: the clean children of the text, descending into any
- * child that holds feedback. Elements keep (or get) an id; runs of bare text
- * are wrapped in a span to take one. Nothing moves, so nothing is drawn
- * differently.
- */
-function labelParts(root: Element, idBase: string): string[] {
-  const ids: string[] = [];
-  let count = 0;
-  const idFor = (element: Element) => {
-    if (!element.id) element.id = `${idBase}-${++count}`;
-    return element.id;
-  };
-  const walk = (parent: Element) => {
-    for (const node of Array.from(parent.childNodes)) {
-      if (node instanceof Element) {
-        if (node.matches(FEEDBACK)) continue;
-        if (node.querySelector(FEEDBACK)) walk(node);
-        else ids.push(idFor(node));
-      } else if (node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== '') {
-        const span = document.createElement('span');
-        node.replaceWith(span);
-        span.appendChild(node);
-        ids.push(idFor(span));
-      }
-    }
-  };
-  walk(root);
-  return ids;
-}
-
 /** Interactive content a click on a choice reaches without selecting it */
 const INTERACTIVE = 'a[href], button, input, select, textarea, summary, [contenteditable=""], [contenteditable="true"], [tabindex]';
 
@@ -212,20 +176,21 @@ const INTERACTIVE = 'a[href], button, input, select, textarea, summary, [content
  *
  * ```html
  * <div class="cutie-simple-choice">
- *   <input type="radio|checkbox" id="…" aria-labelledby="…-text">
- *   <div class="cutie-simple-choice-content" id="…-text">choice text</div>
+ *   <span class="cutie-simple-choice-prefix" id="…-prefix">A.</span>
+ *   <input type="radio|checkbox" id="…" aria-labelledby="…-prefix …-text">
+ *   <div class="cutie-simple-choice-content" id="…-text">
+ *     choice text, with any feedback where the author put it
+ *   </div>
  *   <!-- once answers are shown: the answer mark -->
- *   <div class="cutie-feedback-block">authored explanation</div>
  * </div>
  * ```
  *
  * In QTI, qti-simple-choice holds flow content (paragraphs, lists, tables,
- * feedback blocks), which neither a <label> nor a <span> may contain, so the
- * choice is a <div>. The input is named by the choice's text alone
- * (aria-labelledby), never by its feedback, which is a sibling block: a
- * direct qti-feedback-block child of the choice. A click anywhere else on the
- * choice clicks the input, as a label would; keyboard behavior stays the
- * native radio or checkbox's own.
+ * feedback), which neither a <label> nor a <span> may contain, so the choice
+ * is a <div>. The input is named by its label and the whole choice content,
+ * feedback included (feedback is also announced on its own when shown). A
+ * click anywhere else on the choice clicks the input, as a label would;
+ * keyboard behavior stays the native radio or checkbox's own.
  */
 function createChoice(
   choiceElement: Element,
@@ -256,16 +221,9 @@ function createChoice(
   if (options.context.transformChildren) {
     text.appendChild(options.context.transformChildren(choiceElement));
   }
-  // The choice's authored explanation: a sibling block, outside the name
-  const feedback = Array.from(text.children).filter((child) =>
-    child.matches(BLOCK_FEEDBACK));
+  input.setAttribute('aria-labelledby', `${prefix.id} ${text.id}`);
 
-  // Named by the label and the choice's text, never by feedback written
-  // anywhere inside the text (e.g. a qti-feedback-inline)
-  const nameParts = text.querySelector(FEEDBACK) ? labelParts(text, `${id}-text`) : [text.id];
-  input.setAttribute('aria-labelledby', [prefix.id, ...nameParts].join(' '));
-
-  box.append(prefix, input, text, ...feedback);
+  box.append(prefix, input, text);
 
   box.addEventListener('click', (event) => {
     const target = event.target as Element | null;
@@ -669,9 +627,7 @@ const CHOICE_INTERACTION_STYLES = `
      * as it did, rather than clip the option text
      */
     grid-template-columns: auto auto minmax(min-content, 1fr);
-    grid-template-areas:
-      "prefix control text"
-      ". . feedback";
+    grid-template-areas: "prefix control text";
     align-items: start;
     padding: calc(0.7em + 2px) calc(1em + 2px);
     border: 2px solid var(--cutie-border);
@@ -696,24 +652,27 @@ const CHOICE_INTERACTION_STYLES = `
     font-weight: 600;
   }
 
-  /* The choice's authored explanation: under the text, as body text */
-  .cutie-choice-interaction .cutie-simple-choice > :is(.cutie-feedback-block, qti-feedback-block) {
-    grid-area: feedback;
+  /*
+   * The choice's authored explanation (a feedback block in the choice text,
+   * where the author put it): under the text, as body text, 1em below it.
+   * Its own first and last block margins are reset (as the text's are), and
+   * the text before it gives up its bottom margin, so the gap is 1em whatever
+   * either is written as.
+   */
+  .cutie-choice-interaction .cutie-simple-choice-content > :is(.cutie-feedback-block, qti-feedback-block) {
     margin-top: 1em;
     font-weight: 400;
   }
 
-  /*
-   * A grid item doesn't collapse margins with its children, so the
-   * explanation's own first and last block margins are reset (as inside the
-   * choice text) and its top margin is the paragraph spacing those collapsed
-   * to before (1em), whatever the explanation is written as
-   */
-  .cutie-choice-interaction .cutie-simple-choice > :is(.cutie-feedback-block, qti-feedback-block) > :first-child {
+  .cutie-choice-interaction .cutie-simple-choice-content > :has(+ :is(.cutie-feedback-block, qti-feedback-block)) {
+    margin-bottom: 0;
+  }
+
+  .cutie-choice-interaction .cutie-simple-choice-content > :is(.cutie-feedback-block, qti-feedback-block) > :first-child {
     margin-top: 0;
   }
 
-  .cutie-choice-interaction .cutie-simple-choice > :is(.cutie-feedback-block, qti-feedback-block) > :last-child {
+  .cutie-choice-interaction .cutie-simple-choice-content > :is(.cutie-feedback-block, qti-feedback-block) > :last-child {
     margin-bottom: 0;
   }
 
@@ -886,8 +845,7 @@ const CHOICE_INTERACTION_STYLES = `
     .cutie-choice-interaction .cutie-simple-choice-group > .cutie-simple-choice:has(> .cutie-answer-mark--block) {
       grid-template-areas:
         "mark mark mark"
-        "prefix control text"
-        ". . feedback";
+        "prefix control text";
     }
 
     .cutie-choice-interaction .cutie-simple-choice-group > .cutie-simple-choice:has(> .cutie-answer-mark--block) > .cutie-simple-choice-content::before {
@@ -906,8 +864,7 @@ const CHOICE_INTERACTION_STYLES = `
     .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(2,"] > .cutie-simple-choice:has(> .cutie-answer-mark--block) {
       grid-template-areas:
         "mark mark mark"
-        "prefix control text"
-        ". . feedback";
+        "prefix control text";
     }
 
     .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(2,"] > .cutie-simple-choice:has(> .cutie-answer-mark--block) > .cutie-simple-choice-content::before {
@@ -931,8 +888,7 @@ const CHOICE_INTERACTION_STYLES = `
     .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(3,"] > .cutie-simple-choice:has(> .cutie-answer-mark--block) {
       grid-template-areas:
         "mark mark mark"
-        "prefix control text"
-        ". . feedback";
+        "prefix control text";
     }
 
     .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(3,"] > .cutie-simple-choice:has(> .cutie-answer-mark--block) > .cutie-simple-choice-content::before {
@@ -956,8 +912,7 @@ const CHOICE_INTERACTION_STYLES = `
     .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(4,"] > .cutie-simple-choice:has(> .cutie-answer-mark--block) {
       grid-template-areas:
         "mark mark mark"
-        "prefix control text"
-        ". . feedback";
+        "prefix control text";
     }
 
     .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(4,"] > .cutie-simple-choice:has(> .cutie-answer-mark--block) > .cutie-simple-choice-content::before {
@@ -981,8 +936,7 @@ const CHOICE_INTERACTION_STYLES = `
     .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(5,"] > .cutie-simple-choice:has(> .cutie-answer-mark--block) {
       grid-template-areas:
         "mark mark mark"
-        "prefix control text"
-        ". . feedback";
+        "prefix control text";
     }
 
     .cutie-choice-interaction .cutie-simple-choice-group[style*="grid-template-columns: repeat(5,"] > .cutie-simple-choice:has(> .cutie-answer-mark--block) > .cutie-simple-choice-content::before {
@@ -1005,8 +959,7 @@ const CHOICE_INTERACTION_STYLES = `
   .cutie-choice-interaction.qti-orientation-horizontal .cutie-simple-choice-group:not([style*="grid"]) > .cutie-simple-choice:has(> .cutie-answer-mark--block) {
     grid-template-areas:
       "mark mark mark"
-      "prefix control text"
-      ". . feedback";
+      "prefix control text";
   }
 
   .cutie-choice-interaction.qti-orientation-horizontal .cutie-simple-choice-group:not([style*="grid"]) > .cutie-simple-choice:has(> .cutie-answer-mark--block) > .cutie-simple-choice-content::before {

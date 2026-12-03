@@ -1,4 +1,4 @@
-/* spell-checker: ignore bqti textbox */
+/* spell-checker: ignore bqti */
 import { createMissingAttributeError } from '../../errors/errorDisplay.js';
 import {
   type ConstraintMessage,
@@ -10,12 +10,12 @@ import { registry } from '../registry.js';
 import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext } from '../types.js';
 import { parseInputWidth } from '../vocabUtils.js';
 import {
+  combineInText,
   isAccepted,
-  isAloneInCell,
   markInlineAnswer,
-  placeInText,
   readCorrectResponse,
 } from './evaluation/index.js';
+import { createInlineValueBox } from './inlineValueBox.js';
 import { getDefaultValue } from './responseUtils.js';
 
 /**
@@ -113,19 +113,12 @@ class InlineChoiceInteractionHandler implements ElementHandler {
     }
 
     // Once the response is final, the select gives way to a read-only value
-    // box: the learner's choice as text, which wraps like text so it's never
-    // cut off, and stays focusable, so it's described by its hint and mark
-    // (a disabled select can't take focus, and can't wrap). It takes the
-    // select's context label (see contextLabels, data-cutie-value-box).
-    const valueBox = document.createElement('span');
-    valueBox.className = 'cutie-inline-choice-value';
-    valueBox.id = `${select.id}-value`;
-    valueBox.setAttribute('role', 'textbox');
-    valueBox.setAttribute('aria-readonly', 'true');
-    valueBox.setAttribute('data-cutie-not-label', '');
-    valueBox.tabIndex = 0;
-    valueBox.hidden = true;
-    select.setAttribute('data-cutie-value-box', valueBox.id);
+    // box (see createInlineValueBox)
+    const valueBox = createInlineValueBox(select, 'combobox', context.styleManager);
+    valueBox.classList.add('cutie-inline-choice-value');
+    // Chrome doesn't expose aria-readonly on a combobox: it's also aria-disabled
+    // (still focusable, its value still exposed)
+    valueBox.setAttribute('aria-disabled', 'true');
     const showValue = () => {
       valueBox.textContent = select.value ? select.selectedOptions[0]?.textContent ?? '' : '';
     };
@@ -150,19 +143,17 @@ class InlineChoiceInteractionHandler implements ElementHandler {
         context.styleManager,
       );
       select.setAttribute('aria-describedby', constraintId);
-      valueBox.setAttribute('aria-required', 'true');
       valueBox.setAttribute('aria-describedby', constraintId);
     }
 
-    // The correct answer of a finished attempt, in the text right after the
-    // value box (see markInlineAnswer), by the choices' displayed text
+    // The correct answer of a finished attempt, in one box with the value
+    // box (see markInlineAnswer, combineInText), by the choices' displayed text
     const correctResponse = readCorrectResponse(element, responseIdentifier, context.styleManager);
     const answerMark = correctResponse
       ? markInlineAnswer(valueBox, `correct-answer-${responseIdentifier}`, {
         answered: select.value !== '',
         matches: correctResponse.includes(select.value),
         accepted: isAccepted(element),
-        placement: isAloneInCell(element) ? 'cell' : 'inText',
         correctValues: correctResponse
           .map((id) => Array.from(select.options).find((option) => option.value === id)?.textContent ?? id),
       })
@@ -217,8 +208,8 @@ class InlineChoiceInteractionHandler implements ElementHandler {
 
     const placed = wrapInlineRequired(select, indicator);
     fragment.appendChild(placed);
-    if (answerMark) placeInText(placed, answerMark, { anchor: true });
     select.after(valueBox);
+    if (answerMark) combineInText(valueBox, answerMark);
 
     return fragment;
   }
@@ -242,6 +233,18 @@ const INLINE_CHOICE_INTERACTION_STYLES = `
     background-color: var(--cutie-bg);
     cursor: pointer;
     min-width: 8ch;
+    /*
+     * A native select is as wide as its longest option and can't wrap: cap it
+     * to the line, less its side margins and the sentence's punctuation that
+     * can't break from it
+     */
+    box-sizing: border-box;
+    max-width: calc(100% - 1em);
+  }
+
+  /* With a required "*", which shares its no-wrap line, leave the "*" room too */
+  .cutie-inline-required > .cutie-inline-choice-interaction {
+    max-width: calc(100% - 2em);
   }
 
   .cutie-inline-choice-interaction:focus {
@@ -253,56 +256,8 @@ const INLINE_CHOICE_INTERACTION_STYLES = `
     border-color: var(--cutie-primary);
   }
 
-  .cutie-inline-choice-interaction[hidden],
-  .cutie-inline-choice-value[hidden] {
+  .cutie-inline-choice-interaction[hidden] {
     display: none;
-  }
-
-  /*
-   * The read-only value box: the select as the learner left it (its box,
-   * its white fill, the chosen text and its chevron, drawn with borders so
-   * it follows the theme and forced colors). Unlike a select, it wraps: a
-   * short value moves to the next line whole, a long one wraps inside it,
-   * never cut off.
-   */
-  .cutie-inline-choice-value {
-    position: relative;
-    display: inline-block;
-    box-sizing: border-box;
-    max-width: 100%;
-    /* The select's own margins, so the sentence around it doesn't tighten on finishing */
-    margin: 0 0.25em;
-    padding: 0.125em 1.75em 0.125em 0.5em;
-    border: 1px solid var(--cutie-border);
-    border-radius: 3px;
-    background-color: var(--cutie-bg);
-    color: var(--cutie-text);
-    line-height: 1.4;
-    white-space: normal;
-    vertical-align: baseline;
-  }
-
-  .cutie-inline-choice-value::after {
-    content: '';
-    position: absolute;
-    inset-inline-end: 0.65em;
-    /* Centered on the first line (its padding, then half its 1.4 line), as a select's chevron on a wrapped value */
-    top: calc(0.125em + 0.7em - 0.3em);
-    width: 0.35em;
-    height: 0.35em;
-    border-inline-end: 1.5px solid var(--cutie-text);
-    border-block-end: 1.5px solid var(--cutie-text);
-    transform: rotate(45deg);
-    pointer-events: none;
-  }
-
-  .cutie-inline-choice-value:empty::before {
-    content: '\\00a0\\00a0\\00a0\\00a0\\00a0\\00a0';
-  }
-
-  .cutie-inline-choice-value:focus-visible {
-    outline: var(--cutie-focus-ring);
-    outline-offset: var(--cutie-focus-ring-offset);
   }
 
   .cutie-inline-choice-interaction[aria-invalid="true"] {

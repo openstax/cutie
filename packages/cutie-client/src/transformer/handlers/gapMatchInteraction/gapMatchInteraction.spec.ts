@@ -962,13 +962,17 @@ describe('gapMatchInteraction evaluation', () => {
   });
 
   /** The mark after a gap, past the comma read but not drawn */
+  /** The gap's mark: in one box with the gap, after it and the comma read before it (see combineInText) */
   const markAfter = (gap: Element) => {
+    expect(gap.parentElement!.classList.contains('cutie-answer-combined')).toBe(true);
     expect(gap.nextElementSibling!.classList.contains('cutie-answer-lead')).toBe(true);
-    return gap.nextElementSibling!.nextElementSibling as HTMLElement;
+    const key = gap.nextElementSibling!.nextElementSibling!;
+    expect(key.classList.contains('cutie-answer-combined__key')).toBe(true);
+    return key.firstElementChild as HTMLElement;
   };
   const textOf = (mark: Element) => mark.textContent!.replace('\u2060', '');
 
-  it('gives the correct choice right after each gap whose placement differs, read in order', () => {
+  it('gives the correct choice in one box with each gap whose placement differs, read in order', () => {
     const container = render(
       '',
       `<qti-default-value><qti-value>C1 G1</qti-value></qti-default-value>
@@ -978,8 +982,6 @@ describe('gapMatchInteraction evaluation', () => {
     expect(gaps).toHaveLength(2);
     for (const [gap, label] of [[gaps[0]!, 'Choice 2'], [gaps[1]!, 'Choice 1']] as const) {
       const mark = markAfter(gap);
-      // The mark labels its own key value, not the gap: not bound to the gap
-      expect(mark.parentElement!.classList.contains('cutie-answer-anchor')).toBe(false);
       expect(mark.querySelector('.cutie-answer-value--box')!.textContent).toBe(label);
       // The gaps are focusable: each is described by its own mark
       expect(gap.getAttribute('aria-describedby')).toContain(mark.id);
@@ -988,7 +990,7 @@ describe('gapMatchInteraction evaluation', () => {
     }
     // The learner's placement is untouched
     expect(gaps[0]!.getAttribute('data-choice-identifier')).toBe('C1');
-    expect(gaps[0]!.querySelector('.cutie-gap-content')!.textContent).toBe('Choice 1');
+    expect(gaps[0]!.querySelector('.cutie-gap-content')!.textContent).toBe('Choice 1.');
   });
 
   it('marks a gap as the correct answer when the learner placed a choice that belongs there', () => {
@@ -1017,14 +1019,21 @@ describe('gapMatchInteraction evaluation', () => {
     expect(gap.dataset.cutieAnswer).toBe('yours-accepted');
   });
 
-  it('drops the instruction to move a filled gap while read only, and restores it', () => {
+  it('is described by what it holds, and how to move it only while answering', () => {
     const container = render('', '<qti-default-value><qti-value>C1 G1</qti-value></qti-default-value>');
     const gap = container.querySelector<HTMLElement>('.cutie-gap[data-identifier="G1"]')!;
-    expect(gap.getAttribute('aria-label')).toBe('Gap 1, contains: Choice 1. Drag or click to move.');
+    const description = () => (gap.getAttribute('aria-describedby') ?? '').split(/\s+/)
+      .map((id) => container.querySelector(`[id="${id}"]`)!.textContent);
+    // Named by its sentence (see contextLabels), never by what it holds
+    expect(gap.hasAttribute('aria-label')).toBe(false);
+    expect(description()).toEqual(['Choice 1.', 'Drag or click to move.']);
     itemState.setInteractionState('readonly');
-    expect(gap.getAttribute('aria-label')).toBe('Gap 1, contains: Choice 1.');
+    expect(description()).toEqual(['Choice 1.']);
     itemState.setInteractionState('enabled');
-    expect(gap.getAttribute('aria-label')).toBe('Gap 1, contains: Choice 1. Drag or click to move.');
+    expect(description()).toEqual(['Choice 1.', 'Drag or click to move.']);
+    // An empty gap is described by nothing it holds
+    const empty = container.querySelector<HTMLElement>('.cutie-gap[data-identifier="G2"]')!;
+    expect(container.querySelector(`[id="${empty.getAttribute('aria-describedby')}"]`)!.textContent).toBe('');
   });
 
   it('keeps the gaps focusable and the bank aria-disabled while read only', () => {

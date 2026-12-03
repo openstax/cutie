@@ -77,7 +77,7 @@ const BASE_STYLES = `
    * after submitting, so nothing moves, with at least 4px between controls
    * on adjacent lines
    */
-  .cutie-item-container :is(p, li, dd, dt, td, th, blockquote, figcaption, div):has(> :is(.cutie-text-entry-interaction, .cutie-inline-choice-interaction, .cutie-gap, .cutie-inline-required, .cutie-answer-anchor)) {
+  .cutie-item-container :is(p, li, dd, dt, td, th, blockquote, figcaption, div):has(> :is(.cutie-text-entry-interaction, .cutie-inline-choice-interaction, .cutie-gap, .cutie-inline-required, .cutie-answer-combined)) {
     line-height: var(--cutie-inline-control-line-height);
   }
 

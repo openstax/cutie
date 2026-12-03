@@ -16,6 +16,19 @@ function fragmentFromHtml(html: string): DocumentFragment {
   return template.content;
 }
 
+/**
+ * A control is never in its own name: a hidden "blank" stands where it sits
+ * in its label (see labelInlineInteractions)
+ */
+function expectBlankInPlaceOfSelf(root: DocumentFragment, control: Element, labelledBy: string[]): void {
+  expect(labelledBy).not.toContain(control.id);
+  const blanks = labelledBy.filter((id) => root.getElementById(id)?.textContent === 'blank');
+  expect(blanks).toHaveLength(1);
+  const blank = root.getElementById(blanks[0]!)!;
+  expect(blank.getAttribute('aria-hidden')).toBe('true');
+  expect(blank.classList.contains('cutie-sr-only')).toBe(true);
+}
+
 /** Normalize whitespace for comparison (collapse runs, trim) */
 function normalizeHtml(html: string): string {
   return html.replace(/\s+/g, ' ').trim();
@@ -52,10 +65,10 @@ describe('labelInlineInteractions', () => {
       const afterSpan = spans[1]!;
       expect(afterSpan.textContent).toContain('.');
 
-      // aria-labelledby should reference: before span, self, after span
+      // aria-labelledby should reference: before span, "blank", after span
       const labelledBy = input.getAttribute('aria-labelledby')!.split(' ');
       expect(labelledBy).toContain(beforeSpan.id);
-      expect(labelledBy).toContain(input.id);
+      expectBlankInPlaceOfSelf(fragment, input, labelledBy);
       expect(labelledBy).toContain(afterSpan.id);
 
       // No aria-describedby for single interaction
@@ -194,7 +207,7 @@ describe('labelInlineInteractions', () => {
       const labelledBy = input.getAttribute('aria-labelledby')!.split(' ');
       expect(labelledBy).toContain(outerBeforeSpan.id);
       expect(labelledBy).toContain(innerBeforeSpan.id);
-      expect(labelledBy).toContain(input.id);
+      expectBlankInPlaceOfSelf(fragment, input, labelledBy);
       expect(labelledBy).toContain(innerAfterSpan.id);
       expect(labelledBy).toContain(outerAfterSpan.id);
     });
@@ -228,7 +241,7 @@ describe('labelInlineInteractions', () => {
       // Only the immediate sentence's spans should be in aria-labelledby
       const labelledBy = input.getAttribute('aria-labelledby')!.split(' ');
       expect(labelledBy).toContain(contextSpans[0]!.id);
-      expect(labelledBy).toContain(input.id);
+      expectBlankInPlaceOfSelf(fragment, input, labelledBy);
       expect(labelledBy).toContain(contextSpans[1]!.id);
     });
   });
@@ -272,7 +285,7 @@ describe('labelInlineInteractions', () => {
       const labelledBy = input.getAttribute('aria-labelledby')!.split(' ');
       expect(labelledBy).toContain(emSpans[0]!.id);
       expect(labelledBy).toContain(hasSpan!.id);
-      expect(labelledBy).toContain(input.id);
+      expectBlankInPlaceOfSelf(fragment, input, labelledBy);
     });
   });
 
@@ -561,8 +574,8 @@ describe('labelInlineInteractions', () => {
       const input = fragment.querySelector('input')!;
       const labelledBy = input.getAttribute('aria-labelledby')!.split(' ');
 
-      // Should have self and after span
-      expect(labelledBy).toContain(input.id);
+      // Should have "blank" and the after span
+      expectBlankInPlaceOfSelf(fragment, input, labelledBy);
       expect(labelledBy.length).toBeGreaterThanOrEqual(2);
     });
 
@@ -577,7 +590,7 @@ describe('labelInlineInteractions', () => {
       const labelledBy = input.getAttribute('aria-labelledby')!.split(' ');
 
       // Should have before span and self
-      expect(labelledBy).toContain(input.id);
+      expectBlankInPlaceOfSelf(fragment, input, labelledBy);
       expect(labelledBy.length).toBeGreaterThanOrEqual(2);
     });
 
@@ -629,8 +642,8 @@ describe('block elements beside an interaction', () => {
   /** The text an interaction's aria-labelledby names, without the interaction itself */
   function labelText(fragment: DocumentFragment, input: Element): string {
     return input.getAttribute('aria-labelledby')!.split(' ')
-      .filter((id) => id !== input.id)
       .map((id) => normalizeHtml(fragment.getElementById(id)!.textContent!))
+      .filter((text) => text !== 'blank')
       .join(' ');
   }
 
@@ -732,9 +745,11 @@ describe('interactions in table cells', () => {
   const SELECT = '<select class="cutie-inline-choice-interaction"></select>';
 
   /** The text each id in an interaction's aria-labelledby names */
+  /** The label's text parts, the "blank" standing for the control left out */
   function labelParts(fragment: DocumentFragment, el: Element): string[] {
     return el.getAttribute('aria-labelledby')!.split(' ')
-      .map((id) => normalizeHtml(fragment.getElementById(id)!.textContent!));
+      .map((id) => normalizeHtml(fragment.getElementById(id)!.textContent!))
+      .filter((text) => text !== 'blank');
   }
 
   function annotateTable(html: string): DocumentFragment {

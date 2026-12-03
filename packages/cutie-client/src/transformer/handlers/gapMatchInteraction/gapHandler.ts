@@ -37,7 +37,6 @@ export class GapHandler implements ElementHandler {
     gap.setAttribute('data-identifier', identifier);
     gap.setAttribute('role', 'button');
     gap.setAttribute('tabindex', '-1'); // Will be managed by controller
-    gap.setAttribute('aria-label', 'Gap, empty');
     gap.setAttribute('draggable', 'false'); // Initially not draggable, becomes draggable when filled
 
     if (matchGroup) {

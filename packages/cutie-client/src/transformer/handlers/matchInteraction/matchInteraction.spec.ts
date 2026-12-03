@@ -738,12 +738,17 @@ describe('matchInteraction', () => {
         .toContain('Make 2 matches for Lung diagram Region.');
     });
 
-    it('keeps placed answers reachable but inert when interactions are disabled', () => {
+    it('keeps placed answers inert when disabled, and reachable for review once read only', () => {
       const container = render(BOWTIE_QTI);
       const [filled, empty] = slotsFor(container, 'T_ACTIONS');
       place(container, 'ACT1', 'T_ACTIONS');
 
+      // Disabled (a submission pending): nothing focusable
       itemState.setInteractionState('disabled');
+      expect(filled.hasAttribute('tabindex')).toBe(false);
+      expect(filled.getAttribute('aria-disabled')).toBe('true');
+
+      itemState.setInteractionState('readonly');
       expect(filled.getAttribute('tabindex')).toBe('0');
       expect(filled.getAttribute('aria-disabled')).toBe('true');
       expect(filled.getAttribute('draggable')).toBe('false');

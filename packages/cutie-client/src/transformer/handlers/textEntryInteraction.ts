@@ -9,12 +9,12 @@ import { registry } from '../registry.js';
 import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext } from '../types.js';
 import { parseInputWidth } from '../vocabUtils.js';
 import {
+  combineInText,
   isAccepted,
-  isAloneInCell,
   markInlineAnswer,
-  placeInText,
   readCorrectResponse,
 } from './evaluation/index.js';
+import { createInlineValueBox } from './inlineValueBox.js';
 import { getDefaultValue } from './responseUtils.js';
 
 /**
@@ -139,16 +139,24 @@ class TextEntryInteractionHandler implements ElementHandler {
       input.setAttribute('aria-describedby', constraintId);
     }
 
-    // The correct answer of a finished attempt, in the text right after the
-    // input (see markInlineAnswer): the learner's value as the correct or an
-    // accepted answer, or else the correct value
+    // Once the response is final, the input gives way to a read-only value
+    // box, as a drop-down does (see createInlineValueBox)
+    const valueBox = createInlineValueBox(input, 'textbox', context.styleManager);
+    if (hasConstraint) valueBox.setAttribute('aria-describedby', `constraint-${responseIdentifier}`);
+    const showValue = () => {
+      valueBox.textContent = input.value.trim();
+    };
+    showValue();
+
+    // The correct answer of a finished attempt, in one box with the value
+    // box (see markInlineAnswer, combineInText): the learner's value as the
+    // correct or an accepted answer, or else the correct value
     const correctResponse = readCorrectResponse(element, responseIdentifier, context.styleManager);
     const answerMark = correctResponse
-      ? markInlineAnswer(input, `correct-answer-${responseIdentifier}`, {
+      ? markInlineAnswer(valueBox, `correct-answer-${responseIdentifier}`, {
         answered: input.value.trim() !== '',
         matches: isCorrectValue(input.value, correctResponse, baseType),
         accepted: isAccepted(element),
-        placement: isAloneInCell(element) ? 'cell' : 'inText',
         correctValues: correctResponse,
       })
       : null;
@@ -204,12 +212,15 @@ class TextEntryInteractionHandler implements ElementHandler {
         context.itemState?.notifyResponseChange();
       });
 
-      // Observe interaction enabled state to enable/disable input
-      // Read only (the response is final), the input is readonly rather than
-      // disabled: focusable, and the learner's answer at full contrast
+      // Observe interaction enabled state: the input while answering
+      // (disabled while a submission is pending), the value box once final
       const observer = (state: { interactionState: InteractionState }) => {
+        const readOnly = state.interactionState === 'readonly';
         input.disabled = state.interactionState === 'disabled';
-        input.readOnly = state.interactionState === 'readonly';
+        input.readOnly = readOnly;
+        input.hidden = readOnly;
+        valueBox.hidden = !readOnly;
+        showValue();
       };
 
       context.itemState.addObserver(observer);
@@ -220,7 +231,8 @@ class TextEntryInteractionHandler implements ElementHandler {
 
     const placed = wrapInlineRequired(input, indicator);
     fragment.appendChild(placed);
-    if (answerMark) placeInText(placed, answerMark, { anchor: true });
+    input.after(valueBox);
+    if (answerMark) combineInText(valueBox, answerMark);
 
     return fragment;
   }
@@ -248,9 +260,13 @@ const TEXT_ENTRY_INTERACTION_STYLES = `
     outline-offset: var(--cutie-focus-ring-offset);
   }
 
-  /* Only an editable entry changes its border on focus: a read-only one keeps its state's border */
   .cutie-text-entry-interaction:focus:not(:read-only) {
     border-color: var(--cutie-primary);
+  }
+
+  /* Read only, the value box takes its place (see createInlineValueBox) */
+  .cutie-text-entry-interaction[hidden] {
+    display: none;
   }
 
   .cutie-text-entry-interaction[aria-invalid="true"] {
@@ -272,31 +288,9 @@ const TEXT_ENTRY_INTERACTION_STYLES = `
     opacity: 0.6;
   }
 
-  /*
-   * Read only (the response is final): exactly as the learner left it, at
-   * full text contrast; only the cursor says it can't be edited
-   */
-  .cutie-text-entry-interaction:read-only:not(:disabled) {
-    background-color: var(--cutie-bg);
-    color: var(--cutie-text);
-    -webkit-text-fill-color: var(--cutie-text);
-    cursor: default;
-  }
-
-  /*
-   * Its width from qti-input-width-N, expected-length, or 10ch. Read only,
-   * it grows to its value (never clipped, under text spacing too), and no
-   * wider than its line.
-   */
+  /* Its width from qti-input-width-N, expected-length, or 10ch */
   .cutie-text-entry-interaction {
     width: var(--cutie-input-width, 10ch);
-  }
-
-  .cutie-text-entry-interaction:read-only:not(:disabled) {
-    field-sizing: content;
-    width: auto;
-    min-width: var(--cutie-input-width, 10ch);
-    max-width: 100%;
   }
 
   .cutie-text-entry-interaction:disabled:focus {

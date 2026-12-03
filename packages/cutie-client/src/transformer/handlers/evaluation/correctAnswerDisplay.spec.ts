@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { DefaultStyleManager } from '../../styleManager.js';
 import {
   answerMarkOf,
-  bindAnchorPunctuation,
   cloneLabel,
+  combineInText,
   createCorrectAnswerSummary,
-  isAloneInCell,
   markAnswer,
   markInlineAnswer,
   parseDirectedPair,
@@ -275,53 +274,51 @@ describe('markInlineAnswer', () => {
     expect(input.getAttribute('aria-describedby')).toBe(element.id);
   });
 
-  it('is bound to its control in one anchor that doesn\'t wrap, after a comma read but not drawn', () => {
+  /** A value box in a sentence, and its mark */
+  const inSentence = (before: string, value: string, after: string, options: Partial<Parameters<typeof markInlineAnswer>[2]>) => {
     const p = document.createElement('p');
-    const input = document.createElement('input');
-    input.value = 'York';
-    p.append(input, '.');
-    const { element } = inline({ matches: true });
-    placeInText(input, element, { anchor: true });
-    const anchor = p.firstElementChild!;
-    expect(anchor.classList.contains('cutie-answer-anchor')).toBe(true);
-    const [control, lead, mark] = Array.from(anchor.children);
-    expect(control).toBe(input);
+    const box = document.createElement('span');
+    box.tabIndex = 0;
+    box.textContent = value;
+    p.append(before, box, after);
+    const element = markInlineAnswer(box, 'e', {
+      answered: value !== '', matches: false, accepted: false, correctValues: ['York'], ...options,
+    });
+    return { p, box, element };
+  };
+
+  it('combines the value and its mark in one box, the value first, after a comma read but not drawn', () => {
+    const { p, box, element } = inSentence('', 'York', '.', { matches: true });
+    combineInText(box, element);
+    const combined = p.firstElementChild!;
+    expect(combined.classList.contains('cutie-answer-combined')).toBe(true);
+    expect(combined.hasAttribute('data-cutie-not-label')).toBe(true);
+    const [value, lead, key] = Array.from(combined.children);
+    expect(value).toBe(box);
+    expect(box.classList.contains('cutie-answer-combined__value')).toBe(true);
     expect(lead!.classList.contains('cutie-answer-lead')).toBe(true);
-    // A word joiner keeps the lead on the control's line
-    expect(lead!.textContent).toBe('⁠, ');
-    expect(mark).toBe(element);
-    expect(anchor.nextSibling!.textContent).toBe('.');
+    expect(key!.classList.contains('cutie-answer-combined__key')).toBe(true);
+    expect(key!.firstElementChild).toBe(element);
     // Read in order: "York, Correct.", and the description is the mark alone
-    expect(spokenText(lead!) + spokenText(mark!)).toBe(', Correct.');
+    expect(spokenText(combined)).toBe('York, Correct.');
+    expect(box.getAttribute('aria-describedby')).toBe(element.id);
+    // The sentence's punctuation stays in the sentence, free to break onto the next line
+    expect(combined.nextSibling!.textContent).toBe('.');
   });
 
-  it('binds the sentence\'s closing punctuation into the anchor, reading order unchanged', () => {
-    const p = document.createElement('p');
-    const input = document.createElement('input');
-    input.value = 'York';
-    p.append('In ', input, '. Then more.');
-    const { element } = inline({ matches: true });
-    placeInText(input, element, { anchor: true });
-    bindAnchorPunctuation(p);
-    const anchor = p.querySelector('.cutie-answer-anchor')!;
-    expect(anchor.lastChild!.textContent).toBe('.');
-    expect(anchor.nextSibling!.textContent).toBe(' Then more.');
-    expect(p.textContent!.replace('\u2060', '')).toBe('In , Correct.. Then more.');
-  });
+  it('holds the key\'s value in the same box when the learner\'s value differs, and the mark alone for an empty blank', () => {
+    const wrong = inSentence('', 'Leeds', '.', {});
+    combineInText(wrong.box, wrong.element);
+    expect(spokenText(wrong.p.querySelector('.cutie-answer-combined')!)).toBe('Leeds, Correct answer: York.');
+    expect(wrong.p.querySelector('.cutie-answer-combined--empty')).toBeNull();
 
-  it('labels a key value, not the control, so the control isn\'t bound to it', () => {
-    const p = document.createElement('p');
-    const input = document.createElement('input');
-    input.value = 'Leeds';
-    p.append(input, '.');
-    const { element } = inline({});
-    placeInText(input, element, { anchor: true });
-    expect(p.querySelector('.cutie-answer-anchor')).toBeNull();
-    const lead = input.nextElementSibling!;
-    expect(lead.classList.contains('cutie-answer-lead')).toBe(true);
-    expect(lead.nextElementSibling).toBe(element);
-    // Read in order: "Leeds, York, Correct answer."
-    expect(spokenText(lead) + spokenText(element)).toBe(', Correct answer: York.');
+    const empty = inSentence('', '', '.', {});
+    combineInText(empty.box, empty.element);
+    const combined = empty.p.querySelector('.cutie-answer-combined')!;
+    expect(combined.classList.contains('cutie-answer-combined--empty')).toBe(true);
+    // The empty value stays, to take focus and be described by the mark
+    expect(combined.contains(empty.box)).toBe(true);
+    expect(spokenText(combined)).toBe(', Correct answer: York.');
   });
 
   it('follows running text with the same comma, without an anchor', () => {
@@ -332,37 +329,6 @@ describe('markInlineAnswer', () => {
     placeInText(span, element);
     expect(span.nextElementSibling!.classList.contains('cutie-answer-lead')).toBe(true);
     expect(span.nextElementSibling!.nextElementSibling).toBe(element);
-  });
-
-  it('goes under a control alone in a table cell, as a block', () => {
-    const input = document.createElement('input');
-    const element = markInlineAnswer(input, 'e', {
-      answered: true, matches: false, accepted: false, correctValues: ['No change'], placement: 'cell',
-    });
-    expect(element.classList.contains('cutie-answer-mark--cell')).toBe(true);
-    expect(spokenText(element)).toBe('Correct answer: No change.');
-    const p = document.createElement('td');
-    p.append(input);
-    placeInText(input, element, { anchor: true });
-    expect(input.nextElementSibling).toBe(element);
-    expect(p.querySelector('.cutie-answer-anchor, :scope > .cutie-answer-lead')).toBeNull();
-  });
-});
-
-describe('isAloneInCell', () => {
-  const parse = (html: string) => new DOMParser().parseFromString(`<table><tr>${html}</tr></table>`, 'text/html');
-
-  it('is true for an interaction that is the only content of its cell', () => {
-    const doc = parse('<td> <qti-inline-choice-interaction/> </td>');
-    expect(isAloneInCell(doc.querySelector('qti-inline-choice-interaction')!)).toBe(true);
-  });
-
-  it('is false next to text or other elements, or outside a cell', () => {
-    const doc = parse('<td>Status: <qti-inline-choice-interaction/></td><td><b>x</b><qti-text-entry-interaction/></td>');
-    expect(isAloneInCell(doc.querySelector('qti-inline-choice-interaction')!)).toBe(false);
-    expect(isAloneInCell(doc.querySelector('qti-text-entry-interaction')!)).toBe(false);
-    const p = new DOMParser().parseFromString('<p><qti-gap/></p>', 'text/html');
-    expect(isAloneInCell(p.querySelector('qti-gap')!)).toBe(false);
   });
 });
 

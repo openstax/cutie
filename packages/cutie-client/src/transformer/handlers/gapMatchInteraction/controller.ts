@@ -1,3 +1,4 @@
+import { addAriaDescribedBy, removeAriaDescribedBy } from '../../../utils/aria.js';
 import {
   announce,
   clearDropTargetHighlights,
@@ -32,6 +33,8 @@ export class GapMatchController {
   private gapMatchGroups = new Map<string, Set<string>>(); // gap-id -> set of group names
   private documentClickHandler: (e: MouseEvent) => void;
   private maxAssociations: number;
+  /** How to move a filled gap's choice, describing it while answering */
+  private instruction: HTMLElement;
 
   constructor(
     responseIdentifier: string,
@@ -45,6 +48,12 @@ export class GapMatchController {
     this.context = context;
     this.container = container;
     this.maxAssociations = maxAssociations;
+
+    this.instruction = document.createElement('span');
+    this.instruction.id = `gap-instruction-${responseIdentifier}`;
+    this.instruction.hidden = true;
+    this.instruction.textContent = 'Drag or click to move.';
+    container.appendChild(this.instruction);
 
     // Wire up the choice banks as drop targets for returning choices
     this.wireChoiceBankEvents();
@@ -182,6 +191,14 @@ export class GapMatchController {
    */
   registerGap(gapId: string, element: HTMLElement, matchGroups: string[]): void {
     this.gapElements.set(gapId, element);
+
+    // A gap is named by the sentence around it (see contextLabels); what it
+    // holds, the learner's answer, describes it
+    const content = element.querySelector<HTMLElement>('.cutie-gap-content');
+    if (content) {
+      content.id = `gap-value-${this.responseIdentifier}-${gapId}`;
+      addAriaDescribedBy(element, content.id);
+    }
 
     if (matchGroups.length > 0) {
       this.gapMatchGroups.set(gapId, new Set(matchGroups));
@@ -629,14 +646,18 @@ export class GapMatchController {
       gapElement.setAttribute('draggable', 'true');
 
       const content = this.choiceContents.get(choiceId) ?? '';
-      this.labelGap(gapId);
+      this.describeGap(gapId);
 
-      // Update gap content
+      // Update gap content: the choice, and a period read but not drawn, so
+      // as a description it doesn't run into the next
       const contentSpan = gapElement.querySelector('.cutie-gap-content');
       const placeholderSpan = gapElement.querySelector('.cutie-gap-placeholder');
 
       if (contentSpan && placeholderSpan) {
-        contentSpan.textContent = content;
+        const period = document.createElement('span');
+        period.style.fontSize = '0';
+        period.textContent = '.';
+        contentSpan.replaceChildren(content, period);
         (contentSpan as HTMLElement).style.display = '';
         (placeholderSpan as HTMLElement).style.display = 'none';
       }
@@ -670,8 +691,7 @@ export class GapMatchController {
       gapElement.removeAttribute('data-choice-identifier');
       gapElement.setAttribute('draggable', 'false');
 
-      const gapIndex = Array.from(this.gapElements.keys()).indexOf(gapId) + 1;
-      gapElement.setAttribute('aria-label', `Gap ${gapIndex}, empty`);
+      this.describeGap(gapId);
 
       // Update gap content
       const contentSpan = gapElement.querySelector('.cutie-gap-content');
@@ -770,18 +790,12 @@ export class GapMatchController {
     }
   }
 
-  /**
-   * Name a filled gap by its position and content, with how to move it
-   * unless the response is read only
-   */
-  private labelGap(gapId: string): void {
+  /** Describe a filled gap with how to move its choice, unless the response is read only */
+  private describeGap(gapId: string): void {
     const gapElement = this.gapElements.get(gapId);
-    const choiceId = this.gapAssignments.get(gapId);
-    if (!gapElement || !choiceId) return;
-    const content = this.choiceContents.get(choiceId) ?? '';
-    const gapIndex = Array.from(this.gapElements.keys()).indexOf(gapId) + 1;
-    const instruction = this.readOnly ? '' : ' Drag or click to move.';
-    gapElement.setAttribute('aria-label', `Gap ${gapIndex}, contains: ${content}.${instruction}`);
+    if (!gapElement) return;
+    if (this.gapAssignments.has(gapId) && !this.readOnly) addAriaDescribedBy(gapElement, this.instruction.id);
+    else removeAriaDescribedBy(gapElement, this.instruction.id);
   }
 
   /**
@@ -794,7 +808,7 @@ export class GapMatchController {
   setReadOnly(readOnly: boolean): void {
     this.readOnly = readOnly;
     this.container.classList.toggle('cutie-gap-match-interaction--readonly', readOnly);
-    for (const gapId of this.gapAssignments.keys()) this.labelGap(gapId);
+    for (const gapId of this.gapElements.keys()) this.describeGap(gapId);
 
     if (!readOnly) {
       for (const element of this.gapElements.values()) element.removeAttribute('aria-disabled');
