@@ -1001,6 +1001,21 @@ describe('gapMatchInteraction', () => {
         .toBe('Other, empty');
     });
 
+    it('ignores stray whitespace in a gap match-group when finding its heading', () => {
+      const container = transformToContainer(`
+        <qti-gap-match-interaction response-identifier="R1">
+          <qti-gap-text identifier="A1" match-max="1" match-group="cause">Cause A</qti-gap-text>
+          <qti-gap-text identifier="U1" match-max="1">Other A</qti-gap-text>
+          <h3 data-for-match-group="cause">Condition</h3>
+          <h3 data-for-match-group="">Other</h3>
+          <p><qti-gap identifier="GC" match-group=" cause"></qti-gap> <qti-gap identifier="GU"></qti-gap></p>
+        </qti-gap-match-interaction>
+      `);
+
+      expect(container.querySelector('.cutie-gap[data-identifier="GC"]')!.getAttribute('aria-label'))
+        .toBe('Condition, empty');
+    });
+
     it('names each gap with the heading of its word bank', () => {
       const container = transformToContainer(HEADINGS_QTI);
 

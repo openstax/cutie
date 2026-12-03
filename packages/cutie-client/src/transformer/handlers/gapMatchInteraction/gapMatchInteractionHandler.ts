@@ -339,7 +339,7 @@ export class GapMatchInteractionHandler implements ElementHandler {
       const gapId = gapElement.getAttribute('data-identifier');
       if (gapId) {
         const matchGroup = gapElement.getAttribute('data-match-group') ?? '';
-        const matchGroups = matchGroup ? matchGroup.split(/\s+/) : [];
+        const matchGroups = matchGroup.split(/\s+/).filter(Boolean);
         const heading = (matchGroups.length ? matchGroups : [''])
           .map((key) => headingTextForGroup.get(key))
           .find((text) => text !== undefined);
