@@ -16,14 +16,18 @@ export const GAP_STYLES = `
     align-items: center;
     justify-content: center;
     min-width: max(4em, var(--cutie-gap-fill-width, 0px));
-    /* Short enough to leave room between gaps on adjacent lines (see --cutie-inline-control-line-height) */
+    /*
+     * The same box as a text entry or drop-down: a gap is an inline control,
+     * not a chosen option, so filling it doesn't change its border. Short
+     * enough to leave room between gaps on adjacent lines (see
+     * --cutie-inline-control-line-height)
+     */
     line-height: 1.3;
-    /* 2px (not 0.125em) so a filled gap's 4px border fits in it at any font size */
-    padding: 2px 0.5em;
+    padding: 0.125em 0.5em;
     margin: 0 0.25em;
-    border: 2px solid var(--cutie-border);
-    border-radius: 4px;
-    background-color: var(--cutie-bg-alt);
+    border: 1px solid var(--cutie-border);
+    border-radius: 3px;
+    background-color: var(--cutie-bg);
     cursor: pointer;
     vertical-align: baseline;
     transition: border-color 0.2s, background-color 0.2s, border-style 0.2s;
@@ -38,21 +42,8 @@ export const GAP_STYLES = `
     background-color: var(--cutie-bg-alt);
   }
 
-  /*
-   * A filled gap has a chosen option box's border (4px primary) in every
-   * state, as a filled match slot; 2px less padding keeps its size
-   */
   .cutie-gap--filled {
-    border-color: var(--cutie-primary);
-    border-width: 4px;
-    padding: 0 calc(0.5em - 2px);
-    background-color: var(--cutie-bg);
     cursor: grab;
-  }
-
-  .cutie-gap--filled:hover {
-    border-color: var(--cutie-primary);
-    background-color: var(--cutie-bg-alt);
   }
 
   .cutie-gap--selected {
@@ -60,16 +51,14 @@ export const GAP_STYLES = `
     background-color: var(--cutie-bg-alt);
   }
 
-  /* A target for the picked-up choice, filled or not: 2px dashed, at an empty gap's padding, so its size holds */
-  .cutie-gap--drop-target {
+  /* A target for the picked-up choice, filled or not: 2px dashed, with 1px less padding, so its size holds */
+  .cutie-gap--drop-target,
+  .cutie-gap--drag-over {
     border: 2px dashed var(--cutie-primary);
-    padding: 2px 0.5em;
-    background-color: var(--cutie-bg);
+    padding: calc(0.125em - 1px) calc(0.5em - 1px);
   }
 
   .cutie-gap--drag-over {
-    border: 2px dashed var(--cutie-primary);
-    padding: 2px 0.5em;
     background-color: var(--cutie-bg-alt);
     transform: scale(1.05);
   }
@@ -84,27 +73,17 @@ export const GAP_STYLES = `
     content: '\\00a0\\00a0\\00a0\\00a0';
   }
 
-  .cutie-gap-content {
-    font-weight: 600;
-  }
-
   .cutie-gap--error {
     border-color: var(--cutie-feedback-incorrect);
     background-color: var(--cutie-bg);
     color: var(--cutie-feedback-incorrect);
   }
 
-  /* While a submission is pending */
-  .cutie-gap-match-interaction--disabled:not(.cutie-gap-match-interaction--readonly) .cutie-gap--filled {
+  /* While a submission is pending, as a disabled text entry */
+  .cutie-gap-match-interaction--disabled:not(.cutie-gap-match-interaction--readonly) .cutie-gap,
+  .cutie-gap-match-interaction--disabled:not(.cutie-gap-match-interaction--readonly) .cutie-gap:hover {
     background-color: var(--cutie-bg-alt);
-    border-color: var(--cutie-border);
-    cursor: default;
-    opacity: 0.8;
-  }
-
-  .cutie-gap-match-interaction--disabled:not(.cutie-gap-match-interaction--readonly) .cutie-gap--filled:hover {
-    background-color: var(--cutie-bg-alt);
-    border-color: var(--cutie-border);
+    opacity: 0.6;
   }
 
   .cutie-gap-match-interaction--disabled:not(.cutie-gap-match-interaction--readonly) .cutie-gap:focus {
@@ -112,24 +91,15 @@ export const GAP_STYLES = `
   }
 
   /*
-   * Read only (the response is final): every gap exactly as the learner left
-   * it (a filled gap keeps its primary border and white fill, an empty one
-   * its grey), with no hover; the gaps take focus for review
+   * Disabled or read only: no hover or grab. Read only (the response is
+   * final), every gap stays as the learner left it and takes focus for review
    */
-  .cutie-gap-match-interaction--readonly .cutie-gap--filled,
-  .cutie-gap-match-interaction--readonly .cutie-gap--filled:hover {
-    border-color: var(--cutie-primary);
+  .cutie-gap-match-interaction--disabled .cutie-gap {
+    cursor: default;
+  }
+
+  .cutie-gap-match-interaction--readonly .cutie-gap:hover {
     background-color: var(--cutie-bg);
-    cursor: default;
-  }
-
-  .cutie-gap-match-interaction--disabled .cutie-gap:not(.cutie-gap--filled) {
-    cursor: default;
-  }
-
-  .cutie-gap-match-interaction--disabled .cutie-gap:not(.cutie-gap--filled):hover {
-    border-color: var(--cutie-border);
-    background-color: var(--cutie-bg-alt);
   }
 `;
 
@@ -167,10 +137,16 @@ export const GAP_MATCH_INTERACTION_STYLES = `
     border: 2px dashed var(--cutie-primary);
   }
 
+  /*
+   * Bank words follow the choice convention: a grey border, and a 4px primary
+   * border on the one picked up (2px less padding keeps its size). Blue in
+   * the bank means only "selected"; a dashed blue gap means "drop here".
+   */
   .cutie-gap-text {
     display: inline-flex;
     align-items: center;
     padding: 0.5em 0.75em;
+    border: 2px solid var(--cutie-border);
     border-radius: 4px;
     background-color: var(--cutie-bg);
     color: var(--cutie-text);
@@ -179,16 +155,10 @@ export const GAP_MATCH_INTERACTION_STYLES = `
     font-family: inherit;
     cursor: grab;
     transition: transform 0.1s, box-shadow 0.2s, border-color 0.2s, background-color 0.2s;
-
-    &:not(:disabled) {
-      border: 2px solid var(--cutie-primary);
-    }
   }
 
   .cutie-gap-text:hover {
     background-color: var(--cutie-bg-alt);
-    border-color: var(--cutie-primary);
-    color: var(--cutie-text);
   }
 
   .cutie-gap-text:focus {
@@ -197,9 +167,9 @@ export const GAP_MATCH_INTERACTION_STYLES = `
   }
 
   .cutie-gap-text--selected {
-    background-color: var(--cutie-bg-alt);
     border-color: var(--cutie-primary);
-    color: var(--cutie-text);
+    border-width: 4px;
+    padding: calc(0.5em - 2px) calc(0.75em - 2px);
   }
 
   .cutie-gap-text--dragging {
