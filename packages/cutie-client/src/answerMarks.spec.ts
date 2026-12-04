@@ -244,7 +244,7 @@ describe('answer marks in a mounted item', () => {
     const chipBorders = rules.filter(({ selector, body }) => isKeyChip(selector)
       && /(^|[;\s])border(-width|-color|-style)?\s*:/.test(body)
       && !/border:\s*(0|1px solid var\(--cutie-border\))\s*(;|$)/.test(body.trim())
-      && !(selector.startsWith('.cutie-match-slots ') && /border-width:\s*2px\s*;/.test(body)
+      && !(selector.startsWith('.cutie-match-key ') && /border-width:\s*2px\s*;/.test(body)
         && !/border(-style|-color)?\s*:/.test(body.replace(/border-(width|radius)\s*:[^;]*;/g, ''))))
       .map(({ selector }) => selector);
     expect(chipBorders).toEqual([]);

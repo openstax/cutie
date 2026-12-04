@@ -33,6 +33,11 @@ placed in its column.
 the number of options it takes (2, 1, 2), so every slot must be filled before \
 submitting and the columns keep their order when shuffled.
 - Set \`max-associations\` to the total number of slots (5).
+- Label the columns "Actions to Take", "Potential Conditions", and "Parameters to \
+Monitor".
+- Give the interaction \`class="qti-choices-bottom"\` so the diagram sits above the \
+lists of options, and give the condition column \`class="qti-valign-middle"\` so its \
+one slot sits between the two slots on each side, in the bowtie's knot.
 - ${shuffle}
 - Don't add per-option feedback.
 - ${workedSolution}
@@ -146,7 +151,7 @@ adaptive="false" time-dependent="false" xml:lang="en">
         </table>
       </section>
     </div>
-    <qti-match-interaction response-identifier="RESPONSE" shuffle="true" max-associations="5">
+    <qti-match-interaction class="qti-choices-bottom" response-identifier="RESPONSE" shuffle="true" max-associations="5">
       <qti-prompt>Complete the diagram by dragging from the choices below to specify what condition the client is most likely experiencing, 2 actions the nurse should take to address that condition, and 2 parameters the nurse should monitor to assess the client's progress.</qti-prompt>
       <qti-simple-match-set>
         <qti-simple-associable-choice identifier="notifySurgeon" match-max="1" match-group="actions">Notify the surgeon</qti-simple-associable-choice>
@@ -166,7 +171,7 @@ adaptive="false" time-dependent="false" xml:lang="en">
       </qti-simple-match-set>
       <qti-simple-match-set>
         <qti-simple-associable-choice identifier="actions" match-min="2" match-max="2" fixed="true">Actions to Take</qti-simple-associable-choice>
-        <qti-simple-associable-choice identifier="condition" match-min="1" match-max="1" fixed="true">Condition</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="condition" class="qti-valign-middle" match-min="1" match-max="1" fixed="true">Potential Conditions</qti-simple-associable-choice>
         <qti-simple-associable-choice identifier="parameters" match-min="2" match-max="2" fixed="true">Parameters to Monitor</qti-simple-associable-choice>
       </qti-simple-match-set>
     </qti-match-interaction>

@@ -29,7 +29,7 @@ const buildBowtie = (rid: string, cls: string, label: string): string => `
 
       <qti-simple-match-set>
         <qti-simple-associable-choice identifier="T_ACTIONS" match-min="2" match-max="2" fixed="true">Actions to Take</qti-simple-associable-choice>
-        <qti-simple-associable-choice identifier="T_CONDITION" match-min="1" match-max="1" fixed="true">Condition</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="T_CONDITION" class="qti-valign-middle" match-min="1" match-max="1" fixed="true">Condition</qti-simple-associable-choice>
         <qti-simple-associable-choice identifier="T_PARAMS" match-min="2" match-max="2" fixed="true">Parameters to Monitor</qti-simple-associable-choice>
       </qti-simple-match-set>
     </qti-match-interaction>`;
