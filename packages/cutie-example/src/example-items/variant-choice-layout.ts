@@ -89,10 +89,10 @@ adaptive="false" time-dependent="false" xml:lang="en">
       <qti-simple-choice identifier="D">Delta</qti-simple-choice>
     </qti-choice-interaction>
 
-    <!-- 4. Horizontal orientation via deprecated attribute + labels -->
+    <!-- 4. Horizontal orientation via the orientation attribute + labels -->
     <qti-choice-interaction response-identifier="R2" max-choices="1" orientation="horizontal"
       class="qti-labels-decimal">
-      <qti-prompt>Horizontal orientation (deprecated attribute) with decimal labels</qti-prompt>
+      <qti-prompt>Horizontal orientation (orientation attribute) with decimal labels</qti-prompt>
       <qti-simple-choice identifier="A">Alpha</qti-simple-choice>
       <qti-simple-choice identifier="B">Beta</qti-simple-choice>
       <qti-simple-choice identifier="C">Gamma</qti-simple-choice>
