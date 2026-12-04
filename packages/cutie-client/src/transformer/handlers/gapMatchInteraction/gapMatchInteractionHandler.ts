@@ -8,7 +8,7 @@ import type { ElementHandler, InteractionState, TransformContext } from '../../t
 import { parseChoicesContainerWidth } from '../../vocabUtils.js';
 import {
   combineInText,
-  keyMatchOf,
+  identifierKeyMatch,
   markInlineAnswer,
   parseDirectedPair,
   readCorrectResponse,
@@ -367,12 +367,13 @@ export class GapMatchInteractionHandler implements ElementHandler {
         if (!gapId || !correctChoiceIds) continue;
 
         const placed = gapElement.getAttribute('data-choice-identifier');
-        // The QTI gap: where it sits, and core's key-match stamp
+        // The QTI gap: where it sits, and core's "accepted" stamp. The
+        // placed choice is correct when it belongs in this gap
         const source = Array.from(element.getElementsByTagName('qti-gap'))
           .find((gap) => gap.getAttribute('identifier') === gapId);
         const mark = markInlineAnswer(gapElement as HTMLElement, `correct-answer-${responseIdentifier}-${gapId}`, {
           answered: placed !== null,
-          keyMatch: keyMatchOf(source),
+          keyMatch: identifierKeyMatch(placed, correctChoiceIds, source),
           correctValues: correctChoiceIds
             .map((choiceId) => choiceButtons.get(choiceId)?.content ?? choiceId),
           valueShape: 'box',

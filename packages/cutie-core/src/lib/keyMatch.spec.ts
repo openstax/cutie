@@ -96,7 +96,7 @@ describe('markKeyMatches', () => {
     expect(marked(doc, 'qti-text-entry-interaction')).toEqual(['RESPONSE=accepted']);
   });
 
-  test('stamps a correct value "correct", so the client compares nothing', async () => {
+  test('stamps a text entry\'s correct value "correct", as scoring compares it', async () => {
     const doc = await finish(textEntryItem, 'hydrogen');
     expect(marked(doc, 'qti-text-entry-interaction')).toEqual(['RESPONSE=correct']);
   });
@@ -111,6 +111,22 @@ describe('markKeyMatches', () => {
     // Core reads "3.7" as the integer 3, as response processing would
     expect(marked(await finish(integerItem, '3.7'), 'qti-text-entry-interaction')).toEqual(['RESPONSE=correct']);
     expect(marked(await finish(integerItem, '4'), 'qti-text-entry-interaction')).toEqual([]);
+  });
+
+  test('compares the stored value exactly as scoring does: no trimming of its own', async () => {
+    const stringItem = wrap(
+      `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string">
+        <qti-correct-response><qti-value>3</qti-value></qti-correct-response>
+      </qti-response-declaration>`,
+      '<p>Count: <qti-text-entry-interaction response-identifier="RESPONSE"/></p>',
+    );
+    // Scoring compares " 3 " as written and gives it nothing, so no stamp
+    expect(marked(await finish(stringItem, ' 3 '), 'qti-text-entry-interaction')).toEqual([]);
+    expect(marked(await finish(stringItem, '3'), 'qti-text-entry-interaction')).toEqual(['RESPONSE=correct']);
+  });
+
+  test('stamps no identifier interaction "correct": the client checks membership', async () => {
+    expect(marked(await finish(choiceItem, ['A']), 'qti-simple-choice')).toEqual([]);
   });
 
   test('marks a case-sensitive entry only in its own case', async () => {
@@ -128,17 +144,18 @@ describe('markKeyMatches', () => {
 
   test('judges each gap on its own: effects swapped between the effect gaps are accepted', async () => {
     const doc = await finish(triadItem, ['hypoglycemia G1', 'tremors G2', 'glucose G3']);
-    expect(marked(doc, 'qti-gap')).toEqual(['G1=correct', 'G2=accepted', 'G3=accepted']);
+    // G1 is correct by membership, which the client checks: no stamp
+    expect(marked(doc, 'qti-gap')).toEqual(['G2=accepted', 'G3=accepted']);
   });
 
   test('marks the effects but not a wrong cause, whatever response processing makes of the score', async () => {
     const doc = await finish(triadItem, ['hyperglycemia G1', 'glucose G2', 'tremors G3']);
-    expect(marked(doc, 'qti-gap')).toEqual(['G2=correct', 'G3=correct']);
+    expect(marked(doc, 'qti-gap')).toEqual([]);
   });
 
   test('marks choices that hit a positive entry, not those mapped below the key value', async () => {
     const doc = await finish(choiceItem, ['A', 'C']);
-    expect(marked(doc, 'qti-simple-choice')).toEqual(['A=correct']);
+    expect(marked(doc, 'qti-simple-choice')).toEqual([]);
   });
 
   test('stamps only correct values without a mapping', async () => {
@@ -199,7 +216,7 @@ describe('markKeyMatches', () => {
 
     test('a half-credit distractor is not accepted', async () => {
       const item = wrap(declaration('multiple', 'identifier', ['A', 'B'], { A: 1, B: 1, D: 0.5 }), choices, mapScore());
-      expect(marked(await finish(item, ['A', 'D']), 'qti-simple-choice')).toEqual(['A=correct']);
+      expect(marked(await finish(item, ['A', 'D']), 'qti-simple-choice')).toEqual([]);
     });
 
     test('a weaker alternative for one gap is not accepted, an equal one is', async () => {
@@ -209,19 +226,19 @@ describe('markKeyMatches', () => {
         mapScore(),
       );
       // Z in G1 earns 1 of the 2 X earns there; Z in G2 earns what Y earns there
-      expect(marked(await finish(item, ['Z G1', 'Y G2']), 'qti-gap')).toEqual(['G2=correct']);
-      expect(marked(await finish(item, ['X G1', 'Z G2']), 'qti-gap')).toEqual(['G1=correct', 'G2=accepted']);
+      expect(marked(await finish(item, ['Z G1', 'Y G2']), 'qti-gap')).toEqual([]);
+      expect(marked(await finish(item, ['X G1', 'Z G2']), 'qti-gap')).toEqual(['G2=accepted']);
     });
 
     test('with weighted correct values, a value worth less than the best one is not accepted', async () => {
       const item = wrap(declaration('multiple', 'identifier', ['A', 'B'], { A: 2, B: 1, C: 1 }), choices, mapScore());
       // C earns what B earns, but less than A: the key value is the best correct value's
-      expect(marked(await finish(item, ['A', 'B', 'C']), 'qti-simple-choice')).toEqual(['A=correct', 'B=correct']);
+      expect(marked(await finish(item, ['A', 'B', 'C']), 'qti-simple-choice')).toEqual([]);
     });
 
     test('accepts nothing when the correct values map to nothing positive', async () => {
       const item = wrap(declaration('multiple', 'identifier', ['A'], { A: 0, B: 0 }), choices, mapScore());
-      expect(marked(await finish(item, ['A', 'B']), 'qti-simple-choice')).toEqual(['A=correct']);
+      expect(marked(await finish(item, ['A', 'B']), 'qti-simple-choice')).toEqual([]);
     });
 
     test('accepts nothing when the correct value, missing from the mapping, maps to a default of 0', async () => {
@@ -231,14 +248,14 @@ describe('markKeyMatches', () => {
 
     test('never counts the default value as a match, even a positive one', async () => {
       const item = wrap(declaration('multiple', 'identifier', ['A'], { A: 1 }, 1), choices, mapScore());
-      expect(marked(await finish(item, ['A', 'C']), 'qti-simple-choice')).toEqual(['A=correct']);
+      expect(marked(await finish(item, ['A', 'C']), 'qti-simple-choice')).toEqual([]);
     });
 
     test('counts a correct value missing from the mapping at the default value', async () => {
       // A maps to the default 1 (it hits no entry), so the key value is 1, not
       // B's 0.5: C, worth 0.5, is not accepted
       const item = wrap(declaration('multiple', 'identifier', ['A', 'B'], { B: 0.5, C: 0.5 }, 1), choices, mapScore());
-      expect(marked(await finish(item, ['A', 'C']), 'qti-simple-choice')).toEqual(['A=correct']);
+      expect(marked(await finish(item, ['A', 'C']), 'qti-simple-choice')).toEqual([]);
       // and a value worth the key value is
       const equal = wrap(declaration('multiple', 'identifier', ['A', 'B'], { B: 0.5, C: 1 }, 1), choices, mapScore());
       expect(marked(await finish(equal, ['C']), 'qti-simple-choice')).toEqual(['C=accepted']);

@@ -1373,6 +1373,26 @@ describe('matchInteraction tabular (qti-match-tabular)', () => {
     });
   });
 
+  describe('read only and blocked cells', () => {
+    it('writes aria-disabled for read only and a blocker together, the reason only while editable', () => {
+      const container = render(tabular({ colMax: '1' }));
+      cell(container, 'F1', 'IND').click();
+      // Blocked: the column is full
+      expect(unavailable(cell(container, 'F2', 'IND'))).toBe(true);
+      expect(descriptionOf(container, cell(container, 'F2', 'IND'))).not.toBe('');
+
+      itemState.setInteractionState('readonly');
+      expect(unavailable(cell(container, 'F2', 'IND'))).toBe(true);
+      expect(unavailable(cell(container, 'F2', 'NOT'))).toBe(true);
+      expect(descriptionOf(container, cell(container, 'F2', 'IND'))).toBe('');
+
+      itemState.setInteractionState('enabled');
+      expect(unavailable(cell(container, 'F2', 'IND'))).toBe(true);
+      expect(descriptionOf(container, cell(container, 'F2', 'IND'))).not.toBe('');
+      expect(unavailable(cell(container, 'F2', 'NOT'))).toBe(false);
+    });
+  });
+
   describe('scrolling', () => {
     // jsdom has no layout: the observer is stubbed and the table's width set by hand
     const observe = () => {

@@ -712,7 +712,7 @@ describe('choiceInteraction validation', () => {
         const doc = createQtiDocument(`
           <qti-choice-interaction response-identifier="R1" max-choices="1" class="${classes}" ${attrs}>
             <qti-prompt>Pick one:</qti-prompt>
-            ${['A', 'B', 'C', 'D', 'E', 'F', 'G'].slice(0, count).map((id) => `<qti-simple-choice identifier="${id}">${id}</qti-simple-choice>`).join('')}
+            ${['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].slice(0, count).map((id) => `<qti-simple-choice identifier="${id}">${id}</qti-simple-choice>`).join('')}
           </qti-choice-interaction>
         `);
         const styles = new Map<string, string>();
@@ -740,39 +740,74 @@ describe('choiceInteraction validation', () => {
         };
       };
 
+      /** The column counts a shape's stylesheet steps through, with their container widths and rows */
+      const stepsOf = (css: string) => Array.from(
+        css.matchAll(/\(width >= ([\d.]+em)\) \{[^{]*\{\s*grid-template-columns: repeat\((\d), minmax\(0, 1fr\)\);(?:\s*grid-auto-flow: column;\s*grid-template-rows: repeat\((\d+), auto\);)?/g),
+        ([, width, tracks, rows]) => (rows ? `${tracks}x${rows}@${width}` : `${tracks}@${width}`),
+      );
+
       it('writes a grid per shape: one column, then up to N as the interaction\'s width fits them', () => {
         const { interaction, fieldset, styles } = stacked('qti-orientation-horizontal qti-choices-stacking-3');
-        const key = 'cutie-choice-stack--row-3-6';
+        const key = 'cutie-choice-stack--row-3';
         expect(fieldset.classList.contains(key)).toBe(true);
         expect(interaction.classList.contains('cutie-choice-interaction--stacked')).toBe(true);
         const css = styles.get(key)!;
         expect(css).toMatch(new RegExp(`\\.${key} \\{\\s*display: grid;\\s*grid-template-columns: minmax\\(0, 1fr\\);`));
         // 2 columns at 2 * 12em + 0.5em, 3 at 3 * 12em + 2 * 0.5em; "Z" order, the grid's own
-        expect(css).toContain('@container cutie-choice-interaction (width >= 24.5em)');
-        expect(css).toContain('@container cutie-choice-interaction (width >= 37em)');
-        expect(css).toContain('grid-template-columns: repeat(3, minmax(0, 1fr));');
+        expect(stepsOf(css)).toEqual(['2@24.5em', '3@37em']);
         expect(css).not.toContain('grid-auto-flow');
-        expect(css).not.toContain('repeat(4');
+      });
+
+      it('stacks horizontally ("Z") without an orientation class, as the vocabulary says', () => {
+        const { styles } = stacked('qti-choices-stacking-2');
+        expect(styles.has('cutie-choice-stack--row-2')).toBe(true);
       });
 
       it('fills each column down first for vertical stacking ("reverse N"), with the rows each column count needs', () => {
-        const { styles } = stacked('qti-choices-stacking-3', '', 7);
-        const css = styles.get('cutie-choice-stack--col-3-7')!;
-        expect(css).toMatch(/repeat\(2, minmax\(0, 1fr\)\);\s*grid-auto-flow: column;\s*grid-template-rows: repeat\(4, auto\);/);
-        expect(css).toMatch(/repeat\(3, minmax\(0, 1fr\)\);\s*grid-auto-flow: column;\s*grid-template-rows: repeat\(3, auto\);/);
+        const { styles } = stacked('qti-orientation-vertical qti-choices-stacking-3', '', 7);
+        expect(stepsOf(styles.get('cutie-choice-stack--col-3-7')!)).toEqual(['2x4@24.5em', '3x3@37em']);
+      });
+
+      it('writes only the columns a vertical stack uses, and skips a step that adds none', () => {
+        // 6 options: 4 columns would hold them in 2 rows, which take 3 columns, as 3 did
+        const { styles } = stacked('qti-orientation-vertical qti-choices-stacking-5', '', 6);
+        expect(stepsOf(styles.get('cutie-choice-stack--col-5-6')!)).toEqual(['2x3@24.5em', '3x2@37em']);
+        // 8 options: 4 columns of 2 rows, then 5 would still take 4
+        const eight = stacked('qti-orientation-vertical qti-choices-stacking-5', '', 8).styles;
+        expect(stepsOf(eight.get('cutie-choice-stack--col-5-8')!)).toEqual(['2x4@24.5em', '3x3@37em', '4x2@49.5em']);
+      });
+
+      it('never has more columns than options', () => {
+        const { fieldset, styles } = stacked('qti-orientation-horizontal qti-choices-stacking-5', '', 3);
+        expect(fieldset.classList.contains('cutie-choice-stack--row-3')).toBe(true);
+        expect(stepsOf(styles.get('cutie-choice-stack--row-3')!)).toEqual(['2@24.5em', '3@37em']);
+      });
+
+      it('queries the content\'s space (the item or its layout column), not the interaction\'s own', () => {
+        const { styles } = stacked('qti-choices-stacking-3');
+        expect(styles.get('cutie-choice-stack--row-3')).toContain('@container cutie-content (width >= 37em)');
+        expect(styles.get('cutie-choice-stack--row-3')).not.toContain('contain-intrinsic');
+        // The interaction is no size container
+        for (const css of styles.values()) expect(css).not.toMatch(/container:|cutie-choice-interaction \(/);
       });
 
       it('stretches each row to its tallest box, whatever the labels', () => {
-        const { styles } = stacked('qti-choices-stacking-2 qti-labels-lower-alpha');
+        const { styles } = stacked('qti-orientation-vertical qti-choices-stacking-2 qti-labels-lower-alpha');
         expect(styles.get('cutie-choice-stack--col-2-6')).not.toContain('align-items');
       });
 
       it('shares one stylesheet between interactions of the same shape', () => {
-        const first = stacked('qti-choices-stacking-2');
-        const second = stacked('qti-choices-stacking-2');
+        const first = stacked('qti-orientation-vertical qti-choices-stacking-2');
+        const second = stacked('qti-orientation-vertical qti-choices-stacking-2');
         expect([...first.styles.keys()]).toEqual([...second.styles.keys()]);
-        expect([...first.styles.keys()]).toEqual(['cutie-choice-interaction', 'cutie-choice-stack--col-2-6']);
-        expect(stacked('qti-choices-stacking-2', '', 5).styles.has('cutie-choice-stack--col-2-5')).toBe(true);
+        expect([...first.styles.keys()]).toEqual(['cutie-choice-interaction', 'cutie-choice-stack', 'cutie-choice-stack--col-2-6']);
+        expect(stacked('qti-orientation-vertical qti-choices-stacking-2', '', 5).styles.has('cutie-choice-stack--col-2-5')).toBe(true);
+        // A row-order grid doesn't depend on the number of options
+        expect(stacked('qti-choices-stacking-2', '', 5).styles.has('cutie-choice-stack--row-2')).toBe(true);
+      });
+
+      it('ignores a stacking class outside 1-5', () => {
+        expect(stacked('qti-choices-stacking-6').fieldset.classList.contains('cutie-simple-choice-group--stacked')).toBe(false);
       });
 
       it('sets no grid of its own inline, and leaves stacking-1 a plain list', () => {
@@ -785,16 +820,17 @@ describe('choiceInteraction validation', () => {
       });
 
       it('keeps the choice order in the DOM, whatever the stacking direction', () => {
-        for (const classes of ['qti-orientation-horizontal qti-choices-stacking-3', 'qti-choices-stacking-3']) {
+        for (const classes of ['qti-orientation-horizontal qti-choices-stacking-3', 'qti-orientation-vertical qti-choices-stacking-3']) {
           const { fieldset } = stacked(classes);
           expect(Array.from(fieldset.querySelectorAll('input'), (input) => input.value)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
         }
       });
 
       it('reads the deprecated orientation attribute for the stacking order', () => {
-        const { interaction, styles } = stacked('qti-choices-stacking-2', 'orientation="horizontal"');
-        expect(interaction.classList.contains('qti-orientation-horizontal')).toBe(true);
-        expect(styles.has('cutie-choice-stack--row-2-6')).toBe(true);
+        const { interaction, styles } = stacked('qti-choices-stacking-2', 'orientation="vertical"');
+        expect(interaction.classList.contains('qti-orientation-vertical')).toBe(true);
+        expect(styles.has('cutie-choice-stack--col-2-6')).toBe(true);
+        expect(stacked('qti-choices-stacking-2', 'orientation="horizontal"').styles.has('cutie-choice-stack--row-2')).toBe(true);
       });
 
       it('writes no layout stylesheet for an unstacked list or row', () => {
@@ -864,6 +900,35 @@ describe('choiceInteraction validation', () => {
       const reasonId = inputs[2]!.getAttribute('aria-describedby')!;
       const reason = container.querySelector(`#${reasonId}`)!;
       expect(reason.textContent).toBe('The maximum number of choices has been selected.');
+    });
+
+    it('writes aria-disabled for read only and the cap together, in any order', () => {
+      const { inputs } = renderCapped();
+      const disabled = () => inputs.map((input) => input.getAttribute('aria-disabled') === 'true');
+      const reasoned = () => inputs.map((input) => (input.getAttribute('aria-describedby') ?? '').includes('max-reason'));
+
+      // Capped, then read only: every input aria-disabled, none for the cap's reason
+      inputs[0]!.click();
+      inputs[1]!.click();
+      expect(disabled()).toEqual([false, false, true]);
+      itemState.setInteractionState('readonly');
+      expect(disabled()).toEqual([true, true, true]);
+      expect(reasoned()).toEqual([false, false, false]);
+      // A click on the capped one is refused silently, as any read-only click
+      inputs[2]!.click();
+      expect(inputs[2]!.checked).toBe(false);
+
+      // Editable again, still capped: only the unchecked one, with its reason
+      itemState.setInteractionState('enabled');
+      expect(disabled()).toEqual([false, false, true]);
+      expect(reasoned()).toEqual([false, false, true]);
+
+      // Read only and not capped: all aria-disabled; then editable, none
+      inputs[1]!.click();
+      itemState.setInteractionState('readonly');
+      expect(disabled()).toEqual([true, true, true]);
+      itemState.setInteractionState('enabled');
+      expect(disabled()).toEqual([false, false, false]);
     });
 
     it('refuses a click on a capped choice and shows why in the constraint text', () => {

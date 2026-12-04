@@ -337,7 +337,7 @@ class HottextInteractionHandler implements ElementHandler {
     // Draw the correct answer: "Correct answer" right after each hottext in
     // the answer key
     if (correctResponse) {
-      // core's key-match stamps, on the QTI hottexts
+      // core's "accepted" stamps, on the QTI hottexts (a correct one is by membership)
       const acceptedIds = new Set(Array.from(element.getElementsByTagName('qti-hottext'))
         .filter((hottext) => isAccepted(hottext))
         .map((hottext) => hottext.getAttribute('identifier') ?? ''));
@@ -429,6 +429,17 @@ class HottextInteractionHandler implements ElementHandler {
           if (checkValidity()) clearErrors();
         }
       }));
+    }
+
+    // Read only, arrowing moves the roving tab stop without selecting, so when
+    // focus leaves the group the tab stop goes back to the learner's
+    // selection: Tab enters a radio group at its checked radio (APG)
+    if (isSingleSelect) {
+      container.addEventListener('focusout', (event) => {
+        if (!readOnly) return;
+        if (buttons.some((button) => button === event.relatedTarget)) return;
+        restoreTabStops();
+      });
     }
 
     // Register response accessor with itemState

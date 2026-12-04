@@ -993,13 +993,13 @@ describe('gapMatchInteraction evaluation', () => {
     expect(gaps[0]!.querySelector('.cutie-gap-content')!.textContent).toBe('Choice 1.');
   });
 
-  it('marks a gap as the correct answer when core stamps its placement correct', () => {
+  it('marks a gap\'s placement correct when its pair is in the correct response, with no stamp', () => {
     const doc = createQtiDocument(`
       <qti-response-declaration identifier="R1" cardinality="multiple" base-type="directedPair">
         <qti-default-value><qti-value>C2 G1</qti-value></qti-default-value>
         <qti-correct-response><qti-value>C2 G1</qti-value><qti-value>C1 G2</qti-value></qti-correct-response>
       </qti-response-declaration>
-      ${BASIC_GAP_MATCH_QTI.replace('<qti-gap identifier="G1"', '<qti-gap data-cutie-key-match="correct" identifier="G1"')}
+      ${BASIC_GAP_MATCH_QTI}
     `);
     const container = document.createElement('div');
     container.appendChild(transformInteraction(doc, itemState));

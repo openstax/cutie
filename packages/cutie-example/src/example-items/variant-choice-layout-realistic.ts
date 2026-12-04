@@ -36,7 +36,7 @@ adaptive="false" time-dependent="false" xml:lang="en">
 
   <qti-item-body>
     <h3>Vertical + stacking-2, 6 options of mixed length (down then across)</h3>
-    <qti-choice-interaction response-identifier="R1" max-choices="1" class="qti-choices-stacking-2 qti-labels-lower-alpha qti-labels-suffix-parenthesis">
+    <qti-choice-interaction response-identifier="R1" max-choices="1" class="qti-orientation-vertical qti-choices-stacking-2 qti-labels-lower-alpha qti-labels-suffix-parenthesis">
       <qti-prompt>Which organelle packages proteins for secretion?</qti-prompt>
       <qti-simple-choice identifier="A">Mitochondrion</qti-simple-choice>
       <qti-simple-choice identifier="B">The rough endoplasmic reticulum
@@ -51,7 +51,7 @@ adaptive="false" time-dependent="false" xml:lang="en">
     </qti-choice-interaction>
 
     <h3>Vertical + stacking-3, 7 options of mixed length (down then across)</h3>
-    <qti-choice-interaction response-identifier="R2" max-choices="1" class="qti-choices-stacking-3 qti-labels-upper-alpha qti-labels-suffix-period">
+    <qti-choice-interaction response-identifier="R2" max-choices="1" class="qti-orientation-vertical qti-choices-stacking-3 qti-labels-upper-alpha qti-labels-suffix-period">
       <qti-prompt>Which organelle packages proteins for secretion?</qti-prompt>
       <qti-simple-choice identifier="A">Mitochondrion</qti-simple-choice>
       <qti-simple-choice identifier="B">The rough endoplasmic reticulum</qti-simple-choice>
@@ -86,7 +86,7 @@ adaptive="false" time-dependent="false" xml:lang="en">
     </qti-choice-interaction>
 
     <h3>Hidden input + vertical stacking-2, 6 options of mixed length</h3>
-    <qti-choice-interaction response-identifier="R5" max-choices="1" class="qti-input-control-hidden qti-choices-stacking-2 qti-labels-lower-alpha">
+    <qti-choice-interaction response-identifier="R5" max-choices="1" class="qti-input-control-hidden qti-orientation-vertical qti-choices-stacking-2 qti-labels-lower-alpha">
       <qti-prompt>Which organelle packages proteins for secretion?</qti-prompt>
       <qti-simple-choice identifier="A">Mitochondrion</qti-simple-choice>
       <qti-simple-choice identifier="B">The rough endoplasmic reticulum</qti-simple-choice>

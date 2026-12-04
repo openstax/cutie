@@ -14,6 +14,7 @@ export {
   createCorrectAnswerSummary,
   type CorrectAnswerSummaryOptions,
   type InlineAnswerOptions,
+  identifierKeyMatch,
   isAccepted,
   type KeyMatch,
   keyMatchOf,

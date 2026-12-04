@@ -1,5 +1,4 @@
 /* spell-checker: ignore hottext */
-import { parseResponseValue } from '../utils/typeParser.js';
 import { KEY_MATCH_ATTRIBUTE } from './content.js';
 import {
   compareResponseValues,
@@ -12,14 +11,18 @@ import {
 
 /**
  * Marks the controls holding a learner value the answer key gives full
- * credit, so the client can say "Correct" of it without comparing values
- * itself (data-cutie-key-match):
- * - `correct`: the value is one of the correct response's values, compared
- *   as core compares responses (by base type: "3.7" is the integer 3; a
- *   formula as math)
- * - `accepted`: otherwise, the item's qti-mapping credits it like its correct
- *   response without it being written there (another case, an alternative
- *   spelling, two effects in either order)
+ * credit where the client can't tell that from the correct response by
+ * itself (data-cutie-key-match). The contract:
+ * - `correct`, on a text entry only: the learner's value, as stored, is one
+ *   of the correct response's values, compared exactly as scoring compares
+ *   them (compareResponseValues: by base type, a formula as math). Text
+ *   needs core's comparison; an identifier is correct by membership in the
+ *   correct response, which the client checks itself (choice, hottext,
+ *   inline choice, gap: see the client's keyMatchOf)
+ * - `accepted`, on any keyed interaction: the value isn't correct, but the
+ *   item's qti-mapping credits it like its correct response without it
+ *   being written there (another case, an alternative spelling, two effects
+ *   in either order)
  *
  * Only the declarations are read: each response declaration's qti-mapping
  * and qti-correct-response, and the learner's response. Response processing
@@ -41,7 +44,8 @@ import {
  * never makes a learner value a match) or hits one below K. Mapped values
  * themselves are never sent.
  *
- * The attribute goes on the element that holds the value:
+ * The attribute goes on the element that holds the value (only text entry
+ * gets `correct`):
  * - qti-text-entry-interaction, qti-inline-choice-interaction: the interaction
  * - qti-choice-interaction, qti-hottext-interaction: the qti-simple-choice or
  *   qti-hottext with the value's identifier
@@ -59,9 +63,12 @@ export function markKeyMatches(root: Element, itemDoc: Document, variables: Reco
     if (!identifier) continue;
 
     const response = variables[identifier];
+    // A correct value is never "accepted"; only a text entry's is stamped "correct"
     const correct = correctValues(itemDoc, identifier, response);
-    const accepted = acceptedValues(itemDoc, identifier, response, tag === 'qti-gap-match-interaction');
-    for (const [values, stamp] of [[accepted, 'accepted'], [correct, 'correct']] as const) {
+    const accepted = acceptedValues(itemDoc, identifier, response, tag === 'qti-gap-match-interaction')
+      .filter((value) => !correct.includes(value));
+    const stamped = tag === 'qti-text-entry-interaction' ? correct : [];
+    for (const [values, stamp] of [[accepted, 'accepted'], [stamped, 'correct']] as const) {
       for (const value of values) {
         for (const holder of holdersOf(interaction, value)) holder.setAttribute(KEY_MATCH_ATTRIBUTE, stamp);
       }
@@ -79,18 +86,18 @@ const KEYED_INTERACTIONS = new Set([
 
 /**
  * The learner's values for a declaration that are among its correct
- * response's values, compared as core compares responses.
+ * response's values: the stored values, typed as response processing left
+ * them, compared exactly as scoring compares them (no parsing or trimming
+ * here, so the stamp never disagrees with the score).
  */
 function correctValues(itemDoc: Document, identifier: string, response: unknown): string[] {
-  const declaration = getResponseDeclaration(itemDoc, identifier);
   const correct = getCorrectResponse(itemDoc, identifier);
-  if (!declaration || correct === null || response === null || response === undefined) return [];
-  const baseType = declaration.getAttribute('base-type') || 'identifier';
+  if (!getResponseDeclaration(itemDoc, identifier) || correct === null || response === null || response === undefined) return [];
   const correctList = Array.isArray(correct) ? correct : [correct];
-  return toList(response).filter((value) => {
-    const parsed = parseResponseValue(value, baseType);
-    return correctList.some((key) => compareResponseValues(itemDoc, identifier, parsed, key));
-  });
+  const responseList = Array.isArray(response) ? response : [response];
+  return responseList
+    .filter((value) => correctList.some((key) => compareResponseValues(itemDoc, identifier, value, key)))
+    .map(String);
 }
 
 /**

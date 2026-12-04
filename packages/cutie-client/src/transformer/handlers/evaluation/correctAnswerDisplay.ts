@@ -4,11 +4,11 @@
  * cutie-core adds to the template once an attempt is finished under the
  * `'correctResponse'` level of the showEvaluation delivery option.
  *
- * Nothing about correctness is computed here — the client only renders what
- * core sent: a `qti-correct-response` in the response declaration, the
- * learner's response as the declaration's default value, and
- * data-cutie-key-match on controls whose value the answer key's mapping
- * accepts. The verdict on the item as a whole (see itemVerdict.ts) is the
+ * No values are judged here: the client renders what core sent (a
+ * `qti-correct-response` in the response declaration, the learner's response
+ * as the declaration's default value, and data-cutie-key-match where core
+ * judged a value: see KeyMatch), and checks only identifier membership in
+ * the correct response, which is identity, not judgement. The verdict on the item as a whole (see itemVerdict.ts) is the
  * only right/wrong statement: the marks drawn here only say what is in the
  * answer key.
  *
@@ -117,8 +117,8 @@ export function registerCorrectAnswerStyles(styleManager?: StyleManager): void {
  * What can be said of one option or control once answers are shown, from the
  * learner's response, the correct response, and the answer key's mapping:
  * - `yours`: the learner chose it (or, for an inline control, gave a value)
- * - `correct`: it is in the correct response (for an inline control: the
- *   learner's value is a correct value as written)
+ * - `correct`: it is in the correct response (by identifier; for a text
+ *   entry, as core judged it: see KeyMatch)
  * - `accepted`: cutie-core marked it as a value the answer key's mapping
  *   accepts (data-cutie-key-match="accepted", see isAccepted)
  */
@@ -154,17 +154,39 @@ function isKey(mark: AnswerMark): boolean {
 }
 
 /**
- * How cutie-core judged the value an element holds against the answer key
- * (see cutie-core's markKeyMatches): `correct`, one of the correct
- * response's values, compared as core compares responses; `accepted`, a
- * value the key's mapping credits like a correct one; or null. The client
- * compares no values itself.
+ * What the answer key gives the value a control holds: `correct`, one of
+ * the correct response's values; `accepted`, a value the key's mapping
+ * credits like a correct one; or null. The contract with cutie-core (see its
+ * markKeyMatches):
+ * - Text entry: core judges both, as scoring compares values (by base type,
+ *   a formula as math), and stamps the control (data-cutie-key-match); read
+ *   it with keyMatchOf. The client never compares text.
+ * - Identifiers (choice, hottext, inline choice, gap): `correct` is
+ *   membership in the correct response, checked here (an identifier is the
+ *   same identifier or not: identity, not judgement); only `accepted` comes
+ *   from core's stamp. See identifierKeyMatch.
  */
 export type KeyMatch = 'correct' | 'accepted';
 
+/** cutie-core's stamp on a control (see KeyMatch) */
 export function keyMatchOf(element: Element | null | undefined): KeyMatch | null {
   const stamp = element?.getAttribute('data-cutie-key-match');
   return stamp === 'correct' || stamp === 'accepted' ? stamp : null;
+}
+
+/**
+ * The key match of an identifier the learner gave (see KeyMatch): `correct`
+ * when it's among the correct identifiers, else `accepted` when core stamped
+ * its holder so, else null
+ */
+export function identifierKeyMatch(
+  identifier: string | null,
+  correctIdentifiers: readonly string[],
+  holder: Element | null | undefined
+): KeyMatch | null {
+  if (identifier === null) return null;
+  if (correctIdentifiers.includes(identifier)) return 'correct';
+  return isAccepted(holder) ? 'accepted' : null;
 }
 
 /** Whether cutie-core marked an element as holding a value the answer key accepts (see keyMatchOf) */

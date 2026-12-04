@@ -29,13 +29,27 @@ the item while the request is pending.
 to where they were. Assistive technology also gets no message about why the controls stopped
 responding.
 
-**Possible direction:** in the `'disabled'` state only, use `aria-disabled="true"` with the
-controls kept focusable, refuse edits in the event handlers, and describe the state (for
-example, "Submitting…") to assistive technology. The `'readonly'` state (a submitted response,
-review, or preview) should keep native `disabled`, so the controls stay out of the tab order.
-This applies to every interaction, so it should be one convention rather than a change to a
-single interaction. The tabular match interaction already uses `aria-disabled` with a reason for
-cells the association rules exclude, while the interaction is enabled.
+**Current state:**
+- `interactionState` is the only way a host tells the client what the learner can do.
+- `'disabled'` is documented as the in-flight state ("nothing for now, as while a submission is
+  pending"). The example app sets it while a (mocked) submission runs.
+- Previews mount `'readonly'`.
+- `'disabled'` now leaves nothing focusable for every interaction.
+- `'readonly'` keeps controls focusable, with `aria-disabled` and edits refused, so a finished
+  attempt or preview can be reviewed from the keyboard.
+
+**Open questions:**
+- Some callers expect a disabled interaction to be really disabled, with nothing focusable (a
+  preview list of exercises, for example). That need doesn't have to share a state with an
+  in-flight submission. In flight, keeping focus in place and saying why the controls stopped
+  responding ("Submitting…") matters more.
+- One option discussed is a separate state for in-flight submissions. In it, controls would stay
+  focusable with `aria-disabled`, the same convention `'readonly'` uses, and `'disabled'` would
+  mean "not interactive". That would change the public `InteractionState` API and the example
+  app. Nothing has been decided.
+- Whatever convention is chosen should apply to every interaction alike. The tabular match
+  interaction already uses `aria-disabled` with a reason for cells the association rules exclude,
+  while the interaction is enabled.
 
 ## Generated names and ids aren't unique across mounted items
 
@@ -54,3 +68,18 @@ item's labels and descriptions. The client currently works only with one item pe
 **Possible direction:** give each mount a unique prefix, created by `mountItem` and carried on
 `TransformContext`, and build every generated name and id from it, rather than fixing one
 interaction at a time. Add a spec that mounts two items with the same identifiers side by side.
+
+## Tables don't declare cutie-content containers
+
+**Issue:** tables and table cells hold content in a space of their own size, but they don't
+declare the `cutie-content` query container (`CONTENT_CONTAINER` in `styles/breakpoints.ts`).
+Components that size themselves with container queries (stacked choices, gap-match banks, tab
+containers) measure the nearest item or layout column instead of the cell.
+
+**Impact:** in a narrow cell inside a wide item, a component can pick a wider layout than the
+cell holds, and the table stretches to fit it.
+
+**Possible direction:** find a way for tables to declare `cutie-content`, since they are content
+containers with a specific size. Naive inline-size containment on an auto-width cell collapses
+it, because containment ignores the content's width. It likely needs fixed table layout, an
+intrinsic size, or a container on an inner wrapper that the table sizes.

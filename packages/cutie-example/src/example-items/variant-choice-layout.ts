@@ -100,7 +100,7 @@ adaptive="false" time-dependent="false" xml:lang="en">
 
     <!-- 5. Vertical stacking-2 (column-major: 1,2 / 3,4 / 5,6 down then across) -->
     <qti-choice-interaction response-identifier="R3" max-choices="1"
-      class="qti-choices-stacking-2 qti-labels-lower-alpha qti-labels-suffix-parenthesis">
+      class="qti-orientation-vertical qti-choices-stacking-2 qti-labels-lower-alpha qti-labels-suffix-parenthesis">
       <qti-prompt>Vertical + stacking-2 (column-major) with lower-alpha labels — expect a,b,c down left, then d,e,f down right</qti-prompt>
       <qti-simple-choice identifier="A">Alpha</qti-simple-choice>
       <qti-simple-choice identifier="B">Beta</qti-simple-choice>
@@ -124,7 +124,7 @@ adaptive="false" time-dependent="false" xml:lang="en">
 
     <!-- 7. Vertical + stacking-3 (column-major with 3 columns) + labels -->
     <qti-choice-interaction response-identifier="R5" max-choices="1"
-      class="qti-choices-stacking-3 qti-labels-upper-alpha">
+      class="qti-orientation-vertical qti-choices-stacking-3 qti-labels-upper-alpha">
       <qti-prompt>Vertical + stacking-3 (column-major, 3 cols) — expect A,B down left, C,D middle, E,F right</qti-prompt>
       <qti-simple-choice identifier="A">Alpha</qti-simple-choice>
       <qti-simple-choice identifier="B">Beta</qti-simple-choice>
@@ -154,7 +154,7 @@ adaptive="false" time-dependent="false" xml:lang="en">
 
     <!-- 10. Hidden input control + stacking-2 (vertical column-major) + labels -->
     <qti-choice-interaction response-identifier="R8" max-choices="1"
-      class="qti-input-control-hidden qti-choices-stacking-2 qti-labels-lower-alpha">
+      class="qti-input-control-hidden qti-orientation-vertical qti-choices-stacking-2 qti-labels-lower-alpha">
       <qti-prompt>Hidden input + stacking-2 (column-major) with lower-alpha labels</qti-prompt>
       <qti-simple-choice identifier="A">Alpha</qti-simple-choice>
       <qti-simple-choice identifier="B">Beta</qti-simple-choice>

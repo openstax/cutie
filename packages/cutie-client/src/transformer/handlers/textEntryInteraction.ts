@@ -134,8 +134,8 @@ class TextEntryInteractionHandler implements ElementHandler {
 
     // The correct answer of a finished attempt, in one box with the value
     // box (see markInlineAnswer, combineInText): the learner's value as the
-    // correct or an accepted answer, as core judged it (see keyMatchOf; the
-    // client compares no values), or else the correct value
+    // correct or an accepted answer, as core judged it (see KeyMatch: the
+    // client never compares text), or else the correct value
     const correctResponse = readCorrectResponse(element, responseIdentifier, context.styleManager);
     const answerMark = correctResponse
       ? markInlineAnswer(valueBox, `correct-answer-${responseIdentifier}`, {

@@ -261,7 +261,9 @@ function removeWithheldFeedback(root: Element, withheld: FeedbackIdentity[]): vo
  * - `'correctResponse'`: the verdict, plus a qti-correct-response holding this
  *   attempt's correct value in each response declaration that has one, and a
  *   data-cutie-key-match mark on each control holding a learner value the
- *   answer key's qti-mapping accepts (see markKeyMatches)
+ *   key gives full credit where the client can't tell by membership: a text
+ *   entry's correct value, or a value the qti-mapping accepts (see
+ *   markKeyMatches)
  *
  * The verdict judges the item, never a single interaction: response processing
  * can combine responses, so a response judged on its own can mislead.

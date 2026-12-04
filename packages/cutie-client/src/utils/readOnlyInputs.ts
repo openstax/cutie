@@ -3,9 +3,11 @@
  * (interaction state `'readonly'`), rather than natively disabled: a disabled
  * checkbox or radio loses its checked glyph's color and its focus, so the
  * learner's own answer would be hard to see and impossible to review from the
- * keyboard. A read-only input stays enabled and focusable, is aria-disabled,
- * and every change is cancelled (a click, Space, or an arrow key on a radio
- * group, which the browser turns into a click).
+ * keyboard. A read-only input stays enabled and focusable, and every change
+ * is cancelled (a click, Space, or an arrow key on a radio group, which the
+ * browser turns into a click). This only flags the inputs (see isReadOnly) and
+ * guards their clicks: the caller writes aria-disabled (read only, or
+ * unavailable for its own reasons), in one place, after set().
  *
  * Add each input before registering any other click listener on it, so a
  * cancelled click reaches none of them.
@@ -45,17 +47,15 @@ export function readOnlyInputs(initial: HTMLInputElement[] = []): ReadOnlyInputs
       for (const input of inputs) {
         if (readOnly) {
           input.dataset.readOnly = 'true';
-          input.setAttribute('aria-disabled', 'true');
-        } else if (input.dataset.readOnly) {
+        } else {
           delete input.dataset.readOnly;
-          input.removeAttribute('aria-disabled');
         }
       }
     },
   };
 }
 
-/** Whether an input is read-only (see readOnlyInputs), rather than aria-disabled for another reason */
+/** Whether an input is read-only (see readOnlyInputs) */
 export function isReadOnly(input: HTMLInputElement): boolean {
   return input.dataset.readOnly === 'true';
 }

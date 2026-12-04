@@ -70,10 +70,13 @@ function isInteraction(node: Node): node is HTMLElement {
  * itself and marks itself so (data-cutie-not-label, e.g. the marks drawn
  * after an interaction once answers are shown)
  */
+/** Content the client marks as never label text */
+const NOT_LABEL_SELECTOR = '[data-cutie-not-label]';
+
 function isNotLabelText(node: Node): boolean {
   if (node.nodeType !== Node.ELEMENT_NODE) return false;
   const el = node as Element;
-  return el.getAttribute('aria-hidden') === 'true' || el.hasAttribute('data-cutie-not-label');
+  return el.getAttribute('aria-hidden') === 'true' || el.matches(NOT_LABEL_SELECTOR);
 }
 
 /**
@@ -137,8 +140,15 @@ function containsInteraction(el: Element): boolean {
   return el.querySelector(INTERACTION_SELECTOR) !== null;
 }
 
+/**
+ * Whether an inline element holds content marked not label text by the
+ * client (data-cutie-not-label), so the labeller goes into it rather than
+ * reading it whole. Content hidden from assistive technology is already
+ * left out of an accessible name, so an authored inline element with a
+ * decorative hidden part is read whole, not split.
+ */
 function containsNotLabelText(el: Element): boolean {
-  return el.querySelector('[aria-hidden="true"], [data-cutie-not-label]') !== null;
+  return el.querySelector(NOT_LABEL_SELECTOR) !== null;
 }
 
 function textHasSentenceBoundary(text: string): boolean {

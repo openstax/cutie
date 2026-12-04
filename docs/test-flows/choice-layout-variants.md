@@ -40,9 +40,9 @@ Take a full-page screenshot, then verify each interaction:
 
 ## Stacking (Grid Layout) — With Labels
 
-Stacking is responsive: up to N columns where each is at least 12em, fewer where they don't fit (at 320px, one column; at about 560px, a 3-column layout steps down to 2). Check the order at each width: across then down for horizontal stacking, down then across for vertical. Nothing may overflow its box or the page.
+Stacking is responsive: up to N columns where each is at least 12em, fewer where they don't fit (at 320px, one column; at about 560px, a 3-column layout steps down to 2). Check the order at each width: across then down for horizontal stacking (and for stacking with no orientation class, which the vocabulary makes horizontal), down then across for `qti-orientation-vertical`. Nothing may overflow its box or the page.
 
-5. **Vertical + stacking-2** (`qti-choices-stacking-2` + `qti-labels-lower-alpha qti-labels-suffix-parenthesis`)
+5. **Vertical + stacking-2** (`qti-orientation-vertical qti-choices-stacking-2` + `qti-labels-lower-alpha qti-labels-suffix-parenthesis`)
    - [ ] Choices arranged in 2-column grid
    - [ ] Column-major order: a), b), c) down the left column, then d), e), f) down the right
    - [ ] Prompt spans full width above the grid
@@ -53,7 +53,7 @@ Stacking is responsive: up to N columns where each is at least 12em, fewer where
    - [ ] Row-major order: 1., 2., 3. across the top row, then 4., 5., 6. across the bottom
    - [ ] Prompt spans full width above the grid
 
-7. **Vertical + stacking-3 + labels** (`qti-choices-stacking-3` + `qti-labels-upper-alpha`)
+7. **Vertical + stacking-3 + labels** (`qti-orientation-vertical qti-choices-stacking-3` + `qti-labels-upper-alpha`)
    - [ ] Choices arranged in 3-column grid
    - [ ] Column-major order: A, B down left; C, D middle; E, F right
 
@@ -70,7 +70,7 @@ Stacking is responsive: up to N columns where each is at least 12em, fewer where
    - [ ] Choices flow left to right
    - [ ] Selection works via click and keyboard
 
-10. **Hidden input + stacking-2 + labels** (`qti-input-control-hidden qti-choices-stacking-2` + `qti-labels-lower-alpha`)
+10. **Hidden input + stacking-2 + labels** (`qti-input-control-hidden qti-orientation-vertical qti-choices-stacking-2` + `qti-labels-lower-alpha`)
     - [ ] No radio buttons visible
     - [ ] 2-column grid, column-major order
     - [ ] Lower-alpha labels visible (a, b, c, d)

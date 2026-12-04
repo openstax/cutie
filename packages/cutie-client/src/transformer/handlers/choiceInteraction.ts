@@ -12,7 +12,7 @@ import { isReadOnly, readOnlyInputs } from '../../utils/readOnlyInputs.js';
 import { initializeRovingTabindex, updateRovingTabindex } from '../../utils/rovingTabindex.js';
 import { registry } from '../registry.js';
 import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext } from '../types.js';
-import { applyChoiceLayout } from './choiceLayout.js';
+import { applyChoiceLayout, CHOICE_GAP_EM } from './choiceLayout.js';
 import { answerMarkId, isAccepted, markAnswer, readCorrectResponse } from './evaluation/index.js';
 import { getDefaultValue } from './responseUtils.js';
 
@@ -42,15 +42,15 @@ function buildConstraintText(minChoices: number, maxChoices: number, isSingleSel
 /**
  * Cap a multi-select at max-choices, the way a match table caps its cells.
  * Once max-choices are checked, each unchecked choice stays focusable but is
- * aria-disabled, described by the reason, and its click is cancelled so it
- * never becomes checked. While the interaction is disabled, its inputs are
- * natively disabled instead.
+ * unavailable: aria-disabled, described by the reason (see
+ * syncAvailability), and its click is cancelled so it never becomes checked.
+ * While the interaction is disabled, its inputs are natively disabled instead.
  *
  * A refused click shows the reason as a notice in the constraint message, and
  * announces it, since the constraint isn't a live region. The notice is about
  * that click, not the response, so the next change clears it.
  *
- * Returns a sync function to call whenever the inputs' disabled state changes.
+ * Calls onChange after each change; returns whether an input is unavailable.
  */
 function capSelections(
   inputs: HTMLInputElement[],
@@ -58,25 +58,16 @@ function capSelections(
   reason: HTMLElement,
   constraint: NoticeConstraintMessage | undefined,
   context: TransformContext,
-): () => void {
-  const sync = () => {
-    const full = inputs.filter((input) => input.checked).length >= maxChoices;
-    for (const input of inputs) {
-      // A read-only input is aria-disabled for its own reason (see readOnlyInputs)
-      if (isReadOnly(input)) continue;
-      if (full && !input.checked && !input.disabled) {
-        input.setAttribute('aria-disabled', 'true');
-        addAriaDescribedBy(input, reason.id);
-      } else {
-        input.removeAttribute('aria-disabled');
-        removeAriaDescribedBy(input, reason.id);
-      }
-    }
-  };
+  onChange: () => void,
+): (input: HTMLInputElement) => boolean {
+  const unavailable = (input: HTMLInputElement) =>
+    !input.checked && !input.disabled && inputs.filter((other) => other.checked).length >= maxChoices;
 
   for (const input of inputs) {
     input.addEventListener('click', (e) => {
-      if (input.getAttribute('aria-disabled') !== 'true') return;
+      // The click has already checked the input: judge it as it was, by its
+      // unavailable mark (a read-only input's click never gets here)
+      if (input.getAttribute('aria-disabled') !== 'true' || isReadOnly(input)) return;
       e.preventDefault();
       const msg = reason.textContent ?? '';
       constraint?.showNotice(msg);
@@ -84,12 +75,11 @@ function capSelections(
     });
     input.addEventListener('change', () => {
       constraint?.clearNotice();
-      sync();
+      onChange();
     });
   }
 
-  sync();
-  return sync;
+  return unavailable;
 }
 
 /**
@@ -260,8 +250,8 @@ class ChoiceInteractionHandler implements ElementHandler {
 
     // Handle deprecated orientation attribute — only if no vocab class present
     const orientation = element.getAttribute('orientation');
-    if (orientation === 'horizontal' && !sourceClasses?.includes('qti-orientation-')) {
-      container.classList.add('qti-orientation-horizontal');
+    if ((orientation === 'horizontal' || orientation === 'vertical') && !sourceClasses?.includes('qti-orientation-')) {
+      container.classList.add(`qti-orientation-${orientation}`);
     }
 
     // Add legend if prompt is present
@@ -299,15 +289,18 @@ class ChoiceInteractionHandler implements ElementHandler {
     }
 
     // Stacking (qti-choices-stacking-N, N = 2-5): up to N columns, fewer
-    // where they don't fit, in "Z" order (horizontal) or "reverse N"
-    // (vertical); see applyChoiceLayout
-    const columns = Number(sourceClasses?.match(/qti-choices-stacking-(\d)/)?.[1] ?? 1);
+    // where they don't fit, in "Z" order, or "reverse N" for vertical
+    // stacking (see applyChoiceLayout). Stacking is horizontal unless the
+    // orientation is vertical (shared vocabulary §1.2.1.5: "In the absence of
+    // an orientation class (horizontal or vertical), stacking is implicitly
+    // horizontal").
+    const columns = Number(sourceClasses?.match(/\bqti-choices-stacking-([1-5])\b/)?.[1] ?? 1);
     if (columns > 1) {
       applyChoiceLayout({
         container,
         group: choicesContainer,
         styleManager: context.styleManager,
-        stacking: { columns, order: container.classList.contains('qti-orientation-horizontal') ? 'row' : 'col' },
+        stacking: { columns, order: container.classList.contains('qti-orientation-vertical') ? 'col' : 'row' },
         count: inputElements.length,
       });
     }
@@ -401,16 +394,37 @@ class ChoiceInteractionHandler implements ElementHandler {
     }
 
     // Cap a multi-select at max-choices
-    let syncCap: (() => void) | undefined;
+    let unavailable: (input: HTMLInputElement) => boolean = () => false;
+    const reason = document.createElement('span');
     if (!isSingleSelect && maxChoices > 0) {
-      const reason = document.createElement('span');
       reason.id = `cutie-choice-max-reason-${responseIdentifier}`;
       reason.hidden = true;
       reason.textContent = maxSelectionsMessage ?? 'The maximum number of choices has been selected.';
       container.appendChild(reason);
 
-      syncCap = capSelections(inputElements, maxChoices, reason, constraint, context);
+      unavailable = capSelections(inputElements, maxChoices, reason, constraint, context, () => syncAvailability());
     }
+
+    // aria-disabled has one writer: an input is aria-disabled while it's read
+    // only (see readOnlyInputs) or, otherwise, refused by max-choices, then
+    // described by the reason. Call whenever either may change.
+    const syncAvailability = () => {
+      for (const input of inputElements) {
+        const readOnly = isReadOnly(input);
+        const refused = !readOnly && unavailable(input);
+        if (readOnly || refused) {
+          input.setAttribute('aria-disabled', 'true');
+        } else {
+          input.removeAttribute('aria-disabled');
+        }
+        if (refused) {
+          addAriaDescribedBy(input, reason.id);
+        } else if (reason.id) {
+          removeAriaDescribedBy(input, reason.id);
+        }
+      }
+    };
+    syncAvailability();
 
     // Register response accessor with itemState
     if (context.itemState) {
@@ -493,7 +507,7 @@ class ChoiceInteractionHandler implements ElementHandler {
           input.disabled = state.interactionState === 'disabled';
         });
         readOnlySet.set(readOnly);
-        syncCap?.();
+        syncAvailability();
         // Chosen, once final: the box around each checked input (see cutie-simple-choice--chosen)
         inputElements.forEach((input) => {
           input.closest('.cutie-simple-choice')?.classList.toggle('cutie-simple-choice--chosen', readOnly && input.checked);
@@ -532,7 +546,7 @@ const CHOICE_INTERACTION_STYLES = `
   .cutie-choice-interaction .cutie-simple-choice-group {
     display: flex;
     flex-direction: column;
-    gap: 0.5em;
+    gap: ${CHOICE_GAP_EM}em;
   }
 
   .cutie-choice-interaction.qti-orientation-horizontal .cutie-simple-choice-group {
@@ -540,18 +554,7 @@ const CHOICE_INTERACTION_STYLES = `
     flex-wrap: wrap;
   }
 
-  /*
-   * Stacked choices (qti-choices-stacking-N): a grid whose columns and rows
-   * the interaction's width decides (see applyChoiceLayout), so the
-   * interaction is a size container
-   */
-  .cutie-choice-interaction--stacked {
-    container: cutie-choice-interaction / inline-size;
-  }
-
-  .cutie-choice-interaction .cutie-simple-choice-group--stacked > legend {
-    grid-column: 1 / -1;
-  }
+  /* Stacked choices (qti-choices-stacking-N): a grid, styled by applyChoiceLayout */
 
   /* Remove default fieldset styling for clean appearance */
   .cutie-choice-interaction fieldset.cutie-simple-choice-group {
