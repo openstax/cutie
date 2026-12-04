@@ -1,23 +1,29 @@
 <!-- spell-checker: ignore hottext -->
-# Evaluation display: visual cue rules
+# Visual design: cues and patterns
 
-How `@openstax/cutie-client` shows a learner's answers, the answer key and the item verdict. Follow
-these rules when changing an interaction's styles, or when adding a new interaction. Every
-interaction uses the same small set of cues, so a learner who has seen one item can read any other.
+The design rules for `@openstax/cutie-client`'s interface: the visual cues every interaction uses,
+what each one means, and how they carry through answering, submitting and reviewing a finished
+attempt. Follow these rules when changing an interaction's styles, or when adding a new
+interaction. Every interaction uses the same small set of cues, so a learner who has seen one item
+can read any other.
 
-The code that draws the marks is `packages/cutie-client/src/transformer/handlers/evaluation/`
-(`correctAnswerDisplay.ts` for the marks, `itemVerdict.ts` for the verdict). Each interaction's own
-styles draw its controls.
+Exact sizes and colors live in the styles; this document describes what each cue is and how heavy
+it looks. The answer key marks are drawn by
+`packages/cutie-client/src/transformer/handlers/evaluation/` (`correctAnswerDisplay.ts` for the
+marks, `itemVerdict.ts` for the verdict). Each interaction's own styles draw its controls.
 
 ## The cues
 
-Each cue means one thing and is never borrowed for something else.
+Each cue means one thing and is never borrowed for something else. Every cue is carried by a real
+control or real text first, with the visual decoration on top, so it reaches assistive technology
+and survives high contrast mode.
 
-| Cue | Means | Looks like |
+| Cue | Means | Carried by |
 |---|---|---|
-| **Selected** | "You chose this" | A 4px primary (blue) border on option boxes, match slots and the picked-up word bank word; a 3px primary underline on passage text; a checked radio or checkbox. |
+| **Selected** | "You chose this" | An accessible control holding the state (checked, pressed, the value), which may be visually hidden, plus a bold blue decoration: a border on boxes, an underline on passage text. |
+| **Neutral** | "You can choose this" | A thin grey edge. |
 | **Correct answer** | "This is in the answer key" | Green text, `Correct answer`, on the option, cell, phrase or value that is in the key. |
-| **Drop target** | "You can drop here" | A 2px dashed primary border, only while a choice is being placed. |
+| **Drop target** | "You can drop here" | A dashed blue edge, only while a choice is being placed. |
 | **Item verdict** | Whether the item as a whole was right | One panel at the top of the item: Correct, Incorrect or Partially correct. |
 
 ### `Correct` on inline values
@@ -50,52 +56,52 @@ shows only the green label.
   looks exactly as it did when they chose it. Submitting may add marks and dim untouched
   distractors; it doesn't restyle what the learner chose.
 - **Blue means selected or drop target, nothing else.** Neutral controls and options have grey
-  borders. Don't make an unselected thing blue, or the selected one can't stand out.
+  edges. Don't make an unselected thing blue, or the selected one can't stand out.
 - **Inline controls are not choices.** A text entry, a drop-down and a gap are one control type: a
-  1px grey box with a focus ring and no bold selected border, filled or empty. Filling one doesn't
-  change its border.
+  thin grey box with a focus ring and no bold selected decoration, filled or empty. Filling one
+  doesn't change its edge.
 - **Labels are words.** Color is never the only signal, and there are no check or cross icons on
   controls.
-- **Nothing is dashed once answers are shown.** Dashes mean only "you can drop here". (Dashed
-  borders for missed answers or wrong picks were tried and dropped: wrong and missed then differed
-  only by blue vs grey.)
+- **Nothing is dashed once answers are shown.** Dashes mean only "you can drop here". (Dashed edges
+  for missed answers or wrong picks were tried and dropped: wrong and missed then differed only by
+  blue vs grey.)
 - **No fills, tints or bars carry meaning.** A fill may decorate, but never be the only thing that
   says something: high contrast mode drops backgrounds.
 - **Required markers and constraint hints stay after submitting**, muted and in place ("Select at
   least 2"), because they explain the learner's choices.
 - **Nothing moves before submitting to make room for labels.** The finished state reflows only where
   a label is added.
-- **No forced-colors-only styles.** Borders, underlines and words carry every cue, so the normal
+- **No forced-colors-only styles.** Edges, underlines and words carry every cue, so the normal
   styles work in high contrast mode as they are.
 
 ## Per interaction
 
 ### Choice (single and multiple)
 
-- A chosen option keeps its 4px primary border, right or wrong.
+- A chosen option keeps its bold blue border, right or wrong.
 - A correct option shows `Correct answer` in green at the bottom-right of its box, after the option
   text and any explanation. In the markup it comes first in the option content, so screen readers
   hear it before the option text.
-- A missed correct option keeps its normal 2px grey border plus the label.
+- A missed correct option keeps its neutral grey border plus the label.
 - Untouched distractors (not chosen, not in the key) get a lighter grey border, so the options that
   matter stand out.
 
 ### Text entry, drop-down and gap match
 
 - Finished, each blank becomes one outlined box: the learner's value, a slim divider, then the green
-  label. All three types look identical: a 1px grey box, no blue and no drop-down arrow.
+  label. All three types look identical: a thin grey box, no blue and no drop-down arrow.
 - The box moves to the next line as a unit when it doesn't fit, and its text wraps inside it.
-- While answering, a gap is the same 1px grey box as a text entry. Picking up a word turns every gap
-  that can take it into a dashed drop target.
-- **Word bank:** words follow the choice convention: a 2px grey border, and a 4px primary border on
+- While answering, a gap is the same thin grey box as a text entry. Picking up a word turns every
+  gap that can take it into a dashed drop target.
+- **Word bank:** words follow the choice convention: a neutral grey border, and a bold blue border on
   the picked-up word, which stays until it's placed or another is picked. Used words are faded.
   Once finished, the bank is plain grey.
 
 ### Match (columns and bowtie)
 
-- Placed answers keep their 4px primary border. One in the key shows `Correct answer` at the bottom
+- Placed answers keep their bold blue border. One in the key shows `Correct answer` at the bottom
   inside its border, like a correct choice.
-- Each answer a column is missing follows as a slot-sized box with a 2px grey border and
+- Each answer a column is missing follows as a slot-sized box with a neutral grey border and
   `Correct answer`, like a missed choice.
 
 ### Match table (matrix)
@@ -105,7 +111,7 @@ shows only the green label.
 
 ### Hottext (highlight passages)
 
-- Each selectable phrase keeps its underline: dotted, or 3px primary when chosen.
+- Each selectable phrase keeps its underline: dotted, or a bold blue underline when chosen.
 - After each phrase in the key, a small raised green label: `Correct` if the learner chose it,
   `Correct answer` if they missed it. No outlines or boxes around text.
 
@@ -141,6 +147,7 @@ shows only the green label.
   `CORRECT_TEXT`; don't write new label text or a new mark style.
 - Decide which existing pattern the interaction is closest to (an option box, an inline control, a
   passage phrase, a free response) and follow that section above.
+- Carry every cue in a real control or real text first, then decorate it.
 - Check the in-progress and finished looks side by side: the learner's choices should look the same
   in both.
 - Check high contrast mode and dark mode, and that nothing depends on color or a fill.
