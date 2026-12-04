@@ -654,10 +654,6 @@ const EVALUATION_STYLES = `
     content: none;
   }
 
-  .cutie-answer-combined .cutie-gap-content {
-    font-weight: inherit;
-  }
-
   /* The lead (", ") is read between value and mark, not drawn: the divider separates them */
   .cutie-answer-combined > .cutie-answer-lead {
     font-size: 0;
