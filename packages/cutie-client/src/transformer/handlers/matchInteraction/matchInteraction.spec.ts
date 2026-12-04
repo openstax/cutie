@@ -1026,6 +1026,8 @@ describe('matchInteraction evaluation', () => {
     const slot = column(container, 'T1').querySelector<HTMLElement>('.cutie-match-slot--filled')!;
     const mark = slot.previousElementSibling!;
     expect(slot.getAttribute('aria-describedby')).toContain(mark.id);
+    // Shown and read "Correct answer", as on an option box
+    expect(mark.querySelector('.cutie-answer-tag')!.textContent).toBe('Correct answer.');
   });
 
   it('marks a slot whose source belongs in the column, and draws its state on the slot', () => {
@@ -1040,7 +1042,8 @@ describe('matchInteraction evaluation', () => {
          <qti-value>PAR2 T_PARAMS</qti-value>
        </qti-correct-response>`,
     );
-    expect(marksIn(container, 'T_ACTIONS')).toEqual(['Correct.', 'Correct answer, Action 2.']);
+    // A right placement says "Correct answer", as an option box does
+    expect(marksIn(container, 'T_ACTIONS')).toEqual(['Correct answer.', 'Correct answer, Action 2.']);
     expect(marksIn(container, 'T_CONDITION')).toEqual(['Correct answer, Condition 1.']);
     expect(marksIn(container, 'T_PARAMS')).toEqual(['Correct answer, Parameter 2.']);
 

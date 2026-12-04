@@ -181,9 +181,9 @@ function createColumn(
 }
 
 /**
- * The correct-answer key, slot by slot, as for the gaps of a gap match: a
- * filled slot whose source belongs in the column says "Correct", inside its
- * border; one whose source doesn't gets nothing. Under the column's last
+ * The correct-answer key, slot by slot, as on option boxes (a slot looks like
+ * one): a filled slot whose source belongs in the column says "Correct
+ * answer", inside its border; one whose source doesn't gets nothing. Under the column's last
  * slot, each source that belongs in the column and wasn't placed there is
  * drawn as a box of its own with a slot's grey edge, holding the source and,
  * in the same place as on a placed one, "Correct answer", as a missed option
@@ -227,7 +227,7 @@ function drawKey(
         host: slot,
         facts: { yours: true, correct: correct.has(sourceId) },
         placement: 'cell',
-        perControl: true,
+        // "Correct answer", as on an option box, which a slot looks like
         id: answerMarkId(responseIdentifier, index++),
       });
       if (mark) {

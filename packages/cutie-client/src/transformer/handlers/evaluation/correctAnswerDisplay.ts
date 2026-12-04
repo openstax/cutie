@@ -16,9 +16,9 @@
  *   read only. Never words, never green. Each interaction draws it.
  * - In the answer key: a label on the element it is about (at the
  *   trailing edge of an option, leading a key value's chip), and nowhere
- *   else, one label per control. On a choice or a table
- *   cell, "Correct answer": this option is the correct answer. On a
- *   per-control mark (an inline control, a slot, a passage span), a value
+ *   else, one label per control. On a choice, a table cell or a match
+ *   slot, "Correct answer": this option is the correct answer. On a
+ *   per-control mark (an inline control, a passage span), a value
  *   the learner gave that the key gives full credit says "Correct", and a
  *   key value the learner didn't give is drawn as an element of its own (a
  *   read-only chip with a solid 1px edge, never a control) holding
@@ -228,10 +228,11 @@ export interface MarkAnswerOptions {
   /** How the values join: "or" for alternatives (default), "and" for values all needed */
   joiner?: 'or' | 'and';
   /**
-   * A per-control mark (an inline control, a slot, a passage span): a value
-   * the learner gave that the key gives full credit says "Correct", and the
-   * key's own value elsewhere says "Correct answer". Choices and table cells
-   * leave it off: their "Correct answer" names the option, whoever chose it.
+   * A per-control mark (an inline control, a passage span): a value the
+   * learner gave that the key gives full credit says "Correct", and the key's
+   * own value elsewhere says "Correct answer". Choices, table cells and match
+   * slots leave it off: their "Correct answer" names the option, whoever
+   * chose it.
    */
   perControl?: boolean;
   /**

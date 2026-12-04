@@ -406,7 +406,7 @@ export const MATCH_INTERACTION_STYLES = `
    * slot's border, at the bottom, centered like the slot's text, under it
    * (the box is narrow, so the label takes its own line). It's first in the
    * markup, so it's read before the slot's value. A placed source the key
-   * gives full credit says "Correct". Then, set apart from the learner's
+   * gives full credit says "Correct answer", as an option box does. Then, set apart from the learner's
    * slots, each source the column is missing, in a box of the slot's size
    * with a slot's 2px grey edge (never another placed answer), holding its
    * value and, in the same place, "Correct answer" (see drawKey).
