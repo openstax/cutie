@@ -1,0 +1,153 @@
+<!-- spell-checker: ignore hottext -->
+# Visual design: cues and patterns
+
+The design rules for `@openstax/cutie-client`'s interface: the visual cues every interaction uses,
+what each one means, and how they carry through answering, submitting and reviewing a finished
+attempt. Follow these rules when changing an interaction's styles, or when adding a new
+interaction. Every interaction uses the same small set of cues, so a learner who has seen one item
+can read any other.
+
+Exact sizes and colors live in the styles; this document describes what each cue is and how heavy
+it looks. The answer key marks are drawn by
+`packages/cutie-client/src/transformer/handlers/evaluation/` (`correctAnswerDisplay.ts` for the
+marks, `itemVerdict.ts` for the verdict). Each interaction's own styles draw its controls.
+
+## The cues
+
+Each cue means one thing and is never borrowed for something else. Every cue is carried by a real
+control or real text first, with the visual decoration on top, so it reaches assistive technology
+and survives high contrast mode.
+
+| Cue | Means | Carried by |
+|---|---|---|
+| **Selected** | "You chose this" | An accessible control holding the state (checked, pressed, the value), which may be visually hidden, plus a bold blue decoration: a border on boxes, an underline on passage text. |
+| **Neutral** | "You can choose this" | A thin grey edge. |
+| **Correct answer** | "This is in the answer key" | Green text, `Correct answer`, on the option, cell, phrase or value that is in the key. |
+| **Drop target** | "You can drop here" | A dashed blue edge, only while a choice is being placed. |
+| **Item verdict** | Whether the item as a whole was right | One panel at the top of the item: Correct, Incorrect or Partially correct. |
+
+### `Correct` on inline values
+
+Text entry, drop-downs, gaps and passage phrases sit inline in a sentence. When the learner's own
+value is in the key, or the scoring map gives it full credit, the green text says `Correct` instead
+of repeating the value. It's the same cue, worded for a value the learner gave.
+
+- A matching value: `[1776 | Correct]`
+- A different value: `[Boston | Correct answer: Philadelphia]`
+- An empty blank: `[Correct answer: thirteen]`
+
+Match slots look like option boxes, so they follow the choice wording and say `Correct answer`.
+
+### Never "Incorrect" on a control
+
+No option, cell or control is ever marked "Incorrect", and nothing draws a cross or a red state on a
+learner's answer. QTI scoring is flexible: an answer that isn't the canonical correct response can
+still earn full or partial credit (alternate spellings, mappings, partial credit), and some items
+combine or gate scores across controls. "Not the canonical answer" doesn't reliably mean wrong. The
+display shows the key next to the learner's answer, and the item verdict is the only right/wrong
+statement.
+
+So a right pick shows both cues, a wrong pick shows only the selected look, and a missed answer
+shows only the green label.
+
+## Rules that apply everywhere
+
+- **The selected look never changes after submitting.** A learner recognizes their answer because it
+  looks exactly as it did when they chose it. Submitting may add marks and dim untouched
+  distractors; it doesn't restyle what the learner chose.
+- **Blue means selected or drop target, nothing else.** Neutral controls and options have grey
+  edges. Don't make an unselected thing blue, or the selected one can't stand out.
+- **Inline controls are not choices.** A text entry, a drop-down and a gap are one control type: a
+  thin grey box with a focus ring and no bold selected decoration, filled or empty. Filling one
+  doesn't change its edge.
+- **Labels are words.** Color is never the only signal, and there are no check or cross icons on
+  controls.
+- **Nothing is dashed once answers are shown.** Dashes mean only "you can drop here". (Dashed edges
+  for missed answers or wrong picks were tried and dropped: wrong and missed then differed only by
+  blue vs grey.)
+- **No fills, tints or bars carry meaning.** A fill may decorate, but never be the only thing that
+  says something: high contrast mode drops backgrounds.
+- **Required markers and constraint hints stay after submitting**, muted and in place ("Select at
+  least 2"), because they explain the learner's choices.
+- **Nothing moves before submitting to make room for labels.** The finished state reflows only where
+  a label is added.
+- **No forced-colors-only styles.** Edges, underlines and words carry every cue, so the normal
+  styles work in high contrast mode as they are.
+
+## Per interaction
+
+### Choice (single and multiple)
+
+- A chosen option keeps its bold blue border, right or wrong.
+- A correct option shows `Correct answer` in green at the bottom-right of its box, after the option
+  text and any explanation. In the markup it comes first in the option content, so screen readers
+  hear it before the option text.
+- A missed correct option keeps its neutral grey border plus the label.
+- Untouched distractors (not chosen, not in the key) get a lighter grey border, so the options that
+  matter stand out.
+
+### Text entry, drop-down and gap match
+
+- Finished, each blank becomes one outlined box: the learner's value, a slim divider, then the green
+  label. All three types look identical: a thin grey box, no blue and no drop-down arrow.
+- The box moves to the next line as a unit when it doesn't fit, and its text wraps inside it.
+- While answering, a gap is the same thin grey box as a text entry. Picking up a word turns every
+  gap that can take it into a dashed drop target.
+- **Word bank:** words follow the choice convention: a neutral grey border, and a bold blue border on
+  the picked-up word, which stays until it's placed or another is picked. Used words are faded.
+  Once finished, the bank is plain grey.
+
+### Match (columns and bowtie)
+
+- Placed answers keep their bold blue border. One in the key shows `Correct answer` at the bottom
+  inside its border, like a correct choice.
+- Each answer a column is missing follows as a slot-sized box with a neutral grey border and
+  `Correct answer`, like a missed choice.
+
+### Match table (matrix)
+
+- Checked inputs keep their normal look. A key cell shows `Correct answer` under its input. No cell
+  fills.
+
+### Hottext (highlight passages)
+
+- Each selectable phrase keeps its underline: dotted, or a bold blue underline when chosen.
+- After each phrase in the key, a small raised green label: `Correct` if the learner chose it,
+  `Correct answer` if they missed it. No outlines or boxes around text.
+
+### Extended text and formula
+
+- The learner's response stays in its own box. The key follows below in a thin grey box, led by
+  `Correct answer:`.
+
+## States
+
+`InteractionState` (`packages/cutie-client/src/transformer/types.ts`):
+
+- `'enabled'`: answering.
+- `'disabled'`: really disabled, with nothing focusable (a pending submission, or a host that needs
+  a non-interactive item). No marks and no markup changes beyond the disabled look.
+- `'readonly'`: a finished attempt or a preview. Controls stay focusable for review, with
+  `aria-disabled` and edits refused. Only this state draws marks.
+
+## Screen readers
+
+- Screen readers hear the same words that are shown. A mark describes the control it marks
+  (`aria-describedby`); it is never part of the control's name.
+- A control's accessible name is the same before and after submitting.
+  - Inline controls (text entry, drop-down, gap) are named by their sentence, with a hidden "blank"
+    where the control sits. The learner's answer is the value, never part of the name.
+    Descriptions come in this order: hint, mark, then "Blank n of m.".
+  - A choice input is named by its prefix plus the whole choice content.
+- The item verdict and feedback are announced when they appear.
+
+## Adding or changing an interaction
+
+- Use the shared marks in `correctAnswerDisplay.ts` and the shared `CORRECT_ANSWER_TEXT` and
+  `CORRECT_TEXT`; don't write new label text or a new mark style.
+- Decide which existing pattern the interaction is closest to (an option box, an inline control, a
+  passage phrase, a free response) and follow that section above.
+- Carry every cue in a real control or real text first, then decorate it.
+- Check the in-progress and finished looks side by side: the learner's choices should look the same
+  in both.
+- Check high contrast mode and dark mode, and that nothing depends on color or a fill.

@@ -10,7 +10,7 @@
  * (see itemVerdict.ts) is the only right/wrong statement: the marks drawn here only say what is in the
  * answer key.
  *
- * Two signals, each shown one way (see plans/design-review.md, "Spec"):
+ * Two signals, each shown one way (see docs/visual-design.md):
  * - Chosen: exactly what the learner saw while answering (a checked input,
  *   a primary-colored border or underline, the value in a control), kept
  *   read only. Never words, never green. Each interaction draws it.

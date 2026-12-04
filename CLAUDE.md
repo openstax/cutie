@@ -15,6 +15,8 @@ QTI spec compliance is KEY. before making any changes, research the spec and mak
 
 code quality is important. when making changes, make sure to follow best practices such as DRY and SOLID so that code remains understandable and maintainable.
 
+visual consistency is important. before changing how an interaction looks (its controls, selected state, or how a finished attempt shows the answer key), read [docs/visual-design.md](docs/visual-design.md) and follow its visual cue rules.
+
 ### Architecture
 
 The architecture separates response and template processing from the presentational layer using purely stateless and asynchronous functions. This design allows item definitions to be processed securely in a backend environment without exposing them to the interface.
