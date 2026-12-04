@@ -61,22 +61,27 @@ class FeedbackInlineHandler implements ElementHandler {
 
 registry.register('feedback-inline', new FeedbackInlineHandler(), 50);
 
+/*
+ * Inline feedback belongs to the feedback block family (see feedbackBlock.ts)
+ * without its panel: the type's icon, in the type's color, before upright
+ * text.
+ */
 const FEEDBACK_INLINE_STYLES = `
   .cutie-feedback-inline[data-feedback-type="correct"],
   .cutie-feedback-inline[data-feedback-type="incorrect"],
   .cutie-feedback-inline[data-feedback-type="info"] {
-    font-style: italic;
     color: var(--cutie-text);
     padding: 0.15em 0.25em;
   }
 
   .cutie-feedback-inline .cutie-feedback-icon {
-    vertical-align: middle;
+    margin-inline-end: 0.25em;
+    vertical-align: -0.125em;
   }
 
   .cutie-feedback-inline .cutie-feedback-icon__svg {
-    width: 1.25em;
-    height: 1.25em;
-    transform: translateY(-0.06em);
+    width: 1.125em;
+    height: 1.125em;
+    transform: none;
   }
 `;

@@ -2,8 +2,12 @@
 /**
  * Inline Interaction Labels
  *
- * Labels inline interactions (textEntryInteraction, inlineChoiceInteraction)
- * with aria-labelledby referencing spans wrapped around surrounding visible text.
+ * Labels inline interactions (text entries, inline choices, gaps) with
+ * aria-labelledby referencing spans wrapped around surrounding visible text,
+ * with a hidden word, "blank", where the control sits: never the control
+ * itself, so the name stays the same whatever the control holds and in
+ * every state (the learner's answer is its value, or for a gap, its
+ * description).
  * An interaction with no surrounding text is labelled by the headers of the
  * table cell it's in, if any. This provides accessible labels per WCAG 4.1.2
  * and 3.3.2.
@@ -20,7 +24,10 @@ import { defaultGenerateId } from './ids.js';
 import { labelByTableHeaders } from './tableHeaders.js';
 
 const INTERACTION_SELECTOR =
-  'input.cutie-text-entry-interaction, select.cutie-inline-choice-interaction';
+  'input.cutie-text-entry-interaction, select.cutie-inline-choice-interaction, span.cutie-gap[data-identifier]';
+
+/** The word that stands for the control in its name */
+const BLANK_TEXT = 'blank';
 
 const SENTENCE_BOUNDARY = /[.!?]\s+/;
 
@@ -54,18 +61,79 @@ const ATOMIC_TAGS = new Set(['math', 'img', 'svg', 'picture', 'canvas', 'iframe'
 function isInteraction(node: Node): node is HTMLElement {
   if (node.nodeType !== Node.ELEMENT_NODE) return false;
   const el = node as HTMLElement;
-  return (
-    (el.tagName === 'INPUT' && el.classList.contains('cutie-text-entry-interaction')) ||
-    (el.tagName === 'SELECT' && el.classList.contains('cutie-inline-choice-interaction'))
-  );
+  return el.matches(INTERACTION_SELECTOR);
+}
+
+/** Content the client marks as never label text (see markNotLabel) */
+const NOT_LABEL_ATTRIBUTE = 'data-cutie-not-label';
+const NOT_LABEL_SELECTOR = `[${NOT_LABEL_ATTRIBUTE}]`;
+/** A control's read-only value box (see linkValueBox) */
+const VALUE_BOX_ATTRIBUTE = 'data-cutie-value-box';
+
+/**
+ * Mark content as never label text: it speaks for itself (e.g. the marks
+ * drawn after an interaction once answers are shown), so the labeller leaves
+ * it out of every context label, and goes into an inline element holding it
+ * rather than reading that element whole.
+ */
+export function markNotLabel(el: Element): void {
+  el.setAttribute(NOT_LABEL_ATTRIBUTE, '');
 }
 
 /**
- * Content hidden from assistive technology: never label text, however it sits
- * beside an interaction
+ * Link a control to the read-only value box shown in its place once the
+ * response is final (see valueBoxOf): the box takes the control's label.
  */
-function isAriaHidden(node: Node): boolean {
-  return node.nodeType === Node.ELEMENT_NODE && (node as Element).getAttribute('aria-hidden') === 'true';
+export function linkValueBox(control: Element, box: HTMLElement): void {
+  control.setAttribute(VALUE_BOX_ATTRIBUTE, box.id);
+}
+
+/**
+ * Content that is never label text, however it sits beside an interaction:
+ * content hidden from assistive technology, and content marked so (see
+ * markNotLabel)
+ */
+function isNotLabelText(node: Node): boolean {
+  if (node.nodeType !== Node.ELEMENT_NODE) return false;
+  const el = node as Element;
+  return el.getAttribute('aria-hidden') === 'true' || el.matches(NOT_LABEL_SELECTOR);
+}
+
+/**
+ * A control's read-only value box (a text entry's, a drop-down's), shown in
+ * its place once the response is final (see linkValueBox): it takes the
+ * control's label and position, with its own text in place of its value
+ */
+function valueBoxOf(el: Element): HTMLElement | null {
+  const id = el.getAttribute(VALUE_BOX_ATTRIBUTE);
+  if (!id) return null;
+  // Wherever it sits under the labelling root (the fragment or document being labelled)
+  const root = el.getRootNode() as Document | DocumentFragment | Element;
+  const found = 'getElementById' in root
+    ? root.getElementById(id)
+    : Array.from(root.querySelectorAll('[id]')).find((node) => node.id === id);
+  return (found as HTMLElement | null | undefined) ?? null;
+}
+
+/** Give a control's value box the label the control just got */
+function mirrorLabel(el: Element): void {
+  const box = valueBoxOf(el);
+  if (!box) return;
+  for (const attribute of ['aria-labelledby', 'aria-label']) {
+    const value = el.getAttribute(attribute);
+    if (value !== null) box.setAttribute(attribute, value);
+  }
+}
+
+/** A hidden "blank", read in the name where the control sits */
+function createBlank(container: Node, generateId: () => string): string {
+  const blank = document.createElement('span');
+  blank.id = generateId();
+  blank.className = 'cutie-sr-only';
+  blank.setAttribute('aria-hidden', 'true');
+  blank.textContent = BLANK_TEXT;
+  container.appendChild(blank);
+  return blank.id;
 }
 
 function isInlineElement(node: Node): boolean {
@@ -90,6 +158,17 @@ function isBlockElement(node: Node): boolean {
 
 function containsInteraction(el: Element): boolean {
   return el.querySelector(INTERACTION_SELECTOR) !== null;
+}
+
+/**
+ * Whether an inline element holds content marked not label text by the
+ * client (see markNotLabel), so the labeller goes into it rather than
+ * reading it whole. Content hidden from assistive technology is already
+ * left out of an accessible name, so an authored inline element with a
+ * decorative hidden part is read whole, not split.
+ */
+function containsNotLabelText(el: Element): boolean {
+  return el.querySelector(NOT_LABEL_SELECTOR) !== null;
 }
 
 function textHasSentenceBoundary(text: string): boolean {
@@ -310,7 +389,7 @@ function processContainer(
       continue;
     }
 
-    if (isAriaHidden(node)) {
+    if (isNotLabelText(node)) {
       // Not label text: close the current group (keeping DOM order) and skip it
       flushAndTrack(currentGroup, generateId, tracker, allSpanIds);
       currentGroup = [];
@@ -333,7 +412,10 @@ function processContainer(
     if (isInlineElement(node)) {
       const el = node as Element;
 
-      if (containsInteraction(el) || textHasSentenceBoundary(el.textContent ?? '')) {
+      // Recurse into it where it holds an interaction, a sentence boundary, or
+      // content that isn't label text (e.g. a control's value and mark, see
+      // combineInText), so each part is labelled, split or skipped on its own
+      if (containsInteraction(el) || containsNotLabelText(el) || textHasSentenceBoundary(el.textContent ?? '')) {
         // Flush current group, recurse into element, start new group
         flushAndTrack(currentGroup, generateId, tracker, allSpanIds);
         currentGroup = [];
@@ -488,16 +570,17 @@ export function labelInlineInteractions(
         el.id = generateId();
       }
 
-      // Build aria-labelledby from before spans + self + after spans
-      const labelParts = [
-        ...record.beforeSpanIds,
-        el.id,
-        ...record.afterSpanIds,
-      ];
-
-      // Only set aria-labelledby if there are context spans
+      // Only set aria-labelledby if there are context spans: before spans,
+      // "blank" where the control sits, after spans
       if (record.beforeSpanIds.length > 0 || record.afterSpanIds.length > 0) {
+        const labelParts = [
+          ...record.beforeSpanIds,
+          createBlank(container, generateId),
+          ...record.afterSpanIds,
+        ];
         el.setAttribute('aria-labelledby', labelParts.join(' '));
+        el.removeAttribute('aria-label');
+        mirrorLabel(el);
         annotated = true;
         for (const id of record.beforeSpanIds) referencedSpanIds.add(id);
         for (const id of record.afterSpanIds) referencedSpanIds.add(id);
@@ -511,11 +594,12 @@ export function labelInlineInteractions(
         // Fallback: no surrounding text or headers — no cutie-sr-only spans created,
         // so don't set annotated (avoids unnecessary style injection)
         if (interactions.length > 1) {
-          el.setAttribute('aria-label', `blank ${i + 1} of ${interactions.length}`);
+          el.setAttribute('aria-label', `Blank ${i + 1} of ${interactions.length}`);
         } else {
-          el.setAttribute('aria-label', 'blank');
+          el.setAttribute('aria-label', 'Blank');
         }
       }
+      mirrorLabel(el);
     }
 
     // Unwrap orphan context spans that no aria-labelledby references
@@ -546,11 +630,15 @@ export function labelInlineInteractions(
         descSpan.id = generateId();
         descSpan.className = 'cutie-sr-only';
         descSpan.setAttribute('aria-hidden', 'true');
-        descSpan.textContent = `blank ${i + 1} of ${interactions.length}`;
+        // A sentence, so it doesn't run into the description before it
+        descSpan.textContent = `Blank ${i + 1} of ${interactions.length}.`;
 
         appendTarget.appendChild(descSpan);
-        const existing = el.getAttribute('aria-describedby');
-        el.setAttribute('aria-describedby', existing ? `${existing} ${descSpan.id}` : descSpan.id);
+        for (const target of [el, valueBoxOf(el)]) {
+          if (!target) continue;
+          const existing = target.getAttribute('aria-describedby');
+          target.setAttribute('aria-describedby', existing ? `${existing} ${descSpan.id}` : descSpan.id);
+        }
       }
     }
   }

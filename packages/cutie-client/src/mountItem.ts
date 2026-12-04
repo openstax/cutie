@@ -126,12 +126,13 @@ export function mountItem(
     currentContext = context;
 
     // The item's verdict leads the item, and is announced before the feedback
-    // the render announces
+    // the render announces; once it announces a finished attempt, pointing
+    // to the question, the render's feedback isn't announced too
     const itemVerdict = createItemVerdict(parsed.itemBody, context);
-    beginFeedbackRender(state);
+    beginFeedbackRender(state, { announce: !itemVerdict?.announcedFinish });
 
     const fragment = transformChildren(parsed.itemBody, context);
-    if (itemVerdict) fragment.prepend(itemVerdict);
+    if (itemVerdict) fragment.prepend(itemVerdict.element);
 
     for (const modalFeedback of parsed.modalFeedbacks) {
       fragment.appendChild(transformNode(modalFeedback, context));

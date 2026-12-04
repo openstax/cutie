@@ -67,42 +67,51 @@ export function registerFeedbackBlockStyles(context: TransformContext): void {
   }
 }
 
+/*
+ * One family for every typed feedback block (the system's item verdict, and
+ * authored blocks with data-feedback-type): a lightly tinted panel with an
+ * icon. The type shows in the icon (shape and color) and the tint, which is
+ * mixed from the type's color and the background, so every theme gets it with
+ * no color of its own. Nothing depends on the tint: forced colors drop it and
+ * draw the border instead. Body text is upright: italics are hard to read in
+ * long explanations.
+ */
 const FEEDBACK_BLOCK_STYLES = `
   .cutie-feedback-block[data-feedback-type="correct"],
   .cutie-feedback-block[data-feedback-type="incorrect"],
   .cutie-feedback-block[data-feedback-type="info"] {
-    --cutie-feedback-block-padding-y: 1.75em;
+    --cutie-feedback-accent: var(--cutie-feedback-info);
+    --cutie-feedback-block-padding-y: 0.75em;
     display: block;
     position: relative;
     margin: 0.75em 0;
-    padding: var(--cutie-feedback-block-padding-y) 1em var(--cutie-feedback-block-padding-y) 2.25em;
-    background-color: var(--cutie-bg-alt);
+    padding: var(--cutie-feedback-block-padding-y) 1em var(--cutie-feedback-block-padding-y) 2.5em;
+    border: 1px solid color-mix(in srgb, var(--cutie-feedback-accent) 50%, var(--cutie-bg));
+    border-radius: 6px;
+    background-color: color-mix(in srgb, var(--cutie-feedback-accent) 12%, var(--cutie-bg));
     color: var(--cutie-text);
-    font-style: italic;
+  }
+
+  .cutie-feedback-block[data-feedback-type="correct"] {
+    --cutie-feedback-accent: var(--cutie-feedback-correct);
+  }
+
+  .cutie-feedback-block[data-feedback-type="incorrect"] {
+    --cutie-feedback-accent: var(--cutie-feedback-incorrect);
   }
 
   /* align icon to the first line of text */
   .cutie-feedback-block .cutie-feedback-icon {
     position: absolute;
-    left: 0.625em;
+    left: 1em;
     top: var(--cutie-feedback-block-padding-y);
     height: calc(1em * var(--cutie-line-height, 1.5));
   }
 
   .cutie-feedback-block .cutie-feedback-icon__svg {
     transform: none;
-  }
-
-  .cutie-feedback-block[data-feedback-type="correct"] {
-    border-left: var(--cutie-feedback-rail-width) solid var(--cutie-feedback-correct);
-  }
-
-  .cutie-feedback-block[data-feedback-type="incorrect"] {
-    border-left: var(--cutie-feedback-rail-width) solid var(--cutie-feedback-incorrect);
-  }
-
-  .cutie-feedback-block[data-feedback-type="info"] {
-    border-left: var(--cutie-feedback-rail-width) solid var(--cutie-feedback-info);
+    width: 1.125em;
+    height: 1.125em;
   }
 
   .cutie-feedback-block > .cutie-feedback-icon + * {
@@ -111,5 +120,10 @@ const FEEDBACK_BLOCK_STYLES = `
 
   .cutie-feedback-block > :last-child {
     margin-bottom: 0;
+  }
+
+  /* The item verdict: one line, the verdict word first */
+  .cutie-item-verdict .cutie-item-verdict__label {
+    font-weight: 700;
   }
 `;

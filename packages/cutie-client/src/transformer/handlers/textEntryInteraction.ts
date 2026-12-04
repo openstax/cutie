@@ -8,7 +8,13 @@ import { announce } from '../../utils/liveRegion.js';
 import { registry } from '../registry.js';
 import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext } from '../types.js';
 import { parseInputWidth } from '../vocabUtils.js';
-import { readCorrectResponse, wrapInlineCorrectAnswer } from './evaluation/index.js';
+import {
+  combineInText,
+  keyMatchOf,
+  markInlineAnswer,
+  readCorrectResponse,
+} from './evaluation/index.js';
+import { createInlineValueBox } from './inlineValueBox.js';
 import { getDefaultValue } from './responseUtils.js';
 
 /**
@@ -81,16 +87,16 @@ class TextEntryInteractionHandler implements ElementHandler {
     // Width precedence: qti-input-width-N > expected-length > default 10ch
     const inputWidth = parseInputWidth(element);
     if (inputWidth !== null) {
-      input.style.width = `${inputWidth + 2}ch`;
+      input.style.setProperty('--cutie-input-width', `${inputWidth + 2}ch`);
     } else {
       const expectedLength = element.getAttribute('expected-length');
       if (expectedLength) {
         const length = parseInt(expectedLength, 10);
         if (!isNaN(length) && length > 0) {
-          input.style.width = `${length + 2}ch`;
+          input.style.setProperty('--cutie-input-width', `${length + 2}ch`);
         }
       } else {
-        input.style.width = '10ch';
+        input.style.setProperty('--cutie-input-width', '10ch');
       }
     }
 
@@ -117,12 +123,27 @@ class TextEntryInteractionHandler implements ElementHandler {
       input.setAttribute('aria-describedby', constraintId);
     }
 
-    // The correct answer of a finished attempt, above the input, describing it
-    let placed: HTMLElement = input;
+    // Once the response is final, the input gives way to a read-only value
+    // box, as a drop-down does (see createInlineValueBox)
+    const valueBox = createInlineValueBox(input, 'textbox', context.styleManager);
+    if (hasConstraint) valueBox.setAttribute('aria-describedby', `constraint-${responseIdentifier}`);
+    const showValue = () => {
+      valueBox.textContent = input.value.trim();
+    };
+    showValue();
+
+    // The correct answer of a finished attempt, in one box with the value
+    // box (see markInlineAnswer, combineInText): the learner's value as the
+    // correct or an accepted answer, as core judged it (see KeyMatch: the
+    // client never compares text), or else the correct value
     const correctResponse = readCorrectResponse(element, responseIdentifier, context.styleManager);
-    if (correctResponse) {
-      placed = wrapInlineCorrectAnswer(input, `correct-answer-${responseIdentifier}`, correctResponse.join(', '));
-    }
+    const answerMark = correctResponse
+      ? markInlineAnswer(valueBox, `correct-answer-${responseIdentifier}`, {
+        answered: input.value.trim() !== '',
+        keyMatch: keyMatchOf(element),
+        correctValues: correctResponse,
+      })
+      : null;
 
     // Register response accessor with itemState if available
     if (context.itemState) {
@@ -175,29 +196,42 @@ class TextEntryInteractionHandler implements ElementHandler {
         context.itemState?.notifyResponseChange();
       });
 
-      // Observe interaction enabled state to enable/disable input
+      // Observe interaction enabled state: the input while answering
+      // (disabled while a submission is pending), the value box once final
       const observer = (state: { interactionState: InteractionState }) => {
-        input.disabled = state.interactionState !== 'enabled';
+        const readOnly = state.interactionState === 'readonly';
+        input.disabled = state.interactionState === 'disabled';
+        input.readOnly = readOnly;
+        input.hidden = readOnly;
+        valueBox.hidden = !readOnly;
+        showValue();
       };
 
       context.itemState.addObserver(observer);
 
-      // Set initial disabled state
-      input.disabled = context.itemState.interactionState !== 'enabled';
+      // Set initial state
+      observer({ interactionState: context.itemState.interactionState });
     }
 
-    fragment.appendChild(wrapInlineRequired(placed, indicator));
+    const placed = wrapInlineRequired(input, indicator);
+    fragment.appendChild(placed);
+    input.after(valueBox);
+    if (answerMark) combineInText(valueBox, answerMark);
 
     return fragment;
   }
 }
 
 const TEXT_ENTRY_INTERACTION_STYLES = `
-  /* The top margin reserves the slot for the correct-answer overline, above the text line */
+  /*
+   * Short enough to leave room between controls on adjacent lines (see
+   * --cutie-inline-control-line-height)
+   */
   .cutie-text-entry-interaction {
     display: inline-block;
-    margin: var(--cutie-overline-slot) 0.25em 0;
-    padding: 0.25em 0.5em;
+    margin: 0 0.25em;
+    padding: 0.125em 0.5em;
+    line-height: 1.3;
     border: 1px solid var(--cutie-border);
     border-radius: 3px;
     font-size: inherit;
@@ -208,7 +242,15 @@ const TEXT_ENTRY_INTERACTION_STYLES = `
   .cutie-text-entry-interaction:focus {
     outline: var(--cutie-focus-ring);
     outline-offset: var(--cutie-focus-ring-offset);
+  }
+
+  .cutie-text-entry-interaction:focus:not(:read-only) {
     border-color: var(--cutie-primary);
+  }
+
+  /* Read only, the value box takes its place (see createInlineValueBox) */
+  .cutie-text-entry-interaction[hidden] {
+    display: none;
   }
 
   .cutie-text-entry-interaction[aria-invalid="true"] {
@@ -217,13 +259,22 @@ const TEXT_ENTRY_INTERACTION_STYLES = `
 
   .cutie-text-entry-interaction[aria-invalid="true"]:focus {
     outline-color: var(--cutie-feedback-incorrect);
+  }
+
+  .cutie-text-entry-interaction[aria-invalid="true"]:focus:not(:read-only) {
     border-color: var(--cutie-feedback-incorrect);
   }
 
+  /* While a submission is pending */
   .cutie-text-entry-interaction:disabled {
     background-color: var(--cutie-bg-alt);
     cursor: not-allowed;
     opacity: 0.6;
+  }
+
+  /* Its width from qti-input-width-N, expected-length, or 10ch */
+  .cutie-text-entry-interaction {
+    width: var(--cutie-input-width, 10ch);
   }
 
   .cutie-text-entry-interaction:disabled:focus {

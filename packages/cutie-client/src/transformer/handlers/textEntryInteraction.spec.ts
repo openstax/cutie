@@ -131,7 +131,7 @@ describe('textEntryInteraction', () => {
       container.appendChild(fragment);
 
       const input = container.querySelector('input')!;
-      expect(input.style.width).toBe('8ch');
+      expect(input.style.getPropertyValue('--cutie-input-width')).toBe('8ch');
     });
 
     it('sets width from qti-input-width-72 class', () => {
@@ -144,7 +144,7 @@ describe('textEntryInteraction', () => {
       container.appendChild(fragment);
 
       const input = container.querySelector('input')!;
-      expect(input.style.width).toBe('74ch');
+      expect(input.style.getPropertyValue('--cutie-input-width')).toBe('74ch');
     });
 
     it('extracts width class when mixed with other classes', () => {
@@ -157,7 +157,7 @@ describe('textEntryInteraction', () => {
       container.appendChild(fragment);
 
       const input = container.querySelector('input')!;
-      expect(input.style.width).toBe('17ch');
+      expect(input.style.getPropertyValue('--cutie-input-width')).toBe('17ch');
     });
 
     it('overrides expected-length when both are present', () => {
@@ -170,7 +170,7 @@ describe('textEntryInteraction', () => {
       container.appendChild(fragment);
 
       const input = container.querySelector('input')!;
-      expect(input.style.width).toBe('22ch');
+      expect(input.style.getPropertyValue('--cutie-input-width')).toBe('22ch');
     });
 
     it('falls back to expected-length when no width class', () => {
@@ -183,7 +183,7 @@ describe('textEntryInteraction', () => {
       container.appendChild(fragment);
 
       const input = container.querySelector('input')!;
-      expect(input.style.width).toBe('7ch');
+      expect(input.style.getPropertyValue('--cutie-input-width')).toBe('7ch');
     });
 
     it('falls back to 10ch when neither width class nor expected-length', () => {
@@ -196,7 +196,7 @@ describe('textEntryInteraction', () => {
       container.appendChild(fragment);
 
       const input = container.querySelector('input')!;
-      expect(input.style.width).toBe('10ch');
+      expect(input.style.getPropertyValue('--cutie-input-width')).toBe('10ch');
     });
   });
 
@@ -211,7 +211,7 @@ describe('textEntryInteraction', () => {
       container.appendChild(fragment);
 
       const input = container.querySelector('input')!;
-      expect(input.style.width).toBe('7ch');
+      expect(input.style.getPropertyValue('--cutie-input-width')).toBe('7ch');
     });
 
     it('defaults to 10ch when expected-length is absent', () => {
@@ -224,7 +224,7 @@ describe('textEntryInteraction', () => {
       container.appendChild(fragment);
 
       const input = container.querySelector('input')!;
-      expect(input.style.width).toBe('10ch');
+      expect(input.style.getPropertyValue('--cutie-input-width')).toBe('10ch');
     });
   });
 
@@ -387,7 +387,7 @@ describe('textEntryInteraction', () => {
 
       const indicator = container.querySelector('.cutie-required-indicator');
       expect(indicator).not.toBeNull();
-      expect(indicator!.textContent).toBe('*');
+      expect(indicator!.textContent).toBe('Required format.');
     });
 
     it('keeps the input and indicator together in one wrapper', () => {
@@ -651,38 +651,131 @@ describe('textEntryInteraction evaluation', () => {
     return container;
   }
 
+  /** The read-only value box that takes the input's place once final */
+  const boxOf = (container: HTMLElement) => container.querySelector<HTMLElement>('.cutie-inline-value')!;
+
+  /**
+   * The mark: in one box with the value box, after it (see combineInText),
+   * in the input's place
+   */
+  const markOf = (container: HTMLElement) => {
+    const mark = container.querySelector<HTMLElement>('.cutie-answer-mark')!;
+    const combined = mark.closest('.cutie-answer-combined')!;
+    expect(combined.contains(boxOf(container))).toBe(true);
+    expect(boxOf(container).compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // In the input's place, right after it
+    expect(container.querySelector('input')!.compareDocumentPosition(combined) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    return mark;
+  };
+  const textOf = (mark: Element) => mark.textContent!.replace('⁠', '');
+
   it('renders nothing when there is no correct response', () => {
     const container = render('', '<qti-default-value><qti-value>york</qti-value></qti-default-value>');
-    expect(container.querySelector('.cutie-correct-answer-overline')).toBeNull();
-    expect(container.querySelector('.cutie-inline-correct-answer')).toBeNull();
+    expect(container.querySelector('.cutie-answer-mark')).toBeNull();
   });
 
-  it('shows the correct answer above the input, describing it', () => {
+  it('gives the correct value after the learner\'s value, read in order, when it differs', () => {
     const container = render(
       '',
       `<qti-default-value><qti-value>york</qti-value></qti-default-value>
        <qti-correct-response><qti-value>York</qti-value></qti-correct-response>`,
     );
-    const input = container.querySelector('input')!;
-    const wrapper = input.parentElement!;
-    expect(wrapper.classList.contains('cutie-inline-correct-answer')).toBe(true);
-
-    const overline = wrapper.querySelector('.cutie-correct-answer-overline')!;
-    // Visible: the value; hidden text completes the description. Nothing says
-    // whether the response matches it.
-    expect(overline.textContent).toBe('Correct answer: York');
-    expect(overline.querySelector('.cutie-feedback-icon')).toBeNull();
-    expect(overline.getAttribute('aria-hidden')).toBe('true');
-    expect(input.getAttribute('aria-describedby')).toContain(overline.id);
-    expect(input.value).toBe('york');
+    const box = boxOf(container);
+    const mark = markOf(container);
+    // Another case isn't claimed to match on the client: core's key mark decides
+    expect(textOf(mark)).toBe('Correct answer: York.');
+    expect(box.dataset.cutieAnswer).toBe('yours');
+    expect(mark.hasAttribute('aria-hidden')).toBe(false);
+    // The value box is focusable, so its mark describes it too
+    expect(box.getAttribute('aria-describedby')).toBe(mark.id);
+    expect(box.textContent).toBe('york');
+    expect(container.querySelector('input')!.value).toBe('york');
   });
 
-  it('joins multiple correct values', () => {
+  it('marks the input as the correct answer when core stamps the learner\'s value correct', () => {
+    const container = render(
+      'data-cutie-key-match="correct"',
+      `<qti-default-value><qti-value>York</qti-value></qti-default-value>
+       <qti-correct-response><qti-value>York</qti-value></qti-correct-response>`,
+    );
+    expect(textOf(markOf(container))).toBe('Correct.');
+    expect(boxOf(container).dataset.cutieAnswer).toBe('yours-correct');
+  });
+
+  it('marks the input as accepted when core says the key accepts the value', () => {
+    const container = render(
+      'data-cutie-key-match="accepted"',
+      `<qti-default-value><qti-value>york</qti-value></qti-default-value>
+       <qti-correct-response><qti-value>York</qti-value></qti-correct-response>`,
+    );
+    expect(textOf(markOf(container))).toBe('Correct.');
+    expect(container.querySelector('.cutie-answer-value')).toBeNull();
+    expect(boxOf(container).dataset.cutieAnswer).toBe('yours-accepted');
+  });
+
+  it('compares no values itself: only core\'s stamp says a value is correct', () => {
+    const declaration = `<qti-default-value><qti-value>3.0</qti-value></qti-default-value>
+       <qti-correct-response><qti-value>3</qti-value></qti-correct-response>`;
+    // Core judges "3.0" as it judges responses (see cutie-core's markKeyMatches)
+    expect(textOf(markOf(render('data-cutie-key-match="correct"', declaration)))).toBe('Correct.');
+    // Without its stamp, even a value written exactly as the key's shows the key
+    const unstamped = render('', `<qti-default-value><qti-value>3</qti-value></qti-default-value>
+       <qti-correct-response><qti-value>3</qti-value></qti-correct-response>`);
+    expect(textOf(markOf(unstamped))).toBe('Correct answer: 3.');
+  });
+
+  it('gives the correct value for an empty blank', () => {
+    const container = render('', '<qti-correct-response><qti-value>York</qti-value></qti-correct-response>');
+    expect(textOf(markOf(container))).toBe('Correct answer: York.');
+  });
+
+  it('joins alternative correct values with "or"', () => {
     const container = render(
       '',
       '<qti-correct-response><qti-value>a</qti-value><qti-value>b</qti-value></qti-correct-response>',
       'multiple',
     );
-    expect(container.querySelector('.cutie-correct-answer-overline')!.textContent).toBe('Correct answer: a, b');
+    expect(textOf(markOf(container))).toBe('Correct answer: a or b.');
+  });
+
+  it('shows a read-only value box in its place once the response is final, its required indicator kept', () => {
+    const container = render(
+      'pattern-mask=".+" data-patternmask-message="Response required"',
+      '<qti-default-value><qti-value>York</qti-value></qti-default-value>',
+    );
+    const input = container.querySelector('input')!;
+    const box = boxOf(container);
+    expect(input.getAttribute('aria-describedby')).toBe('constraint-R1');
+    expect(box.hidden).toBe(true);
+    itemState.setInteractionState('readonly');
+    expect(input.hidden).toBe(true);
+    expect(box.hidden).toBe(false);
+    // The learner's value as text, focusable, read only, described by the hint
+    expect(box.textContent).toBe('York');
+    expect(box.tabIndex).toBe(0);
+    expect(box.getAttribute('role')).toBe('textbox');
+    expect(box.getAttribute('aria-readonly')).toBe('true');
+    expect(box.getAttribute('aria-describedby')).toBe('constraint-R1');
+    expect(input.getAttribute('data-cutie-value-box')).toBe(box.id);
+    expect(container.querySelector<HTMLElement>('.cutie-required-indicator')!.hidden).toBe(false);
+    itemState.setInteractionState('disabled');
+    expect(input.disabled).toBe(true);
+    expect(input.hidden).toBe(false);
+    expect(box.hidden).toBe(true);
+  });
+
+  it('is described by its constraint hint first, then its mark', () => {
+    const container = render(
+      'pattern-mask=".+" data-patternmask-message="Response required"',
+      `<qti-default-value><qti-value>york</qti-value></qti-default-value>
+       <qti-correct-response><qti-value>York</qti-value></qti-correct-response>`,
+    );
+    itemState.setInteractionState('readonly');
+    const box = boxOf(container);
+    const mark = markOf(container);
+    expect(box.getAttribute('aria-describedby')).toBe(`constraint-R1 ${mark.id}`);
+    // The required indicator sits right after the box holding the value and the mark
+    const indicator = container.querySelector('.cutie-required-indicator')!;
+    expect(mark.compareDocumentPosition(indicator) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

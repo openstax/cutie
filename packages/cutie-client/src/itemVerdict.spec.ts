@@ -94,7 +94,34 @@ describe('verdicts on the item as a whole', () => {
 
       item.update(verdictXml('partial'));
       expect(announce).toHaveBeenCalledTimes(1);
-      expect(announce).toHaveBeenCalledWith(expect.anything(), 'Partially correct');
+      // A sentence, so it doesn't run into what is announced after it
+      expect(announce).toHaveBeenCalledWith(expect.anything(), 'Partially correct.');
+    });
+
+    it('points to the feedback, instead of reading it out, when only the verdict is shown', () => {
+      const xml = itemXml(
+        declaration('R1', 'single', 'string', ['Lyon']),
+        `<p>Capital: <qti-text-entry-interaction response-identifier="R1"/></p>
+         <qti-feedback-block outcome-identifier="FEEDBACK" identifier="X" show-hide="show"><p>Paris is the capital.</p></qti-feedback-block>`,
+      ).replace('<qti-item-body>', '<qti-item-body data-cutie-evaluation="incorrect">');
+      const item = mount(xml);
+      item.update(xml.replace('identifier="X"', 'identifier="Y"'));
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenCalledWith(expect.anything(), 'Incorrect. Feedback is shown in the question.');
+    });
+
+    it('points to the marked correct answers, instead of reading out the feedback, when they are shown', () => {
+      const xml = itemXml(
+        declaration('R1', 'single', 'string', ['Lyon'], '<qti-correct-response><qti-value>Paris</qti-value></qti-correct-response>'),
+        `<p>Capital: <qti-text-entry-interaction response-identifier="R1"/></p>
+         <qti-feedback-block outcome-identifier="FEEDBACK" identifier="X" show-hide="show"><p>Paris is the capital.</p></qti-feedback-block>`,
+      ).replace('<qti-item-body>', '<qti-item-body data-cutie-evaluation="incorrect">');
+      const item = mount(xml);
+      item.update(xml.replace('identifier="X"', 'identifier="Y"'));
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenCalledWith(expect.anything(), 'Incorrect. Correct answers are marked in the question.');
+      // The feedback stays on the page
+      expect(container.textContent).toContain('Paris is the capital.');
     });
 
     it('is not drawn or announced without an item verdict', () => {
@@ -117,14 +144,16 @@ describe('verdicts on the item as a whole', () => {
       `<qti-item-body data-cutie-evaluation="${verdict}" data-cutie-retry-message="That wasn't quite right. Tries remaining: 2">`,
     );
 
-    it('leads the item in place of the verdict text, with the verdict as the icon\'s label', () => {
+    it('leads the item with the verdict in words, then the retry message', () => {
       mount(retryXml('incorrect'));
       const block = q(container, '.cutie-item-verdict');
 
       expect(container.firstElementChild).toBe(block);
       expect(block.dataset.feedbackType).toBe('incorrect');
-      expect(block.querySelector('.cutie-feedback-icon--incorrect .cutie-feedback-sr-text')!.textContent).toBe('Incorrect:');
-      expect(block.querySelector('p')!.textContent).toBe('That wasn\'t quite right. Tries remaining: 2');
+      expect(block.querySelector('.cutie-item-verdict__label')!.textContent).toBe('Incorrect.');
+      expect(block.querySelector('p')!.textContent).toBe('Incorrect. That wasn\'t quite right. Tries remaining: 2');
+      // The words carry the verdict, so the icon is decorative
+      expect(block.querySelector('.cutie-feedback-sr-text')).toBeNull();
     });
 
     it('tells a partially correct try apart by more than its icon', () => {
@@ -132,8 +161,8 @@ describe('verdicts on the item as a whole', () => {
       const block = q(container, '.cutie-item-verdict');
 
       expect(block.dataset.feedbackType).toBe('info');
-      expect(block.querySelector('.cutie-feedback-icon--partial .cutie-feedback-sr-text')!.textContent)
-        .toBe('Partially correct:');
+      expect(block.querySelector('.cutie-feedback-icon--partial')).not.toBeNull();
+      expect(block.querySelector('.cutie-item-verdict__label')!.textContent).toBe('Partially correct.');
     });
 
     it('shows the verdict when the retry message is empty', () => {

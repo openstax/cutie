@@ -225,12 +225,16 @@ class FormulaInteractionHandler implements ElementHandler {
           context.itemState?.notifyResponseChange();
         });
 
-        // Handle interaction state
+        // Handle interaction state: disabled (a submission pending) is out of
+        // the tab order too, which the math-field's own disabled state isn't;
+        // read only, the static view takes its place (see createReadOnlyResponse)
         if (context.itemState) {
-          context.itemState.addObserver((state) => {
-            mathField.disabled = state.interactionState !== 'enabled';
-          });
-          mathField.disabled = context.itemState.interactionState !== 'enabled';
+          const setEnabled = (enabled: boolean) => {
+            mathField.disabled = !enabled;
+            mathField.tabIndex = enabled ? 0 : -1;
+          };
+          context.itemState.addObserver((state) => setEnabled(state.interactionState === 'enabled'));
+          setEnabled(context.itemState.interactionState === 'enabled');
         }
 
         // Wire up constraint linkage

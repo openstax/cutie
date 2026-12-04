@@ -8,10 +8,12 @@ import {
 } from '../../errors/validationDisplay.js';
 import { addAriaDescribedBy, removeAriaDescribedBy } from '../../utils/aria.js';
 import { announce } from '../../utils/liveRegion.js';
+import { isReadOnly, readOnlyInputs } from '../../utils/readOnlyInputs.js';
 import { initializeRovingTabindex, updateRovingTabindex } from '../../utils/rovingTabindex.js';
 import { registry } from '../registry.js';
 import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext } from '../types.js';
-import { createCorrectAnswerOverline, createIncorrectAnswerOverline, readCorrectResponse } from './evaluation/index.js';
+import { applyChoiceLayout, CHOICE_GAP_EM } from './choiceLayout.js';
+import { answerMarkId, isAccepted, markAnswer, readCorrectResponse } from './evaluation/index.js';
 import { getDefaultValue } from './responseUtils.js';
 
 /**
@@ -40,15 +42,15 @@ function buildConstraintText(minChoices: number, maxChoices: number, isSingleSel
 /**
  * Cap a multi-select at max-choices, the way a match table caps its cells.
  * Once max-choices are checked, each unchecked choice stays focusable but is
- * aria-disabled, described by the reason, and its click is cancelled so it
- * never becomes checked. While the interaction is disabled, its inputs are
- * natively disabled instead.
+ * unavailable: aria-disabled, described by the reason (see
+ * syncAvailability), and its click is cancelled so it never becomes checked.
+ * While the interaction is disabled, its inputs are natively disabled instead.
  *
  * A refused click shows the reason as a notice in the constraint message, and
  * announces it, since the constraint isn't a live region. The notice is about
  * that click, not the response, so the next change clears it.
  *
- * Returns a sync function to call whenever the inputs' disabled state changes.
+ * Calls onChange after each change; returns whether an input is unavailable.
  */
 function capSelections(
   inputs: HTMLInputElement[],
@@ -56,23 +58,16 @@ function capSelections(
   reason: HTMLElement,
   constraint: NoticeConstraintMessage | undefined,
   context: TransformContext,
-): () => void {
-  const sync = () => {
-    const full = inputs.filter((input) => input.checked).length >= maxChoices;
-    for (const input of inputs) {
-      if (full && !input.checked && !input.disabled) {
-        input.setAttribute('aria-disabled', 'true');
-        addAriaDescribedBy(input, reason.id);
-      } else {
-        input.removeAttribute('aria-disabled');
-        removeAriaDescribedBy(input, reason.id);
-      }
-    }
-  };
+  onChange: () => void,
+): (input: HTMLInputElement) => boolean {
+  const unavailable = (input: HTMLInputElement) =>
+    !input.checked && !input.disabled && inputs.filter((other) => other.checked).length >= maxChoices;
 
   for (const input of inputs) {
     input.addEventListener('click', (e) => {
-      if (input.getAttribute('aria-disabled') !== 'true') return;
+      // The click has already checked the input: judge it as it was, by its
+      // unavailable mark (a read-only input's click never gets here)
+      if (input.getAttribute('aria-disabled') !== 'true' || isReadOnly(input)) return;
       e.preventDefault();
       const msg = reason.textContent ?? '';
       constraint?.showNotice(msg);
@@ -80,12 +75,113 @@ function capSelections(
     });
     input.addEventListener('change', () => {
       constraint?.clearNotice();
-      sync();
+      onChange();
     });
   }
 
-  sync();
-  return sync;
+  return unavailable;
+}
+
+/**
+ * The label of the nth choice (from 0) under the interaction's
+ * qti-labels-decimal / -lower-alpha / -upper-alpha class and its
+ * qti-labels-suffix-period / -parenthesis class: "A.", "1)", "c". Empty
+ * without a label class.
+ */
+function choiceLabel(classes: string | null, index: number): string {
+  const list = (classes ?? '').split(/\s+/);
+  let label: string;
+  if (list.includes('qti-labels-decimal')) {
+    label = String(index + 1);
+  } else if (list.includes('qti-labels-lower-alpha') || list.includes('qti-labels-upper-alpha')) {
+    // a, b, … z, aa, ab, … as CSS lower-alpha counts
+    label = '';
+    for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) {
+      label = String.fromCharCode(97 + ((n - 1) % 26)) + label;
+    }
+    if (list.includes('qti-labels-upper-alpha')) label = label.toUpperCase();
+  } else {
+    return '';
+  }
+  if (list.includes('qti-labels-suffix-period')) return `${label}.`;
+  if (list.includes('qti-labels-suffix-parenthesis')) return `${label})`;
+  return label;
+}
+
+/** Interactive content a click on a choice reaches without selecting it */
+const INTERACTIVE = 'a[href], button, input, select, textarea, summary, [contenteditable=""], [contenteditable="true"], [tabindex]';
+
+/**
+ * Build one choice, with the same markup in every state (in progress, retry,
+ * finished):
+ *
+ * ```html
+ * <div class="cutie-simple-choice">
+ *   <span class="cutie-simple-choice-prefix" id="…-prefix">A.</span>
+ *   <input type="radio|checkbox" id="…" aria-labelledby="…-prefix …-text">
+ *   <div class="cutie-simple-choice-content">
+ *     <!-- once answers are shown: the answer mark -->
+ *     <div class="cutie-simple-choice-text" id="…-text">
+ *       choice text, with any feedback where the author put it
+ *     </div>
+ *   </div>
+ * </div>
+ * ```
+ *
+ * In QTI, qti-simple-choice holds flow content (paragraphs, lists, tables,
+ * feedback), which neither a <label> nor a <span> may contain, so the choice
+ * is a <div>. The input is named by its label and the whole choice text,
+ * feedback included (feedback is also announced on its own when shown), and
+ * never by the mark, which sits next to the text, not in it. A
+ * click anywhere else on the choice clicks the input, as a label would;
+ * keyboard behavior stays the native radio or checkbox's own.
+ */
+function createChoice(
+  choiceElement: Element,
+  choiceIdentifier: string,
+  options: { type: string; name: string; responseIdentifier: string; context: TransformContext; label: string }
+): { box: HTMLElement; input: HTMLInputElement } {
+  const box = document.createElement('div');
+  const choiceClasses = choiceElement.getAttribute('class');
+  box.className = choiceClasses ? `cutie-simple-choice ${choiceClasses}` : 'cutie-simple-choice';
+
+  const id = `cutie-choice-${options.responseIdentifier}-${choiceIdentifier}`;
+  const input = document.createElement('input');
+  input.type = options.type;
+  input.name = options.name;
+  input.value = choiceIdentifier;
+  input.id = id;
+
+  // The choice label ("A.", "1)"), as text in an element of its own, so it is
+  // part of the input's name as it was inside the old label
+  const prefix = document.createElement('span');
+  prefix.className = 'cutie-simple-choice-prefix';
+  prefix.id = `${id}-prefix`;
+  prefix.textContent = options.label;
+
+  const content = document.createElement('div');
+  content.className = 'cutie-simple-choice-content';
+  const text = document.createElement('div');
+  text.className = 'cutie-simple-choice-text';
+  text.id = `${id}-text`;
+  if (options.context.transformChildren) {
+    text.appendChild(options.context.transformChildren(choiceElement));
+  }
+  content.append(text);
+  input.setAttribute('aria-labelledby', `${prefix.id} ${text.id}`);
+
+  box.append(prefix, input, content);
+
+  box.addEventListener('click', (event) => {
+    const target = event.target as Element | null;
+    if (target === input || target?.closest(INTERACTIVE)) return;
+    if (input.disabled) return;
+    // As a label click: focus without the keyboard focus ring
+    input.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+    input.click();
+  });
+
+  return { box, input };
 }
 
 /**
@@ -152,10 +248,10 @@ class ChoiceInteractionHandler implements ElementHandler {
     const choicesContainer = document.createElement('fieldset');
     choicesContainer.className = 'cutie-simple-choice-group';
 
-    // Handle deprecated orientation attribute — only if no vocab class present
+    // The orientation attribute (a QTI v3 rendering hint; the vocabulary class takes precedence)
     const orientation = element.getAttribute('orientation');
-    if (orientation === 'horizontal' && !sourceClasses?.includes('qti-orientation-')) {
-      container.classList.add('qti-orientation-horizontal');
+    if ((orientation === 'horizontal' || orientation === 'vertical') && !sourceClasses?.includes('qti-orientation-')) {
+      container.classList.add(`qti-orientation-${orientation}`);
     }
 
     // Add legend if prompt is present
@@ -169,6 +265,7 @@ class ChoiceInteractionHandler implements ElementHandler {
 
     // Process each simple-choice element
     const inputElements: HTMLInputElement[] = [];
+    const acceptedIds = new Set<string>();
     for (const choiceElement of choiceElements) {
       const choiceIdentifier = choiceElement.getAttribute('identifier');
       if (!choiceIdentifier) {
@@ -176,61 +273,36 @@ class ChoiceInteractionHandler implements ElementHandler {
         continue;
       }
 
-      // Create choice container as a label (makes entire row clickable)
-      const choiceLabel = document.createElement('label');
-      const choiceClasses = choiceElement.getAttribute('class');
-      choiceLabel.className = choiceClasses
-        ? `cutie-simple-choice ${choiceClasses}`
-        : 'cutie-simple-choice';
-
-      // Create input element
-      const input = document.createElement('input');
-      input.type = inputType;
-      input.name = inputName;
-      input.value = choiceIdentifier;
+      // The choice is a block container, the same in every state (see
+      // createChoice): QTI choice content is flow content, which a <label>
+      // can't hold, and the input is named by the choice's text alone
+      const { box, input } = createChoice(choiceElement, choiceIdentifier, {
+        type: inputType,
+        name: inputName,
+        responseIdentifier,
+        context,
+        label: choiceLabel(sourceClasses, inputElements.length),
+      });
+      if (isAccepted(choiceElement)) acceptedIds.add(choiceIdentifier);
       inputElements.push(input);
-
-      // Create span for choice content
-      const contentSpan = document.createElement('span');
-      contentSpan.className = 'cutie-simple-choice-content';
-
-      // Transform choice content
-      if (context.transformChildren) {
-        const choiceContent = context.transformChildren(choiceElement);
-        contentSpan.appendChild(choiceContent);
-      }
-
-      // Assemble choice (input inside label makes entire area clickable)
-      choiceLabel.appendChild(input);
-      choiceLabel.appendChild(contentSpan);
-      choicesContainer.appendChild(choiceLabel);
+      choicesContainer.appendChild(box);
     }
 
-    // Apply grid layout for stacking classes (qti-choices-stacking-N where N=1-5)
-    const stackingMatch = sourceClasses?.match(/qti-choices-stacking-(\d)/);
-    if (stackingMatch) {
-      const cols = parseInt(stackingMatch[1], 10);
-      if (cols > 1) {
-        const isHorizontal =
-          sourceClasses?.includes('qti-orientation-horizontal') ||
-          (!sourceClasses?.includes('qti-orientation-') && orientation === 'horizontal');
-        const rows = Math.ceil(choiceElements.length / cols);
-
-        choicesContainer.style.display = 'grid';
-        choicesContainer.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
-
-        if (!isHorizontal) {
-          // Vertical (default): column-major flow ("reverse N" reading order)
-          choicesContainer.style.gridTemplateRows = `repeat(${rows}, auto)`;
-          choicesContainer.style.gridAutoFlow = 'column';
-        }
-
-        // Legend (prompt) spans all columns
-        const legend = choicesContainer.querySelector('legend');
-        if (legend) {
-          legend.style.gridColumn = '1 / -1';
-        }
-      }
+    // Stacking (qti-choices-stacking-N, N = 2-5): up to N columns, fewer
+    // where they don't fit, in "Z" order, or "reverse N" for vertical
+    // stacking (see applyChoiceLayout). Stacking is horizontal unless the
+    // orientation is vertical (shared vocabulary §1.2.1.5: "In the absence of
+    // an orientation class (horizontal or vertical), stacking is implicitly
+    // horizontal").
+    const columns = Number(sourceClasses?.match(/\bqti-choices-stacking-([1-5])\b/)?.[1] ?? 1);
+    if (columns > 1) {
+      applyChoiceLayout({
+        container,
+        group: choicesContainer,
+        styleManager: context.styleManager,
+        stacking: { columns, order: container.classList.contains('qti-orientation-vertical') ? 'col' : 'row' },
+        count: inputElements.length,
+      });
     }
 
     container.appendChild(choicesContainer);
@@ -272,20 +344,35 @@ class ChoiceInteractionHandler implements ElementHandler {
       }
     }
 
-    // Draw the correct answer: a "correct answer" overline on
-    // each correct choice, and an "incorrect answer" overline on each selected
-    // choice that isn't correct, on its own line above the choice text (first
-    // in the choice's content, so its name reads "Correct answer <choice>").
+    // Draw the correct answer: a choice in the key gets its mark, first in
+    // its content, beside the choice's text: the only change to the choice's
+    // markup once answers are shown. The mark is outside the input's name
+    // (the text alone names it) and describes the input, which stays
+    // focusable. It's read first and drawn last, at the box's bottom corner.
     if (correctResponse) {
-      for (const input of inputElements) {
-        const content = input.parentElement?.querySelector('.cutie-simple-choice-content');
-        if (correctResponse.includes(input.value)) {
-          content?.prepend(createCorrectAnswerOverline());
-        } else if (input.checked) {
-          content?.prepend(createIncorrectAnswerOverline());
-        }
-      }
+      container.classList.add('cutie-choice-interaction--answers-shown');
+      inputElements.forEach((input, index) => {
+        const box = input.closest<HTMLElement>('.cutie-simple-choice');
+        const content = box?.querySelector(':scope > .cutie-simple-choice-content');
+        if (!box || !content) return;
+
+        const mark = markAnswer({
+          host: box,
+          describes: input,
+          facts: {
+            yours: input.checked,
+            correct: correctResponse.includes(input.value),
+            accepted: acceptedIds.has(input.value),
+          },
+          placement: 'block',
+          id: answerMarkId(responseIdentifier, index),
+        });
+        if (mark) content.prepend(mark);
+      });
     }
+
+    // While the response is final, the inputs are read-only rather than disabled
+    const readOnlySet = readOnlyInputs(inputElements);
 
     // For single-select (radio), use roving tabindex to ensure Tab always
     // enters the group at the correct radio. Without this, browsers remember
@@ -307,16 +394,37 @@ class ChoiceInteractionHandler implements ElementHandler {
     }
 
     // Cap a multi-select at max-choices
-    let syncCap: (() => void) | undefined;
+    let unavailable: (input: HTMLInputElement) => boolean = () => false;
+    const reason = document.createElement('span');
     if (!isSingleSelect && maxChoices > 0) {
-      const reason = document.createElement('span');
       reason.id = `cutie-choice-max-reason-${responseIdentifier}`;
       reason.hidden = true;
       reason.textContent = maxSelectionsMessage ?? 'The maximum number of choices has been selected.';
       container.appendChild(reason);
 
-      syncCap = capSelections(inputElements, maxChoices, reason, constraint, context);
+      unavailable = capSelections(inputElements, maxChoices, reason, constraint, context, () => syncAvailability());
     }
+
+    // aria-disabled has one writer: an input is aria-disabled while it's read
+    // only (see readOnlyInputs) or, otherwise, refused by max-choices, then
+    // described by the reason. Call whenever either may change.
+    const syncAvailability = () => {
+      for (const input of inputElements) {
+        const readOnly = isReadOnly(input);
+        const refused = !readOnly && unavailable(input);
+        if (readOnly || refused) {
+          input.setAttribute('aria-disabled', 'true');
+        } else {
+          input.removeAttribute('aria-disabled');
+        }
+        if (refused) {
+          addAriaDescribedBy(input, reason.id);
+        } else if (reason.id) {
+          removeAriaDescribedBy(input, reason.id);
+        }
+      }
+    };
+    syncAvailability();
 
     // Register response accessor with itemState
     if (context.itemState) {
@@ -393,11 +501,17 @@ class ChoiceInteractionHandler implements ElementHandler {
 
       // Observe interaction enabled state changes
       const updateInteractionState = (state: { interactionState: InteractionState }) => {
-        const isEnabled = state.interactionState === 'enabled';
+        const readOnly = state.interactionState === 'readonly';
+        container.classList.toggle('cutie-choice-interaction--readonly', readOnly);
         inputElements.forEach((input) => {
-          input.disabled = !isEnabled;
+          input.disabled = state.interactionState === 'disabled';
         });
-        syncCap?.();
+        readOnlySet.set(readOnly);
+        syncAvailability();
+        // Chosen, once final: the box around each checked input (see cutie-simple-choice--chosen)
+        inputElements.forEach((input) => {
+          input.closest('.cutie-simple-choice')?.classList.toggle('cutie-simple-choice--chosen', readOnly && input.checked);
+        });
       };
 
       context.itemState.addObserver(updateInteractionState);
@@ -432,13 +546,15 @@ const CHOICE_INTERACTION_STYLES = `
   .cutie-choice-interaction .cutie-simple-choice-group {
     display: flex;
     flex-direction: column;
-    gap: 0.5em;
+    gap: ${CHOICE_GAP_EM}em;
   }
 
   .cutie-choice-interaction.qti-orientation-horizontal .cutie-simple-choice-group {
     flex-direction: row;
     flex-wrap: wrap;
   }
+
+  /* Stacked choices (qti-choices-stacking-N): a grid, styled by applyChoiceLayout */
 
   /* Remove default fieldset styling for clean appearance */
   .cutie-choice-interaction fieldset.cutie-simple-choice-group {
@@ -455,11 +571,24 @@ const CHOICE_INTERACTION_STYLES = `
     color: var(--cutie-text);
   }
 
+  /*
+   * A choice: a block container (see createChoice) laid out on a grid, the
+   * same in every state: an optional choice label (the prefix), the input, the
+   * choice text, then, under the text, the choice's explanation. Once answers
+   * are shown its mark joins it (see below). Empty tracks collapse, so the
+   * spacing is on the items, not a gap.
+   */
   .cutie-choice-interaction .cutie-simple-choice {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.5em;
-    padding: calc(0.7em + 2px) calc(1em + 2px) calc(0.7em + 2px) calc(1em + 2px);
+    display: grid;
+    /*
+     * The text track never shrinks below its longest word (as the flex
+     * layout before it): in a column narrower than that the box overflows,
+     * as it did, rather than clip the option text
+     */
+    grid-template-columns: auto auto minmax(min-content, 1fr);
+    grid-template-areas: "prefix control text";
+    align-items: start;
+    padding: calc(0.7em + 2px) calc(1em + 2px);
     border: 2px solid var(--cutie-border);
     border-radius: 4px;
     background-color: var(--cutie-bg);
@@ -467,154 +596,204 @@ const CHOICE_INTERACTION_STYLES = `
     transition: background-color 0.2s, border-color 0.2s;
   }
 
-  .cutie-choice-interaction .cutie-simple-choice:hover {
-    background-color: var(--cutie-bg-alt);
-  }
-
-  /* Selected state — outline mode (border only, no colored background) */
-  .cutie-choice-interaction .cutie-simple-choice:has(input:checked) {
-    border-color: var(--cutie-primary);
-    border-width: 4px;
-    padding: 0.7em 1em 0.7em 1em;
-  }
-
-  .cutie-choice-interaction .cutie-simple-choice:has(input:checked):hover {
-    border-color: var(--cutie-primary);
-  }
-
-  /* Disabled state using :has() */
-  .cutie-choice-interaction .cutie-simple-choice:has(input:disabled) {
-    background-color: var(--cutie-bg-alt);
-    border-color: var(--cutie-border);
-    cursor: not-allowed;
-  }
-
-  .cutie-choice-interaction .cutie-simple-choice:has(input:disabled):hover {
-    background-color: var(--cutie-bg-alt);
-    border-color: var(--cutie-border);
-  }
-
-  .cutie-choice-interaction .cutie-simple-choice input {
-    margin-top: 0.25em;
+  .cutie-choice-interaction .cutie-simple-choice > input {
+    grid-area: control;
+    /* The radio or checkbox's own 3px end margin, then 0.5em, as before */
+    margin: 0.25em calc(0.5em + 3px) 0 0;
     flex-shrink: 0;
     cursor: pointer;
   }
 
-  .cutie-choice-interaction .cutie-simple-choice input:first-child {
-    margin-left: 0;
-  }
-
-  /* Hide default focus ring on input since label handles focus styling */
-  .cutie-choice-interaction .cutie-simple-choice input:focus-visible {
-    outline: none;
-  }
-
-  .cutie-choice-interaction .cutie-simple-choice:has(input:disabled) input {
-    cursor: not-allowed;
-  }
-
-  /* Focus-within styling for keyboard navigation */
-  .cutie-choice-interaction .cutie-simple-choice:focus-within {
-    outline: var(--cutie-focus-ring);
-    outline-offset: var(--cutie-focus-ring-offset);
-  }
-
-  .cutie-choice-interaction .cutie-simple-choice-content {
-    flex: 1;
+  .cutie-choice-interaction .cutie-simple-choice > .cutie-simple-choice-content {
+    grid-area: text;
     cursor: pointer;
     line-height: 1.5;
     font-weight: 600;
   }
 
-  .cutie-choice-interaction .cutie-simple-choice:has(input:disabled) .cutie-simple-choice-content {
+  /*
+   * The choice's authored explanation (a feedback block in the choice text,
+   * where the author put it): under the text, as body text, 1em below it.
+   * Its own first and last block margins are reset (as the text's are), and
+   * the text before it gives up its bottom margin, so the gap is 1em whatever
+   * either is written as.
+   */
+  .cutie-choice-interaction .cutie-simple-choice-text > :is(.cutie-feedback-block, qti-feedback-block) {
+    margin-top: 1em;
+    font-weight: 400;
+  }
+
+  .cutie-choice-interaction .cutie-simple-choice-text > :has(+ :is(.cutie-feedback-block, qti-feedback-block)) {
+    margin-bottom: 0;
+  }
+
+  .cutie-choice-interaction .cutie-simple-choice-text > :is(.cutie-feedback-block, qti-feedback-block) > :first-child {
+    margin-top: 0;
+  }
+
+  .cutie-choice-interaction .cutie-simple-choice-text > :is(.cutie-feedback-block, qti-feedback-block) > :last-child {
+    margin-bottom: 0;
+  }
+
+  .cutie-choice-interaction .cutie-simple-choice:hover {
+    background-color: var(--cutie-bg-alt);
+  }
+
+  /* Selected state — outline mode (border only, no colored background) */
+  .cutie-choice-interaction .cutie-simple-choice:has(> input:checked) {
+    border-color: var(--cutie-primary);
+    border-width: 4px;
+    padding: 0.7em 1em;
+  }
+
+  .cutie-choice-interaction .cutie-simple-choice:has(> input:checked):hover {
+    border-color: var(--cutie-primary);
+  }
+
+  /* Disabled state (a pending submission) */
+  .cutie-choice-interaction .cutie-simple-choice:has(> input:disabled) {
+    background-color: var(--cutie-bg-alt);
+    border-color: var(--cutie-border);
     cursor: not-allowed;
+  }
+
+  .cutie-choice-interaction .cutie-simple-choice:has(> input:disabled):hover {
+    background-color: var(--cutie-bg-alt);
+    border-color: var(--cutie-border);
+  }
+
+  /* The box draws the focus ring for its input */
+  .cutie-choice-interaction .cutie-simple-choice > input:focus-visible {
+    outline: none;
+  }
+
+  .cutie-choice-interaction .cutie-simple-choice:has(> input:disabled) :is(input, .cutie-simple-choice-content) {
+    cursor: not-allowed;
+  }
+
+  /* Only for keyboard focus (:focus-visible): a click on the choice, as on a label, shows no ring */
+  .cutie-choice-interaction .cutie-simple-choice:has(> input:focus-visible) {
+    outline: var(--cutie-focus-ring);
+    outline-offset: var(--cutie-focus-ring-offset);
   }
 
   /*
    * A choice refused by max-choices (aria-disabled, still focusable), as
    * opposed to every choice of a disabled interaction (natively disabled).
    */
-  .cutie-choice-interaction .cutie-simple-choice:has(input[aria-disabled="true"]),
-  .cutie-choice-interaction .cutie-simple-choice:has(input[aria-disabled="true"]) input,
-  .cutie-choice-interaction .cutie-simple-choice:has(input[aria-disabled="true"]) .cutie-simple-choice-content {
+  .cutie-choice-interaction .cutie-simple-choice:has(> input[aria-disabled="true"]),
+  .cutie-choice-interaction .cutie-simple-choice:has(> input[aria-disabled="true"]) :is(input, .cutie-simple-choice-content) {
     cursor: not-allowed;
   }
 
-  .cutie-choice-interaction .cutie-simple-choice:has(input[aria-disabled="true"]) input {
+  .cutie-choice-interaction .cutie-simple-choice:has(> input[aria-disabled="true"]) > input {
     opacity: 0.4;
   }
 
-  /* Block content (e.g. <p>) lines up with the input like bare text does.
-     The correct-answer overline is inserted first, so the element after it
-     counts as first too. */
-  .cutie-choice-interaction .cutie-simple-choice-content > :first-child,
-  .cutie-choice-interaction .cutie-simple-choice-content > .cutie-correct-answer-overline + * {
+  /*
+   * Block content (e.g. <p>) lines up with the input like bare text does. Not
+   * an explanation: after bare text it's the first element, but not first
+   * in the text, and keeps its gap
+   */
+  .cutie-choice-interaction .cutie-simple-choice-text > :first-child:not(.cutie-feedback-block, qti-feedback-block) {
     margin-top: 0;
   }
 
-  .cutie-choice-interaction .cutie-simple-choice-content > :last-child {
+  .cutie-choice-interaction .cutie-simple-choice-text > :last-child {
     margin-bottom: 0;
   }
 
-  /* ── Evaluated (review) state ───────────────────────────────── */
+  .cutie-choice-interaction .cutie-simple-choice-content :is(qti-feedback-inline, .cutie-feedback-inline) {
+    font-weight: 400;
+  }
 
-  /* Sits on its own line, directly above the choice's first line */
-  .cutie-choice-interaction .cutie-correct-answer-overline {
-    display: block;
+  /* ── Read only (the response is final) ───────────────────────── */
+
+  /*
+   * Exactly as the learner left it: the 2px grey box, and the 4px primary
+   * border and checked input on a chosen one (the inputs stay enabled,
+   * aria-disabled with changes cancelled, so the checked glyph keeps its
+   * color and the learner can review the choices from the keyboard). No
+   * fill and no hover: nothing invites a click.
+   */
+  .cutie-choice-interaction--readonly .cutie-simple-choice,
+  .cutie-choice-interaction--readonly .cutie-simple-choice > input,
+  .cutie-choice-interaction--readonly .cutie-simple-choice > .cutie-simple-choice-content {
+    cursor: default;
+  }
+
+  .cutie-choice-interaction--readonly .cutie-simple-choice:hover {
+    background-color: var(--cutie-bg);
+  }
+
+  .cutie-choice-interaction--readonly .cutie-simple-choice:has(> input[aria-disabled="true"]) > input {
+    opacity: 1;
+  }
+
+  /* ── Answers shown (finished attempt) ───────────────────────── */
+
+  /*
+   * A choice in the key gets its mark, in its own box after its text (see
+   * markAnswer): the only change to the markup. Two signals, each one shape
+   * (see correctAnswerDisplay.ts):
+   * - Chosen: the checked input and the primary border, as while answering.
+   * - In the answer key: "Correct answer" at the bottom of the box, at its
+   *   inline end; a missed one (in the key, not chosen) keeps its 2px grey border.
+   * So a right pick has both, a wrong pick only the first, a missed answer
+   * only the second. An option with neither (not chosen, not in the key)
+   * steps back: its border turns a lighter grey (the border color mixed
+   * halfway into the background, so it follows a theme, light or dark), at
+   * the same width, so nothing moves. Read only, it is an inactive control
+   * (no 3:1 needed); forced colors draw it in their own border color.
+   */
+  .cutie-choice-interaction--answers-shown .cutie-simple-choice:not([data-cutie-answer]) {
+    border-color: color-mix(in srgb, var(--cutie-border) 50%, var(--cutie-bg));
+  }
+
+  /*
+   * "Correct answer", at the option text's size: first in the choice's
+   * content, so it's read first, but drawn last, at the bottom of the box at
+   * its inline end, after the text and any explanation. The content fills the
+   * box's height, so in a grid row (stretched to its tallest box) every label
+   * sits in its box's bottom corner, and the option texts of a row still line
+   * up on their first line. The same in every layout.
+   */
+  .cutie-choice-interaction .cutie-simple-choice > .cutie-simple-choice-content:has(> .cutie-answer-mark--block) {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cutie-choice-interaction .cutie-simple-choice-content > .cutie-answer-mark--block {
+    order: 1;
+    align-self: flex-end;
+    margin-block-start: auto;
+    padding-block-start: 0.5em;
+    text-align: end;
+  }
+
+  .cutie-choice-interaction .cutie-simple-choice-group--stacked .cutie-answer-mark--block .cutie-answer-tag--key {
+    white-space: normal;
   }
 
   /* ── Choice label vocabulary classes ─────────────────────────── */
 
-  /* Counter setup */
-  .cutie-choice-interaction:is(.qti-labels-decimal, .qti-labels-lower-alpha, .qti-labels-upper-alpha) .cutie-simple-choice-group {
-    counter-reset: choice-label;
+  /*
+   * The choice label ("A.", "1)", from qti-labels-* and qti-labels-suffix-*)
+   * is real text in an element of its own (see choiceLabel), which names the
+   * input together with the choice text ("A. Alpha")
+   */
+  .cutie-choice-interaction .cutie-simple-choice > .cutie-simple-choice-prefix {
+    grid-area: prefix;
   }
 
-  .cutie-choice-interaction:is(.qti-labels-decimal, .qti-labels-lower-alpha, .qti-labels-upper-alpha) .cutie-simple-choice {
-    counter-increment: choice-label;
-  }
-
-  /* Shared label styling */
-  .cutie-choice-interaction:is(.qti-labels-decimal, .qti-labels-lower-alpha, .qti-labels-upper-alpha) .cutie-simple-choice::before {
+  .cutie-choice-interaction .cutie-simple-choice > .cutie-simple-choice-prefix:not(:empty) {
     display: inline-block;
     min-width: 1.5em;
+    margin-inline-end: 0.5em;
     text-align: right;
-    flex-shrink: 0;
     font-weight: 600;
     line-height: 1.5;
-  }
-
-  /* Base labels (no suffix) */
-  .cutie-choice-interaction.qti-labels-decimal .cutie-simple-choice::before {
-    content: counter(choice-label, decimal);
-  }
-  .cutie-choice-interaction.qti-labels-lower-alpha .cutie-simple-choice::before {
-    content: counter(choice-label, lower-alpha);
-  }
-  .cutie-choice-interaction.qti-labels-upper-alpha .cutie-simple-choice::before {
-    content: counter(choice-label, upper-alpha);
-  }
-
-  /* Period suffix (higher specificity overrides base) */
-  .cutie-choice-interaction.qti-labels-decimal.qti-labels-suffix-period .cutie-simple-choice::before {
-    content: counter(choice-label, decimal) ".";
-  }
-  .cutie-choice-interaction.qti-labels-lower-alpha.qti-labels-suffix-period .cutie-simple-choice::before {
-    content: counter(choice-label, lower-alpha) ".";
-  }
-  .cutie-choice-interaction.qti-labels-upper-alpha.qti-labels-suffix-period .cutie-simple-choice::before {
-    content: counter(choice-label, upper-alpha) ".";
-  }
-
-  /* Parenthesis suffix */
-  .cutie-choice-interaction.qti-labels-decimal.qti-labels-suffix-parenthesis .cutie-simple-choice::before {
-    content: counter(choice-label, decimal) ")";
-  }
-  .cutie-choice-interaction.qti-labels-lower-alpha.qti-labels-suffix-parenthesis .cutie-simple-choice::before {
-    content: counter(choice-label, lower-alpha) ")";
-  }
-  .cutie-choice-interaction.qti-labels-upper-alpha.qti-labels-suffix-parenthesis .cutie-simple-choice::before {
-    content: counter(choice-label, upper-alpha) ")";
   }
 
   /* ── Hidden input control ──────────────────────────────── */

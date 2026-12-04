@@ -372,6 +372,89 @@ describe('hottextInteraction', () => {
       expect(itemState.collectAll().responses).toEqual({ RESPONSE: 'A' });
     });
 
+    it('lets arrow keys reach every hottext once final, a missed correct one included, selecting nothing', () => {
+      const doc = createQtiDocument(
+        `<qti-hottext-interaction response-identifier="RESPONSE" max-choices="1">${passage}</qti-hottext-interaction>`,
+        `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+          <qti-default-value><qti-value>A</qti-value></qti-default-value>
+          <qti-correct-response><qti-value>C</qti-value></qti-correct-response>
+        </qti-response-declaration>`
+      );
+      const container = attach(render(doc, itemState));
+      itemState.setInteractionState('readonly');
+      const buttons = container.querySelectorAll<HTMLElement>('.cutie-hottext');
+      const key = (button: HTMLElement, name: string) =>
+        button.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
+
+      // Only the pick is a tab stop; arrows move on from it to the missed C
+      buttons[0]!.focus();
+      key(buttons[0]!, 'ArrowDown');
+      key(buttons[1]!, 'ArrowDown');
+      expect(document.activeElement).toBe(buttons[2]);
+      // Nothing is selected on the way, and Enter or Space are still refused
+      key(buttons[2]!, 'Enter');
+      key(buttons[2]!, ' ');
+      expect(buttons[0]!.getAttribute('aria-checked')).toBe('true');
+      expect(buttons[2]!.getAttribute('aria-checked')).toBe('false');
+      expect(itemState.collectAll().responses).toEqual({ RESPONSE: 'A' });
+
+      // Disabled (a submission pending), the keys do nothing at all
+      itemState.setInteractionState('disabled');
+      buttons[2]!.focus();
+      key(buttons[2]!, 'ArrowUp');
+      expect(document.activeElement).toBe(buttons[2]);
+      expect(itemState.collectAll().responses).toEqual({ RESPONSE: 'A' });
+    });
+
+    it('puts the tab stop back on the pick when focus leaves a final group', () => {
+      const doc = createQtiDocument(
+        `<qti-hottext-interaction response-identifier="RESPONSE" max-choices="1">${passage}</qti-hottext-interaction>`,
+        `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+          <qti-default-value><qti-value>A</qti-value></qti-default-value>
+        </qti-response-declaration>`
+      );
+      const container = attach(render(doc, itemState));
+      const outside = document.createElement('button');
+      document.body.appendChild(outside);
+      itemState.setInteractionState('readonly');
+      const buttons = container.querySelectorAll<HTMLElement>('.cutie-hottext');
+
+      buttons[0]!.focus();
+      buttons[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      expect(document.activeElement).toBe(buttons[1]);
+      // Within the group, the arrowed hottext is the tab stop
+      expect(buttons[1]!.getAttribute('tabindex')).toBe('0');
+
+      // jsdom's document never has focus: as a browser's window that does
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+      outside.focus();
+      hasFocus.mockRestore();
+      expect(buttons[0]!.getAttribute('tabindex')).toBe('0');
+      expect(buttons[1]!.getAttribute('tabindex')).toBe('-1');
+      outside.remove();
+    });
+
+    it('leaves the tab stop where it is when the window loses focus mid-review', () => {
+      const doc = createQtiDocument(
+        `<qti-hottext-interaction response-identifier="RESPONSE" max-choices="1">${passage}</qti-hottext-interaction>`,
+        `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+          <qti-default-value><qti-value>A</qti-value></qti-default-value>
+        </qti-response-declaration>`
+      );
+      const container = attach(render(doc, itemState));
+      itemState.setInteractionState('readonly');
+      const buttons = container.querySelectorAll<HTMLElement>('.cutie-hottext');
+
+      buttons[0]!.focus();
+      buttons[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      // The window loses focus: focusout with no related target, and the document unfocused
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+      buttons[1]!.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+      hasFocus.mockRestore();
+      expect(buttons[1]!.getAttribute('tabindex')).toBe('0');
+      expect(buttons[0]!.getAttribute('tabindex')).toBe('-1');
+    });
+
     it('applies a scalar default and makes the checked radio the tab stop', () => {
       const doc = createQtiDocument(
         `<qti-hottext-interaction response-identifier="RESPONSE" max-choices="1">${passage}</qti-hottext-interaction>`,
@@ -584,17 +667,41 @@ describe('hottextInteraction', () => {
     const button = (container: HTMLElement, identifier: string) =>
       container.querySelector<HTMLElement>(`[data-hottext-identifier="${identifier}"]`)!;
 
-    it('marks correct answers and incorrect selections, with their meaning first in the name', () => {
+    /**
+     * The mark right after a hottext, after the comma read but not drawn and
+     * a no-break space, so the label never starts a line on its own
+     */
+    const markAfter = (container: HTMLElement, identifier: string): Element | null => {
+      const lead = button(container, identifier).nextElementSibling;
+      if (!lead?.classList.contains('cutie-answer-lead')) return null;
+      expect(lead.textContent).toBe('\u2060,\u00a0');
+      return lead.nextElementSibling;
+    };
+
+    it('marks each hottext in the key right after it, and gives every chosen or key hottext its state', () => {
       const container = renderEvaluated(['A', 'C'], ['A', 'B']);
 
-      expect(button(container, 'A').classList.contains('cutie-answer-mark--correct')).toBe(true);
-      expect(button(container, 'B').classList.contains('cutie-answer-mark--correct')).toBe(true);
-      expect(button(container, 'C').classList.contains('cutie-answer-mark--incorrect')).toBe(true);
-      expect(button(container, 'D').classList.contains('cutie-answer-mark')).toBe(false);
+      // A: selected and correct; B: correct, missed; C: selected, not correct; D: neither
+      // A per-control mark: the learner's own correct pick says "Correct"
+      expect(markAfter(container, 'A')!.textContent).toBe('Correct.');
+      expect(markAfter(container, 'B')!.textContent).toBe('Correct answer.');
+      expect(markAfter(container, 'C')).toBeNull();
+      expect(markAfter(container, 'D')).toBeNull();
 
-      expect(button(container, 'B').textContent).toBe('Correct answer: Item B');
-      expect(button(container, 'C').textContent).toBe('Incorrect answer: Item C');
-      expect(button(container, 'D').textContent).toBe('Item D');
+      expect(['A', 'B', 'C', 'D'].map((id) => button(container, id).dataset.cutieAnswer))
+        .toEqual(['yours-correct', 'missed', 'yours', undefined]);
+      expect(container.textContent).not.toMatch(/incorrect/i);
+    });
+
+    it('keeps each hottext\'s name its own text, its mark read after it and describing it', () => {
+      const container = renderEvaluated(['A', 'C'], ['A', 'B']);
+      const mark = markAfter(container, 'A')!;
+      expect(button(container, 'A').textContent).toBe('Item A');
+      expect(mark.hasAttribute('aria-hidden')).toBe(false);
+      // The hottext is a tab stop: described by its own mark too
+      expect(button(container, 'A').getAttribute('aria-describedby')).toBe(mark.id);
+      // A chosen hottext outside the key says so by being pressed: no description
+      expect(button(container, 'C').hasAttribute('aria-describedby')).toBe(false);
     });
 
     it('keeps the response and identifiers intact with marks drawn', () => {
@@ -661,10 +768,27 @@ describe('hottextInteraction', () => {
       const tabStops = () => buttons.map((b) => b.getAttribute('tabindex'));
 
       buttons[2]!.click();
-      itemState.setInteractionState('readonly');
+      itemState.setInteractionState('disabled');
       expect(tabStops()).toEqual(['-1', '-1', '-1', '-1']);
       itemState.setInteractionState('enabled');
       expect(tabStops()).toEqual(['-1', '-1', '0', '-1']);
+    });
+
+    it('keeps the tab stops, aria-disabled, while read only, so the response can be reviewed', () => {
+      const doc = createQtiDocument(
+        `<qti-hottext-interaction response-identifier="RESPONSE" max-choices="1">${passage}</qti-hottext-interaction>`,
+        SINGLE_DECL
+      );
+      const container = render(doc, itemState);
+      const buttons = Array.from(container.querySelectorAll<HTMLElement>('.cutie-hottext'));
+
+      buttons[2]!.click();
+      itemState.setInteractionState('readonly');
+      expect(buttons.map((b) => b.getAttribute('tabindex'))).toEqual(['-1', '-1', '0', '-1']);
+      expect(buttons.every((b) => b.getAttribute('aria-disabled') === 'true')).toBe(true);
+      // Activation is still refused
+      buttons[1]!.click();
+      expect(itemState.collectAll().responses).toEqual({ RESPONSE: buttons[2]!.getAttribute('data-hottext-identifier') });
     });
 
     it('starts out of the tab order when rendered disabled', () => {

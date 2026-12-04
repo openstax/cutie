@@ -1,4 +1,3 @@
-import { addAriaDescribedBy } from '../../../utils/aria.js';
 import {
   announce,
   focusNext,
@@ -17,7 +16,6 @@ interface TargetSlots {
   slots: HTMLElement[];
   // MatchAssociations.capacity, cached when the controller initializes
   capacity: number;
-  describedBy: string[];
 }
 
 /** A source in hand: picked from a bank (fromSlot null) or out of a slot. */
@@ -43,6 +41,7 @@ export class MatchController implements MatchView {
   // State
   private model: MatchAssociations;
   private enabled = true;
+  private readOnly = false;
 
   // Each source's choice element in its word bank
   private sourceElements = new Map<string, HTMLElement>();
@@ -107,7 +106,7 @@ export class MatchController implements MatchView {
    */
   registerTarget(choice: AssociableChoice, slotsContainer: HTMLElement): void {
     this.model.addTarget(choice);
-    this.targets.set(choice.id, { container: slotsContainer, slots: [], capacity: 0, describedBy: [] });
+    this.targets.set(choice.id, { container: slotsContainer, slots: [], capacity: 0 });
   }
 
   /**
@@ -131,19 +130,6 @@ export class MatchController implements MatchView {
       this.updateExhaustionState(sourceId);
     }
     this.restoreRovingTabindex();
-  }
-
-  /**
-   * Describe every slot of a target column (present and future) by an element,
-   * e.g. the column's correct-answer key.
-   */
-  describeTarget(targetId: string, describedById: string): void {
-    const target = this.targets.get(targetId);
-    if (!target) return;
-    target.describedBy.push(describedById);
-    for (const slot of target.slots) {
-      addAriaDescribedBy(slot, describedById);
-    }
   }
 
   /**
@@ -279,10 +265,6 @@ export class MatchController implements MatchView {
     content.style.display = 'none';
     slot.appendChild(content);
 
-    for (const id of this.targets.get(targetId)?.describedBy ?? []) {
-      addAriaDescribedBy(slot, id);
-    }
-
     this.wireSlotEvents(slot);
     return slot;
   }
@@ -304,13 +286,14 @@ export class MatchController implements MatchView {
   /**
    * A slot's state while nothing is selected: a filled slot is a working
    * control (pick up, remove); an empty one has nothing to do until a source is
-   * in hand. Filled slots stay reachable while the interaction is disabled, so
-   * the placed answers can still be reviewed, but are marked disabled.
+   * in hand. Filled slots stay reachable while the response is read only, so
+   * the placed answers can still be reviewed, but are marked disabled; while
+   * the interaction is disabled (a submission pending) nothing is focusable.
    */
   private resetSlotState(slot: HTMLElement): void {
     const filled = this.slotOccupant.has(slot);
     this.setSlotActionable(slot, filled && this.enabled);
-    if (filled && !this.enabled) slot.setAttribute('tabindex', '0');
+    if (filled && !this.enabled && this.readOnly) slot.setAttribute('tabindex', '0');
   }
 
   private wireSlotEvents(slot: HTMLElement): void {
@@ -732,6 +715,24 @@ export class MatchController implements MatchView {
   }
 
   /**
+   * Make the sources read-only while the response is final: every source
+   * option is aria-disabled, whatever it held (call after setEnabled(false)).
+   */
+  setReadOnly(readOnly: boolean): void {
+    this.readOnly = readOnly;
+    for (const slot of this.allSlots()) this.resetSlotState(slot);
+    for (const sourceId of this.model.sourceIds) {
+      const element = this.sourceElements.get(sourceId);
+      if (!element) continue;
+      if (readOnly) {
+        element.setAttribute('aria-disabled', 'true');
+      } else {
+        this.updateExhaustionState(sourceId);
+      }
+    }
+  }
+
+  /**
    * Enable or disable the interaction.
    */
   setEnabled(enabled: boolean): void {
@@ -765,8 +766,8 @@ export class MatchController implements MatchView {
       this.syncSlots(targetId);
     }
 
-    // Filled slots are only draggable while enabled, but stay reachable when
-    // disabled so the placed answers can still be reviewed.
+    // Filled slots are only draggable while enabled (and reachable when read
+    // only, see resetSlotState)
     for (const slot of this.allSlots()) {
       slot.setAttribute('draggable', enabled && this.slotOccupant.has(slot) ? 'true' : 'false');
       this.resetSlotState(slot);

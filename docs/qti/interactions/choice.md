@@ -48,13 +48,13 @@
 | class | cutie | notes |
 |---|---|---|
 | qti-orientation-horizontal | :white_check_mark: | both `orientation` attr and vocab class handled on container |
-| qti-orientation-vertical | :white_check_mark: | no-op; default layout is vertical |
+| qti-orientation-vertical | :white_check_mark: | default layout is a vertical list; with stacking, gives "reverse N" order. The `orientation="vertical"` attribute is read the same way |
 
 ### layout — advanced cert
 
 | class | cutie | notes |
 |---|---|---|
-| qti-choices-stacking-{1-5} | :white_check_mark: | CSS Grid columns; column-major (vertical) or row-major (horizontal) |
+| qti-choices-stacking-{1-5} | :white_check_mark: | Up to N columns, fewer (down to 1) where they don't fit; "Z" order, or "reverse N" with `qti-orientation-vertical`. Without an orientation class, stacking is horizontal (§1.2.1.5). |
 | qti-input-control-hidden | :white_check_mark: | visually hidden input; stays in DOM for a11y |
 
 ### data attributes — advanced cert

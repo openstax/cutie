@@ -1,4 +1,4 @@
-// cspell:ignore distractors Prospero overlines unstub
+// cspell:ignore distractors Prospero unstub
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ItemStateImpl } from '../../../state/itemState.js';
 import { announce } from '../../../utils/liveRegion.js';
@@ -738,12 +738,17 @@ describe('matchInteraction', () => {
         .toContain('Make 2 matches for Lung diagram Region.');
     });
 
-    it('keeps placed answers reachable but inert when interactions are disabled', () => {
+    it('keeps placed answers inert when disabled, and reachable for review once read only', () => {
       const container = render(BOWTIE_QTI);
       const [filled, empty] = slotsFor(container, 'T_ACTIONS');
       place(container, 'ACT1', 'T_ACTIONS');
 
+      // Disabled (a submission pending): nothing focusable
       itemState.setInteractionState('disabled');
+      expect(filled.hasAttribute('tabindex')).toBe(false);
+      expect(filled.getAttribute('aria-disabled')).toBe('true');
+
+      itemState.setInteractionState('readonly');
       expect(filled.getAttribute('tabindex')).toBe('0');
       expect(filled.getAttribute('aria-disabled')).toBe('true');
       expect(filled.getAttribute('draggable')).toBe('false');
@@ -951,12 +956,14 @@ describe('matchInteraction evaluation', () => {
 
   const column = (container: HTMLElement, targetId: string) =>
     container.querySelector<HTMLElement>(`.cutie-match-column[data-target-id="${targetId}"]`)!;
-  const keyText = (container: HTMLElement, targetId: string) =>
-    column(container, targetId).querySelector('.cutie-correct-answer')?.textContent ?? null;
+  /** The text of the marks in a column's slots area, in order */
+  const marksIn = (container: HTMLElement, targetId: string) =>
+    Array.from(column(container, targetId).querySelectorAll('.cutie-match-slots .cutie-answer-mark'))
+      .map((mark) => mark.textContent!.replace('\u2060', ''));
 
   it('renders nothing when there is no correct response', () => {
     const container = render(BASIC_MATCH_QTI, '', '<qti-default-value><qti-value>S1 T1</qti-value></qti-default-value>');
-    expect(container.querySelector('.cutie-correct-answer')).toBeNull();
+    expect(container.querySelector('.cutie-answer-mark')).toBeNull();
   });
 
   it('restores a response without announcing its placements', () => {
@@ -965,65 +972,89 @@ describe('matchInteraction evaluation', () => {
     expect(announce).not.toHaveBeenCalledWith(expect.anything(), expect.stringContaining('placed'));
   });
 
-  it('shows each column the sources that belong in it, by displayed labels', () => {
+  it('marks each placed source, and draws each source a column is missing, labelled, by displayed labels', () => {
     const container = render(
       BASIC_MATCH_QTI,
       '',
       `<qti-default-value><qti-value>S1 T2</qti-value></qti-default-value>
        <qti-correct-response><qti-value>S1 T1</qti-value><qti-value>S2 T1</qti-value></qti-correct-response>`,
     );
-    expect(keyText(container, 'T1')).toBe('Correct answer: Source 1, Source 2');
-    // No correct partner, no key
-    expect(keyText(container, 'T2')).toBeNull();
-    // Sources carry no key of their own
-    expect(container.querySelector('.cutie-match-bank .cutie-correct-answer')).toBeNull();
+    expect(marksIn(container, 'T1')).toEqual(['Correct answer, Source 1.', 'Correct answer, Source 2.']);
+    // A placed source outside the key: its slot gets its state, and no words
+    expect(marksIn(container, 'T2')).toEqual([]);
+    expect(column(container, 'T2').querySelector<HTMLElement>('.cutie-match-slot--filled')!.dataset.cutieAnswer).toBe('yours');
+    // Sources carry no mark of their own
+    expect(container.querySelector('.cutie-match-bank .cutie-answer-mark')).toBeNull();
   });
 
-  it('places the key under the last slot, describing every slot of the column', () => {
+  it('keeps rich source labels (an image) in a missing source\'s mark', () => {
+    const container = render(
+      BASIC_MATCH_QTI.replace('>Source 1<', '><img src="s1.png" alt="Source one"/><'),
+      '',
+      '<qti-correct-response><qti-value>S1 T1</qti-value><qti-value>S2 T1</qti-value></qti-correct-response>',
+    );
+    const mark = column(container, 'T1').querySelector('.cutie-match-slots > .cutie-answer-mark')!;
+    const img = mark.querySelector('.cutie-answer-value img')!;
+    expect(img.getAttribute('alt')).toBe('Source one');
+    // One mark per source: the label, then the source in a slot-shaped box
+    const values = Array.from(mark.querySelectorAll('.cutie-answer-value--slot'));
+    expect(values.map((value) => value.textContent)).toEqual(['']);
+    expect(marksIn(container, 'T1')).toEqual(['Correct answer, .', 'Correct answer, Source 2.']);
+  });
+
+  it('makes every source option aria-disabled while read only, and restores them', () => {
+    const container = render(
+      BASIC_MATCH_QTI,
+      '',
+      `<qti-default-value><qti-value>S1 T1</qti-value></qti-default-value>
+       <qti-correct-response><qti-value>S1 T1</qti-value></qti-correct-response>`,
+    );
+    const options = () => Array.from(container.querySelectorAll('.cutie-match-bank [role="option"]'));
+    itemState.setInteractionState('readonly');
+    expect(options().every((option) => option.getAttribute('aria-disabled') === 'true')).toBe(true);
+    itemState.setInteractionState('enabled');
+    expect(options().some((option) => option.getAttribute('aria-disabled') === 'false')).toBe(true);
+  });
+
+  it('describes each filled slot by its own mark', () => {
+    const container = render(
+      BASIC_MATCH_QTI,
+      '',
+      `<qti-default-value><qti-value>S1 T1</qti-value></qti-default-value>
+       <qti-correct-response><qti-value>S1 T1</qti-value></qti-correct-response>`,
+    );
+    const slot = column(container, 'T1').querySelector<HTMLElement>('.cutie-match-slot--filled')!;
+    const mark = slot.previousElementSibling!;
+    expect(slot.getAttribute('aria-describedby')).toContain(mark.id);
+    // Shown and read "Correct answer", as on an option box
+    expect(mark.querySelector('.cutie-answer-tag')!.textContent).toBe('Correct answer.');
+  });
+
+  it('marks a slot whose source belongs in the column, and draws its state on the slot', () => {
     const container = render(
       BOWTIE_QTI,
       '',
-      `<qti-correct-response>
+      `<qti-default-value><qti-value>ACT1 T_ACTIONS</qti-value><qti-value>PAR1 T_PARAMS</qti-value></qti-default-value>
+       <qti-correct-response>
          <qti-value>ACT1 T_ACTIONS</qti-value>
          <qti-value>ACT2 T_ACTIONS</qti-value>
          <qti-value>COND1 T_CONDITION</qti-value>
          <qti-value>PAR2 T_PARAMS</qti-value>
        </qti-correct-response>`,
     );
-    expect(keyText(container, 'T_ACTIONS')).toBe('Correct answer: Action 1, Action 2');
-    expect(keyText(container, 'T_CONDITION')).toBe('Correct answer: Condition 1');
-    expect(keyText(container, 'T_PARAMS')).toBe('Correct answer: Parameter 2');
-    expect(container.querySelectorAll('.cutie-correct-answer')).toHaveLength(3);
+    // A right placement says "Correct answer", as an option box does
+    expect(marksIn(container, 'T_ACTIONS')).toEqual(['Correct answer.', 'Correct answer, Action 2.']);
+    expect(marksIn(container, 'T_CONDITION')).toEqual(['Correct answer, Condition 1.']);
+    expect(marksIn(container, 'T_PARAMS')).toEqual(['Correct answer, Parameter 2.']);
 
-    const slots = column(container, 'T_ACTIONS').querySelector('.cutie-match-slots')!;
-    const key = slots.lastElementChild!;
-    expect(key.classList.contains('cutie-correct-answer')).toBe(true);
-    expect(key.previousElementSibling!.classList.contains('cutie-match-slot')).toBe(true);
-    const slotElements = slots.querySelectorAll('.cutie-match-slot');
-    expect(slotElements).toHaveLength(2);
-    for (const slot of slotElements) {
-      expect(slot.getAttribute('aria-describedby')).toContain(key.id);
-    }
-  });
-
-  it('describes slots a column grows after the key is drawn', () => {
-    const container = render(
-      SHARED_BANK_QTI,
-      '',
-      '<qti-correct-response><qti-value>C R</qti-value></qti-correct-response>',
-    );
-    place(container, 'D', 'R');
-
-    const slots = slotsFor(container, 'R');
-    expect(slots).toHaveLength(2);
-    for (const slot of slots) {
-      expect(slot.getAttribute('aria-describedby')).toContain('correct-answer-R1-R');
-    }
-    // New slots go before the key
-    expect(column(container, 'R').querySelector('.cutie-match-slots')!.lastElementChild!
-      .classList.contains('cutie-correct-answer')).toBe(true);
+    const slots = Array.from(column(container, 'T_ACTIONS').querySelectorAll<HTMLElement>('.cutie-match-slot'));
+    expect(slots.map((slot) => slot.dataset.cutieAnswer)).toEqual(['yours-correct', undefined]);
+    // Each mark comes before its slot (read first), in the tree and not hidden
+    expect(slots[0]!.previousElementSibling!.classList.contains('cutie-answer-mark')).toBe(true);
+    expect(container.querySelector('.cutie-answer-mark[aria-hidden]')).toBeNull();
   });
 });
+
 
 describe('matchInteraction tabular (qti-match-tabular)', () => {
   let itemState: ItemStateImpl;
@@ -1313,17 +1344,55 @@ describe('matchInteraction tabular (qti-match-tabular)', () => {
       const container = render(tabular({ colMax: '1' }));
       cell(container, 'F1', 'IND').click();
 
-      for (const state of ['disabled', 'readonly'] as const) {
-        itemState.setInteractionState(state);
-        const inputs = Array.from(container.querySelectorAll<HTMLInputElement>('.cutie-match-table input'));
-        expect(inputs.every((input) => input.disabled && !unavailable(input))).toBe(true);
-        expect(container.querySelector('.cutie-match-interaction--disabled')).not.toBeNull();
-      }
+      itemState.setInteractionState('disabled');
+      const inputs = Array.from(container.querySelectorAll<HTMLInputElement>('.cutie-match-table input'));
+      expect(inputs.every((input) => input.disabled && !unavailable(input))).toBe(true);
+      expect(container.querySelector('.cutie-match-interaction--disabled')).not.toBeNull();
 
       itemState.setInteractionState('enabled');
       expect(cell(container, 'F1', 'IND').disabled).toBe(false);
       expect(unavailable(cell(container, 'F2', 'IND'))).toBe(true);
       expect(container.querySelector('.cutie-match-interaction--disabled')).toBeNull();
+    });
+  });
+
+  describe('read only', () => {
+    it('keeps every cell enabled and focusable but aria-disabled, and refuses changes', () => {
+      const container = render(tabular({ colMax: '1' }));
+      cell(container, 'F1', 'IND').click();
+
+      itemState.setInteractionState('readonly');
+      const inputs = Array.from(container.querySelectorAll<HTMLInputElement>('.cutie-match-table input'));
+      expect(inputs.every((input) => !input.disabled && input.getAttribute('aria-disabled') === 'true')).toBe(true);
+      expect(container.querySelector('.cutie-match-interaction--readonly')).not.toBeNull();
+
+      cell(container, 'F1', 'NOT').click();
+      expect(cell(container, 'F1', 'IND').checked).toBe(true);
+      expect(cell(container, 'F1', 'NOT').checked).toBe(false);
+
+      itemState.setInteractionState('enabled');
+      expect(cell(container, 'F1', 'IND').hasAttribute('aria-disabled')).toBe(false);
+      expect(container.querySelector('.cutie-match-interaction--readonly')).toBeNull();
+    });
+  });
+
+  describe('read only and blocked cells', () => {
+    it('writes aria-disabled for read only and a blocker together, the reason only while editable', () => {
+      const container = render(tabular({ colMax: '1' }));
+      cell(container, 'F1', 'IND').click();
+      // Blocked: the column is full
+      expect(unavailable(cell(container, 'F2', 'IND'))).toBe(true);
+      expect(descriptionOf(container, cell(container, 'F2', 'IND'))).not.toBe('');
+
+      itemState.setInteractionState('readonly');
+      expect(unavailable(cell(container, 'F2', 'IND'))).toBe(true);
+      expect(unavailable(cell(container, 'F2', 'NOT'))).toBe(true);
+      expect(descriptionOf(container, cell(container, 'F2', 'IND'))).toBe('');
+
+      itemState.setInteractionState('enabled');
+      expect(unavailable(cell(container, 'F2', 'IND'))).toBe(true);
+      expect(descriptionOf(container, cell(container, 'F2', 'IND'))).not.toBe('');
+      expect(unavailable(cell(container, 'F2', 'NOT'))).toBe(false);
     });
   });
 
@@ -1367,48 +1436,58 @@ describe('matchInteraction tabular (qti-match-tabular)', () => {
   describe('evaluation', () => {
     const correctResponse = `
       <qti-correct-response><qti-value>F1 IND</qti-value><qti-value>F2 NOT</qti-value></qti-correct-response>`;
-    const overlineIn = (container: HTMLElement, sourceId: string, targetId: string) =>
-      cell(container, sourceId, targetId).closest('.cutie-match-cell')!
-        .querySelector('.cutie-match-cell-overline')!;
+    const tdOf = (container: HTMLElement, sourceId: string, targetId: string) =>
+      cell(container, sourceId, targetId).closest('td')!;
+    const markIn = (container: HTMLElement, sourceId: string, targetId: string) =>
+      tdOf(container, sourceId, targetId).querySelector('.cutie-answer-mark')?.textContent ?? '';
 
-    it('marks correct cells and selected incorrect cells with the standard overlines', () => {
+    it('marks each cell in the key, and gives every chosen or key cell its state', () => {
       const container = render(
         tabular(),
         `<qti-default-value><qti-value>F1 NOT</qti-value></qti-default-value>${correctResponse}`
       );
-      expect(overlineIn(container, 'F1', 'IND').textContent).toBe('Correct answer');
-      expect(overlineIn(container, 'F2', 'NOT').textContent).toBe('Correct answer');
-      expect(overlineIn(container, 'F1', 'NOT').textContent).toBe('Incorrect answer');
-      expect(overlineIn(container, 'F3', 'IND').textContent).toBe('');
-    });
-
-    it('gives every cell the overline slot, so the inputs stay level', () => {
-      const container = render(tabular(), correctResponse);
-      expect(container.querySelectorAll('.cutie-match-cell-overline')).toHaveLength(6);
+      expect(markIn(container, 'F1', 'IND')).toBe('Correct answer.');
+      expect(markIn(container, 'F2', 'NOT')).toBe('Correct answer.');
+      // Checked, outside the key: no words, and no description pointing at nothing
+      expect(markIn(container, 'F1', 'NOT')).toBe('');
+      expect(cell(container, 'F1', 'NOT').hasAttribute('aria-describedby')).toBe(false);
+      expect(markIn(container, 'F3', 'IND')).toBe('');
+      expect(tdOf(container, 'F1', 'IND').dataset.cutieAnswer).toBe('missed');
+      expect(tdOf(container, 'F1', 'NOT').dataset.cutieAnswer).toBe('yours');
+      expect(tdOf(container, 'F3', 'IND').dataset.cutieAnswer).toBeUndefined();
       expect(container.querySelector('.cutie-match-table--evaluated')).not.toBeNull();
     });
 
-    it('puts the overline first in the input\'s name, and hides it from being read twice', () => {
+    it('keeps the mark out of the label: the input keeps its name, the mark is read and describes it', () => {
       const container = render(tabular(), correctResponse);
-      expect(nameOf(container, cell(container, 'F1', 'IND'))).toBe('Correct answer Fever Indicated');
-      expect(nameOf(container, cell(container, 'F1', 'NOT'))).toBe('Fever Not indicated');
-      expect(overlineIn(container, 'F1', 'IND').firstElementChild!.getAttribute('aria-hidden')).toBe('true');
+      const input = cell(container, 'F1', 'IND');
+      expect(nameOf(container, input)).toBe('Fever Indicated');
+      const mark = tdOf(container, 'F1', 'IND').querySelector('.cutie-answer-mark')!;
+      expect(mark.closest('label')).toBeNull();
+      expect(mark.hasAttribute('aria-hidden')).toBe(false);
+      expect(input.getAttribute('aria-describedby')).toContain(mark.id);
     });
 
-    it('gives each overline its own id, whatever the identifiers', () => {
+    it('gives each cell\'s mark its own id, whatever the identifiers', () => {
       // "A-B C" and "A B-C" would share an id built from the pair
       const container = render(
         tabular({ ids: ['A-B', 'A', 'F3'] })
           .replace('identifier="IND"', 'identifier="C"').replace('identifier="NOT"', 'identifier="B-C"'),
         '<qti-correct-response><qti-value>A-B C</qti-value><qti-value>A B-C</qti-value></qti-correct-response>'
       );
-      const ids = Array.from(container.querySelectorAll('.cutie-correct-answer-overline'), (mark) => mark.id);
+      const ids = Array.from(container.querySelectorAll('.cutie-answer-mark'), (mark) => mark.id);
       expect(new Set(ids).size).toBe(2);
+    });
+
+    it('draws nothing when no pair of the correct response can be read', () => {
+      const container = render(tabular(), '<qti-correct-response><qti-value>F1</qti-value></qti-correct-response>');
+      expect(container.querySelector('.cutie-answer-mark')).toBeNull();
+      expect(container.querySelector('.cutie-match-table--evaluated')).toBeNull();
     });
 
     it('draws nothing without a correct response', () => {
       const container = render(tabular());
-      expect(container.querySelector('.cutie-match-cell-overline')).toBeNull();
+      expect(container.querySelector('.cutie-answer-mark')).toBeNull();
       expect(container.querySelector('.cutie-match-table--evaluated')).toBeNull();
     });
   });

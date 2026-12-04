@@ -2,55 +2,6 @@
 
 Known problems in `@openstax/cutie-client` that haven't been fixed yet.
 
-## Choice interaction renders block content inside a label
-
-**Issue:** the HTML the client builds for `qti-simple-choice` is invalid when a choice contains
-block content, and that block content is allowed in QTI.
-
-In QTI v3, `qti-simple-choice` takes flow content, so a choice can mix inline content with
-blocks such as `<p>`, `<div>`, `<ul>`, `<table>` and `qti-feedback-block`. Every OpenStax
-choice sample has a `<p>` for the choice text followed by a `qti-feedback-block`.
-
-The client (`packages/cutie-client/src/transformer/handlers/choiceInteraction.ts`) renders each
-choice like this:
-
-```html
-<label class="cutie-simple-choice">
-  <input type="radio" ...>
-  <span class="cutie-simple-choice-content">
-    <span class="cutie-correct-answer-overline">Correct answer</span>
-    <p>Mitochondrion</p>
-    <div class="cutie-feedback-block">
-      <p>The citric acid cycle ...</p>
-    </div>
-  </span>
-</label>
-```
-
-In HTML, both `<label>` and `<span>` only allow phrasing content, so the `<p>` and the feedback
-`<div>` inside them are invalid.
-
-**Impact:**
-
-- Browsers render it correctly today, because the client builds the DOM with DOM APIs. If the
-  same markup goes through an HTML parser (server rendering, `innerHTML`, copying the
-  markup), the parser closes the `<span>` and `<label>` early and the structure falls apart.
-- Assistive technology computes the label's accessible name from all of its content, so the
-  input's name includes the feedback text. In the preview, for example, the radio is announced
-  as "Correct answer Mitochondrion The citric acid cycle and the electron transport chain ...".
-- HTML validators and accessibility checkers will report the nesting errors.
-
-**Possible direction:** stop wrapping the whole choice in a `<label>`. Instead, use a block
-container (`<div>`) for the choice, link the input to its text with `aria-labelledby` or a
-`<label for>` that holds only the choice text, and render feedback as a sibling block outside
-the accessible name. Clicking anywhere on the choice can still select it with a click handler
-on the container. The choice and feedback styling, and the test flows in `docs/test-flows/`,
-would need updating to match.
-
-**Related:** `.cutie-simple-choice-content` resets the top margin of its first block child and
-the bottom margin of its last one, so a choice written as `<p>text</p>` lines up with its input
-the same way bare text does. Keep that behavior through any restructure.
-
 ## Match interaction defaults max-associations to no limit
 
 **Issue:** `qti-match-interaction` without a `max-associations` attribute is rendered with no
@@ -78,19 +29,33 @@ the item while the request is pending.
 to where they were. Assistive technology also gets no message about why the controls stopped
 responding.
 
-**Possible direction:** in the `'disabled'` state only, use `aria-disabled="true"` with the
-controls kept focusable, refuse edits in the event handlers, and describe the state (for
-example, "Submitting…") to assistive technology. The `'readonly'` state (a submitted response,
-review, or preview) should keep native `disabled`, so the controls stay out of the tab order.
-This applies to every interaction, so it should be one convention rather than a change to a
-single interaction. The tabular match interaction already uses `aria-disabled` with a reason for
-cells the association rules exclude, while the interaction is enabled.
+**Current state:**
+- `interactionState` is the only way a host tells the client what the learner can do.
+- `'disabled'` is documented as the in-flight state ("nothing for now, as while a submission is
+  pending"). The example app sets it while a (mocked) submission runs.
+- Previews mount `'readonly'`.
+- `'disabled'` now leaves nothing focusable for every interaction.
+- `'readonly'` keeps controls focusable, with `aria-disabled` and edits refused, so a finished
+  attempt or preview can be reviewed from the keyboard.
+
+**Open questions:**
+- Some callers expect a disabled interaction to be really disabled, with nothing focusable (a
+  preview list of exercises, for example). That need doesn't have to share a state with an
+  in-flight submission. In flight, keeping focus in place and saying why the controls stopped
+  responding ("Submitting…") matters more.
+- One option discussed is a separate state for in-flight submissions. In it, controls would stay
+  focusable with `aria-disabled`, the same convention `'readonly'` uses, and `'disabled'` would
+  mean "not interactive". That would change the public `InteractionState` API and the example
+  app. Nothing has been decided.
+- Whatever convention is chosen should apply to every interaction alike. The tabular match
+  interaction already uses `aria-disabled` with a reason for cells the association rules exclude,
+  while the interaction is enabled.
 
 ## Generated names and ids aren't unique across mounted items
 
 **Issue:** handlers build radio group names and element ids from the response identifier and
 choice identifiers alone, such as `choice-${responseIdentifier}` for a single-choice
-interaction's radios (`choiceInteraction.ts`), `match-${responseIdentifier}-${sourceId}` for a
+interaction's radios and `cutie-choice-${responseIdentifier}-${choiceId}` for each choice's input and the text that names it (`choiceInteraction.ts`), `match-${responseIdentifier}-${sourceId}` for a
 tabular match row (`tabularPresentation.ts`), and ids like `cutie-match-label-…` and
 `evaluation-…` referenced by `aria-labelledby` and `aria-describedby`. Nearly every item uses
 `RESPONSE`, so two items mounted in the same document produce the same names and ids.
@@ -103,3 +68,35 @@ item's labels and descriptions. The client currently works only with one item pe
 **Possible direction:** give each mount a unique prefix, created by `mountItem` and carried on
 `TransformContext`, and build every generated name and id from it, rather than fixing one
 interaction at a time. Add a spec that mounts two items with the same identifiers side by side.
+
+## Tables don't declare cutie-content containers
+
+**Issue:** tables and table cells hold content in a space of their own size, but they don't
+declare the `cutie-content` query container (`CONTENT_CONTAINER` in `styles/breakpoints.ts`).
+Components that size themselves with container queries (stacked choices, gap-match banks, tab
+containers) measure the nearest item or layout column instead of the cell.
+
+**Impact:** in a narrow cell inside a wide item, a component can pick a wider layout than the
+cell holds, and the table stretches to fit it.
+
+**Possible direction:** find a way for tables to declare `cutie-content`, since they are content
+containers with a specific size. Naive inline-size containment on an auto-width cell collapses
+it, because containment ignores the content's width. It likely needs fixed table layout, an
+intrinsic size, or a container on an inner wrapper that the table sizes.
+
+## Filled gaps change appearance once answers are shown
+
+**Issue:** while answering, a filled gap has a chosen option box's look (4px primary border, bold
+text). Once answers are shown, it becomes the 1px grey combined inline box (value | mark), like a
+text entry or a drop-down. That breaks the rule that the learner's selection keeps its in-progress
+look.
+
+**Impact:** a sighted learner sees their gap answers change style on submit. It's visual only:
+names and values are unchanged.
+
+**Possible direction:** style a filled gap like an inline control while answering. Owner: "the
+actual fix here would be to remove the 'blue/selected' outline from the in progress state, because
+its not really a selection, its more like an inline control than a choice. inline controls have a
+blue focus ring but not a bold selected outline. if we styled gaps like inline controls, the
+alignment is restored." It fits with the gap-match and inline-choice combobox follow-up
+(plans/gap-match-combobox.md).

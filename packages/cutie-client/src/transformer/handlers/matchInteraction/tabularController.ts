@@ -1,5 +1,6 @@
 import { addAriaDescribedBy, removeAriaDescribedBy } from '../../../utils/aria.js';
 import { announce, reportResponseChanges } from '../../../utils/index.js';
+import { readOnlyInputs } from '../../../utils/readOnlyInputs.js';
 import type { TransformContext } from '../../types.js';
 import { parseDirectedPair } from '../evaluation/index.js';
 import { type AddBlocker, type AssociableChoice, MatchAssociations } from './associations.js';
@@ -34,6 +35,9 @@ export class TabularMatchController implements MatchView {
 
   private model: MatchAssociations;
   private enabled = true;
+  private readOnly = false;
+  /** The cells' inputs, read-only (not disabled) while the response is final */
+  private readOnlyCells = readOnlyInputs();
 
   // Each cell, by its "sourceId targetId" pair
   private cells = new Map<string, Cell>();
@@ -69,7 +73,9 @@ export class TabularMatchController implements MatchView {
     const cell = { sourceId, targetId, input, reason };
     this.cells.set(`${sourceId} ${targetId}`, cell);
 
-    // An unavailable cell's click is cancelled, so the input never changes
+    // Read only, every click is cancelled, silently (see readOnlyInputs);
+    // otherwise an unavailable cell's click is cancelled with its reason
+    this.readOnlyCells.add(input);
     input.addEventListener('click', (e) => {
       if (input.getAttribute('aria-disabled') !== 'true') return;
       e.preventDefault();
@@ -162,10 +168,14 @@ export class TabularMatchController implements MatchView {
     for (const { sourceId, targetId, input, reason } of this.cells.values()) {
       const made = this.model.has(sourceId, targetId);
       input.checked = made;
-      input.disabled = !this.enabled;
+      input.disabled = !this.enabled && !this.readOnly;
 
       const blocker = this.enabled && !made ? this.blocker(sourceId, targetId) : null;
-      if (blocker) {
+      if (this.readOnly) {
+        input.setAttribute('aria-disabled', 'true');
+        reason.textContent = '';
+        removeAriaDescribedBy(input, reason.id);
+      } else if (blocker) {
         input.setAttribute('aria-disabled', 'true');
         reason.textContent = this.describeBlocker(blocker, sourceId, targetId);
         addAriaDescribedBy(input, reason.id);
@@ -190,6 +200,19 @@ export class TabularMatchController implements MatchView {
   setEnabled(enabled: boolean): void {
     this.enabled = enabled;
     this.container.classList.toggle('cutie-match-interaction--disabled', !enabled);
+    this.syncCells();
+  }
+
+  /**
+   * Make the cells read-only while the response is final, rather than
+   * disabled: the inputs stay enabled and focusable, aria-disabled, with
+   * every change cancelled, so the checked glyph keeps its color and the
+   * learner can review the table from the keyboard.
+   */
+  setReadOnly(readOnly: boolean): void {
+    this.readOnly = readOnly;
+    this.container.classList.toggle('cutie-match-interaction--readonly', readOnly);
+    this.readOnlyCells.set(readOnly);
     this.syncCells();
   }
 

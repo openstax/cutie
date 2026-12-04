@@ -344,14 +344,24 @@ export function createInteractionFooter(
 // Read-only response
 // ---------------------------------------------------------------------------
 
+/*
+ * The learner's response, once final: in the box they wrote it in (its 1px
+ * border, radius and white fill), read only. An empty one is muted.
+ */
 const READ_ONLY_RESPONSE_STYLES = `
 .cutie-read-only-response {
   padding: 8px 12px;
   font-size: 1.6rem;
   line-height: 1.4;
-  border-inline-start: 3px solid var(--cutie-border);
-  background-color: var(--cutie-bg-alt);
+  border: 1px solid var(--cutie-border);
+  border-radius: 4px;
+  background-color: var(--cutie-bg);
   overflow-wrap: anywhere;
+}
+
+/* Its hint stays right under it, part of the response, apart from the answer key below */
+.cutie-read-only-response + .cutie-constraint-text {
+  margin-top: 0.375em;
 }
 
 .cutie-read-only-response.cutie-read-only-plain {

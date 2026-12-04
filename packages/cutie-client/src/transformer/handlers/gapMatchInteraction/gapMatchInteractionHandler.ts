@@ -3,11 +3,16 @@ import {
   type ConstraintMessage,
   createConstraintMessage,
 } from '../../../errors/validationDisplay.js';
-import { addAriaDescribedBy } from '../../../utils/aria.js';
 import { announce } from '../../../utils/liveRegion.js';
 import type { ElementHandler, InteractionState, TransformContext } from '../../types.js';
 import { parseChoicesContainerWidth } from '../../vocabUtils.js';
-import { createCorrectAnswerOverline, parseDirectedPair, readCorrectResponse } from '../evaluation/index.js';
+import {
+  combineInText,
+  identifierKeyMatch,
+  markInlineAnswer,
+  parseDirectedPair,
+  readCorrectResponse,
+} from '../evaluation/index.js';
 import { getDefaultValue } from '../responseUtils.js';
 import { GapMatchController } from './controller.js';
 import { GAP_MATCH_INTERACTION_STYLES } from './styles.js';
@@ -330,15 +335,12 @@ export class GapMatchInteractionHandler implements ElementHandler {
 
     // Find and register all gap elements in the transformed content
     const gapElements = contentContainer.querySelectorAll('.cutie-gap');
-    let gapIndex = 1;
     for (const gapElement of gapElements) {
       const gapId = gapElement.getAttribute('data-identifier');
       if (gapId) {
-        gapElement.setAttribute('aria-label', `Gap ${gapIndex}, empty`);
         const matchGroup = gapElement.getAttribute('data-match-group') ?? '';
         const matchGroups = matchGroup ? matchGroup.split(/\s+/) : [];
         controller.registerGap(gapId, gapElement as HTMLElement, matchGroups);
-        gapIndex++;
       }
     }
 
@@ -349,8 +351,9 @@ export class GapMatchInteractionHandler implements ElementHandler {
       controller.initializeFromDefaults(defaults);
     }
 
-    // Draw the correct answer: above each gap, in the slot every gap reserves for
-    // it, the choice that belongs there (described by the gap)
+    // Draw the correct answer: in one box with each gap (see
+    // markInlineAnswer, combineInText), the learner's placement as the correct or an
+    // accepted answer, or else the choice (or alternatives) that belong there
     if (correctResponse) {
       const correctByGap = new Map<string, string[]>();
       for (const pair of correctResponse.map(parseDirectedPair)) {
@@ -363,13 +366,19 @@ export class GapMatchInteractionHandler implements ElementHandler {
         const correctChoiceIds = gapId ? correctByGap.get(gapId) : undefined;
         if (!gapId || !correctChoiceIds) continue;
 
-        const value = correctChoiceIds
-          .map((choiceId) => choiceButtons.get(choiceId)?.content ?? choiceId)
-          .join(', ');
-        const overline = createCorrectAnswerOverline(value);
-        overline.id = `correct-answer-${responseIdentifier}-${gapId}`;
-        gapElement.appendChild(overline);
-        addAriaDescribedBy(gapElement, overline.id);
+        const placed = gapElement.getAttribute('data-choice-identifier');
+        // The QTI gap: where it sits, and core's "accepted" stamp. The
+        // placed choice is correct when it belongs in this gap
+        const source = Array.from(element.getElementsByTagName('qti-gap'))
+          .find((gap) => gap.getAttribute('identifier') === gapId);
+        const mark = markInlineAnswer(gapElement as HTMLElement, `correct-answer-${responseIdentifier}-${gapId}`, {
+          answered: placed !== null,
+          keyMatch: identifierKeyMatch(placed, correctChoiceIds, source),
+          correctValues: correctChoiceIds
+            .map((choiceId) => choiceButtons.get(choiceId)?.content ?? choiceId),
+          valueShape: 'box',
+        });
+        combineInText(gapElement as HTMLElement, mark);
       }
     }
 
@@ -407,12 +416,13 @@ export class GapMatchInteractionHandler implements ElementHandler {
       // Observe interaction enabled state
       const observer = (state: { interactionState: InteractionState }) => {
         controller.setEnabled(state.interactionState === 'enabled');
+        controller.setReadOnly(state.interactionState === 'readonly');
       };
 
       context.itemState.addObserver(observer);
 
       // Set initial state
-      controller.setEnabled(context.itemState.interactionState === 'enabled');
+      observer({ interactionState: context.itemState.interactionState });
     }
 
     fragment.appendChild(container);

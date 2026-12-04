@@ -9,7 +9,13 @@ import { announce } from '../../utils/liveRegion.js';
 import { registry } from '../registry.js';
 import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext } from '../types.js';
 import { parseInputWidth } from '../vocabUtils.js';
-import { readCorrectResponse, wrapInlineCorrectAnswer } from './evaluation/index.js';
+import {
+  combineInText,
+  identifierKeyMatch,
+  markInlineAnswer,
+  readCorrectResponse,
+} from './evaluation/index.js';
+import { createInlineValueBox } from './inlineValueBox.js';
 import { getDefaultValue } from './responseUtils.js';
 
 /**
@@ -106,6 +112,18 @@ class InlineChoiceInteractionHandler implements ElementHandler {
       select.value = defaultValue;
     }
 
+    // Once the response is final, the select gives way to a read-only value
+    // box (see createInlineValueBox)
+    const valueBox = createInlineValueBox(select, 'combobox', context.styleManager);
+    valueBox.classList.add('cutie-inline-choice-value');
+    // Chrome doesn't expose aria-readonly on a combobox: it's also aria-disabled
+    // (still focusable, its value still exposed)
+    valueBox.setAttribute('aria-disabled', 'true');
+    const showValue = () => {
+      valueBox.textContent = select.value ? select.selectedOptions[0]?.textContent ?? '' : '';
+    };
+    showValue();
+
     // Determine if constrained: required="true" or min-choices >= 1
     const requiredAttr = element.getAttribute('required');
     const minChoices = parseInt(element.getAttribute('min-choices') ?? '0', 10) || 0;
@@ -125,18 +143,20 @@ class InlineChoiceInteractionHandler implements ElementHandler {
         context.styleManager,
       );
       select.setAttribute('aria-describedby', constraintId);
+      valueBox.setAttribute('aria-describedby', constraintId);
     }
 
-    // The correct answer of a finished attempt (the choice's displayed text),
-    // above the select, describing it
-    let placed: HTMLElement = select;
+    // The correct answer of a finished attempt, in one box with the value
+    // box (see markInlineAnswer, combineInText), by the choices' displayed text
     const correctResponse = readCorrectResponse(element, responseIdentifier, context.styleManager);
-    if (correctResponse) {
-      const correctText = correctResponse
-        .map((id) => Array.from(select.options).find((option) => option.value === id)?.textContent ?? id)
-        .join(', ');
-      placed = wrapInlineCorrectAnswer(select, `correct-answer-${responseIdentifier}`, correctText);
-    }
+    const answerMark = correctResponse
+      ? markInlineAnswer(valueBox, `correct-answer-${responseIdentifier}`, {
+        answered: select.value !== '',
+        keyMatch: identifierKeyMatch(select.value === '' ? null : select.value, correctResponse, element),
+        correctValues: correctResponse
+          .map((id) => Array.from(select.options).find((option) => option.value === id)?.textContent ?? id),
+      })
+      : null;
 
     // Register response accessor with itemState if available
     if (context.itemState) {
@@ -171,29 +191,39 @@ class InlineChoiceInteractionHandler implements ElementHandler {
         context.itemState?.notifyResponseChange();
       });
 
-      // Observe interaction enabled state to enable/disable select
+      // Observe interaction enabled state: the select while answering
+      // (disabled while a submission is pending), the value box once final
       const observer = (state: { interactionState: InteractionState }) => {
+        const readOnly = state.interactionState === 'readonly';
         select.disabled = state.interactionState !== 'enabled';
+        select.hidden = readOnly;
+        valueBox.hidden = !readOnly;
+        showValue();
       };
 
       context.itemState.addObserver(observer);
-
-      // Set initial disabled state
-      select.disabled = context.itemState.interactionState !== 'enabled';
+      observer({ interactionState: context.itemState.interactionState });
     }
 
-    fragment.appendChild(wrapInlineRequired(placed, indicator));
+    const placed = wrapInlineRequired(select, indicator);
+    fragment.appendChild(placed);
+    select.after(valueBox);
+    if (answerMark) combineInText(valueBox, answerMark);
 
     return fragment;
   }
 }
 
 const INLINE_CHOICE_INTERACTION_STYLES = `
-  /* The top margin reserves the slot for the correct-answer overline, above the text line */
+  /*
+   * Short enough to leave room between controls on adjacent lines (see
+   * --cutie-inline-control-line-height)
+   */
   .cutie-inline-choice-interaction {
     display: inline-block;
-    margin: var(--cutie-overline-slot) 0.25em 0;
-    padding: 0.25em 0.5em;
+    margin: 0 0.25em;
+    padding: 0.125em 0.5em;
+    line-height: 1.3;
     border: 1px solid var(--cutie-border);
     border-radius: 3px;
     font-size: inherit;
@@ -202,12 +232,31 @@ const INLINE_CHOICE_INTERACTION_STYLES = `
     background-color: var(--cutie-bg);
     cursor: pointer;
     min-width: 8ch;
+    /*
+     * A native select is as wide as its longest option and can't wrap: cap it
+     * to the line, less its side margins and the sentence's punctuation that
+     * can't break from it
+     */
+    box-sizing: border-box;
+    max-width: calc(100% - 1em);
+  }
+
+  /* With a required "*", which shares its no-wrap line, leave the "*" room too */
+  .cutie-inline-required > .cutie-inline-choice-interaction {
+    max-width: calc(100% - 2em);
   }
 
   .cutie-inline-choice-interaction:focus {
     outline: var(--cutie-focus-ring);
     outline-offset: var(--cutie-focus-ring-offset);
+  }
+
+  .cutie-inline-choice-interaction:focus:not(:disabled) {
     border-color: var(--cutie-primary);
+  }
+
+  .cutie-inline-choice-interaction[hidden] {
+    display: none;
   }
 
   .cutie-inline-choice-interaction[aria-invalid="true"] {
@@ -216,9 +265,13 @@ const INLINE_CHOICE_INTERACTION_STYLES = `
 
   .cutie-inline-choice-interaction[aria-invalid="true"]:focus {
     outline-color: var(--cutie-feedback-incorrect);
+  }
+
+  .cutie-inline-choice-interaction[aria-invalid="true"]:focus:not(:disabled) {
     border-color: var(--cutie-feedback-incorrect);
   }
 
+  /* While a submission is pending (read only, the value box takes its place) */
   .cutie-inline-choice-interaction:disabled {
     background-color: var(--cutie-bg-alt);
     cursor: not-allowed;

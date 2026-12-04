@@ -1,3 +1,4 @@
+import { addAriaDescribedBy, createPunctuation, removeAriaDescribedBy } from '../../../utils/aria.js';
 import {
   announce,
   clearDropTargetHighlights,
@@ -23,6 +24,7 @@ export class GapMatchController {
   choiceContents = new Map<string, string>();
   choiceElements = new Map<string, HTMLElement>();
   gapElements = new Map<string, HTMLElement>();
+  private readOnly = false;
   choiceBanks: HTMLElement[];
   private context: TransformContext;
   container: HTMLElement;
@@ -31,6 +33,8 @@ export class GapMatchController {
   private gapMatchGroups = new Map<string, Set<string>>(); // gap-id -> set of group names
   private documentClickHandler: (e: MouseEvent) => void;
   private maxAssociations: number;
+  /** How to move a filled gap's choice, describing it while answering */
+  private instruction: HTMLElement;
 
   constructor(
     responseIdentifier: string,
@@ -44,6 +48,12 @@ export class GapMatchController {
     this.context = context;
     this.container = container;
     this.maxAssociations = maxAssociations;
+
+    this.instruction = document.createElement('span');
+    this.instruction.id = `gap-instruction-${responseIdentifier}`;
+    this.instruction.hidden = true;
+    this.instruction.textContent = 'Drag or click to move.';
+    container.appendChild(this.instruction);
 
     // Wire up the choice banks as drop targets for returning choices
     this.wireChoiceBankEvents();
@@ -182,6 +192,14 @@ export class GapMatchController {
   registerGap(gapId: string, element: HTMLElement, matchGroups: string[]): void {
     this.gapElements.set(gapId, element);
 
+    // A gap is named by the sentence around it (see contextLabels); what it
+    // holds, the learner's answer, describes it
+    const content = element.querySelector<HTMLElement>('.cutie-gap-content');
+    if (content) {
+      content.id = `gap-value-${this.responseIdentifier}-${gapId}`;
+      addAriaDescribedBy(element, content.id);
+    }
+
     if (matchGroups.length > 0) {
       this.gapMatchGroups.set(gapId, new Set(matchGroups));
     }
@@ -231,7 +249,11 @@ export class GapMatchController {
 
     // Drag and drop
     element.addEventListener('dragstart', (e) => {
-      if (!this.enabled) return;
+      // Not enabled (a pending submission, or read only), nothing is dragged
+      if (!this.enabled) {
+        e.preventDefault();
+        return;
+      }
       if (this.isChoiceExhausted(choiceId)) {
         e.preventDefault();
         return;
@@ -330,7 +352,10 @@ export class GapMatchController {
 
     // Drag and drop - gaps can be dragged FROM when filled
     element.addEventListener('dragstart', (e) => {
-      if (!this.enabled) return;
+      if (!this.enabled) {
+        e.preventDefault();
+        return;
+      }
 
       const currentChoiceInGap = this.gapAssignments.get(gapId);
       if (!currentChoiceInGap) {
@@ -628,17 +653,15 @@ export class GapMatchController {
       gapElement.setAttribute('draggable', 'true');
 
       const content = this.choiceContents.get(choiceId) ?? '';
-      const gapIndex = Array.from(this.gapElements.keys()).indexOf(gapId) + 1;
+      this.describeGap(gapId);
 
-      // Update ARIA label
-      gapElement.setAttribute('aria-label', `Gap ${gapIndex}, contains: ${content}. Drag or click to move.`);
-
-      // Update gap content
+      // Update gap content: the choice, and a period read but not drawn, so
+      // as a description it doesn't run into the next
       const contentSpan = gapElement.querySelector('.cutie-gap-content');
       const placeholderSpan = gapElement.querySelector('.cutie-gap-placeholder');
 
       if (contentSpan && placeholderSpan) {
-        contentSpan.textContent = content;
+        contentSpan.replaceChildren(content, createPunctuation('.'));
         (contentSpan as HTMLElement).style.display = '';
         (placeholderSpan as HTMLElement).style.display = 'none';
       }
@@ -672,8 +695,7 @@ export class GapMatchController {
       gapElement.removeAttribute('data-choice-identifier');
       gapElement.setAttribute('draggable', 'false');
 
-      const gapIndex = Array.from(this.gapElements.keys()).indexOf(gapId) + 1;
-      gapElement.setAttribute('aria-label', `Gap ${gapIndex}, empty`);
+      this.describeGap(gapId);
 
       // Update gap content
       const contentSpan = gapElement.querySelector('.cutie-gap-content');
@@ -742,10 +764,11 @@ export class GapMatchController {
     for (const [choiceId, element] of this.choiceElements) {
       if (enabled) {
         element.removeAttribute('disabled');
-        element.setAttribute('draggable', this.isChoiceExhausted(choiceId) ? 'false' : 'true');
+        this.updateChoiceExhaustion(choiceId);
       } else {
         element.setAttribute('disabled', '');
         element.setAttribute('tabindex', '-1');
+        element.setAttribute('aria-disabled', 'true');
         element.setAttribute('draggable', 'false');
       }
     }
@@ -769,6 +792,45 @@ export class GapMatchController {
     // Clear any selection when disabled
     if (!enabled) {
       this.clearSelection();
+    }
+  }
+
+  /** Describe a filled gap with how to move its choice, unless the response is read only */
+  private describeGap(gapId: string): void {
+    const gapElement = this.gapElements.get(gapId);
+    if (!gapElement) return;
+    if (this.gapAssignments.has(gapId) && !this.readOnly) addAriaDescribedBy(gapElement, this.instruction.id);
+    else removeAriaDescribedBy(gapElement, this.instruction.id);
+  }
+
+  /**
+   * Make the interaction read-only while the response is final (call after
+   * setEnabled(false)): the gaps become tab stops again, aria-disabled and
+   * without the instruction to move them, so the learner can review the
+   * placements from the keyboard, and the word bank's tokens are
+   * aria-disabled whatever they held.
+   */
+  setReadOnly(readOnly: boolean): void {
+    this.readOnly = readOnly;
+    this.container.classList.toggle('cutie-gap-match-interaction--readonly', readOnly);
+    for (const gapId of this.gapElements.keys()) this.describeGap(gapId);
+
+    if (!readOnly) {
+      for (const element of this.gapElements.values()) element.removeAttribute('aria-disabled');
+      // Only while enabled: leaving read only for a pending submission
+      // (disabled) keeps every token non-draggable and aria-disabled
+      if (this.enabled) {
+        for (const [choiceId] of this.choiceElements) this.updateChoiceExhaustion(choiceId);
+      }
+      return;
+    }
+
+    for (const element of this.gapElements.values()) {
+      element.setAttribute('tabindex', '0');
+      element.setAttribute('aria-disabled', 'true');
+    }
+    for (const element of this.choiceElements.values()) {
+      element.setAttribute('aria-disabled', 'true');
     }
   }
 

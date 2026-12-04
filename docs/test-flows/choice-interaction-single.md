@@ -46,6 +46,22 @@ scoring, feedback, and accessibility.
    - [ ] Reset state and repeat submission to test both correct and incorrect answers
 
 
+## Choice Markup & Accessible Names
+
+**Setup:** Load "Single Choice" (each choice has its text in a `<p>` and a per-choice explanation in a `qti-feedback-block`).
+
+1. Inspect a choice in the DOM, before submitting.
+   - [ ] The choice is a `div.cutie-simple-choice`, not a `<label>`; it holds the choice label, the input, and a `div.cutie-simple-choice-content` with the choice text and (when shown) the explanation inside it, where the author put it
+   - [ ] No `<p>`, `<div>`, list, table or feedback block sits inside a `<label>` or a `<span>`
+   - [ ] The input's accessible name (`aria-labelledby` → the label and the content div) is the label and the whole choice content, the explanation included
+
+2. Click the choice text, then the empty space at the end of the choice box.
+   - [ ] Each click selects the choice and moves focus to its radio, as a label would; the focus ring shows on the box
+
+3. Submit (with correct answers shown), then inspect the same choice.
+   - [ ] The markup is the same: the only addition is the "Correct answer" mark, first in the content div (read first, drawn in the bottom-right corner of the box, after the text and any explanation)
+   - [ ] The input's name is unchanged; the mark is its description
+
 ## Keyboard Navigation
 
 **Setup:** Load "Single Choice" from the example dropdown (or reset state if already loaded).

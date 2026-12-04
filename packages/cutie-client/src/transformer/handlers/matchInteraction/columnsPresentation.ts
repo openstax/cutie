@@ -1,6 +1,7 @@
 // cspell:ignore subgrid
+import { addAriaDescribedBy } from '../../../utils/aria.js';
 import type { TransformContext } from '../../types.js';
-import { cloneLabel, createCorrectAnswer } from '../evaluation/index.js';
+import { answerMarkId, cloneLabel, markAnswer } from '../evaluation/index.js';
 import { choiceLabelId, type MatchChoice, renderChoiceContent } from './choices.js';
 import { MatchController } from './controller.js';
 import type { DirectedPair, MatchPresentation, PresentationInput } from './presentation.js';
@@ -68,7 +69,8 @@ export function createColumns(input: PresentationInput): MatchPresentation {
 
   return {
     controller,
-    drawKey: (pairs) => drawKey(container, pairs, controller, responseIdentifier),
+    drawKey: (pairs) => drawKey(container, pairs, responseIdentifier),
+    setReadOnly: (readOnly) => controller.setReadOnly(readOnly),
   };
 }
 
@@ -179,44 +181,80 @@ function createColumn(
 }
 
 /**
- * The correct-answer key: under each column's slots, the sources that belong
- * there, by their displayed labels — like the per-gap key of a gap match.
- * Every slot of the column is described by the key.
+ * The correct-answer key, slot by slot, as on option boxes (a slot looks like
+ * one): a filled slot whose source belongs in the column says "Correct
+ * answer", inside its border; one whose source doesn't gets nothing. Under the column's last
+ * slot, each source that belongs in the column and wasn't placed there is
+ * drawn as a box of its own with a slot's grey edge, holding the source and,
+ * in the same place as on a placed one, "Correct answer", as a missed option
+ * box is labelled.
  */
 function drawKey(
   container: HTMLElement,
   pairs: DirectedPair[],
-  controller: MatchController,
   responseIdentifier: string
 ): void {
-  const choices = new Map<string, HTMLElement>();
+  // The sources' rendered labels (images, math), copied into the key
+  const labels = new Map<string, Element>();
   for (const choice of container.querySelectorAll<HTMLElement>('.cutie-match-choice')) {
     const id = choice.getAttribute('data-identifier');
-    if (id) choices.set(id, choice);
+    const label = choice.querySelector('.cutie-match-choice-label');
+    if (id && label) labels.set(id, label);
   }
+  const labelOf = (sourceId: string): Node | string => {
+    const label = labels.get(sourceId);
+    return label ? cloneLabel(label) : sourceId;
+  };
 
-  const correctByTarget = new Map<string, string[]>();
+  const correctByTarget = new Map<string, Set<string>>();
   for (const { source, target } of pairs) {
-    correctByTarget.set(target, [...(correctByTarget.get(target) ?? []), source]);
+    correctByTarget.set(target, (correctByTarget.get(target) ?? new Set()).add(source));
   }
 
+  let index = 0;
   for (const column of container.querySelectorAll<HTMLElement>('.cutie-match-column')) {
     const targetId = column.getAttribute('data-target-id');
-    const sourceIds = targetId ? correctByTarget.get(targetId) : undefined;
     const slots = column.querySelector<HTMLElement>('.cutie-match-slots');
-    if (!targetId || !sourceIds || !slots) continue;
+    if (!targetId || !slots) continue;
+    const correct = correctByTarget.get(targetId) ?? new Set<string>();
 
-    const content = document.createDocumentFragment();
-    sourceIds.forEach((id, index) => {
-      if (index > 0) content.append(', ');
-      const label = choices.get(id)?.querySelector('.cutie-match-choice-label');
-      content.append(label ? cloneLabel(label) : id);
-    });
+    const placed = new Set<string>();
+    for (const slot of slots.querySelectorAll<HTMLElement>('.cutie-match-slot')) {
+      const sourceId = slot.getAttribute('data-source-id');
+      if (!sourceId) continue;
+      placed.add(sourceId);
+      const mark = markAnswer({
+        host: slot,
+        facts: { yours: true, correct: correct.has(sourceId) },
+        placement: 'cell',
+        // "Correct answer", as on an option box, which a slot looks like
+        id: answerMarkId(responseIdentifier, index++),
+      });
+      if (mark) {
+        // The slot and its mark in one box, so the mark sits inside the
+        // slot's border, at the bottom (see styles); the mark comes first,
+        // so it's read before the slot's value
+        const pair = document.createElement('div');
+        pair.className = 'cutie-match-slot-pair';
+        slot.replaceWith(pair);
+        pair.append(mark, slot);
+      }
+    }
 
-    const answer = createCorrectAnswer(content);
-    answer.id = `correct-answer-${responseIdentifier}-${targetId}`;
-    // Inside the slots' grid row: the column's subgrid has no row of its own for it
-    slots.append(answer);
-    controller.describeTarget(targetId, answer.id);
+    // Each source that belongs in the column and wasn't placed there, as a
+    // slot of its own outlined in the key color, labelled like a placed one
+    for (const sourceId of [...correct].filter((id) => !placed.has(id))) {
+      const mark = markAnswer({
+        facts: { yours: false, correct: true },
+        placement: 'cell',
+        id: answerMarkId(responseIdentifier, index++),
+        correctValues: [labelOf(sourceId)],
+        valueShape: 'slot',
+      });
+      if (!mark) continue;
+      slots.append(mark);
+      // The column's group is described by what it's missing
+      addAriaDescribedBy(slots, mark.id);
+    }
   }
 }

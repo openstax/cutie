@@ -17,7 +17,7 @@ import {
 } from '../../utils/rovingTabindex.js';
 import { registry } from '../registry.js';
 import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext } from '../types.js';
-import { createSrText, readCorrectResponse } from './evaluation/index.js';
+import { answerMarkId, isAccepted, markAnswer, placeInText, readCorrectResponse } from './evaluation/index.js';
 import { getDefaultValue } from './responseUtils.js';
 
 /**
@@ -60,46 +60,38 @@ function getResponseCardinality(
   return responseDeclaration?.getAttribute('cardinality') ?? null;
 }
 
-const ANSWER_MARKS = {
-  correct: { className: 'cutie-answer-mark--correct', text: 'Correct answer' },
-  incorrect: { className: 'cutie-answer-mark--incorrect', text: 'Incorrect answer' },
-} as const;
-
-type AnswerMark = keyof typeof ANSWER_MARKS;
-
 /**
- * Mark a hottext with an answer mark: the underline, and visually hidden text
- * leading its accessible name.
- */
-function markAnswer(button: HTMLElement, mark: AnswerMark): void {
-  const { className, text } = ANSWER_MARKS[mark];
-  button.classList.add('cutie-answer-mark', className);
-  const label = createSrText(`${text}: `);
-  label.setAttribute('data-answer-mark', mark);
-  button.prepend(label);
-}
-
-/**
- * Mark the hottexts in the correct response, and the selected hottexts that
- * aren't. Draws nothing when there is no correct response to mark.
+ * Mark the hottexts once answers are shown (see markAnswer): each hottext the
+ * learner selected or that is in the correct response gets its state, and
+ * one in the key its mark right after it.
+ * Draws nothing when there is no correct response to mark.
  */
 function drawAnswerMarks(
   container: HTMLElement,
   buttons: HTMLElement[],
   correctResponse: string[],
-  isSelected: (button: HTMLElement) => boolean
+  isSelected: (button: HTMLElement) => boolean,
+  responseIdentifier: string,
+  acceptedIds: Set<string>
 ): void {
   if (correctResponse.length === 0) return;
 
   container.classList.add('cutie-hottext-interaction--answers-shown');
-  for (const button of buttons) {
+  buttons.forEach((button, index) => {
     const identifier = button.getAttribute('data-hottext-identifier') ?? '';
-    if (correctResponse.includes(identifier)) {
-      markAnswer(button, 'correct');
-    } else if (isSelected(button)) {
-      markAnswer(button, 'incorrect');
-    }
-  }
+    const mark = markAnswer({
+      host: button,
+      facts: {
+        yours: isSelected(button),
+        correct: correctResponse.includes(identifier),
+        accepted: acceptedIds.has(identifier),
+      },
+      placement: 'inText',
+      perControl: true,
+      id: answerMarkId(responseIdentifier, index),
+    });
+    if (mark) placeInText(button, mark);
+  });
 }
 
 /**
@@ -342,11 +334,14 @@ class HottextInteractionHandler implements ElementHandler {
     };
     restoreTabStops();
 
-    // Draw the correct answer: a solid underline on each hottext in the correct
-    // response, and a wavy underline on each selected hottext that isn't. Each
-    // marked hottext's name starts with what its mark means.
+    // Draw the correct answer: "Correct answer" right after each hottext in
+    // the answer key
     if (correctResponse) {
-      drawAnswerMarks(container, buttons, correctResponse, isSelected);
+      // core's "accepted" stamps, on the QTI hottexts (a correct one is by membership)
+      const acceptedIds = new Set(Array.from(element.getElementsByTagName('qti-hottext'))
+        .filter((hottext) => isAccepted(hottext))
+        .map((hottext) => hottext.getAttribute('identifier') ?? ''));
+      drawAnswerMarks(container, buttons, correctResponse, isSelected, responseIdentifier, acceptedIds);
     }
 
     const checkValidity = (): boolean => {
@@ -401,11 +396,16 @@ class HottextInteractionHandler implements ElementHandler {
     const reported = <E extends Event>(listener: (event: E) => void) =>
       reportResponseChanges(context, getResponse, listener);
 
+    // Read only (the response is final), arrow keys still move focus through a
+    // single-select group, so every hottext can be reviewed, but select nothing;
+    // aria-disabled alone can't tell that from disabled
+    let readOnly = false;
+
     for (const button of buttons) {
       button.addEventListener('click', reported(() => activate(button)));
 
       button.addEventListener('keydown', reported((event: KeyboardEvent) => {
-        if (isDisabled(button)) return;
+        if (isDisabled(button) && !readOnly) return;
 
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
@@ -424,11 +424,24 @@ class HottextInteractionHandler implements ElementHandler {
         const moved = isNext
           ? focusNext(radioMap, id)
           : focusPrev(radioMap, id);
-        if (moved) {
+        if (moved && !readOnly) {
           selectExclusive(moved);
           if (checkValidity()) clearErrors();
         }
       }));
+    }
+
+    // Read only, arrowing moves the roving tab stop without selecting, so when
+    // focus leaves the group the tab stop goes back to the learner's
+    // selection: Tab enters a radio group at its checked radio (APG)
+    if (isSingleSelect) {
+      container.addEventListener('focusout', (event) => {
+        if (!readOnly) return;
+        // The window lost focus (Alt-Tab mid-review): focus comes back where it was
+        if (!document.hasFocus()) return;
+        if (buttons.some((button) => button === event.relatedTarget)) return;
+        restoreTabStops();
+      });
     }
 
     // Register response accessor with itemState
@@ -445,17 +458,20 @@ class HottextInteractionHandler implements ElementHandler {
       context.itemState.registerResponse(responseIdentifier, accessor);
 
       // Observe interaction enabled state changes
+      // Read only (the response is final), the hottexts keep their tab stops,
+      // aria-disabled, so the learner can review them from the keyboard
       const updateInteractionState = (state: { interactionState: InteractionState }) => {
         const isEnabled = state.interactionState === 'enabled';
+        readOnly = state.interactionState === 'readonly';
         for (const button of buttons) {
           if (isEnabled) {
             button.removeAttribute('aria-disabled');
           } else {
             button.setAttribute('aria-disabled', 'true');
-            button.setAttribute('tabindex', '-1');
+            if (!readOnly) button.setAttribute('tabindex', '-1');
           }
         }
-        if (isEnabled) restoreTabStops();
+        if (isEnabled || readOnly) restoreTabStops();
       };
 
       context.itemState.addObserver(updateInteractionState);
@@ -478,21 +494,12 @@ registry.register('hottext-interaction', new HottextInteractionHandler(), 50);
  * CSS styles for inline hottext toggle words.
  *
  * Every visual state is carried by shape, not color, so a theme that remaps
- * the colors (e.g. high contrast) keeps every meaning.
- *
- * While the learner is answering, one line sits under the text: dotted while
- * selectable, thick and solid when selected. The padding is even, so the
- * focus ring (an outline, a shape no line takes) is centered on the text.
- *
- * Once answers are shown the interaction is disabled, with no focus ring to
- * center: the answer mark takes the line under the text (solid for a correct
- * answer, wavy for an incorrect one), and the padding shifts to the bottom
- * to hold the selection, a bar below the mark.
- *
- * Vertical padding on an inline box changes neither the line height nor
- * where the text sits, so selecting a hottext or showing answers moves no
- * text. There is no side padding (which would move text), so the underlines
- * and the selection bar all span exactly the text.
+ * the colors (e.g. forced colors) keeps every meaning. A hottext has one
+ * line under it, in every state: dotted while selectable, thick and solid
+ * (primary) when selected. Once the response is final nothing changes but
+ * the cursor: the dotted line still shows where each hottext starts and
+ * ends, so "Correct answer", inserted right after a hottext in the answer
+ * key, labels a span the learner can see (and reflows the passage there).
  */
 const HOTTEXT_STYLES = `
   .cutie-hottext {
@@ -514,43 +521,29 @@ const HOTTEXT_STYLES = `
     cursor: pointer;
   }
 
-  .cutie-hottext-interaction:not(.cutie-hottext-interaction--answers-shown) .cutie-hottext {
+  .cutie-hottext-interaction .cutie-hottext {
     text-decoration: underline dotted;
     text-decoration-thickness: 1px;
   }
 
-  .cutie-hottext-interaction:not(.cutie-hottext-interaction--answers-shown)
+  .cutie-hottext-interaction
     .cutie-hottext:not([aria-pressed="true"]):not([aria-checked="true"]):not([aria-disabled="true"]):hover {
     text-decoration-thickness: 2px;
   }
 
-  .cutie-hottext-interaction:not(.cutie-hottext-interaction--answers-shown) .cutie-hottext[aria-pressed="true"],
-  .cutie-hottext-interaction:not(.cutie-hottext-interaction--answers-shown) .cutie-hottext[aria-checked="true"] {
+  .cutie-hottext-interaction .cutie-hottext[aria-pressed="true"],
+  .cutie-hottext-interaction .cutie-hottext[aria-checked="true"] {
+    text-decoration-line: underline;
     text-decoration-style: solid;
     text-decoration-thickness: 3px;
     text-decoration-color: var(--cutie-primary);
+    text-underline-offset: 0.2em;
   }
 
+  /* A slimmer ring than other controls', so it fits between lines of text */
   .cutie-hottext:focus-visible {
-    outline: var(--cutie-focus-ring);
-    outline-offset: var(--cutie-focus-ring-offset);
-  }
-
-  /* Square corners, so the selection bar's ends are square too */
-  .cutie-hottext-interaction--answers-shown .cutie-hottext {
-    padding: 0 0 6px;
-    border-radius: 0;
-  }
-
-  /*
-   * The selection bar takes the bottom of the padding, so it sits where the
-   * padding ends either way. A border rather than a shadow: forced colors
-   * (e.g. Windows High Contrast) keep borders and drop shadows.
-   */
-  .cutie-hottext-interaction--answers-shown .cutie-hottext[aria-pressed="true"],
-  .cutie-hottext-interaction--answers-shown .cutie-hottext[aria-checked="true"] {
-    padding-bottom: 3px;
-    border-bottom: 3px solid var(--cutie-primary);
+    outline: 2px solid var(--cutie-primary);
+    outline-offset: 2px;
   }
 
   .cutie-hottext[aria-disabled="true"] {
@@ -579,44 +572,69 @@ const HOTTEXT_INTERACTION_STYLES = `
   }
 
   /*
-   * Room around each line for a hottext's focus ring, so it overlaps neither
-   * the lines above and below nor, on a hottext that wraps, itself. The
-   * selection bar shown with answers needs less.
+   * The label of a passage span (no outline around passage text): set
+   * against the span's last word with no space and raised (0.8em), like a footnote
+   * reference, which reads as an annotation of what precedes it; the
+   * following text starts after a normal space. The no-break lead binds it
+   * to that last word, so it never starts a line.
    */
-  .cutie-hottext-interaction .cutie-hottext-content {
-    line-height: 2.4;
+  .cutie-hottext-content .cutie-hottext + .cutie-answer-lead {
+    font-size: 0;
   }
+
+  .cutie-hottext-content .cutie-hottext + .cutie-answer-lead + .cutie-answer-mark--in-text {
+    margin-inline-start: 0.15em;
+    vertical-align: 0.4em;
+    line-height: 1;
+  }
+
+  .cutie-hottext-content .cutie-hottext + .cutie-answer-lead + .cutie-answer-mark--in-text .cutie-answer-tag--key {
+    font-size: 0.8em;
+    line-height: 1;
+  }
+
+  /*
+   * The label and its phrase light up together: pointing at the label shows
+   * its phrase's hover state (a thicker underline), and pointing at or
+   * focusing the phrase underlines its label, so the pair reads as one, for
+   * the mouse and the keyboard alike. Purely visual; the label stays in
+   * reading order and describes its phrase.
+   */
+  .cutie-hottext-content .cutie-hottext:has(+ .cutie-answer-lead + .cutie-answer-mark--in-text:hover) {
+    text-decoration-thickness: 2px;
+  }
+
+  .cutie-hottext-content .cutie-hottext:is([aria-pressed="true"], [aria-checked="true"]):has(+ .cutie-answer-lead + .cutie-answer-mark--in-text:hover) {
+    text-decoration-thickness: 4px;
+  }
+
+  .cutie-hottext-content .cutie-hottext:is(:hover, :focus-visible) + .cutie-answer-lead + .cutie-answer-mark--in-text .cutie-answer-tag--key,
+  .cutie-hottext-content .cutie-answer-mark--in-text:hover .cutie-answer-tag--key {
+    text-decoration: underline 1px;
+    text-underline-offset: 0.15em;
+  }
+
+  /* In a table cell, as in any other cell, the label goes under the cell's text */
+  .cutie-hottext-content :is(td, th) .cutie-hottext + .cutie-answer-lead + .cutie-answer-mark--in-text {
+    display: block;
+    margin-inline-start: 0;
+    vertical-align: baseline;
+    line-height: 1.4;
+  }
+
+  .cutie-hottext-content :is(td, th) .cutie-hottext + .cutie-answer-lead + .cutie-answer-mark--in-text .cutie-answer-tag--key {
+    font-size: 0.875em;
+    line-height: 1.4;
+  }
+
+  /* Room for a hottext's underline and, below, its focus ring (see .cutie-hottext) */
+  .cutie-hottext-interaction .cutie-hottext-content {
+    line-height: 1.75;
+  }
+
 
   .cutie-hottext-interaction .cutie-hottext-content .cutie-hottext {
     overflow-wrap: break-word;
   }
 
-  /*
-   * Where the selected underline is while answering (see .cutie-hottext), so
-   * the line under the text keeps its place once answers are shown, clear of
-   * the selection bar below
-   */
-  .cutie-hottext-interaction .cutie-answer-mark {
-    text-decoration-line: underline;
-    text-decoration-skip-ink: none;
-    text-underline-offset: 0.15em;
-  }
-
-  .cutie-hottext-interaction .cutie-answer-mark--correct {
-    text-decoration-style: solid;
-    text-decoration-thickness: 2px;
-    text-decoration-color: var(--cutie-feedback-correct);
-  }
-
-  /*
-   * A wave is taller than a solid line of the same thickness: 1px, and raised
-   * 1px so its top lines up with the solid line's, keeps it clear of the
-   * selection bar below (a thicker wave runs into it)
-   */
-  .cutie-hottext-interaction .cutie-answer-mark--incorrect {
-    text-decoration-style: wavy;
-    text-decoration-thickness: 1px;
-    text-decoration-color: var(--cutie-feedback-incorrect);
-    text-underline-offset: calc(0.15em - 1px);
-  }
 `;

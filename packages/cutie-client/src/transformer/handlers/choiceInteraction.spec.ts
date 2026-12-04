@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { ItemStateImpl } from '../../state/itemState.js';
 import { registry } from '../registry.js';
 import type { TransformContext } from '../types.js';
@@ -707,107 +707,136 @@ describe('choiceInteraction validation', () => {
     });
 
     describe('stacking classes', () => {
-      it('applies CSS grid with row-major flow for horizontal + stacking', () => {
+      /** Render an interaction, collecting the stylesheets the handler adds */
+      const stacked = (classes: string, attrs = '', count = 6) => {
         const doc = createQtiDocument(`
-          <qti-choice-interaction response-identifier="R1" max-choices="1"
-            class="qti-orientation-horizontal qti-choices-stacking-3">
-            <qti-simple-choice identifier="A">A</qti-simple-choice>
-            <qti-simple-choice identifier="B">B</qti-simple-choice>
-            <qti-simple-choice identifier="C">C</qti-simple-choice>
-            <qti-simple-choice identifier="D">D</qti-simple-choice>
-            <qti-simple-choice identifier="E">E</qti-simple-choice>
-            <qti-simple-choice identifier="F">F</qti-simple-choice>
-          </qti-choice-interaction>
-        `);
-
-        const fragment = transformInteraction(doc, itemState);
-        const container = document.createElement('div');
-        container.appendChild(fragment);
-
-        const fieldset = container.querySelector<HTMLFieldSetElement>('fieldset')!;
-        expect(fieldset.style.display).toBe('grid');
-        expect(fieldset.style.gridTemplateColumns).toBe('repeat(3, 1fr)');
-        // Horizontal: row-major (default grid flow), no gridAutoFlow override
-        expect(fieldset.style.gridAutoFlow).toBe('');
-      });
-
-      it('applies CSS grid with column-major flow for vertical + stacking', () => {
-        const doc = createQtiDocument(`
-          <qti-choice-interaction response-identifier="R1" max-choices="1"
-            class="qti-choices-stacking-2">
-            <qti-simple-choice identifier="A">A</qti-simple-choice>
-            <qti-simple-choice identifier="B">B</qti-simple-choice>
-            <qti-simple-choice identifier="C">C</qti-simple-choice>
-            <qti-simple-choice identifier="D">D</qti-simple-choice>
-          </qti-choice-interaction>
-        `);
-
-        const fragment = transformInteraction(doc, itemState);
-        const container = document.createElement('div');
-        container.appendChild(fragment);
-
-        const fieldset = container.querySelector<HTMLFieldSetElement>('fieldset')!;
-        expect(fieldset.style.display).toBe('grid');
-        expect(fieldset.style.gridTemplateColumns).toBe('repeat(2, 1fr)');
-        expect(fieldset.style.gridTemplateRows).toBe('repeat(2, auto)');
-        expect(fieldset.style.gridAutoFlow).toBe('column');
-      });
-
-      it('does not apply grid for stacking-1 (single column is default)', () => {
-        const doc = createQtiDocument(`
-          <qti-choice-interaction response-identifier="R1" max-choices="1"
-            class="qti-choices-stacking-1">
-            <qti-simple-choice identifier="A">A</qti-simple-choice>
-            <qti-simple-choice identifier="B">B</qti-simple-choice>
-          </qti-choice-interaction>
-        `);
-
-        const fragment = transformInteraction(doc, itemState);
-        const container = document.createElement('div');
-        container.appendChild(fragment);
-
-        const fieldset = container.querySelector<HTMLFieldSetElement>('fieldset')!;
-        expect(fieldset.style.display).toBe('');
-      });
-
-      it('makes legend span all columns when prompt is present', () => {
-        const doc = createQtiDocument(`
-          <qti-choice-interaction response-identifier="R1" max-choices="1"
-            class="qti-choices-stacking-3">
+          <qti-choice-interaction response-identifier="R1" max-choices="1" class="${classes}" ${attrs}>
             <qti-prompt>Pick one:</qti-prompt>
-            <qti-simple-choice identifier="A">A</qti-simple-choice>
-            <qti-simple-choice identifier="B">B</qti-simple-choice>
-            <qti-simple-choice identifier="C">C</qti-simple-choice>
+            ${['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].slice(0, count).map((id) => `<qti-simple-choice identifier="${id}">${id}</qti-simple-choice>`).join('')}
           </qti-choice-interaction>
         `);
-
-        const fragment = transformInteraction(doc, itemState);
+        const styles = new Map<string, string>();
+        const interaction = doc.querySelector('qti-choice-interaction')!;
+        const fragment = registry.getAll().find((r) => r.handler.canHandle(interaction))!.handler.transform(interaction, {
+          itemState,
+          styleManager: {
+            hasStyle: (id: string) => styles.has(id),
+            addStyle: (id: string, text: string) => { if (!styles.has(id)) styles.set(id, text); },
+            removeStyle: () => {},
+            clearAll: () => {},
+          },
+          transformChildren: (el: Element) => {
+            const frag = document.createDocumentFragment();
+            for (const child of Array.from(el.childNodes)) frag.appendChild(child.cloneNode(true));
+            return frag;
+          },
+        } as TransformContext);
         const container = document.createElement('div');
         container.appendChild(fragment);
+        return {
+          interaction: container.querySelector<HTMLElement>('.cutie-choice-interaction')!,
+          fieldset: container.querySelector<HTMLFieldSetElement>('fieldset')!,
+          styles,
+        };
+      };
 
-        const legend = container.querySelector<HTMLLegendElement>('legend')!;
-        expect(legend.style.gridColumn).toBe('1 / -1');
+      /** The column counts a shape's stylesheet steps through, with their container widths and rows */
+      const stepsOf = (css: string) => Array.from(
+        css.matchAll(/\(width >= ([\d.]+em)\) \{[^{]*\{\s*grid-template-columns: repeat\((\d), minmax\(0, 1fr\)\);(?:\s*grid-auto-flow: column;\s*grid-template-rows: repeat\((\d+), auto\);)?/g),
+        ([, width, tracks, rows]) => (rows ? `${tracks}x${rows}@${width}` : `${tracks}@${width}`),
+      );
+
+      it('writes a grid per shape: one column, then up to N as the interaction\'s width fits them', () => {
+        const { interaction, fieldset, styles } = stacked('qti-orientation-horizontal qti-choices-stacking-3');
+        const key = 'cutie-choice-stack--row-3';
+        expect(fieldset.classList.contains(key)).toBe(true);
+        expect(interaction.classList.contains('cutie-choice-interaction--stacked')).toBe(true);
+        const css = styles.get(key)!;
+        expect(css).toMatch(new RegExp(`\\.${key} \\{\\s*display: grid;\\s*grid-template-columns: minmax\\(0, 1fr\\);`));
+        // 2 columns at 2 * 12em + 0.5em, 3 at 3 * 12em + 2 * 0.5em; "Z" order, the grid's own
+        expect(stepsOf(css)).toEqual(['2@24.5em', '3@37em']);
+        expect(css).not.toContain('grid-auto-flow');
       });
 
-      it('uses attribute orientation fallback for stacking flow direction', () => {
-        const doc = createQtiDocument(`
-          <qti-choice-interaction response-identifier="R1" max-choices="1"
-            orientation="horizontal" class="qti-choices-stacking-2">
-            <qti-simple-choice identifier="A">A</qti-simple-choice>
-            <qti-simple-choice identifier="B">B</qti-simple-choice>
-            <qti-simple-choice identifier="C">C</qti-simple-choice>
-            <qti-simple-choice identifier="D">D</qti-simple-choice>
-          </qti-choice-interaction>
-        `);
+      it('stacks horizontally ("Z") without an orientation class, as the vocabulary says', () => {
+        const { styles } = stacked('qti-choices-stacking-2');
+        expect(styles.has('cutie-choice-stack--row-2')).toBe(true);
+      });
 
-        const fragment = transformInteraction(doc, itemState);
-        const container = document.createElement('div');
-        container.appendChild(fragment);
+      it('fills each column down first for vertical stacking ("reverse N"), with the rows each column count needs', () => {
+        const { styles } = stacked('qti-orientation-vertical qti-choices-stacking-3', '', 7);
+        expect(stepsOf(styles.get('cutie-choice-stack--col-3-7')!)).toEqual(['2x4@24.5em', '3x3@37em']);
+      });
 
-        const fieldset = container.querySelector<HTMLFieldSetElement>('fieldset')!;
-        expect(fieldset.style.display).toBe('grid');
-        // Horizontal via attribute: row-major, no column flow
-        expect(fieldset.style.gridAutoFlow).toBe('');
+      it('writes only the columns a vertical stack uses, and skips a step that adds none', () => {
+        // 6 options: 4 columns would hold them in 2 rows, which take 3 columns, as 3 did
+        const { styles } = stacked('qti-orientation-vertical qti-choices-stacking-5', '', 6);
+        expect(stepsOf(styles.get('cutie-choice-stack--col-5-6')!)).toEqual(['2x3@24.5em', '3x2@37em']);
+        // 8 options: 4 columns of 2 rows, then 5 would still take 4
+        const eight = stacked('qti-orientation-vertical qti-choices-stacking-5', '', 8).styles;
+        expect(stepsOf(eight.get('cutie-choice-stack--col-5-8')!)).toEqual(['2x4@24.5em', '3x3@37em', '4x2@49.5em']);
+      });
+
+      it('never has more columns than options', () => {
+        const { fieldset, styles } = stacked('qti-orientation-horizontal qti-choices-stacking-5', '', 3);
+        expect(fieldset.classList.contains('cutie-choice-stack--row-3')).toBe(true);
+        expect(stepsOf(styles.get('cutie-choice-stack--row-3')!)).toEqual(['2@24.5em', '3@37em']);
+      });
+
+      it('queries the content\'s space (the item or its layout column), not the interaction\'s own', () => {
+        const { styles } = stacked('qti-choices-stacking-3');
+        expect(styles.get('cutie-choice-stack--row-3')).toContain('@container cutie-content (width >= 37em)');
+        expect(styles.get('cutie-choice-stack--row-3')).not.toContain('contain-intrinsic');
+        // The interaction is no size container
+        for (const css of styles.values()) expect(css).not.toMatch(/container:|cutie-choice-interaction \(/);
+      });
+
+      it('stretches each row to its tallest box, whatever the labels', () => {
+        const { styles } = stacked('qti-orientation-vertical qti-choices-stacking-2 qti-labels-lower-alpha');
+        expect(styles.get('cutie-choice-stack--col-2-6')).not.toContain('align-items');
+      });
+
+      it('shares one stylesheet between interactions of the same shape', () => {
+        const first = stacked('qti-orientation-vertical qti-choices-stacking-2');
+        const second = stacked('qti-orientation-vertical qti-choices-stacking-2');
+        expect([...first.styles.keys()]).toEqual([...second.styles.keys()]);
+        expect([...first.styles.keys()]).toEqual(['cutie-choice-interaction', 'cutie-choice-stack', 'cutie-choice-stack--col-2-6']);
+        expect(stacked('qti-orientation-vertical qti-choices-stacking-2', '', 5).styles.has('cutie-choice-stack--col-2-5')).toBe(true);
+        // A row-order grid doesn't depend on the number of options
+        expect(stacked('qti-choices-stacking-2', '', 5).styles.has('cutie-choice-stack--row-2')).toBe(true);
+      });
+
+      it('ignores a stacking class outside 1-5', () => {
+        expect(stacked('qti-choices-stacking-6').fieldset.classList.contains('cutie-simple-choice-group--stacked')).toBe(false);
+      });
+
+      it('sets no grid of its own inline, and leaves stacking-1 a plain list', () => {
+        for (const classes of ['qti-orientation-horizontal qti-choices-stacking-3', 'qti-choices-stacking-2', 'qti-choices-stacking-1']) {
+          const { fieldset } = stacked(classes);
+          expect(fieldset.hasAttribute('style')).toBe(false);
+          expect(fieldset.querySelector('legend')!.hasAttribute('style')).toBe(false);
+        }
+        expect(stacked('qti-choices-stacking-1').fieldset.classList.contains('cutie-simple-choice-group--stacked')).toBe(false);
+      });
+
+      it('keeps the choice order in the DOM, whatever the stacking direction', () => {
+        for (const classes of ['qti-orientation-horizontal qti-choices-stacking-3', 'qti-orientation-vertical qti-choices-stacking-3']) {
+          const { fieldset } = stacked(classes);
+          expect(Array.from(fieldset.querySelectorAll('input'), (input) => input.value)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
+        }
+      });
+
+      it('reads the orientation attribute for the stacking order', () => {
+        const { interaction, styles } = stacked('qti-choices-stacking-2', 'orientation="vertical"');
+        expect(interaction.classList.contains('qti-orientation-vertical')).toBe(true);
+        expect(styles.has('cutie-choice-stack--col-2-6')).toBe(true);
+        expect(stacked('qti-choices-stacking-2', 'orientation="horizontal"').styles.has('cutie-choice-stack--row-2')).toBe(true);
+      });
+
+      it('writes no layout stylesheet for an unstacked list or row', () => {
+        for (const classes of ['', 'qti-orientation-horizontal', 'qti-input-control-hidden qti-labels-decimal', 'qti-choices-stacking-1']) {
+          expect([...stacked(classes).styles.keys()]).toEqual(['cutie-choice-interaction']);
+        }
       });
     });
 
@@ -871,6 +900,35 @@ describe('choiceInteraction validation', () => {
       const reasonId = inputs[2]!.getAttribute('aria-describedby')!;
       const reason = container.querySelector(`#${reasonId}`)!;
       expect(reason.textContent).toBe('The maximum number of choices has been selected.');
+    });
+
+    it('writes aria-disabled for read only and the cap together, in any order', () => {
+      const { inputs } = renderCapped();
+      const disabled = () => inputs.map((input) => input.getAttribute('aria-disabled') === 'true');
+      const reasoned = () => inputs.map((input) => (input.getAttribute('aria-describedby') ?? '').includes('max-reason'));
+
+      // Capped, then read only: every input aria-disabled, none for the cap's reason
+      inputs[0]!.click();
+      inputs[1]!.click();
+      expect(disabled()).toEqual([false, false, true]);
+      itemState.setInteractionState('readonly');
+      expect(disabled()).toEqual([true, true, true]);
+      expect(reasoned()).toEqual([false, false, false]);
+      // A click on the capped one is refused silently, as any read-only click
+      inputs[2]!.click();
+      expect(inputs[2]!.checked).toBe(false);
+
+      // Editable again, still capped: only the unchecked one, with its reason
+      itemState.setInteractionState('enabled');
+      expect(disabled()).toEqual([false, false, true]);
+      expect(reasoned()).toEqual([false, false, true]);
+
+      // Read only and not capped: all aria-disabled; then editable, none
+      inputs[1]!.click();
+      itemState.setInteractionState('readonly');
+      expect(disabled()).toEqual([true, true, true]);
+      itemState.setInteractionState('enabled');
+      expect(disabled()).toEqual([false, false, false]);
     });
 
     it('refuses a click on a capped choice and shows why in the constraint text', () => {
@@ -1144,69 +1202,333 @@ describe('choiceInteraction evaluation', () => {
     return container;
   }
 
-  const markedChoices = (container: HTMLElement, selector = '.cutie-correct-answer-overline:not(.cutie-correct-answer-overline--incorrect)') =>
-    Array.from(container.querySelectorAll(selector))
-      .map((marker) => marker.closest('label')!.querySelector('input')!.value);
-  const incorrectChoices = (container: HTMLElement) =>
-    markedChoices(container, '.cutie-correct-answer-overline--incorrect');
+  const reviewOf = (container: HTMLElement, value: string) =>
+    container.querySelector(`input[value="${value}"]`)!.closest<HTMLElement>('.cutie-simple-choice')!;
+  const markOf = (container: HTMLElement, value: string) =>
+    reviewOf(container, value).querySelector('.cutie-answer-mark')?.textContent ?? '';
+  const stateOf = (container: HTMLElement, value: string) => reviewOf(container, value).dataset.cutieAnswer;
+  const description = (container: HTMLElement, value: string) => {
+    const input = container.querySelector(`input[value="${value}"]`)!;
+    return (input.getAttribute('aria-describedby') ?? '').split(' ')
+      .map((id) => container.querySelector(`[id="${id}"]`)?.textContent ?? '')
+      .join(' ');
+  };
+
+  describe('choice markup (a block container, the same in every state)', () => {
+    const FEEDBACK_ITEM = `
+      <qti-response-declaration identifier="R1" cardinality="single" base-type="identifier">
+        <qti-default-value><qti-value>B</qti-value></qti-default-value>
+        %CORRECT%
+      </qti-response-declaration>
+      <qti-choice-interaction response-identifier="R1" max-choices="1">
+        <qti-simple-choice identifier="A"><p>Alpha</p><qti-feedback-block outcome-identifier="R1" identifier="A" show-hide="show"><p>Because.</p></qti-feedback-block></qti-simple-choice>
+        <qti-simple-choice identifier="B"><p>Beta</p></qti-simple-choice>
+      </qti-choice-interaction>`;
+    const renderFeedbackItem = (correct = '') => {
+      const container = document.createElement('div');
+      container.appendChild(transformInteraction(createQtiDocument(FEEDBACK_ITEM.replace('%CORRECT%', correct)), itemState));
+      document.body.appendChild(container);
+      return container;
+    };
+    const accessibleName = (input: Element) =>
+      (input.getAttribute('aria-labelledby') ?? '').split(' ')
+        .map((id) => document.getElementById(id)?.textContent ?? '').join(' ').trim();
+    const shape = (container: HTMLElement) => Array.from(container.querySelectorAll('.cutie-simple-choice'))
+      .map((box) => Array.from(box.children)
+        .filter((child) => !child.classList.contains('cutie-answer-mark'))
+        .map((child) => child.tagName + '.' + (child.className.split(' ')[0] ?? '')).join(' '));
+
+    afterEach(() => document.body.replaceChildren());
+
+    it('names the input by its label and the whole choice content, its feedback included, left where the author put it', () => {
+      const container = renderFeedbackItem();
+      const input = container.querySelector('input[value="A"]')!;
+      expect(input.getAttribute('aria-labelledby')).toBe(`${input.id}-prefix ${input.id}-text`);
+      expect(accessibleName(input).replace(/\s+/g, ' ')).toBe('AlphaBecause.');
+      expect(container.querySelector('label')).toBeNull();
+      const feedback = container.querySelector('.cutie-simple-choice-text > :is(.cutie-feedback-block, qti-feedback-block)');
+      expect(feedback).not.toBeNull();
+      expect(feedback!.textContent).toContain('Because.');
+      expect(container.querySelector('.cutie-simple-choice > :is(.cutie-feedback-block, qti-feedback-block)')).toBeNull();
+    });
+
+    it('names the input by feedback nested anywhere in the choice text too, moving nothing', () => {
+      const doc = createQtiDocument(`
+        <qti-response-declaration identifier="R1" cardinality="single" base-type="identifier"/>
+        <qti-choice-interaction response-identifier="R1" max-choices="1">
+          <qti-simple-choice identifier="A">False <qti-feedback-inline outcome-identifier="R1" identifier="A" show-hide="show">Incorrect. Consider…</qti-feedback-inline></qti-simple-choice>
+          <qti-simple-choice identifier="B"><p>True <em>enough</em> <qti-feedback-inline outcome-identifier="R1" identifier="B" show-hide="show">Right.</qti-feedback-inline> today</p></qti-simple-choice>
+        </qti-choice-interaction>`);
+      const container = document.createElement('div');
+      container.appendChild(transformInteraction(doc, itemState));
+      document.body.appendChild(container);
+      const nameOf = (value: string) => accessibleName(container.querySelector(`input[value="${value}"]`)!).replace(/\s+/g, ' ');
+      expect(nameOf('A')).toBe('False Incorrect. Consider…');
+      expect(nameOf('B')).toBe('True enough Right. today');
+      for (const value of ['A', 'B']) {
+        const input = container.querySelector(`input[value="${value}"]`)!;
+        expect(input.getAttribute('aria-labelledby')).toBe(`${input.id}-prefix ${input.id}-text`);
+      }
+      // Nothing moved: the inline feedback is still drawn in the text
+      expect(container.querySelector('input[value="A"] ~ .cutie-simple-choice-content .cutie-feedback-inline, input[value="A"] ~ .cutie-simple-choice-content qti-feedback-inline')).not.toBeNull();
+    });
+
+    it('names the input by its choice label too ("A. Alpha"), as a label around it did', () => {
+      const doc = createQtiDocument(`
+        <qti-response-declaration identifier="R1" cardinality="single" base-type="identifier"/>
+        <qti-choice-interaction response-identifier="R1" max-choices="1" class="qti-labels-upper-alpha qti-labels-suffix-period">
+          <qti-simple-choice identifier="A">Alpha</qti-simple-choice>
+        </qti-choice-interaction>`);
+      const container = document.createElement('div');
+      container.appendChild(transformInteraction(doc, itemState));
+      document.body.appendChild(container);
+      const input = container.querySelector('input')!;
+      const [prefixId, ...rest] = input.getAttribute('aria-labelledby')!.split(' ');
+      // The label is real text in the prefix element, first in the name
+      expect(container.querySelector(`[id="${prefixId}"]`)!.classList.contains('cutie-simple-choice-prefix')).toBe(true);
+      expect(rest).toEqual([input.id + '-text']);
+      expect(accessibleName(input)).toBe('A. Alpha');
+    });
+
+    it('numbers choice labels in order, with each suffix', () => {
+      const labels = (classes: string) => {
+        const doc = createQtiDocument(`
+          <qti-response-declaration identifier="R1" cardinality="single" base-type="identifier"/>
+          <qti-choice-interaction response-identifier="R1" max-choices="1" class="${classes}">
+            <qti-simple-choice identifier="A">a</qti-simple-choice>
+            <qti-simple-choice identifier="B">b</qti-simple-choice>
+            <qti-simple-choice identifier="C">c</qti-simple-choice>
+          </qti-choice-interaction>`);
+        const container = document.createElement('div');
+        container.appendChild(transformInteraction(doc, itemState));
+        return Array.from(container.querySelectorAll('.cutie-simple-choice-prefix')).map((p) => p.textContent);
+      };
+      expect(labels('qti-labels-decimal')).toEqual(['1', '2', '3']);
+      expect(labels('qti-labels-lower-alpha qti-labels-suffix-parenthesis')).toEqual(['a)', 'b)', 'c)']);
+      expect(labels('qti-labels-upper-alpha qti-labels-suffix-period')).toEqual(['A.', 'B.', 'C.']);
+      expect(labels('')).toEqual(['', '', '']);
+    });
+
+    it('puts no block content inside a label or a span', () => {
+      const container = renderFeedbackItem();
+      const blocks = 'p, div, ul, ol, table, qti-feedback-block';
+      expect(container.querySelectorAll(`.cutie-choice-interaction label :is(${blocks}), .cutie-choice-interaction span :is(${blocks})`)).toHaveLength(0);
+      for (const box of container.querySelectorAll('.cutie-simple-choice')) expect(box.tagName).toBe('DIV');
+    });
+
+    it('selects a choice when anything on it is clicked, not only the input', () => {
+      const container = renderFeedbackItem();
+      const input = container.querySelector<HTMLInputElement>('input[value="A"]')!;
+      container.querySelector<HTMLElement>('input[value="A"] ~ .cutie-simple-choice-content p')!.click();
+      expect(input.checked).toBe(true);
+      container.querySelector<HTMLElement>('input[value="B"]')!.closest<HTMLElement>('.cutie-simple-choice')!.click();
+      expect(container.querySelector<HTMLInputElement>('input[value="B"]')!.checked).toBe(true);
+      expect(input.checked).toBe(false);
+    });
+
+    it('keeps the same structure before and after submission: answers only add the mark', () => {
+      const container = renderFeedbackItem();
+      const before = shape(container);
+      // The prefix, the input and the content, whose text holds the feedback, in every state
+      expect(before).toEqual(['SPAN.cutie-simple-choice-prefix INPUT. DIV.cutie-simple-choice-content', 'SPAN.cutie-simple-choice-prefix INPUT. DIV.cutie-simple-choice-content']);
+      const content = (root: Element) => Array.from(root.querySelectorAll('.cutie-simple-choice-content'))
+        .map((element) => Array.from(element.children).filter((child) => !child.classList.contains('cutie-answer-mark'))
+          .map((child) => child.className).join(' '));
+      expect(content(container)).toEqual(['cutie-simple-choice-text', 'cutie-simple-choice-text']);
+      expect(container.querySelector('.cutie-simple-choice-text > :is(.cutie-feedback-block, qti-feedback-block)')).not.toBeNull();
+      document.body.replaceChildren();
+      const after = renderFeedbackItem('<qti-correct-response><qti-value>A</qti-value></qti-correct-response>');
+      expect(shape(after)).toEqual(before);
+      expect(content(after)).toEqual(['cutie-simple-choice-text', 'cutie-simple-choice-text']);
+      expect(after.querySelector('.cutie-simple-choice-text > :is(.cutie-feedback-block, qti-feedback-block)')).not.toBeNull();
+      // The mark is the one addition: first in the content (read first, drawn last), next to the text
+      expect(after.querySelectorAll('.cutie-simple-choice-content > .cutie-answer-mark:first-child')).toHaveLength(1);
+    });
+  });
 
   it('renders nothing when there is no correct response', () => {
     const container = render('', '<qti-default-value><qti-value>B</qti-value></qti-default-value>');
-    expect(container.querySelector('.cutie-correct-answer-overline')).toBeNull();
+    expect(container.querySelector('.cutie-answer-mark')).toBeNull();
+    expect(container.querySelector('.cutie-choice-interaction--answers-shown')).toBeNull();
   });
 
-  it('puts a correct-answer overline on the correct choice', () => {
+  it('puts a choice\'s mark first in its content, next to its text (its explanation inside), outside the input\'s name', () => {
+    const doc = createQtiDocument(`
+      <qti-response-declaration identifier="R1" cardinality="single" base-type="identifier">
+        <qti-default-value><qti-value>B</qti-value></qti-default-value>
+        <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
+      </qti-response-declaration>
+      <qti-choice-interaction response-identifier="R1" max-choices="1">
+        <qti-simple-choice identifier="A">Alpha<qti-feedback-block outcome-identifier="R1" identifier="A" show-hide="show">Because.</qti-feedback-block></qti-simple-choice>
+        <qti-simple-choice identifier="B">Beta</qti-simple-choice>
+      </qti-choice-interaction>
+    `);
+    const container = document.createElement('div');
+    container.appendChild(transformInteraction(doc, itemState));
+    const review = reviewOf(container, 'A');
+    const content = review.querySelector(':scope > .cutie-simple-choice-content')!;
+    const text = content.querySelector(':scope > .cutie-simple-choice-text')!;
+    expect(text.querySelector(':scope > :is(.cutie-feedback-block, qti-feedback-block)')).not.toBeNull();
+    const mark = content.querySelector(':scope > .cutie-answer-mark')!;
+    expect(mark.nextElementSibling).toBe(text);
+    // The input is named by the text alone, never the mark
+    const input = review.querySelector('input')!;
+    expect(input.getAttribute('aria-labelledby')).toBe(`${input.id}-prefix ${text.id}`);
+    expect(text.contains(mark)).toBe(false);
+  });
+
+  it('puts each choice\'s mark in its box beside its text, outside its name, in the tree and describing its input', () => {
+    const container = render(
+      '',
+      `<qti-default-value><qti-value>A</qti-value></qti-default-value>
+       <qti-correct-response><qti-value>A</qti-value></qti-correct-response>`,
+    );
+    const review = reviewOf(container, 'A');
+    // The mark leads the choice's content, beside its text (drawn at the end of its first line)
+    const mark = review.querySelector(':scope > .cutie-simple-choice-content > .cutie-answer-mark')!;
+    expect(mark.nextElementSibling!.classList.contains('cutie-simple-choice-text')).toBe(true);
+    expect(mark.closest('label')).toBeNull();
+    expect(mark.hasAttribute('aria-hidden')).toBe(false);
+    expect(review.querySelector('.cutie-simple-choice-text')!.textContent).toBe('Alpha');
+    expect(markOf(container, 'A')).toBe('Correct answer.');
+    expect(description(container, 'A')).toBe('Correct answer.');
+    expect(stateOf(container, 'A')).toBe('yours-correct');
+  });
+
+  it('marks a missed correct choice, and gives a wrong pick its state with no words', () => {
     const container = render(
       '',
       `<qti-default-value><qti-value>B</qti-value></qti-default-value>
        <qti-correct-response><qti-value>A</qti-value></qti-correct-response>`,
     );
-    expect(markedChoices(container)).toEqual(['A']);
-    // First in the choice's content, so the name reads "Correct answer Alpha"
-    const content = container.querySelector('input[value="A"]')!.closest('label')!
-      .querySelector('.cutie-simple-choice-content')!;
-    expect(content.firstElementChild!.classList.contains('cutie-correct-answer-overline')).toBe(true);
-    expect(content.textContent).toBe('Correct answerAlpha');
+    expect(stateOf(container, 'A')).toBe('missed');
+    expect(markOf(container, 'A')).toBe('Correct answer.');
+    expect(stateOf(container, 'B')).toBe('yours');
+    expect(reviewOf(container, 'B').querySelector('.cutie-answer-mark')).toBeNull();
+    // Checked says it's the learner's: no description pointing at nothing
+    expect(container.querySelector('input[value="B"]')!.hasAttribute('aria-describedby')).toBe(false);
+    // Gamma is neither: no mark, no description
+    expect(stateOf(container, 'C')).toBeUndefined();
+    expect(container.querySelector('input[value="C"]')!.hasAttribute('aria-describedby')).toBe(false);
+    // Nothing says "incorrect" about a choice: that is the item verdict's job
+    expect(container.textContent).not.toMatch(/incorrect/i);
   });
 
-  it('marks every correct choice for multiple cardinality', () => {
-    const container = render(
-      '',
-      '<qti-correct-response><qti-value>A</qti-value><qti-value>C</qti-value></qti-correct-response>',
-      '3',
-    );
-    expect(markedChoices(container)).toEqual(['A', 'C']);
-  });
-
-  it('puts an incorrect-answer overline on a selected choice that is not correct', () => {
-    const container = render(
-      '',
-      `<qti-default-value><qti-value>B</qti-value></qti-default-value>
-       <qti-correct-response><qti-value>A</qti-value></qti-correct-response>`,
-    );
-    expect(incorrectChoices(container)).toEqual(['B']);
-    // First in the choice's content, so the name reads "Incorrect answer Beta"
-    const content = container.querySelector('input[value="B"]')!.closest('label')!
-      .querySelector('.cutie-simple-choice-content')!;
-    expect(content.textContent).toBe('Incorrect answerBeta');
-  });
-
-  it('marks only the selected choices that are not correct for multiple cardinality', () => {
+  it('shows all four states for multiple cardinality', () => {
     const container = render(
       '',
       `<qti-default-value><qti-value>A</qti-value><qti-value>B</qti-value></qti-default-value>
        <qti-correct-response><qti-value>A</qti-value><qti-value>C</qti-value></qti-correct-response>`,
       '3',
     );
-    expect(markedChoices(container)).toEqual(['A', 'C']);
-    expect(incorrectChoices(container)).toEqual(['B']);
+    expect(['A', 'B', 'C'].map((value) => stateOf(container, value))).toEqual(['yours-correct', 'yours', 'missed']);
+    // Once final, the chosen treatment is on the review boxes of the checked choices
+    itemState.setInteractionState('readonly');
+    expect(['A', 'B', 'C'].map((value) => reviewOf(container, value).classList.contains('cutie-simple-choice--chosen')))
+      .toEqual([true, true, false]);
+    expect(container.querySelector('.cutie-choice-interaction--answers-shown')).not.toBeNull();
   });
 
-  it('marks no incorrect answers without a correct response', () => {
+  it('marks a choice core says the key accepts', () => {
+    const doc = createQtiDocument(`
+      <qti-response-declaration identifier="R1" cardinality="multiple" base-type="identifier">
+        <qti-default-value><qti-value>B</qti-value></qti-default-value>
+        <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
+      </qti-response-declaration>
+      <qti-choice-interaction response-identifier="R1" max-choices="3">
+        <qti-simple-choice identifier="A">Alpha</qti-simple-choice>
+        <qti-simple-choice identifier="B" data-cutie-key-match="accepted">Beta</qti-simple-choice>
+      </qti-choice-interaction>
+    `);
+    const container = document.createElement('div');
+    container.appendChild(transformInteraction(doc, itemState));
+    // Shown and read as any correct answer; the state stays distinct
+    expect(markOf(container, 'B')).toBe('Correct answer.');
+    expect(stateOf(container, 'B')).toBe('yours-accepted');
+  });
+
+  it('marks nothing without a correct response', () => {
     const container = render(
       '',
       '<qti-default-value><qti-value>B</qti-value></qti-default-value>',
     );
-    expect(incorrectChoices(container)).toEqual([]);
+    expect(container.querySelector('[data-cutie-answer]')).toBeNull();
   });
 });
+
+describe('choiceInteraction read only', () => {
+  let itemState: ItemStateImpl;
+
+  beforeEach(() => {
+    itemState = new ItemStateImpl();
+  });
+
+  function render(maxChoices: string, hint = 'min-choices="1"'): HTMLElement {
+    const doc = createQtiDocument(`
+      <qti-response-declaration identifier="R1" cardinality="${maxChoices === '1' ? 'single' : 'multiple'}" base-type="identifier">
+        <qti-default-value><qti-value>A</qti-value></qti-default-value>
+      </qti-response-declaration>
+      <qti-choice-interaction response-identifier="R1" max-choices="${maxChoices}" ${hint}>
+        <qti-simple-choice identifier="A">Alpha</qti-simple-choice>
+        <qti-simple-choice identifier="B">Beta</qti-simple-choice>
+      </qti-choice-interaction>
+    `);
+    const container = document.createElement('div');
+    container.appendChild(transformInteraction(doc, itemState));
+    return container;
+  }
+
+  const input = (container: HTMLElement, value: string) =>
+    container.querySelector<HTMLInputElement>(`input[value="${value}"]`)!;
+
+  it('keeps the inputs enabled but aria-disabled, and refuses every change', () => {
+    for (const maxChoices of ['1', '2']) {
+      itemState = new ItemStateImpl();
+      const container = render(maxChoices);
+      itemState.setInteractionState('readonly');
+      expect(input(container, 'A').disabled).toBe(false);
+      expect(input(container, 'A').getAttribute('aria-disabled')).toBe('true');
+      input(container, 'B').click();
+      input(container, 'A').click();
+      expect(input(container, 'A').checked).toBe(true);
+      expect(input(container, 'B').checked).toBe(false);
+      expect(container.querySelector('.cutie-choice-interaction--readonly')).not.toBeNull();
+    }
+  });
+
+  it('natively disables the inputs while a submission is pending, and restores them', () => {
+    const container = render('2');
+    itemState.setInteractionState('disabled');
+    expect(input(container, 'A').disabled).toBe(true);
+    itemState.setInteractionState('readonly');
+    itemState.setInteractionState('enabled');
+    expect(input(container, 'A').disabled).toBe(false);
+    expect(input(container, 'A').hasAttribute('aria-disabled')).toBe(false);
+    input(container, 'B').click();
+    expect(input(container, 'B').checked).toBe(true);
+  });
+
+  it('marks the chosen box once final, without answers shown and with hidden inputs, and clears it when editable', () => {
+    const container = render('2', 'class="qti-input-control-hidden"');
+    const box = (value: string) => input(container, value).closest('.cutie-simple-choice')!;
+    expect(box('A').classList.contains('cutie-simple-choice--chosen')).toBe(false);
+    itemState.setInteractionState('readonly');
+    // Chosen is a fact about the response, not about the key: no correct response here
+    expect(box('A').classList.contains('cutie-simple-choice--chosen')).toBe(true);
+    expect(box('B').classList.contains('cutie-simple-choice--chosen')).toBe(false);
+    itemState.setInteractionState('enabled');
+    expect(box('A').classList.contains('cutie-simple-choice--chosen')).toBe(false);
+  });
+
+  it('keeps the constraint hint while read only, still describing the group', () => {
+    const container = render('2');
+    const hint = container.querySelector<HTMLElement>('.cutie-constraint-text')!;
+    const fieldset = container.querySelector('fieldset')!;
+    itemState.setInteractionState('readonly');
+    expect(hint.hidden).toBe(false);
+    expect(hint.classList.contains('cutie-constraint-error')).toBe(false);
+    expect(fieldset.getAttribute('aria-describedby')).toContain(hint.id);
+  });
+});
+
+

@@ -224,12 +224,13 @@ export class MatchInteractionHandler implements ElementHandler {
       // Observe interaction enabled state
       const observer = (state: { interactionState: InteractionState }) => {
         controller.setEnabled(state.interactionState === 'enabled');
+        presentation.setReadOnly?.(state.interactionState === 'readonly');
       };
 
       context.itemState.addObserver(observer);
 
       // Set initial state
-      controller.setEnabled(context.itemState.interactionState === 'enabled');
+      observer({ interactionState: context.itemState.interactionState });
     }
 
     fragment.appendChild(container);

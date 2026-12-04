@@ -84,14 +84,23 @@ export const MATCH_INTERACTION_STYLES = `
     font-weight: 600;
   }
 
-  .cutie-match-interaction--disabled .cutie-match-choice {
+  /*
+   * Disabled (and once finished), the source bank is quiet: reference, not
+   * something to act on. Every source muted alike (no used/unused
+   * distinction), normal weight.
+   */
+  .cutie-match-interaction--disabled .cutie-match-choice,
+  .cutie-match-interaction--disabled .cutie-match-choice:hover,
+  .cutie-match-interaction--disabled .cutie-match-choice:is(.cutie-match-choice--exhausted, [aria-disabled="true"]) {
+    border-color: var(--cutie-text-muted);
+    background-color: var(--cutie-bg);
+    color: var(--cutie-text-muted);
+    opacity: 1;
     cursor: default;
-    opacity: 0.8;
   }
 
-  .cutie-match-interaction--disabled .cutie-match-choice:hover {
-    background-color: var(--cutie-bg);
-    border-color: var(--cutie-primary);
+  .cutie-match-interaction--disabled .cutie-match-choice .cutie-match-choice-label {
+    font-weight: 400;
   }
 
   .cutie-match-interaction--disabled .cutie-match-choice:focus {
@@ -154,7 +163,14 @@ export const MATCH_INTERACTION_STYLES = `
    * one empty slot at a time while it has capacity left. Slots are the drop
    * targets; dropping onto a filled slot replaces its occupant.
    */
+  /*
+   * A slot's padding inside a 4px border (a filled slot's, as a chosen
+   * option box's); a slot with a 2px border (empty, a drop target, a key
+   * box) adds the 2px back, so every slot in a row is the same size
+   */
   .cutie-match-slots {
+    --cutie-match-slot-padding-block: 0.5em;
+    --cutie-match-slot-padding-inline: 0.75em;
     display: flex;
     flex-direction: column;
     gap: 0.5em;
@@ -165,7 +181,7 @@ export const MATCH_INTERACTION_STYLES = `
     align-items: center;
     justify-content: center;
     min-height: 2.5em;
-    padding: 0.25em 0.5em;
+    padding: calc(var(--cutie-match-slot-padding-block) + 2px) calc(var(--cutie-match-slot-padding-inline) + 2px);
     border: 2px solid var(--cutie-border);
     border-radius: 4px;
     background-color: var(--cutie-bg);
@@ -189,20 +205,29 @@ export const MATCH_INTERACTION_STYLES = `
     background-color: var(--cutie-bg-alt);
   }
 
-  /* Filled slots read as a pill holding the placed source. */
+  /*
+   * Filled slots read as a pill holding the placed source, with an option
+   * box's selected border (4px primary) in every state; 2px less padding
+   * keeps the slot's size, so its text doesn't move when it fills.
+   */
   .cutie-match-slot--filled {
     border-color: var(--cutie-primary);
+    border-width: 4px;
+    padding: var(--cutie-match-slot-padding-block) var(--cutie-match-slot-padding-inline);
     cursor: grab;
     font-weight: 600;
   }
 
   /*
-   * Selection states must follow --filled: dashed while the slot can take the
-   * current selection, shaded while its source is picked up.
+   * Selection states must follow --filled: 2px dashed while the slot can take
+   * the current selection (filled or not, with an empty slot's padding, so
+   * its size holds), shaded while its source is picked up.
    */
   .cutie-match-slot--drop-target {
+    border-width: 2px;
     border-style: dashed;
     border-color: var(--cutie-primary);
+    padding: calc(var(--cutie-match-slot-padding-block) + 2px) calc(var(--cutie-match-slot-padding-inline) + 2px);
   }
 
   .cutie-match-slot--selected {
@@ -227,7 +252,6 @@ export const MATCH_INTERACTION_STYLES = `
   /* Slots are inert once the interaction is disabled; a placed answer stays readable. */
   .cutie-match-interaction--disabled .cutie-match-slot {
     cursor: default;
-    opacity: 0.8;
   }
 
 
@@ -378,23 +402,127 @@ export const MATCH_INTERACTION_STYLES = `
   }
 
   /*
-   * A column's correct answer, under its last slot: the label, then the
-   * sources that belong in the slots, centered like the column
+   * Answers shown, aligned with the option boxes: a mark sits inside its
+   * slot's border, at the bottom, centered like the slot's text, under it
+   * (the box is narrow, so the label takes its own line). It's first in the
+   * markup, so it's read before the slot's value. A placed source the key
+   * gives full credit says "Correct answer", as an option box does. Then, set apart from the learner's
+   * slots, each source the column is missing, in a box of the slot's size
+   * with a slot's 2px grey edge (never another placed answer), holding its
+   * value and, in the same place, "Correct answer" (see drawKey).
    */
-  .cutie-match-slots > .cutie-correct-answer {
-    margin-top: 0.25em;
+  .cutie-match-slot-pair {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Room for the mark's line (1.5em) under the slot's text */
+  .cutie-match-slot-pair > .cutie-match-slot {
+    padding-bottom: calc(var(--cutie-match-slot-padding-block) + 2px + 1.5em);
+  }
+
+  .cutie-match-slot-pair > .cutie-match-slot--filled {
+    padding-bottom: calc(var(--cutie-match-slot-padding-block) + 1.5em);
+  }
+
+  .cutie-match-slot-pair > .cutie-answer-mark {
+    position: absolute;
+    inset-block-end: calc(var(--cutie-match-slot-padding-block) + 4px);
+    inset-inline: calc(var(--cutie-match-slot-padding-inline) + 4px);
+    margin: 0;
+    line-height: 1.5;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  /* At the option box label's size, as the slot is styled like an option box */
+  .cutie-match-slots .cutie-answer-tag--key {
+    font-size: 1em;
+    line-height: 1.5;
+  }
+
+  .cutie-match-slots > :is(.cutie-match-slot, .cutie-match-slot-pair) + .cutie-answer-mark--keyed {
+    margin-top: 1em;
+  }
+
+  .cutie-match-slots > .cutie-answer-mark--keyed {
+    margin-top: 0;
+  }
+
+  .cutie-match-slots > .cutie-answer-mark .cutie-answer-keyed {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    max-width: none;
+    min-height: 2.5em;
+    /* A slot's 2px edge (solid grey, as on a missed option box), its padding as an empty slot's */
+    padding: calc(var(--cutie-match-slot-padding-block) + 2px) calc(var(--cutie-match-slot-padding-inline) + 2px);
+    border-width: 2px;
+    box-sizing: border-box;
+    border-radius: 4px;
+    line-height: inherit;
+  }
+
+  /* The lead (the comma read before the label) takes no line of its own */
+  .cutie-match-slots > .cutie-answer-mark .cutie-answer-keyed > .cutie-answer-lead {
+    font-size: 0;
+    line-height: 0;
+  }
+
+  /* The label (first in the markup) drawn under the value, centered, as in a learner's slot */
+  .cutie-match-slots > .cutie-answer-mark .cutie-answer-keyed > .cutie-answer-tag {
+    order: 1;
+    align-self: center;
+  }
+
+  .cutie-match-slots > .cutie-answer-mark .cutie-answer-value {
+    text-align: center;
+    font-weight: 400;
   }
 
   /*
    * Tabular layout (qti-match-tabular): a row per source, a column per target,
    * and an input in each cell. A table wider than the item scrolls within it.
-   *
-   * The overline slot of an evaluated table: the "correct answer" overline's
-   * 1.125em line box, and a gap above the input.
+   */
+  /*
+   * A table wider than its column scrolls. Its frame draws a shadow over the
+   * cells at an edge with more to scroll to (see makeScrollable), so a
+   * clipped column reads as scrollable whatever the cells' fills.
    */
   .cutie-match-table-scroll {
     max-width: 100%;
     overflow-x: auto;
+  }
+
+  .cutie-match-table-frame {
+    position: relative;
+  }
+
+  .cutie-match-table-frame::before,
+  .cutie-match-table-frame::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    width: 1em;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .cutie-match-table-frame::before {
+    inset-inline-start: 0;
+    background: linear-gradient(to right, color-mix(in srgb, var(--cutie-text) 35%, transparent), transparent);
+  }
+
+  .cutie-match-table-frame::after {
+    inset-inline-end: 0;
+    background: linear-gradient(to left, color-mix(in srgb, var(--cutie-text) 35%, transparent), transparent);
+  }
+
+  .cutie-match-table-frame[data-cutie-more-start]::before,
+  .cutie-match-table-frame[data-cutie-more-end]::after {
+    opacity: 1;
   }
 
   .cutie-match-table-scroll:focus-visible {
@@ -403,8 +531,6 @@ export const MATCH_INTERACTION_STYLES = `
   }
 
   .cutie-match-table {
-    --cutie-match-overline-height: 1.125em;
-    --cutie-match-overline-gap: 0.25em;
     --cutie-match-cell-padding: 0.5em 0.75em;
     border-collapse: collapse;
     color: var(--cutie-text);
@@ -488,20 +614,34 @@ export const MATCH_INTERACTION_STYLES = `
   }
 
   /*
-   * An evaluated table gives every cell the overline's slot above its input,
-   * filled or not, so the inputs stay level across a row: the slot's line box
-   * is the overline's, so filling it changes nothing. The row headers drop by
-   * the same amount, so each stays level with its row's inputs.
+   * Read only (the response is final): inputs stay enabled and focusable,
+   * aria-disabled, so the checked glyph keeps its color
    */
-  .cutie-match-cell-overline {
-    height: var(--cutie-match-overline-height);
-    margin-bottom: var(--cutie-match-overline-gap);
-    line-height: 1.125;
-    white-space: nowrap;
+  .cutie-match-interaction--readonly .cutie-match-cell,
+  .cutie-match-interaction--readonly .cutie-match-cell input {
+    cursor: default;
   }
 
+  .cutie-match-interaction--readonly .cutie-match-cell input[aria-disabled="true"] {
+    opacity: 1;
+  }
+
+  /*
+   * An evaluated table: a cell's mark (see markAnswer) under its input, and
+   * nothing drawn on the cell. Every input in a row sits at the same height,
+   * so a mark under one never pushes the others.
+   */
+  .cutie-match-table--evaluated tbody :is(td, th) {
+    vertical-align: top;
+  }
+
+  /* Its row header lines up with the inputs (the cells' labels carry the same top padding) */
   .cutie-match-table--evaluated tbody th {
-    padding-top: calc(0.5em + var(--cutie-match-overline-height) + var(--cutie-match-overline-gap));
+    padding-top: 0.5em;
+  }
+
+  .cutie-match-table td > .cutie-answer-mark {
+    margin: -0.25em 0.9rem 0.5em;
   }
 
   /*

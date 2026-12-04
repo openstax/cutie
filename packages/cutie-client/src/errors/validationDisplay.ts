@@ -14,29 +14,38 @@ const INLINE_REQUIRED_INDICATOR_STYLE_ID = 'cutie-inline-required-indicator';
 
 const INLINE_REQUIRED_INDICATOR_STYLES = `
   .cutie-required-indicator {
-    font-size: 1.15em;
-    vertical-align: super;
     color: var(--cutie-text-muted);
     cursor: default;
   }
 
-  /*
-   * A control with its required indicator, kept on one line. The wrapper is a
-   * single inline box whose right padding reserves the indicator's space, so a
-   * line can't break between them and the indicator can't fall outside it.
-   */
-  .cutie-inline-required {
-    position: relative;
-    display: inline-block;
-    padding-right: 0.65em;
+  .cutie-required-indicator::before {
+    content: '*' / '';
   }
 
-  /* Top aligned with the control, below the overline slot its top margin reserves */
-  .cutie-inline-required > .cutie-required-indicator {
+  .cutie-required-indicator__text {
     position: absolute;
-    top: var(--cutie-overline-slot);
-    right: 0;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /*
+   * A control with its required indicator, kept on one line: the indicator
+   * is an inline glyph right after the control, raised to its top, in the
+   * flow (never over the control's corner). It stays once the response is
+   * final, muted, as context for reading the answer.
+   */
+  .cutie-inline-required {
+    white-space: nowrap;
+  }
+
+  .cutie-inline-required > .cutie-required-indicator {
+    margin-inline-start: 0.1em;
+    font-size: 1.15em;
     line-height: 1;
+    vertical-align: 0.15em;
   }
 
   .cutie-required-indicator.${CONSTRAINT_ERROR_CLASS} {
@@ -47,6 +56,10 @@ const INLINE_REQUIRED_INDICATOR_STYLES = `
 const VALIDATION_DISPLAY_STYLE_ID = 'cutie-validation-display';
 
 const VALIDATION_DISPLAY_STYLES = `
+  .cutie-constraint-text[hidden] {
+    display: none;
+  }
+
   .cutie-constraint-text {
     display: flex;
     align-items: center;
@@ -195,14 +208,18 @@ export function createInlineRequiredIndicator(
   const span = document.createElement('span');
   span.className = 'cutie-required-indicator';
   span.id = id;
-  span.textContent = '*';
   // Hidden from the standalone accessibility tree so VoiceOver's linear
   // navigation doesn't stop on this span as its own node and re-read the
   // same text a second time. The message still reaches AT users once, via
-  // aria-describedby on the input.
+  // aria-describedby on the input: as real (visually hidden) text, a
+  // sentence, so it doesn't run into the description after it. The "*" is
+  // drawn by CSS with empty alternative text.
   span.setAttribute('aria-hidden', 'true');
-  span.setAttribute('aria-label', title);
   span.title = title;
+  const text = document.createElement('span');
+  text.className = 'cutie-required-indicator__text';
+  text.textContent = asSentence(title);
+  span.appendChild(text);
 
   const setError = (isError: boolean) => {
     if (isError) {
@@ -214,10 +231,16 @@ export function createInlineRequiredIndicator(
 
   const setText = (newText: string) => {
     span.title = newText;
-    span.setAttribute('aria-label', newText);
+    text.textContent = asSentence(newText);
   };
 
   return { element: span, setError, setText };
+}
+
+/** Text ending in terminal punctuation, so a description piece reads as a sentence */
+function asSentence(text: string): string {
+  const trimmed = text.trim();
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
 }
 
 /**

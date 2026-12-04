@@ -10,7 +10,7 @@
 import { labelChoiceInteractions } from './choiceInteractions.js';
 import { labelInlineInteractions } from './inlineInteractions.js';
 
-export { SR_ONLY_STYLES } from './inlineInteractions.js';
+export { linkValueBox, markNotLabel, SR_ONLY_STYLES } from './inlineInteractions.js';
 
 /**
  * Labels the interactions in the fragment from their context. Mutates the
