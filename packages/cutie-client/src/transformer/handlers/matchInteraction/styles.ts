@@ -187,17 +187,19 @@ export const MATCH_INTERACTION_STYLES = `
   }
 
   /*
-   * qti-valign-* on a target (passed through to its column) aligns its slots
-   * within the slot row the columns share, as vertical-align does a table
-   * cell's content: a column with fewer slots than its neighbors sits at
+   * qti-valign-* on a target (passed through to its target area) aligns its
+   * slots within the slot row the columns share, as vertical-align does a
+   * table cell's content: a column with fewer slots than its neighbors sits at
    * their top (the default), middle, or bottom. The header stays level with
-   * the other columns' headers.
+   * the other columns' headers. It follows the row's live height, so a
+   * neighbor's slot that grows (a "Correct answer" line once answers are
+   * shown) moves it with the row.
    */
-  .cutie-match-column.qti-valign-middle .cutie-match-slots {
+  .cutie-match-target.qti-valign-middle .cutie-match-slots {
     justify-content: center;
   }
 
-  .cutie-match-column.qti-valign-bottom .cutie-match-slots {
+  .cutie-match-target.qti-valign-bottom .cutie-match-slots {
     justify-content: flex-end;
   }
 
@@ -302,11 +304,13 @@ export const MATCH_INTERACTION_STYLES = `
    * A narrow bank (a per-column bank, or a shared bank beside the columns)
    * stacks its sources one per row at its full width, so they read as a list
    * instead of a ragged wrap of differently sized boxes. A wide bank keeps
-   * them wrapping side by side.
+   * them wrapping side by side. Width, not flex-basis: a shared bank beside
+   * the columns lays its sources out in a flex column, where flex-basis would set the height.
    */
   @container ${BANK_CONTAINER} (width < ${rem(BANK_STACK_MAX_WIDTH_REM)}) {
     .cutie-match-choice {
-      flex-basis: 100%;
+      width: 100%;
+      box-sizing: border-box;
     }
   }
 

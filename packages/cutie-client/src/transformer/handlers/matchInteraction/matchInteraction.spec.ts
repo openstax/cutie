@@ -566,17 +566,18 @@ describe('matchInteraction', () => {
       expect(bank.getAttribute('aria-labelledby')).toBe(header.id);
     });
 
-    it('passes a target’s classes (qti-valign-*) through to its column only', () => {
+    it('passes a target’s classes (qti-valign-*) through to its own target area only', () => {
       const container = render(BOWTIE_QTI.replace(
         'identifier="T_CONDITION" match-min="1"',
         'identifier="T_CONDITION" class="qti-valign-middle" match-min="1"'
       ));
       const centered = Array.from(
-        container.querySelectorAll('.cutie-match-column.qti-valign-middle'),
-        (column) => column.getAttribute('data-target-id')
+        container.querySelectorAll('.qti-valign-middle'),
+        (element) => [element.className, element.closest('.cutie-match-column')!.getAttribute('data-target-id')]
       );
 
-      expect(centered).toEqual(['T_CONDITION']);
+      // Not the column, so the column's bank isn't styled by the target's classes
+      expect(centered).toEqual([['cutie-match-target qti-valign-middle', 'T_CONDITION']]);
     });
 
     it('presents each bank before its target slots in the DOM', () => {

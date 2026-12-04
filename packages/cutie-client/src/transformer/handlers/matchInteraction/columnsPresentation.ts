@@ -148,17 +148,17 @@ function createColumn(
   const column = document.createElement('div');
   column.className = 'cutie-match-column';
   column.setAttribute('data-target-id', targetId);
-  // Pass through the target's QTI shared vocabulary (qti-valign-*), so CSS
-  // can align its slots within the row the columns share
-  const targetClasses = target.element.getAttribute('class');
-  if (targetClasses) {
-    column.classList.add(...targetClasses.split(/\s+/).filter(Boolean));
-  }
 
   // Header + slots (+ the key, once answers are shown) share the target grid
   // area so qti-choices-* positioning places them together opposite the bank.
   const targetArea = document.createElement('div');
   targetArea.className = 'cutie-match-target';
+  // The target area renders the target, so it carries the target's classes
+  // (QTI shared vocabulary, e.g. qti-valign-*); the column's bank does not
+  const targetClasses = target.element.getAttribute('class');
+  if (targetClasses) {
+    targetArea.classList.add(...targetClasses.split(/\s+/).filter(Boolean));
+  }
 
   const header = document.createElement('div');
   header.className = 'cutie-match-target-header';
