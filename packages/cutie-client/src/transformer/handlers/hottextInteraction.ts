@@ -437,6 +437,8 @@ class HottextInteractionHandler implements ElementHandler {
     if (isSingleSelect) {
       container.addEventListener('focusout', (event) => {
         if (!readOnly) return;
+        // The window lost focus (Alt-Tab mid-review): focus comes back where it was
+        if (!document.hasFocus()) return;
         if (buttons.some((button) => button === event.relatedTarget)) return;
         restoreTabStops();
       });

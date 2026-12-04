@@ -34,7 +34,7 @@ Take a full-page screenshot, then verify each interaction:
    - [ ] Choices flow left to right (horizontal)
    - [ ] Upper-alpha labels with period suffix visible (A., B., C., D.)
 
-4. **Horizontal via deprecated attribute + labels** (`orientation="horizontal"` + `qti-labels-decimal`)
+4. **Horizontal via the orientation attribute + labels** (`orientation="horizontal"` + `qti-labels-decimal`)
    - [ ] Choices flow left to right (same as vocab class)
    - [ ] Decimal labels visible (1, 2, 3)
 

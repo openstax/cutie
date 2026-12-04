@@ -248,7 +248,7 @@ class ChoiceInteractionHandler implements ElementHandler {
     const choicesContainer = document.createElement('fieldset');
     choicesContainer.className = 'cutie-simple-choice-group';
 
-    // Handle deprecated orientation attribute — only if no vocab class present
+    // The orientation attribute (a QTI v3 rendering hint; the vocabulary class takes precedence)
     const orientation = element.getAttribute('orientation');
     if ((orientation === 'horizontal' || orientation === 'vertical') && !sourceClasses?.includes('qti-orientation-')) {
       container.classList.add(`qti-orientation-${orientation}`);

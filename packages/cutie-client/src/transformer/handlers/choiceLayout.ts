@@ -28,7 +28,7 @@ const STACKED_STYLES = `
 `;
 
 export interface ChoiceLayoutOptions {
-  /** The choice interaction's container (the query container) */
+  /** The choice interaction's container (gets cutie-choice-interaction--stacked) */
   container: HTMLElement;
   /** The group holding the option boxes */
   group: HTMLElement;

@@ -12,17 +12,19 @@ import {
 /**
  * Marks the controls holding a learner value the answer key gives full
  * credit where the client can't tell that from the correct response by
- * itself (data-cutie-key-match). The contract:
+ * itself (data-cutie-key-match). The wire half of the contract (the client
+ * half, how each interaction reads it: see the client's KeyMatch):
  * - `correct`, on a text entry only: the learner's value, as stored, is one
  *   of the correct response's values, compared exactly as scoring compares
  *   them (compareResponseValues: by base type, a formula as math). Text
- *   needs core's comparison; an identifier is correct by membership in the
- *   correct response, which the client checks itself (choice, hottext,
- *   inline choice, gap: see the client's keyMatchOf)
+ *   needs core's comparison. Inline choice and gap are correct by
+ *   membership in the correct response, which the client checks itself
+ *   (see the client's identifierKeyMatch), and so are options (choice,
+ *   hottext): none of them gets a `correct` stamp.
  * - `accepted`, on any keyed interaction: the value isn't correct, but the
  *   item's qti-mapping credits it like its correct response without it
  *   being written there (another case, an alternative spelling, two effects
- *   in either order)
+ *   in either order). Never on a correct value.
  *
  * Only the declarations are read: each response declaration's qti-mapping
  * and qti-correct-response, and the learner's response. Response processing

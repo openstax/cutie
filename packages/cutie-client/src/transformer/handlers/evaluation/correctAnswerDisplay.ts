@@ -4,12 +4,10 @@
  * cutie-core adds to the template once an attempt is finished under the
  * `'correctResponse'` level of the showEvaluation delivery option.
  *
- * No values are judged here: the client renders what core sent (a
- * `qti-correct-response` in the response declaration, the learner's response
- * as the declaration's default value, and data-cutie-key-match where core
- * judged a value: see KeyMatch), and checks only identifier membership in
- * the correct response, which is identity, not judgement. The verdict on the item as a whole (see itemVerdict.ts) is the
- * only right/wrong statement: the marks drawn here only say what is in the
+ * Draws from what core sent: a `qti-correct-response` in the response
+ * declaration and the learner's response as its default value (what is
+ * correct per control: see KeyMatch). The verdict on the item as a whole
+ * (see itemVerdict.ts) is the only right/wrong statement: the marks drawn here only say what is in the
  * answer key.
  *
  * Two signals, each shown one way (see plans/design-review.md, "Spec"):
@@ -45,6 +43,7 @@
  * the learner's.
  */
 import { addAriaDescribedBy, createPunctuation } from '../../../utils/aria.js';
+import { markNotLabel } from '../../contextLabels/index.js';
 import type { StyleManager } from '../../types.js';
 import { getCorrectResponse, toValueList } from '../responseUtils.js';
 
@@ -114,13 +113,11 @@ export function registerCorrectAnswerStyles(styleManager?: StyleManager): void {
 }
 
 /**
- * What can be said of one option or control once answers are shown, from the
- * learner's response, the correct response, and the answer key's mapping:
+ * What can be said of one option or control once answers are shown (how
+ * `correct` and `accepted` are decided: see KeyMatch):
  * - `yours`: the learner chose it (or, for an inline control, gave a value)
- * - `correct`: it is in the correct response (by identifier; for a text
- *   entry, as core judged it: see KeyMatch)
- * - `accepted`: cutie-core marked it as a value the answer key's mapping
- *   accepts (data-cutie-key-match="accepted", see isAccepted)
+ * - `correct`: it is in the correct response
+ * - `accepted`: the answer key's mapping credits it like a correct value
  */
 export interface AnswerFacts {
   yours: boolean;
@@ -156,15 +153,17 @@ function isKey(mark: AnswerMark): boolean {
 /**
  * What the answer key gives the value a control holds: `correct`, one of
  * the correct response's values; `accepted`, a value the key's mapping
- * credits like a correct one; or null. The contract with cutie-core (see its
- * markKeyMatches):
- * - Text entry: core judges both, as scoring compares values (by base type,
- *   a formula as math), and stamps the control (data-cutie-key-match); read
- *   it with keyMatchOf. The client never compares text.
- * - Identifiers (choice, hottext, inline choice, gap): `correct` is
- *   membership in the correct response, checked here (an identifier is the
- *   same identifier or not: identity, not judgement); only `accepted` comes
- *   from core's stamp. See identifierKeyMatch.
+ * credits like a correct one; or null. The client half of the contract (the
+ * wire half, what core stamps: see cutie-core's markKeyMatches):
+ * - Text entry reads core's `correct` stamp (keyMatchOf): core compares text
+ *   as scoring does; the client never compares text.
+ * - Inline choice and gap: identifierKeyMatch, `correct` by membership of
+ *   the learner's identifier in the correct response (per gap for a gap),
+ *   which is identity, not judgement.
+ * - Options (choice, hottext): AnswerFacts.correct by membership in the
+ *   correct response, AnswerFacts.accepted from isAccepted.
+ * - `accepted` always comes from core's stamp, and is never on a correct
+ *   value.
  */
 export type KeyMatch = 'correct' | 'accepted';
 
@@ -274,7 +273,7 @@ function isFocusableHost(host: HTMLElement): boolean {
  * The mark is real text in the accessibility tree, read in reading order:
  * never aria-hidden. It also describes the focusable control it marks (the
  * host itself, or `describes`). It is never label text for a neighboring
- * control (data-cutie-not-label, see contextLabels).
+ * control (see markNotLabel).
  */
 export function markAnswer(options: MarkAnswerOptions): HTMLElement | null {
   const { host, describes, facts, placement, id } = options;
@@ -296,7 +295,7 @@ export function markAnswer(options: MarkAnswerOptions): HTMLElement | null {
     element.classList.add('cutie-answer-mark--keyed');
   }
   element.dataset.answer = mark;
-  element.setAttribute('data-cutie-not-label', '');
+  markNotLabel(element);
   element.append(...parts);
   // A description ends with a period, so it doesn't run into the next. It
   // goes inside the last part (the key chip, or the tag alone): after it, a
@@ -368,7 +367,7 @@ function keyValues(values: (Node | string)[], joiner: 'or' | 'and', shape: KeyVa
 function createLead(options?: { noBreak?: boolean }): HTMLSpanElement {
   const lead = document.createElement('span');
   lead.className = 'cutie-answer-lead';
-  lead.setAttribute('data-cutie-not-label', '');
+  markNotLabel(lead);
   // The comma is read, not drawn; the space after it is a real one, so it
   // spaces the label from what it labels and, at a line break, collapses
   // instead of indenting the next line. Where nothing else binds the label
@@ -426,7 +425,7 @@ export function combineInText(value: HTMLElement, mark: HTMLElement): void {
   if (value.dataset.cutieAnswer === 'missed') box.classList.add('cutie-answer-combined--empty');
   const key = document.createElement('span');
   key.className = 'cutie-answer-combined__key';
-  key.setAttribute('data-cutie-not-label', '');
+  markNotLabel(key);
   key.append(mark);
   value.replaceWith(box);
   value.classList.add('cutie-answer-combined__value');
@@ -436,7 +435,7 @@ export function combineInText(value: HTMLElement, mark: HTMLElement): void {
 export interface InlineAnswerOptions {
   /** The learner gave a value */
   answered: boolean;
-  /** cutie-core's judgement of the learner's value (see keyMatchOf) */
+  /** What the key gives the learner's value (see KeyMatch) */
   keyMatch: KeyMatch | null;
   /** The correct values as displayed, any one of which is correct */
   correctValues: string[];
@@ -447,9 +446,10 @@ export interface InlineAnswerOptions {
 /**
  * Mark an inline control (a text entry, an inline choice, a gap) and create
  * the mark for the caller to combine with it (see combineInText):
- * - "Correct answer" when the learner's value is a correct or accepted one
- * - otherwise (a different value, or an empty blank) the key's value as an
- *   element of its own, in the control's shape, then "Correct answer"
+ * - "Correct" when the learner's value is a correct or accepted one (a
+ *   per-control mark judges the learner's own value)
+ * - otherwise (a different value, or an empty blank) "Correct answer:" and
+ *   the key's value as an element of its own, in the control's shape
  */
 export function markInlineAnswer(control: HTMLElement, id: string, options: InlineAnswerOptions): HTMLElement {
   const correct = options.answered && options.keyMatch === 'correct';

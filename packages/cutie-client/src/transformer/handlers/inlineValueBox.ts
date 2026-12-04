@@ -1,3 +1,4 @@
+import { linkValueBox, markNotLabel } from '../contextLabels/index.js';
 import type { StyleManager } from '../types.js';
 
 /**
@@ -7,7 +8,7 @@ import type { StyleManager } from '../types.js';
  * which wraps like text so it's never cut off, and stays focusable, so it's
  * described by its hint and mark (a disabled control can't take focus, and
  * neither a select nor an input can wrap). It takes the control's context
- * label (see contextLabels, data-cutie-value-box). Hidden until the caller
+ * label (see linkValueBox). Hidden until the caller
  * shows it in the control's place.
  */
 export function createInlineValueBox(
@@ -26,10 +27,10 @@ export function createInlineValueBox(
   box.setAttribute('role', role);
   box.setAttribute('aria-readonly', 'true');
   if (role === 'combobox') box.setAttribute('aria-expanded', 'false');
-  box.setAttribute('data-cutie-not-label', '');
+  markNotLabel(box);
   box.tabIndex = 0;
   box.hidden = true;
-  control.setAttribute('data-cutie-value-box', box.id);
+  linkValueBox(control, box);
   return box;
 }
 

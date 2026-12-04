@@ -24,12 +24,7 @@ export const RETRY_MESSAGE_ATTRIBUTE = 'data-cutie-retry-message';
  */
 export const PREVIEW_ATTRIBUTE = 'data-cutie-preview';
 
-/**
- * Marks a control holding a learner value the answer key gives full credit
- * (see markKeyMatches for the contract): "correct" on a text entry
- * interaction, "accepted" (credited by the mapping) on a text entry or
- * inline choice interaction, a simple choice, a hottext, or a gap.
- */
+/** Marks a control holding a learner value the answer key gives full credit (see markKeyMatches) */
 export const KEY_MATCH_ATTRIBUTE = 'data-cutie-key-match';
 
 /**

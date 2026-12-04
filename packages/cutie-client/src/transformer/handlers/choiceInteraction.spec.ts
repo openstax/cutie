@@ -826,7 +826,7 @@ describe('choiceInteraction validation', () => {
         }
       });
 
-      it('reads the deprecated orientation attribute for the stacking order', () => {
+      it('reads the orientation attribute for the stacking order', () => {
         const { interaction, styles } = stacked('qti-choices-stacking-2', 'orientation="vertical"');
         expect(interaction.classList.contains('qti-orientation-vertical')).toBe(true);
         expect(styles.has('cutie-choice-stack--col-2-6')).toBe(true);

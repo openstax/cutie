@@ -425,10 +425,34 @@ describe('hottextInteraction', () => {
       // Within the group, the arrowed hottext is the tab stop
       expect(buttons[1]!.getAttribute('tabindex')).toBe('0');
 
+      // jsdom's document never has focus: as a browser's window that does
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
       outside.focus();
+      hasFocus.mockRestore();
       expect(buttons[0]!.getAttribute('tabindex')).toBe('0');
       expect(buttons[1]!.getAttribute('tabindex')).toBe('-1');
       outside.remove();
+    });
+
+    it('leaves the tab stop where it is when the window loses focus mid-review', () => {
+      const doc = createQtiDocument(
+        `<qti-hottext-interaction response-identifier="RESPONSE" max-choices="1">${passage}</qti-hottext-interaction>`,
+        `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+          <qti-default-value><qti-value>A</qti-value></qti-default-value>
+        </qti-response-declaration>`
+      );
+      const container = attach(render(doc, itemState));
+      itemState.setInteractionState('readonly');
+      const buttons = container.querySelectorAll<HTMLElement>('.cutie-hottext');
+
+      buttons[0]!.focus();
+      buttons[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      // The window loses focus: focusout with no related target, and the document unfocused
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+      buttons[1]!.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+      hasFocus.mockRestore();
+      expect(buttons[1]!.getAttribute('tabindex')).toBe('0');
+      expect(buttons[0]!.getAttribute('tabindex')).toBe('-1');
     });
 
     it('applies a scalar default and makes the checked radio the tab stop', () => {
