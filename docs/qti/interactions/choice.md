@@ -1,4 +1,4 @@
-<!-- spell-checker: ignore parenthesis BPIG -->
+<!-- spell-checker: ignore parenthesis -->
 # qti-choice-interaction
 
 - spec: https://www.imsglobal.org/spec/qti/v3p0/impl#h.j9nu1oa1tu3b
@@ -54,7 +54,7 @@
 
 | class | cutie | notes |
 |---|---|---|
-| qti-choices-stacking-{1-5} | :white_check_mark: | Up to N columns, fewer (down to 1) where they don't fit, each at least 12em: a grid in "Z" order, or filled down each column, "reverse N", with `qti-orientation-vertical`. Without an orientation class, stacking is horizontal (§1.2.1.5: "In the absence of an orientation class (horizontal or vertical), stacking is implicitly horizontal"). The client writes one stylesheet per shape (order, N capped at the option count, and for reverse N the option count) with a container query per column count it uses; a column-major step that adds no used column is skipped. The column steps query the content's space (`cutie-content`: the item or its layout column), so in a table cell they follow that space, not the cell's (see docs/outstanding-client-issues.md). The order is the vocabulary's one rule (§1.2.1.6); the column count is a presentation choice (BPIG §3.2.1, WCAG 1.4.10 Reflow). DOM, keyboard and reading order stay the choice order. |
+| qti-choices-stacking-{1-5} | :white_check_mark: | Up to N columns, fewer (down to 1) where they don't fit; "Z" order, or "reverse N" with `qti-orientation-vertical`. Without an orientation class, stacking is horizontal (§1.2.1.5). |
 | qti-input-control-hidden | :white_check_mark: | visually hidden input; stays in DOM for a11y |
 
 ### data attributes — advanced cert

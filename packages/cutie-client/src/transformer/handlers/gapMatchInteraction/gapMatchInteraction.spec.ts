@@ -286,6 +286,42 @@ describe('gapMatchInteraction', () => {
       const gapMatchContainer = container.querySelector('.cutie-gap-match-interaction')!;
       expect(gapMatchContainer.classList.contains('cutie-gap-match-interaction--disabled')).toBe(false);
     });
+
+    it('keeps every token and gap from being dragged while a submission is pending, then restores them', () => {
+      const doc = createQtiDocument(`
+        <qti-response-declaration identifier="R1" cardinality="multiple" base-type="directedPair">
+          <qti-default-value><qti-value>C1 G1</qti-value></qti-default-value>
+        </qti-response-declaration>
+        ${BASIC_GAP_MATCH_QTI}
+      `);
+      const container = document.createElement('div');
+      container.appendChild(transformInteraction(doc, itemState));
+      const tokens = () => Array.from(container.querySelectorAll<HTMLElement>('.cutie-gap-text'));
+      const filledGap = () => container.querySelector<HTMLElement>('.cutie-gap[data-identifier="G1"]')!;
+      const dragPrevented = (element: HTMLElement) => {
+        const event = new Event('dragstart', { bubbles: true, cancelable: true });
+        element.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+      const draggable = () => tokens().map((token) => token.getAttribute('draggable'));
+      const enabledDraggable = draggable();
+      expect(enabledDraggable).toContain('true');
+
+      // Pending (from enabled, and from read only, which leaves read only too)
+      for (const from of ['enabled', 'readonly'] as const) {
+        itemState.setInteractionState(from);
+        itemState.setInteractionState('disabled');
+        expect(tokens().some((token) => token.getAttribute('draggable') === 'true')).toBe(false);
+        expect(tokens().some((token) => token.getAttribute('aria-disabled') === 'false')).toBe(false);
+        expect(tokens().every(dragPrevented)).toBe(true);
+        expect(dragPrevented(filledGap())).toBe(true);
+      }
+
+      // Enabled again: each token as it was (an exhausted one stays non-draggable)
+      itemState.setInteractionState('enabled');
+      expect(draggable()).toEqual(enabledDraggable);
+      expect(tokens().filter((token) => token.getAttribute('draggable') === 'true').every((token) => !dragPrevented(token))).toBe(true);
+    });
   });
 
   describe('QTI shared vocabulary', () => {

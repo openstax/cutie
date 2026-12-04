@@ -83,3 +83,20 @@ cell holds, and the table stretches to fit it.
 containers with a specific size. Naive inline-size containment on an auto-width cell collapses
 it, because containment ignores the content's width. It likely needs fixed table layout, an
 intrinsic size, or a container on an inner wrapper that the table sizes.
+
+## Filled gaps change appearance once answers are shown
+
+**Issue:** while answering, a filled gap has a chosen option box's look (4px primary border, bold
+text). Once answers are shown, it becomes the 1px grey combined inline box (value | mark), like a
+text entry or a drop-down. That breaks the rule that the learner's selection keeps its in-progress
+look.
+
+**Impact:** a sighted learner sees their gap answers change style on submit. It's visual only:
+names and values are unchanged.
+
+**Possible direction:** style a filled gap like an inline control while answering. Owner: "the
+actual fix here would be to remove the 'blue/selected' outline from the in progress state, because
+its not really a selection, its more like an inline control than a choice. inline controls have a
+blue focus ring but not a bold selected outline. if we styled gaps like inline controls, the
+alignment is restored." It fits with the gap-match and inline-choice combobox follow-up
+(plans/gap-match-combobox.md).

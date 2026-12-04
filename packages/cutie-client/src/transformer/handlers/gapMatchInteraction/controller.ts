@@ -249,7 +249,11 @@ export class GapMatchController {
 
     // Drag and drop
     element.addEventListener('dragstart', (e) => {
-      if (!this.enabled) return;
+      // Not enabled (a pending submission, or read only), nothing is dragged
+      if (!this.enabled) {
+        e.preventDefault();
+        return;
+      }
       if (this.isChoiceExhausted(choiceId)) {
         e.preventDefault();
         return;
@@ -348,7 +352,10 @@ export class GapMatchController {
 
     // Drag and drop - gaps can be dragged FROM when filled
     element.addEventListener('dragstart', (e) => {
-      if (!this.enabled) return;
+      if (!this.enabled) {
+        e.preventDefault();
+        return;
+      }
 
       const currentChoiceInGap = this.gapAssignments.get(gapId);
       if (!currentChoiceInGap) {
@@ -757,10 +764,11 @@ export class GapMatchController {
     for (const [choiceId, element] of this.choiceElements) {
       if (enabled) {
         element.removeAttribute('disabled');
-        element.setAttribute('draggable', this.isChoiceExhausted(choiceId) ? 'false' : 'true');
+        this.updateChoiceExhaustion(choiceId);
       } else {
         element.setAttribute('disabled', '');
         element.setAttribute('tabindex', '-1');
+        element.setAttribute('aria-disabled', 'true');
         element.setAttribute('draggable', 'false');
       }
     }
@@ -809,7 +817,11 @@ export class GapMatchController {
 
     if (!readOnly) {
       for (const element of this.gapElements.values()) element.removeAttribute('aria-disabled');
-      for (const [choiceId] of this.choiceElements) this.updateChoiceExhaustion(choiceId);
+      // Only while enabled: leaving read only for a pending submission
+      // (disabled) keeps every token non-draggable and aria-disabled
+      if (this.enabled) {
+        for (const [choiceId] of this.choiceElements) this.updateChoiceExhaustion(choiceId);
+      }
       return;
     }
 
