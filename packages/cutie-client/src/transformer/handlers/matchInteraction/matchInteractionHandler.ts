@@ -58,7 +58,7 @@ const joinSentences = (sentences: ConstraintSentence[]): string | null =>
  *
  * Sources are drawn in word banks and each target as a column: a header over
  * slots that sources are placed into. When the sources' match-groups partition
- * them by target, each column gets its own bank (a "bowtie"); otherwise every
+ * them by target, each column gets its own bank; otherwise every
  * source shares one bank. With qti-match-tabular, the interaction is drawn as
  * a table instead: a row per source, a column per target, and an input per
  * cell. The interaction stays a plain two-set directedPair match — only the

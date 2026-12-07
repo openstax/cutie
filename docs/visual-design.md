@@ -98,7 +98,7 @@ shows only the green label.
   the picked-up word, which stays until it's placed or another is picked. Used words are faded.
   Once finished, the bank is plain grey.
 
-### Match (columns and bowtie)
+### Match (columns)
 
 - Bank options follow the word bank convention: a neutral grey border, and a bold blue border on
   the picked-up option.
