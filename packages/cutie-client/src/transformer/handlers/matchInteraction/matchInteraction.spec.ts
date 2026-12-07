@@ -566,6 +566,20 @@ describe('matchInteraction', () => {
       expect(bank.getAttribute('aria-labelledby')).toBe(header.id);
     });
 
+    it('passes a target’s classes (qti-valign-*) through to its own target area only', () => {
+      const container = render(BOWTIE_QTI.replace(
+        'identifier="T_CONDITION" match-min="1"',
+        'identifier="T_CONDITION" class="qti-valign-middle" match-min="1"'
+      ));
+      const centered = Array.from(
+        container.querySelectorAll('.qti-valign-middle'),
+        (element) => [element.className, element.closest('.cutie-match-column')!.getAttribute('data-target-id')]
+      );
+
+      // Not the column, so the column's bank isn't styled by the target's classes
+      expect(centered).toEqual([['cutie-match-target qti-valign-middle', 'T_CONDITION']]);
+    });
+
     it('presents each bank before its target slots in the DOM', () => {
       const container = render(BOWTIE_QTI);
       for (const column of container.querySelectorAll('.cutie-match-column')) {
@@ -956,10 +970,11 @@ describe('matchInteraction evaluation', () => {
 
   const column = (container: HTMLElement, targetId: string) =>
     container.querySelector<HTMLElement>(`.cutie-match-column[data-target-id="${targetId}"]`)!;
-  /** The text of the marks in a column's slots area, in order */
+  /** The text of the marks in a column's slots, then its key, in order */
   const marksIn = (container: HTMLElement, targetId: string) =>
-    Array.from(column(container, targetId).querySelectorAll('.cutie-match-slots .cutie-answer-mark'))
-      .map((mark) => mark.textContent!.replace('\u2060', ''));
+    Array.from(column(container, targetId).querySelectorAll(
+      ':is(.cutie-match-slots, .cutie-match-key) .cutie-answer-mark'
+    )).map((mark) => mark.textContent!.replace('\u2060', ''));
 
   it('renders nothing when there is no correct response', () => {
     const container = render(BASIC_MATCH_QTI, '', '<qti-default-value><qti-value>S1 T1</qti-value></qti-default-value>');
@@ -987,13 +1002,33 @@ describe('matchInteraction evaluation', () => {
     expect(container.querySelector('.cutie-match-bank .cutie-answer-mark')).toBeNull();
   });
 
+  it('draws the sources a column is missing in a key after its slots, not among them', () => {
+    const container = render(
+      BASIC_MATCH_QTI,
+      '',
+      `<qti-default-value><qti-value>S1 T2</qti-value></qti-default-value>
+       <qti-correct-response><qti-value>S1 T1</qti-value><qti-value>S2 T1</qti-value></qti-correct-response>`,
+    );
+    const slots = column(container, 'T1').querySelector('.cutie-match-slots')!;
+    const key = column(container, 'T1').querySelector('.cutie-match-key')!;
+
+    expect(slots.querySelector('.cutie-answer-mark')).toBeNull();
+    expect(key.previousElementSibling).toBe(slots);
+    expect(key.querySelectorAll(':scope > .cutie-answer-mark')).toHaveLength(2);
+    // The slots' group is still described by what it's missing
+    const describedBy = slots.getAttribute('aria-describedby')!.split(' ');
+    expect(Array.from(key.children, (mark) => mark.id).every((id) => describedBy.includes(id))).toBe(true);
+    // A column missing nothing gets no key
+    expect(column(container, 'T2').querySelector('.cutie-match-key')).toBeNull();
+  });
+
   it('keeps rich source labels (an image) in a missing source\'s mark', () => {
     const container = render(
       BASIC_MATCH_QTI.replace('>Source 1<', '><img src="s1.png" alt="Source one"/><'),
       '',
       '<qti-correct-response><qti-value>S1 T1</qti-value><qti-value>S2 T1</qti-value></qti-correct-response>',
     );
-    const mark = column(container, 'T1').querySelector('.cutie-match-slots > .cutie-answer-mark')!;
+    const mark = column(container, 'T1').querySelector('.cutie-match-key > .cutie-answer-mark')!;
     const img = mark.querySelector('.cutie-answer-value img')!;
     expect(img.getAttribute('alt')).toBe('Source one');
     // One mark per source: the label, then the source in a slot-shaped box

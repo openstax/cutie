@@ -149,10 +149,16 @@ function createColumn(
   column.className = 'cutie-match-column';
   column.setAttribute('data-target-id', targetId);
 
-  // Header + slots share the target grid area so qti-choices-* positioning
-  // places them together opposite the bank.
+  // Header + slots (+ the key, once answers are shown) share the target grid
+  // area so qti-choices-* positioning places them together opposite the bank.
   const targetArea = document.createElement('div');
   targetArea.className = 'cutie-match-target';
+  // The target area renders the target, so it carries the target's classes
+  // (QTI shared vocabulary, e.g. qti-valign-*); the column's bank does not
+  const targetClasses = target.element.getAttribute('class');
+  if (targetClasses) {
+    targetArea.classList.add(...targetClasses.split(/\s+/).filter(Boolean));
+  }
 
   const header = document.createElement('div');
   header.className = 'cutie-match-target-header';
@@ -183,8 +189,8 @@ function createColumn(
 /**
  * The correct-answer key, slot by slot, as on option boxes (a slot looks like
  * one): a filled slot whose source belongs in the column says "Correct
- * answer", inside its border; one whose source doesn't gets nothing. Under the column's last
- * slot, each source that belongs in the column and wasn't placed there is
+ * answer", inside its border; one whose source doesn't gets nothing. Under the column's
+ * slots, in its key area, each source that belongs in the column and wasn't placed there is
  * drawn as a box of its own with a slot's grey edge, holding the source and,
  * in the same place as on a placed one, "Correct answer", as a missed option
  * box is labelled.
@@ -242,7 +248,11 @@ function drawKey(
     }
 
     // Each source that belongs in the column and wasn't placed there, as a
-    // slot of its own outlined in the key color, labelled like a placed one
+    // slot of its own outlined in the key color, labelled like a placed one.
+    // They go in a key area of their own, after the slots: the key row the
+    // columns share (see styles), so the slots keep their alignment in the
+    // slot row once answers are shown.
+    let key: HTMLElement | null = null;
     for (const sourceId of [...correct].filter((id) => !placed.has(id))) {
       const mark = markAnswer({
         facts: { yours: false, correct: true },
@@ -252,7 +262,12 @@ function drawKey(
         valueShape: 'slot',
       });
       if (!mark) continue;
-      slots.append(mark);
+      if (!key) {
+        key = document.createElement('div');
+        key.className = 'cutie-match-key';
+        slots.after(key);
+      }
+      key.append(mark);
       // The column's group is described by what it's missing
       addAriaDescribedBy(slots, mark.id);
     }

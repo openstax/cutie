@@ -41,6 +41,17 @@ Note: match is entirely **advanced** cert (Q13 is Level 2).
 
 The bank always precedes its slots in the DOM, whatever the visual placement: the vocab asks for choices to be presented before targets to assistive technology.
 
+### vertical alignment — general-purpose vocab ([§1.1.4.2](https://www.imsglobal.org/spec/qti/v3p0/vocab))
+
+| class | cutie | notes |
+|---|---|---|
+| qti-valign-top | :white_check_mark: | default |
+| qti-valign-middle | :white_check_mark: | |
+| qti-valign-bottom | :white_check_mark: | |
+| qti-valign-baseline | :x: | |
+
+On a target choice (`qti-simple-match-set` has no `class`), these align that column's slots within the slot row the columns share. That's cutie's reading; the vocab only says "vertical alignment".
+
 ### cutie presentation
 
 Sources sit in word banks; each target is a column: a header over slots that sources are dragged or placed into (source → target only). Every source shares one bank, unless the sources' match-groups partition them by target, in which case each column gets its own bank (a bowtie). A column pre-allocates one slot per unit of its match-min and grows one empty slot at a time while its capacity allows (the smallest of its match-max, the sources allowed to pair with it, and max-associations). A source with room left under its match-max stays in its bank after it is placed.

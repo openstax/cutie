@@ -9,6 +9,9 @@ import { CONTENT_CONTAINER } from '../../../styles/breakpoints.js';
 const COLUMN_MIN_WIDTH_REM = 15;
 const COLUMN_GAP_REM = 2;
 const BANK_MIN_WIDTH_REM = 11;
+/** A bank narrower than two columns' minimum width stacks its sources one per row */
+const BANK_STACK_MAX_WIDTH_REM = 2 * COLUMN_MIN_WIDTH_REM;
+const BANK_CONTAINER = 'cutie-match-bank';
 /** The share of the row a shared bank beside the columns takes */
 const SIDE_BANK_SHARE = 0.3;
 const SIDE_GAP_REM = 1;
@@ -29,9 +32,19 @@ export const MATCH_INTERACTION_STYLES = `
     color: var(--cutie-text);
   }
 
+  /*
+   * A source's content is centered in its box both ways, wherever its bank
+   * sits, as it is in a slot it's placed in (a box stretched to its row's
+   * height keeps its label in the middle). A word too long for the box
+   * breaks rather than spilling out of it (centered, it would spill both ways).
+   */
   .cutie-match-choice {
     display: flex;
     flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    overflow-wrap: anywhere;
     padding: 0.5em 0.75em;
     border: 2px solid var(--cutie-primary);
     border-radius: 4px;
@@ -118,30 +131,58 @@ export const MATCH_INTERACTION_STYLES = `
    * Stacked by default; the columns stand side by side, all of them or none,
    * while there is room (see matchColumnStyles).
    */
+  /*
+   * The rows a column takes are the rows it has content for, so no empty row
+   * (and no gap around one) is ever laid out: a target area of a header and
+   * its slots, plus a key row once some column has a key (the sources it is
+   * missing, once answers are shown), plus a bank row when each column has
+   * its own bank. The key row comes after the slots, so adding it never moves
+   * a slot.
+   */
   .cutie-match-columns {
+    --cutie-match-target-rows: 2;
+    --cutie-match-bank-rows: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 1.5em ${COLUMN_GAP_REM}rem;
+    /* A grid stretched to a side bank's height keeps its rows at their content's height */
+    align-content: start;
+  }
+
+  .cutie-match-columns:has(.cutie-match-key) {
+    --cutie-match-target-rows: 3;
+  }
+
+  .cutie-match-interaction--column-banks .cutie-match-columns {
+    --cutie-match-bank-rows: 1;
   }
 
   /*
-   * Each column spans three rows of the shared grid (bank, header, slots) and
-   * adopts them as a subgrid, so the columns line up row by row whatever each
-   * holds: every bank is as tall as the tallest, and the headers and the first
-   * slots sit level across the row. With a shared bank the bank row is empty.
+   * Each column spans its rows of the shared grid and adopts them as a
+   * subgrid, so the columns line up row by row whatever each holds: every bank
+   * is as tall as the tallest, the headers and the first slots sit level
+   * across the row, and a key starts level under every column's slots. The
+   * bank and the target area are placed in turn (the bank first by default;
+   * see qti-choices-* below), never at numbered rows.
    */
   .cutie-match-column {
     display: grid;
-    grid-row: span 3;
+    grid-row: span calc(var(--cutie-match-bank-rows) + var(--cutie-match-target-rows));
     grid-template-rows: subgrid;
     row-gap: 0;
     text-align: center;
   }
 
-  /* The target area (header + slots) takes the column's header and slot rows. */
+  /*
+   * The target area (header, slots, then the key once there is one) takes the
+   * column's target rows. It sets the slot box padding the slots and key boxes
+   * share.
+   */
   .cutie-match-target {
+    --cutie-match-slot-padding-block: 0.5em;
+    --cutie-match-slot-padding-inline: 0.75em;
     display: grid;
-    grid-row: 2 / span 2;
+    grid-row: span var(--cutie-match-target-rows);
     grid-template-rows: subgrid;
     row-gap: 0;
   }
@@ -164,22 +205,40 @@ export const MATCH_INTERACTION_STYLES = `
    * targets; dropping onto a filled slot replaces its occupant.
    */
   /*
-   * A slot's padding inside a 4px border (a filled slot's, as a chosen
-   * option box's); a slot with a 2px border (empty, a drop target, a key
-   * box) adds the 2px back, so every slot in a row is the same size
+   * The slot padding (set on the target area) is a slot's padding inside a
+   * 4px border (a filled slot's, as a chosen option box's); a slot with a 2px
+   * border (empty, a drop target, a key box) adds the 2px back, so every slot
+   * in a row is the same size
    */
   .cutie-match-slots {
-    --cutie-match-slot-padding-block: 0.5em;
-    --cutie-match-slot-padding-inline: 0.75em;
     display: flex;
     flex-direction: column;
     gap: 0.5em;
+  }
+
+  /*
+   * qti-valign-* on a target (passed through to its target area) aligns its
+   * slots within the slot row the columns share, as vertical-align does a
+   * table cell's content: a column with fewer slots than its neighbors sits at
+   * their top (the default), middle, or bottom. The header stays level with
+   * the other columns' headers. It follows the row's live height, so a
+   * neighbor's slot that grows (a "Correct answer" line once answers are
+   * shown) moves it with the row.
+   */
+  .cutie-match-target.qti-valign-middle .cutie-match-slots {
+    justify-content: center;
+  }
+
+  .cutie-match-target.qti-valign-bottom .cutie-match-slots {
+    justify-content: flex-end;
   }
 
   .cutie-match-slot {
     display: flex;
     align-items: center;
     justify-content: center;
+    /* A placed source's long word breaks within the slot, as in its bank */
+    overflow-wrap: anywhere;
     min-height: 2.5em;
     padding: calc(var(--cutie-match-slot-padding-block) + 2px) calc(var(--cutie-match-slot-padding-inline) + 2px);
     border: 2px solid var(--cutie-border);
@@ -269,6 +328,22 @@ export const MATCH_INTERACTION_STYLES = `
     box-sizing: border-box;
     /* Banks stretch to the tallest in the row; keep the sources at the top. */
     align-content: flex-start;
+    /* Its sources stack full width when it is narrow (see below) */
+    container: ${BANK_CONTAINER} / inline-size;
+  }
+
+  /*
+   * Every bank lays its sources out the same way, by its width alone: a
+   * narrow bank (a per-column bank, or a shared bank beside the columns)
+   * stacks them one per row at its full width, so they read as a list instead
+   * of a ragged wrap of differently sized boxes; a wide bank (including a side
+   * bank moved above the columns for want of room) wraps them side by side.
+   */
+  @container ${BANK_CONTAINER} (width < ${rem(BANK_STACK_MAX_WIDTH_REM)}) {
+    .cutie-match-choice {
+      width: 100%;
+      box-sizing: border-box;
+    }
   }
 
   /*
@@ -311,23 +386,18 @@ export const MATCH_INTERACTION_STYLES = `
     flex-direction: row-reverse;
   }
 
+  /* A shared bank beside the columns is a bank like any other, at its share of the row */
   .cutie-match-interaction--shared-bank.qti-choices-left .cutie-match-body > .cutie-match-bank,
   .cutie-match-interaction--shared-bank.qti-choices-right .cutie-match-body > .cutie-match-bank {
     flex: 0 1 ${SIDE_BANK_SHARE * 100}%;
     min-width: ${BANK_MIN_WIDTH_REM}rem;
-    flex-direction: column;
-    align-items: stretch;
   }
 
-  /* Per-column banks, qti-choices-bottom: bank below its target (header, slots, then bank rows) */
+  /* Per-column banks, qti-choices-bottom: each bank is placed after its target area */
   .cutie-match-interaction--column-banks.qti-choices-bottom .cutie-match-bank {
-    grid-row: 3;
+    order: 1;
     margin-top: 1em;
     margin-bottom: 0;
-  }
-
-  .cutie-match-interaction--column-banks.qti-choices-bottom .cutie-match-target {
-    grid-row: 1 / span 2;
   }
 
   /*
@@ -336,9 +406,10 @@ export const MATCH_INTERACTION_STYLES = `
    * columns stack as rows that adopt both tracks, so every bank and every
    * target gets the same width and each bank sits level with its own target.
    * The rows sit further apart than a bank from its target, so each bank reads
-   * as paired with its target, not grouped with the other banks. The bank
-   * spans the target's header and slot rows — explicit placement, so it does
-   * not depend on source order.
+   * as paired with its target, not grouped with the other banks. Each column
+   * is a row of its own, so its target area shares no rows with another
+   * column's: it lays out its header, slots and key at their own heights from
+   * the top, however tall the bank beside it, and its key adds below its slots.
    */
   .cutie-match-interaction--column-banks.qti-choices-left .cutie-match-columns,
   .cutie-match-interaction--column-banks.qti-choices-right .cutie-match-columns {
@@ -351,18 +422,23 @@ export const MATCH_INTERACTION_STYLES = `
     grid-column: 1 / -1;
     grid-row: auto;
     grid-template-columns: subgrid;
-    grid-template-rows: auto auto;
+    grid-template-rows: none;
+  }
+
+  .cutie-match-interaction--column-banks.qti-choices-left :is(.cutie-match-bank, .cutie-match-target),
+  .cutie-match-interaction--column-banks.qti-choices-right :is(.cutie-match-bank, .cutie-match-target) {
+    grid-row: 1;
   }
 
   .cutie-match-interaction--column-banks.qti-choices-left .cutie-match-bank,
   .cutie-match-interaction--column-banks.qti-choices-right .cutie-match-bank {
-    grid-row: 1 / -1;
     margin-bottom: 0;
   }
 
   .cutie-match-interaction--column-banks.qti-choices-left .cutie-match-target,
   .cutie-match-interaction--column-banks.qti-choices-right .cutie-match-target {
-    grid-row: 1 / span 2;
+    grid-template-rows: none;
+    align-content: start;
   }
 
   .cutie-match-interaction--column-banks.qti-choices-left .cutie-match-bank,
@@ -382,22 +458,16 @@ export const MATCH_INTERACTION_STYLES = `
       grid-template-columns: 1fr;
     }
 
-    .cutie-match-interaction--column-banks.qti-choices-left .cutie-match-column,
-    .cutie-match-interaction--column-banks.qti-choices-right .cutie-match-column {
-      grid-template-rows: auto auto auto;
+    /* The bank, then the target area, each in turn in the one track */
+    .cutie-match-interaction--column-banks.qti-choices-left :is(.cutie-match-bank, .cutie-match-target),
+    .cutie-match-interaction--column-banks.qti-choices-right :is(.cutie-match-bank, .cutie-match-target) {
+      grid-row: auto;
+      grid-column: 1;
     }
 
     .cutie-match-interaction--column-banks.qti-choices-left .cutie-match-bank,
     .cutie-match-interaction--column-banks.qti-choices-right .cutie-match-bank {
-      grid-row: 1;
-      grid-column: 1;
       margin-bottom: 1em;
-    }
-
-    .cutie-match-interaction--column-banks.qti-choices-left .cutie-match-target,
-    .cutie-match-interaction--column-banks.qti-choices-right .cutie-match-target {
-      grid-row: 2 / span 2;
-      grid-column: 1;
     }
   }
 
@@ -437,20 +507,24 @@ export const MATCH_INTERACTION_STYLES = `
   }
 
   /* At the option box label's size, as the slot is styled like an option box */
-  .cutie-match-slots .cutie-answer-tag--key {
+  :is(.cutie-match-slots, .cutie-match-key) .cutie-answer-tag--key {
     font-size: 1em;
     line-height: 1.5;
   }
 
-  .cutie-match-slots > :is(.cutie-match-slot, .cutie-match-slot-pair) + .cutie-answer-mark--keyed {
+  /* The key: the sources the column is missing, set apart under its slots */
+  .cutie-match-key {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5em;
     margin-top: 1em;
   }
 
-  .cutie-match-slots > .cutie-answer-mark--keyed {
+  .cutie-match-key > .cutie-answer-mark--keyed {
     margin-top: 0;
   }
 
-  .cutie-match-slots > .cutie-answer-mark .cutie-answer-keyed {
+  .cutie-match-key > .cutie-answer-mark .cutie-answer-keyed {
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -465,18 +539,18 @@ export const MATCH_INTERACTION_STYLES = `
   }
 
   /* The lead (the comma read before the label) takes no line of its own */
-  .cutie-match-slots > .cutie-answer-mark .cutie-answer-keyed > .cutie-answer-lead {
+  .cutie-match-key > .cutie-answer-mark .cutie-answer-keyed > .cutie-answer-lead {
     font-size: 0;
     line-height: 0;
   }
 
   /* The label (first in the markup) drawn under the value, centered, as in a learner's slot */
-  .cutie-match-slots > .cutie-answer-mark .cutie-answer-keyed > .cutie-answer-tag {
+  .cutie-match-key > .cutie-answer-mark .cutie-answer-keyed > .cutie-answer-tag {
     order: 1;
     align-self: center;
   }
 
-  .cutie-match-slots > .cutie-answer-mark .cutie-answer-value {
+  .cutie-match-key > .cutie-answer-mark .cutie-answer-value {
     text-align: center;
     font-weight: 400;
   }
