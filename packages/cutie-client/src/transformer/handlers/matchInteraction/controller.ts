@@ -275,7 +275,6 @@ export class MatchController implements MatchView {
 
     const content = document.createElement('span');
     content.className = 'cutie-match-slot-content';
-    content.style.display = 'none';
     slot.appendChild(content);
 
     this.wireSlotEvents(slot);
@@ -659,7 +658,6 @@ export class MatchController implements MatchView {
       // rich content (math, images) reads the same in the slot as in the bank.
       const label = this.sourceElements.get(sourceId)?.querySelector('.cutie-match-choice-label');
       contentSpan.replaceChildren(...(label ? [cloneLabel(label)] : []));
-      contentSpan.style.display = '';
     }
   }
 
@@ -674,10 +672,7 @@ export class MatchController implements MatchView {
     this.updateSlotLabel(slot);
 
     const contentSpan = slot.querySelector('.cutie-match-slot-content') as HTMLElement | null;
-    if (contentSpan) {
-      contentSpan.replaceChildren();
-      contentSpan.style.display = 'none';
-    }
+    contentSpan?.replaceChildren();
   }
 
   /**

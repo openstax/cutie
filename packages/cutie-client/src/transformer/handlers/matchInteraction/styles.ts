@@ -335,8 +335,20 @@ export const MATCH_INTERACTION_STYLES = `
     font-weight: 400;
   }
 
+  /* The filled class alone decides which of the two shows */
   .cutie-match-slot--filled .cutie-match-slot-placeholder {
     visibility: hidden;
+  }
+
+  .cutie-match-slot:not(.cutie-match-slot--filled) > .cutie-match-slot-content {
+    display: none;
+  }
+
+  /* Forced colors drop the muted color; keep the placeholder distinct from a placed source */
+  @media (forced-colors: active) {
+    .cutie-match-slot-placeholder {
+      color: GrayText;
+    }
   }
 
   .cutie-match-slot-placeholder:empty::before {
@@ -465,14 +477,10 @@ export const MATCH_INTERACTION_STYLES = `
     grid-template-rows: none;
   }
 
-  .cutie-match-interaction--column-banks.qti-choices-left .cutie-match-source,
-  .cutie-match-interaction--column-banks.qti-choices-right .cutie-match-source {
-    grid-row: span 2;
-  }
-
+  /* The target area takes the source area's last row: its bank's */
   .cutie-match-interaction--column-banks.qti-choices-left .cutie-match-target,
   .cutie-match-interaction--column-banks.qti-choices-right .cutie-match-target {
-    grid-row: 2;
+    grid-row: var(--cutie-match-source-rows);
   }
 
   .cutie-match-interaction--column-banks.qti-choices-left .cutie-match-bank,
@@ -526,8 +534,8 @@ export const MATCH_INTERACTION_STYLES = `
    * (the box is narrow, so the label takes its own line). It's first in the
    * markup, so it's read before the slot's value. A placed source the key
    * gives full credit says "Correct answer", as an option box does. Then, set apart from the learner's
-   * slots, each source the column is missing, in a box of the slot's size
-   * with a slot's 2px grey edge (never another placed answer), holding its
+   * slots, each source the column is missing, in a box with a slot's padding
+   * and 2px grey edge (never another placed answer), holding its
    * value and, in the same place, "Correct answer" (see drawKey).
    */
   .cutie-match-slot-pair {
