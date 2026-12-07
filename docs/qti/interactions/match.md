@@ -50,13 +50,13 @@ The bank always precedes its slots in the DOM, whatever the visual placement: th
 | qti-valign-bottom | :white_check_mark: | a target column's slots sit at the bottom of that row |
 | qti-valign-baseline | :x: | no meaning for stacked slots |
 
-These are general-purpose classes (vocab §1.1.4), read on a target `qti-simple-associable-choice` (which carries `class`; `qti-simple-match-set` doesn't) in the column layout; the tabular layout ignores them. The header stays level with the other columns' headers, and the alignment follows the row's live height, so a neighbor's slot that grows moves it.
+These are general-purpose classes ([vocab §1.1.4.2](https://www.imsglobal.org/spec/qti/v3p0/vocab)), which the vocab defines only as vertical alignment; aligning a column's slots is cutie's reading of them, so other players may show the slots top-aligned. Cutie reads them on a target `qti-simple-associable-choice` (which carries `class`; `qti-simple-match-set` doesn't) in the column layout, where the columns stand side by side; with per-column banks beside their targets (qti-choices-left/-right) each column is a row of its own, with no neighbor to align to, and the tabular layout ignores them. The header stays level with the other columns' headers, and the alignment follows the row's live height, so a neighbor's slot that grows moves it.
 
 ### cutie presentation
 
 Sources sit in word banks; each target is a column: a header over slots that sources are dragged or placed into (source → target only). Every source shares one bank, unless the sources' match-groups partition them by target, in which case each column gets its own bank (a bowtie). A column pre-allocates one slot per unit of its match-min and grows one empty slot at a time while its capacity allows (the smallest of its match-max, the sources allowed to pair with it, and max-associations). A source with room left under its match-max stays in its bank after it is placed. A narrow bank stacks its sources one per row at its full width; a wide one wraps them side by side.
 
-Once correct answers are shown, a placed source in the key is marked "Correct answer" inside its slot, and each source a column is missing is drawn in a key row of its own under the slots. The key row is shared by the columns, so showing it doesn't move a slot, and the keys start level across side-by-side columns.
+Once correct answers are shown, a placed source in the key is marked "Correct answer" inside its slot, and each source a column is missing is drawn in a key row of its own under the slots. The key row is laid out only once some column has a key, after the slots, so showing it doesn't move a slot, and the keys start level across side-by-side columns. Every column takes the key row then, so when the columns stack, one missing nothing keeps an empty key row under its slots.
 
 ### tabular layout — advanced cert
 
