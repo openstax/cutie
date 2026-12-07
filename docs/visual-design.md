@@ -71,7 +71,7 @@ shows only the green label.
   least 2"), because they explain the learner's choices.
 - **Nothing moves before submitting to make room for labels.** The finished state reflows only where
   a label is added.
-- **No forced-colors-only styles.** Edges, underlines, weight and words carry every cue, so the
+- **No forced-colors-only styles.** Edges, underlines, weight, italics and words carry every cue, so the
   normal styles work in high contrast mode as they are. Mapping a style forced colors would drop to
   its system color (muted text to `GrayText`) keeps the normal style, so it isn't one.
 
@@ -100,6 +100,8 @@ shows only the green label.
 
 ### Match (columns and bowtie)
 
+- Bank options follow the word bank convention: a neutral grey border, and a bold blue border on
+  the picked-up option.
 - With a bank per column, the column's label sits over its bank, and each empty slot shows it in
   muted italic text as a placeholder.
 - Placed answers keep their bold blue border. One in the key shows `Correct answer` at the bottom

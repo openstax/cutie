@@ -37,6 +37,9 @@ export const MATCH_INTERACTION_STYLES = `
    * sits, as it is in a slot it's placed in (a box stretched to its row's
    * height keeps its label in the middle). A word too long for the box
    * breaks rather than spilling out of it (centered, it would spill both ways).
+   * Sources follow the word bank convention (as gap-match's words do): a grey
+   * border, and a 4px primary border on the one picked up (2px less padding
+   * keeps its size), so the pick shows by its edge, not a fill.
    */
   .cutie-match-choice {
     display: flex;
@@ -46,7 +49,7 @@ export const MATCH_INTERACTION_STYLES = `
     text-align: center;
     overflow-wrap: anywhere;
     padding: 0.5em 0.75em;
-    border: 2px solid var(--cutie-primary);
+    border: 2px solid var(--cutie-border);
     border-radius: 4px;
     background-color: var(--cutie-bg);
     color: var(--cutie-text);
@@ -65,9 +68,9 @@ export const MATCH_INTERACTION_STYLES = `
   }
 
   .cutie-match-choice--selected {
-    background-color: var(--cutie-bg-alt);
     border-color: var(--cutie-primary);
-    color: var(--cutie-text);
+    border-width: 4px;
+    padding: calc(0.5em - 2px) calc(0.75em - 2px);
   }
 
   .cutie-match-choice--dragging {
