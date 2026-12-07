@@ -37,6 +37,9 @@ export const MATCH_INTERACTION_STYLES = `
    * sits, as it is in a slot it's placed in (a box stretched to its row's
    * height keeps its label in the middle). A word too long for the box
    * breaks rather than spilling out of it (centered, it would spill both ways).
+   * Sources follow the word bank convention (as gap-match's words do): a grey
+   * border, and a 4px primary border on the one picked up (2px less padding
+   * keeps its size), so the pick shows by its edge, not a fill.
    */
   .cutie-match-choice {
     display: flex;
@@ -46,7 +49,7 @@ export const MATCH_INTERACTION_STYLES = `
     text-align: center;
     overflow-wrap: anywhere;
     padding: 0.5em 0.75em;
-    border: 2px solid var(--cutie-primary);
+    border: 2px solid var(--cutie-border);
     border-radius: 4px;
     background-color: var(--cutie-bg);
     color: var(--cutie-text);
@@ -65,9 +68,9 @@ export const MATCH_INTERACTION_STYLES = `
   }
 
   .cutie-match-choice--selected {
-    background-color: var(--cutie-bg-alt);
     border-color: var(--cutie-primary);
-    color: var(--cutie-text);
+    border-width: 4px;
+    padding: calc(0.5em - 2px) calc(0.75em - 2px);
   }
 
   .cutie-match-choice--dragging {
@@ -135,13 +138,15 @@ export const MATCH_INTERACTION_STYLES = `
    * The rows a column takes are the rows it has content for, so no empty row
    * (and no gap around one) is ever laid out: a target area of a header and
    * its slots, plus a key row once some column has a key (the sources it is
-   * missing, once answers are shown), plus a bank row when each column has
-   * its own bank. The key row comes after the slots, so adding it never moves
-   * a slot.
+   * missing, once answers are shown). When each column has its own bank, the
+   * header moves over the bank: a source area of the header and the bank,
+   * and a target area of the slots. The key row comes after the slots, so
+   * adding it never moves a slot.
    */
   .cutie-match-columns {
+    --cutie-match-source-rows: 0;
     --cutie-match-target-rows: 2;
-    --cutie-match-bank-rows: 0;
+    --cutie-match-key-rows: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 1.5em ${COLUMN_GAP_REM}rem;
@@ -150,46 +155,52 @@ export const MATCH_INTERACTION_STYLES = `
   }
 
   .cutie-match-columns:has(.cutie-match-key) {
-    --cutie-match-target-rows: 3;
+    --cutie-match-key-rows: 1;
   }
 
   .cutie-match-interaction--column-banks .cutie-match-columns {
-    --cutie-match-bank-rows: 1;
+    --cutie-match-source-rows: 2;
+    --cutie-match-target-rows: 1;
   }
 
   /*
-   * Each column spans its rows of the shared grid and adopts them as a
-   * subgrid, so the columns line up row by row whatever each holds: every bank
-   * is as tall as the tallest, the headers and the first slots sit level
-   * across the row, and a key starts level under every column's slots. The
-   * bank and the target area are placed in turn (the bank first by default;
-   * see qti-choices-* below), never at numbered rows.
+   * Each column, and each area within it, spans its rows of the shared grid
+   * and adopts them as a subgrid, so the columns line up row by row whatever
+   * each holds: every bank is as tall as the tallest, the headers and the
+   * first slots sit level across the row, and a key starts level under every
+   * column's slots. The areas are placed in turn (the source area first by
+   * default; see qti-choices-* below), never at numbered rows.
    */
-  .cutie-match-column {
+  :is(.cutie-match-column, .cutie-match-source, .cutie-match-target) {
     display: grid;
-    grid-row: span calc(var(--cutie-match-bank-rows) + var(--cutie-match-target-rows));
     grid-template-rows: subgrid;
     row-gap: 0;
+  }
+
+  .cutie-match-column {
+    grid-row: span calc(var(--cutie-match-source-rows) + var(--cutie-match-target-rows) + var(--cutie-match-key-rows));
     text-align: center;
   }
 
+  /* The source area: a column's own bank, under its header */
+  .cutie-match-source {
+    grid-row: span var(--cutie-match-source-rows);
+  }
+
   /*
-   * The target area (header, slots, then the key once there is one) takes the
-   * column's target rows. It sets the slot box padding the slots and key boxes
-   * share.
+   * The target area: its header when it has no bank of its own, its slots,
+   * then the key once there is one. It sets the slot box padding the slots
+   * and key boxes share.
    */
   .cutie-match-target {
     --cutie-match-slot-padding-block: 0.5em;
     --cutie-match-slot-padding-inline: 0.75em;
-    display: grid;
-    grid-row: span var(--cutie-match-target-rows);
-    grid-template-rows: subgrid;
-    row-gap: 0;
+    grid-row: span calc(var(--cutie-match-target-rows) + var(--cutie-match-key-rows));
   }
 
   /*
-   * The target is a plain column HEADER, not a drop box: the slots beneath it are
-   * the only drop targets. It just labels the column.
+   * The target is a plain HEADER, not a drop box: the slots are the only drop
+   * targets. It labels the column, or the column's own bank, over it.
    */
   .cutie-match-target-header {
     align-self: end;
@@ -220,8 +231,8 @@ export const MATCH_INTERACTION_STYLES = `
    * qti-valign-* on a target (passed through to its target area) aligns its
    * slots within the slot row the columns share, as vertical-align does a
    * table cell's content: a column with fewer slots than its neighbors sits at
-   * their top (the default), middle, or bottom. The header stays level with
-   * the other columns' headers. It follows the row's live height, so a
+   * their top (the default), middle, or bottom. The headers stay level
+   * across the columns. It follows the row's live height, so a
    * neighbor's slot that grows (a "Correct answer" line once answers are
    * shown) moves it with the row.
    */
@@ -233,10 +244,16 @@ export const MATCH_INTERACTION_STYLES = `
     justify-content: flex-end;
   }
 
+  /*
+   * The placeholder and a placed source share the slot's one cell (the
+   * placeholder only hidden once filled), so a slot is as tall as the taller
+   * of the two and filling it never changes its height, however its
+   * placeholder wraps.
+   */
   .cutie-match-slot {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    place-items: center;
     /* A placed source's long word breaks within the slot, as in its bank */
     overflow-wrap: anywhere;
     min-height: 2.5em;
@@ -304,7 +321,41 @@ export const MATCH_INTERACTION_STYLES = `
     cursor: grabbing;
   }
 
-  .cutie-match-slot-placeholder::before {
+  /*
+   * An empty slot's placeholder: its column's header when the header labels
+   * the column's bank (see createColumn), in muted text (the theme holds it
+   * to 4.5:1 on both backgrounds a slot takes); otherwise a blank line, which
+   * holds the slot's height. Italic and regular weight, against a placed
+   * source's bold upright text, so it never reads as one by color alone
+   * (every drop target, filled or not, has the same dashed edge).
+   */
+  .cutie-match-slot > :is(.cutie-match-slot-placeholder, .cutie-match-slot-content) {
+    grid-area: 1 / 1;
+  }
+
+  .cutie-match-slot-placeholder {
+    color: var(--cutie-text-muted);
+    font-weight: 400;
+    font-style: italic;
+  }
+
+  /* The filled class alone decides which of the two shows */
+  .cutie-match-slot--filled .cutie-match-slot-placeholder {
+    visibility: hidden;
+  }
+
+  .cutie-match-slot:not(.cutie-match-slot--filled) > .cutie-match-slot-content {
+    display: none;
+  }
+
+  /* Forced colors drop the muted color; map it to the system's muted text color */
+  @media (forced-colors: active) {
+    .cutie-match-slot-placeholder {
+      color: GrayText;
+    }
+  }
+
+  .cutie-match-slot-placeholder:empty::before {
     content: '\\00a0';
   }
 
@@ -393,23 +444,28 @@ export const MATCH_INTERACTION_STYLES = `
     min-width: ${BANK_MIN_WIDTH_REM}rem;
   }
 
-  /* Per-column banks, qti-choices-bottom: each bank is placed after its target area */
-  .cutie-match-interaction--column-banks.qti-choices-bottom .cutie-match-bank {
+  /* Per-column banks, qti-choices-bottom: each source area is placed after its target area */
+  .cutie-match-interaction--column-banks.qti-choices-bottom .cutie-match-source {
     order: 1;
     margin-top: 1em;
+  }
+
+  .cutie-match-interaction--column-banks.qti-choices-bottom .cutie-match-bank {
     margin-bottom: 0;
   }
 
   /*
-   * Per-column banks, qti-choices-left / -right: the banks stack in one track
-   * and the targets in the other (the first match set beside the second). The
-   * columns stack as rows that adopt both tracks, so every bank and every
-   * target gets the same width and each bank sits level with its own target.
-   * The rows sit further apart than a bank from its target, so each bank reads
-   * as paired with its target, not grouped with the other banks. Each column
-   * is a row of its own, so its target area shares no rows with another
-   * column's: it lays out its header, slots and key at their own heights from
-   * the top, however tall the bank beside it, and its key adds below its slots.
+   * Per-column banks, qti-choices-left / -right: the source areas stack in
+   * one track and the targets in the other (the first match set beside the
+   * second). The columns stack as rows that adopt both tracks, so every bank
+   * and every target gets the same width. Each source area spans a header row
+   * and a bank row, and its target area takes the bank row, so the slots
+   * start level with their bank. The rows sit further apart than a bank from
+   * its target, so each bank reads as paired with its target, not grouped
+   * with the other banks. Each column is a row of its own, so its target area
+   * shares no rows with another column's: it lays out its slots and key at
+   * their own heights from the top, however tall the bank beside it, and its
+   * key adds below its slots.
    */
   .cutie-match-interaction--column-banks.qti-choices-left .cutie-match-columns,
   .cutie-match-interaction--column-banks.qti-choices-right .cutie-match-columns {
@@ -425,9 +481,10 @@ export const MATCH_INTERACTION_STYLES = `
     grid-template-rows: none;
   }
 
-  .cutie-match-interaction--column-banks.qti-choices-left :is(.cutie-match-bank, .cutie-match-target),
-  .cutie-match-interaction--column-banks.qti-choices-right :is(.cutie-match-bank, .cutie-match-target) {
-    grid-row: 1;
+  /* The target area takes the source area's last row: its bank's */
+  .cutie-match-interaction--column-banks.qti-choices-left .cutie-match-target,
+  .cutie-match-interaction--column-banks.qti-choices-right .cutie-match-target {
+    grid-row: var(--cutie-match-source-rows);
   }
 
   .cutie-match-interaction--column-banks.qti-choices-left .cutie-match-bank,
@@ -441,12 +498,12 @@ export const MATCH_INTERACTION_STYLES = `
     align-content: start;
   }
 
-  .cutie-match-interaction--column-banks.qti-choices-left .cutie-match-bank,
+  .cutie-match-interaction--column-banks.qti-choices-left .cutie-match-source,
   .cutie-match-interaction--column-banks.qti-choices-right .cutie-match-target {
     grid-column: 1;
   }
 
-  .cutie-match-interaction--column-banks.qti-choices-right .cutie-match-bank,
+  .cutie-match-interaction--column-banks.qti-choices-right .cutie-match-source,
   .cutie-match-interaction--column-banks.qti-choices-left .cutie-match-target {
     grid-column: 2;
   }
@@ -458,11 +515,15 @@ export const MATCH_INTERACTION_STYLES = `
       grid-template-columns: 1fr;
     }
 
-    /* The bank, then the target area, each in turn in the one track */
-    .cutie-match-interaction--column-banks.qti-choices-left :is(.cutie-match-bank, .cutie-match-target),
-    .cutie-match-interaction--column-banks.qti-choices-right :is(.cutie-match-bank, .cutie-match-target) {
-      grid-row: auto;
+    /* The source area, then the target area, each in turn in the one track */
+    .cutie-match-interaction--column-banks.qti-choices-left :is(.cutie-match-source, .cutie-match-target),
+    .cutie-match-interaction--column-banks.qti-choices-right :is(.cutie-match-source, .cutie-match-target) {
       grid-column: 1;
+    }
+
+    .cutie-match-interaction--column-banks.qti-choices-left .cutie-match-target,
+    .cutie-match-interaction--column-banks.qti-choices-right .cutie-match-target {
+      grid-row: auto;
     }
 
     .cutie-match-interaction--column-banks.qti-choices-left .cutie-match-bank,
@@ -477,8 +538,8 @@ export const MATCH_INTERACTION_STYLES = `
    * (the box is narrow, so the label takes its own line). It's first in the
    * markup, so it's read before the slot's value. A placed source the key
    * gives full credit says "Correct answer", as an option box does. Then, set apart from the learner's
-   * slots, each source the column is missing, in a box of the slot's size
-   * with a slot's 2px grey edge (never another placed answer), holding its
+   * slots, each source the column is missing, in a box with a slot's padding
+   * and 2px grey edge (never another placed answer), holding its
    * value and, in the same place, "Correct answer" (see drawKey).
    */
   .cutie-match-slot-pair {

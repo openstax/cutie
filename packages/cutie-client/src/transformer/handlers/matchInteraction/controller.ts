@@ -14,6 +14,8 @@ import type { MatchView } from './presentation.js';
 interface TargetSlots {
   container: HTMLElement;
   slots: HTMLElement[];
+  // Rendered content an empty slot shows as its placeholder, if any
+  placeholder: Element | null;
   // MatchAssociations.capacity, cached when the controller initializes
   capacity: number;
 }
@@ -103,10 +105,15 @@ export class MatchController implements MatchView {
   /**
    * Register a target column. Its header only labels the column and is never a
    * drop target; the controller draws the column's slots into slotsContainer.
+   * Given a placeholder (rendered content), each empty slot shows a copy of it.
    */
-  registerTarget(choice: AssociableChoice, slotsContainer: HTMLElement): void {
+  registerTarget(
+    choice: AssociableChoice,
+    slotsContainer: HTMLElement,
+    placeholder: Element | null = null
+  ): void {
     this.model.addTarget(choice);
-    this.targets.set(choice.id, { container: slotsContainer, slots: [], capacity: 0 });
+    this.targets.set(choice.id, { container: slotsContainer, slots: [], capacity: 0, placeholder });
   }
 
   /**
@@ -255,14 +262,19 @@ export class MatchController implements MatchView {
     slot.setAttribute('data-target-id', targetId);
     this.resetSlotState(slot);
 
+    // Hidden from assistive technology: the slot's name already says which
+    // target it belongs to (see syncSlots). Inert, so nothing copied into it
+    // (a link, an image) can take focus or be dragged.
     const placeholder = document.createElement('span');
     placeholder.className = 'cutie-match-slot-placeholder';
     placeholder.setAttribute('aria-hidden', 'true');
+    placeholder.setAttribute('inert', '');
+    const placeholderContent = this.targets.get(targetId)?.placeholder;
+    if (placeholderContent) placeholder.appendChild(cloneLabel(placeholderContent));
     slot.appendChild(placeholder);
 
     const content = document.createElement('span');
     content.className = 'cutie-match-slot-content';
-    content.style.display = 'none';
     slot.appendChild(content);
 
     this.wireSlotEvents(slot);
@@ -641,15 +653,12 @@ export class MatchController implements MatchView {
     this.updateSlotLabel(slot);
 
     const contentSpan = slot.querySelector('.cutie-match-slot-content') as HTMLElement | null;
-    const placeholder = slot.querySelector('.cutie-match-slot-placeholder') as HTMLElement | null;
     if (contentSpan) {
       // Copy the bank choice's rendered label rather than its flattened text, so
       // rich content (math, images) reads the same in the slot as in the bank.
       const label = this.sourceElements.get(sourceId)?.querySelector('.cutie-match-choice-label');
       contentSpan.replaceChildren(...(label ? [cloneLabel(label)] : []));
-      contentSpan.style.display = '';
     }
-    if (placeholder) placeholder.style.display = 'none';
   }
 
   /**
@@ -663,12 +672,7 @@ export class MatchController implements MatchView {
     this.updateSlotLabel(slot);
 
     const contentSpan = slot.querySelector('.cutie-match-slot-content') as HTMLElement | null;
-    const placeholder = slot.querySelector('.cutie-match-slot-placeholder') as HTMLElement | null;
-    if (contentSpan) {
-      contentSpan.replaceChildren();
-      contentSpan.style.display = 'none';
-    }
-    if (placeholder) placeholder.style.display = '';
+    contentSpan?.replaceChildren();
   }
 
   /**

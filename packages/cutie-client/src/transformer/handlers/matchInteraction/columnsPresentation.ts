@@ -133,8 +133,9 @@ function createSourceChoice(
 }
 
 /**
- * Create a target column: its own bank of sources when the banks are per
- * column, then a plain header over the slots the controller draws.
+ * Create a target column. With its own bank, its header labels the bank,
+ * over it, and each empty slot shows the header's content as a placeholder;
+ * otherwise the header is over its slots.
  */
 function createColumn(
   target: MatchChoice,
@@ -149,38 +150,45 @@ function createColumn(
   column.className = 'cutie-match-column';
   column.setAttribute('data-target-id', targetId);
 
-  // Header + slots (+ the key, once answers are shown) share the target grid
-  // area so qti-choices-* positioning places them together opposite the bank.
-  const targetArea = document.createElement('div');
-  targetArea.className = 'cutie-match-target';
-  // The target area renders the target, so it carries the target's classes
-  // (QTI shared vocabulary, e.g. qti-valign-*); the column's bank does not
-  const targetClasses = target.element.getAttribute('class');
-  if (targetClasses) {
-    targetArea.classList.add(...targetClasses.split(/\s+/).filter(Boolean));
-  }
-
   const header = document.createElement('div');
   header.className = 'cutie-match-target-header';
   const labelId = choiceLabelId(responseIdentifier, targetId);
   header.id = labelId;
   header.appendChild(renderChoiceContent(target, context));
-  targetArea.appendChild(header);
+
+  // The slots (+ the key, once answers are shown) share the target grid area
+  // so qti-choices-* positioning places them together opposite the bank.
+  const targetArea = document.createElement('div');
+  targetArea.className = 'cutie-match-target';
+  // The target's classes (QTI shared vocabulary, e.g. qti-valign-*) go on its
+  // slots' area, not its bank; with a bank of its own, its header sits outside
+  // this area, over the bank
+  const targetClasses = target.element.getAttribute('class');
+  if (targetClasses) {
+    targetArea.classList.add(...targetClasses.split(/\s+/).filter(Boolean));
+  }
 
   const slots = document.createElement('div');
   slots.className = 'cutie-match-slots';
   slots.setAttribute('role', 'group');
   slots.setAttribute('aria-labelledby', labelId);
-  targetArea.appendChild(slots);
-
-  controller.registerTarget(target.choice, slots);
 
   const bankSources = columnBanks?.get(targetId);
   if (bankSources) {
+    // The header and the bank it names, placed together by qti-choices-*
+    const sourceArea = document.createElement('div');
+    sourceArea.className = 'cutie-match-source';
     const bank = createBank(bankSources, { labelledBy: labelId }, controller, context);
     bank.setAttribute('data-target-id', targetId);
-    column.appendChild(bank);
+    sourceArea.append(header, bank);
+    column.appendChild(sourceArea);
+    controller.registerTarget(target.choice, slots, header);
+  } else {
+    targetArea.appendChild(header);
+    controller.registerTarget(target.choice, slots);
   }
+
+  targetArea.appendChild(slots);
   column.appendChild(targetArea);
 
   return column;

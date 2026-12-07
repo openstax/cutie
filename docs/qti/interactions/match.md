@@ -24,7 +24,7 @@ Note: match is entirely **advanced** cert (Q13 is Level 2).
 | match-max | advanced | :white_check_mark: | limits associations per choice |
 | fixed | advanced | :white_check_mark: | respected during shuffle |
 | match-min | not in checklist | :white_check_mark: | client-side validity and constraint text; pre-allocates a target column's slots |
-| match-group | not in checklist | :white_check_mark: | restricts pairing; when every source names exactly one target and every target is named, each target column gets its own bank (bowtie) |
+| match-group | not in checklist | :white_check_mark: | restricts pairing; when every source names exactly one target and every target is named, each target column gets its own bank |
 | template-identifier | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
 | show-hide | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
 
@@ -54,7 +54,7 @@ On a target choice (`qti-simple-match-set` has no `class`), these align that col
 
 ### cutie presentation
 
-Sources sit in word banks; each target is a column: a header over slots that sources are dragged or placed into (source → target only). Every source shares one bank, unless the sources' match-groups partition them by target, in which case each column gets its own bank (a bowtie). A column pre-allocates one slot per unit of its match-min and grows one empty slot at a time while its capacity allows (the smallest of its match-max, the sources allowed to pair with it, and max-associations). A source with room left under its match-max stays in its bank after it is placed.
+Sources sit in word banks; each target is a column: a header over slots that sources are dragged or placed into (source → target only). Every source shares one bank, unless the sources' match-groups partition them by target, in which case each column gets its own bank: its header labels the bank, over it, and each of its empty slots shows the header as a placeholder. A column pre-allocates one slot per unit of its match-min and grows one empty slot at a time while its capacity allows (the smallest of its match-max, the sources allowed to pair with it, and max-associations). A source with room left under its match-max stays in its bank after it is placed.
 
 ### tabular layout — advanced cert
 

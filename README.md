@@ -310,9 +310,9 @@ item's rules (e.g. a hint after the second submission) start over too.
   | match | every pairing of a choice in the first `qti-simple-match-set` with one in the second |
   | text entry, formula entry | none |
 
-  A pairing counts when each side's `match-group` (if any) lists the other, so a bowtie option counts once,
-  for its own column. Any other interaction (an essay, for one), an externally scored item (`external-scored`
-  by a human or machine), or an item with no options gets one try.
+  A pairing counts when each side's `match-group` (if any) lists the other, so an option limited to one
+  column counts once, for that column. Any other interaction (an essay, for one), an externally scored
+  item (`external-scored` by a human or machine), or an item with no options gets one try.
 
 ### Shuffle override (`shuffleOverride`)
 

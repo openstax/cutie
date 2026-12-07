@@ -68,6 +68,12 @@ export const GAP_STYLES = `
     cursor: grabbing;
   }
 
+  /* The filled class alone decides which shows: the placeholder or the placed choice */
+  .cutie-gap--filled > .cutie-gap-placeholder,
+  .cutie-gap:not(.cutie-gap--filled) > .cutie-gap-content {
+    display: none;
+  }
+
   /* Placeholder uses nbsp for consistent height */
   .cutie-gap-placeholder::before {
     content: '\\00a0\\00a0\\00a0\\00a0';

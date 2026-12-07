@@ -13,7 +13,7 @@
  * | Variable | Used as | Min contrast | Against |
  * |---|---|---|---|
  * | `textColor` | Body text | 4.5:1 (AA) | `bgColor`, `bgAltColor` |
- * | `textMutedColor` | Secondary text | 4.5:1 (AA) | `bgColor` |
+ * | `textMutedColor` | Secondary text | 4.5:1 (AA) | `bgColor`, `bgAltColor` |
  * | `borderColor` | Non-text UI | 3:1 (1.4.11) | `bgColor`, `bgAltColor` |
  * | `primaryColor` | Non-text UI + accent text | 3:1 (1.4.11) | `bgColor` |
  * | `feedbackCorrectColor` | Icons, borders, correct-answer text | 4.5:1 (AA) | `bgColor`, `bgAltColor` |
@@ -28,7 +28,7 @@
 export interface ThemeOptions {
   /** Primary content text (default `#333`). Must meet 4.5:1 against `bgColor` and `bgAltColor`. */
   textColor?: string;
-  /** Secondary/hint text, labels (default `#666`). Must meet 4.5:1 against `bgColor`. */
+  /** Secondary/hint text, labels (default `#666`). Must meet 4.5:1 against `bgColor` and `bgAltColor`. */
   textMutedColor?: string;
   /** Default surface color (default `#fff`). */
   bgColor?: string;

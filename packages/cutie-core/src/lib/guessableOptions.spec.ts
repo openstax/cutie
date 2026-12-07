@@ -52,7 +52,7 @@ describe('countGuessableOptions', () => {
     });
 
     test('counts only the pairings a source\'s match-group allows', () => {
-      // A bowtie: each option goes in its own column only
+      // Each option's match-group limits it to its own column
       const options = elements('qti-simple-associable-choice', ['A1', 'A2', 'A3'], () => 'match-group="actions"')
         + elements('qti-simple-associable-choice', ['C1', 'C2'], () => 'match-group="condition"');
       const columns = elements('qti-simple-associable-choice', ['actions', 'condition']);

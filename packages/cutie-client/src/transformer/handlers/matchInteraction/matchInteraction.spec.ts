@@ -79,9 +79,9 @@ const SHARED_BANK_QTI = `
   </qti-match-interaction>
 `;
 
-// A bowtie: source choices carry match-group naming their target column, so
+// Column banks: source choices carry match-group naming their target column, so
 // each column gets its own bank; each target's match-min pre-allocates its slots.
-const BOWTIE_QTI = `
+const COLUMN_BANKS_QTI = `
   <qti-match-interaction response-identifier="RB">
     <qti-simple-match-set>
       <qti-simple-associable-choice identifier="ACT1" match-max="1" match-group="T_ACTIONS">Action 1</qti-simple-associable-choice>
@@ -144,7 +144,7 @@ describe('matchInteraction', () => {
     });
 
     it('describes each choice’s match-min, exact when it equals match-max', () => {
-      const container = render(BOWTIE_QTI.replace(
+      const container = render(COLUMN_BANKS_QTI.replace(
         'identifier="T_PARAMS" match-min="2" match-max="2"',
         'identifier="T_PARAMS" match-min="1" match-max="2"'
       ));
@@ -209,7 +209,7 @@ describe('matchInteraction', () => {
     });
 
     it('is invalid until every target has its match-min associations', () => {
-      const container = render(BOWTIE_QTI);
+      const container = render(COLUMN_BANKS_QTI);
 
       place(container, 'ACT1', 'T_ACTIONS');
       place(container, 'COND1', 'T_CONDITION');
@@ -222,7 +222,7 @@ describe('matchInteraction', () => {
     });
 
     it('announces only the requirements still unmet', () => {
-      const container = render(BOWTIE_QTI);
+      const container = render(COLUMN_BANKS_QTI);
       place(container, 'ACT1', 'T_ACTIONS');
       place(container, 'ACT2', 'T_ACTIONS');
       place(container, 'PAR1', 'T_PARAMS');
@@ -269,6 +269,16 @@ describe('matchInteraction', () => {
         .toEqual(['Midsummer', 'Romeo', 'Tempest']);
       // Targets are column headers, never choices
       expect(container.querySelectorAll('.cutie-match-choice')).toHaveLength(4);
+    });
+
+    it('keeps each header over its slots, with no placeholder in them', () => {
+      const container = render(SHARED_BANK_QTI);
+      for (const target of container.querySelectorAll('.cutie-match-target')) {
+        expect(target.firstElementChild!.classList.contains('cutie-match-target-header')).toBe(true);
+      }
+      for (const placeholder of container.querySelectorAll('.cutie-match-slot-placeholder')) {
+        expect(placeholder.childNodes).toHaveLength(0);
+      }
     });
 
     it('initializes choices with aria-selected="false" and one tabbable choice', () => {
@@ -531,20 +541,20 @@ describe('matchInteraction', () => {
     });
   });
 
-  describe('column banks (bowtie)', () => {
+  describe('column banks', () => {
     it('renders one column per target with its own bank', () => {
-      const container = render(BOWTIE_QTI);
+      const container = render(COLUMN_BANKS_QTI);
 
       const matchContainer = container.querySelector('.cutie-match-interaction')!;
       expect(matchContainer.classList.contains('cutie-match-interaction--column-banks')).toBe(true);
       expect(container.querySelector('.cutie-match-body > .cutie-match-bank')).toBeNull();
 
-      expect(Array.from(container.querySelectorAll('.cutie-match-column > .cutie-match-bank'), (b) => b.getAttribute('data-target-id')))
+      expect(Array.from(container.querySelectorAll('.cutie-match-column > .cutie-match-source > .cutie-match-bank'), (b) => b.getAttribute('data-target-id')))
         .toEqual(['T_ACTIONS', 'T_CONDITION', 'T_PARAMS']);
     });
 
     it('banks only the sources whose match-group names that column', () => {
-      const container = render(BOWTIE_QTI);
+      const container = render(COLUMN_BANKS_QTI);
       const idsIn = (targetId: string) => Array.from(
         container.querySelectorAll(`.cutie-match-bank[data-target-id="${targetId}"] .cutie-match-choice`),
         (c) => c.getAttribute('data-identifier')
@@ -556,7 +566,7 @@ describe('matchInteraction', () => {
     });
 
     it('labels each bank by its column’s plain header', () => {
-      const container = render(BOWTIE_QTI);
+      const container = render(COLUMN_BANKS_QTI);
 
       const header = container.querySelector('#cutie-match-label-RB-T_ACTIONS')!;
       expect(header.classList.contains('cutie-match-target-header')).toBe(true);
@@ -567,7 +577,7 @@ describe('matchInteraction', () => {
     });
 
     it('passes a target’s classes (qti-valign-*) through to its own target area only', () => {
-      const container = render(BOWTIE_QTI.replace(
+      const container = render(COLUMN_BANKS_QTI.replace(
         'identifier="T_CONDITION" match-min="1"',
         'identifier="T_CONDITION" class="qti-valign-middle" match-min="1"'
       ));
@@ -580,16 +590,34 @@ describe('matchInteraction', () => {
       expect(centered).toEqual([['cutie-match-target qti-valign-middle', 'T_CONDITION']]);
     });
 
-    it('presents each bank before its target slots in the DOM', () => {
-      const container = render(BOWTIE_QTI);
+    it('presents each header, then its bank, before its target slots in the DOM', () => {
+      const container = render(COLUMN_BANKS_QTI);
       for (const column of container.querySelectorAll('.cutie-match-column')) {
-        expect(column.firstElementChild!.classList.contains('cutie-match-bank')).toBe(true);
-        expect(column.lastElementChild!.querySelector('.cutie-match-slots')).not.toBeNull();
+        const order = Array.from(
+          column.querySelectorAll('.cutie-match-target-header, .cutie-match-bank, .cutie-match-slots'),
+          (el) => el.className
+        );
+        expect(order).toEqual(['cutie-match-target-header', 'cutie-match-bank', 'cutie-match-slots']);
+        expect(column.querySelector('.cutie-match-target .cutie-match-target-header')).toBeNull();
       }
     });
 
+    it('shows the column header in each empty slot, hidden from assistive technology', () => {
+      const container = render(COLUMN_BANKS_QTI);
+      const slot = container.querySelector('.cutie-match-slot[data-target-id="T_ACTIONS"]')!;
+      const placeholder = slot.querySelector('.cutie-match-slot-placeholder')!;
+
+      expect(placeholder.textContent).toBe('Actions to Take');
+      expect(placeholder.getAttribute('aria-hidden')).toBe('true');
+      // Nothing copied into it (a link, an image) can take focus or be dragged
+      expect(placeholder.hasAttribute('inert')).toBe(true);
+      expect(placeholder.querySelector('[id]')).toBeNull();
+      // The slot's own name still says which target it belongs to
+      expect(slot.getAttribute('aria-label')).toMatch(/^Actions to Take, slot 1 of \d+, empty$/);
+    });
+
     it('seeds and restores one tabbable choice per bank', () => {
-      const container = render(BOWTIE_QTI);
+      const container = render(COLUMN_BANKS_QTI);
       const tabbablePerBank = () =>
         Array.from(container.querySelectorAll('.cutie-match-bank')).map((bank) =>
           Array.from(bank.querySelectorAll('.cutie-match-choice'))
@@ -607,7 +635,7 @@ describe('matchInteraction', () => {
     });
 
     it('pre-allocates one slot per unit of each target’s match-min', () => {
-      const container = render(BOWTIE_QTI);
+      const container = render(COLUMN_BANKS_QTI);
       expect(slotsFor(container, 'T_ACTIONS')).toHaveLength(2);
       expect(slotsFor(container, 'T_CONDITION')).toHaveLength(1);
       expect(slotsFor(container, 'T_PARAMS')).toHaveLength(2);
@@ -615,7 +643,7 @@ describe('matchInteraction', () => {
     });
 
     it('keeps empty slots inert, and out of focus, until a source is in hand', () => {
-      const container = render(BOWTIE_QTI);
+      const container = render(COLUMN_BANKS_QTI);
       const [empty] = slotsFor(container, 'T_ACTIONS');
       expect(empty.hasAttribute('tabindex')).toBe(false);
       expect(empty.getAttribute('aria-disabled')).toBe('true');
@@ -626,7 +654,7 @@ describe('matchInteraction', () => {
     });
 
     it('makes only the selected source’s column slots tabbable drop targets', () => {
-      const container = render(BOWTIE_QTI);
+      const container = render(COLUMN_BANKS_QTI);
       sourceEl(container, 'ACT1').click();
 
       for (const slot of slotsFor(container, 'T_ACTIONS')) {
@@ -641,7 +669,7 @@ describe('matchInteraction', () => {
     });
 
     it('allows a source to associate only with its own column', () => {
-      const container = render(BOWTIE_QTI);
+      const container = render(COLUMN_BANKS_QTI);
 
       place(container, 'ACT1', 'T_ACTIONS');
       sourceEl(container, 'COND1').click();
@@ -651,7 +679,7 @@ describe('matchInteraction', () => {
     });
 
     it('fills a slot when a source is placed and leaves the rest open', () => {
-      const container = render(BOWTIE_QTI);
+      const container = render(COLUMN_BANKS_QTI);
       place(container, 'ACT1', 'T_ACTIONS');
 
       const slots = slotsFor(container, 'T_ACTIONS');
@@ -660,7 +688,7 @@ describe('matchInteraction', () => {
     });
 
     it('replaces the occupant when a source is placed on a filled slot', () => {
-      const container = render(BOWTIE_QTI);
+      const container = render(COLUMN_BANKS_QTI);
       place(container, 'COND1', 'T_CONDITION');
 
       sourceEl(container, 'COND2').click();
@@ -670,7 +698,7 @@ describe('matchInteraction', () => {
     });
 
     it('uses a source up once it is paired with its only column, whatever its match-max', () => {
-      const container = render(BOWTIE_QTI.replace('identifier="ACT1" match-max="1"', 'identifier="ACT1" match-max="0"'));
+      const container = render(COLUMN_BANKS_QTI.replace('identifier="ACT1" match-max="1"', 'identifier="ACT1" match-max="0"'));
       const [first, second] = slotsFor(container, 'T_ACTIONS');
 
       place(container, 'ACT1', 'T_ACTIONS');
@@ -686,7 +714,7 @@ describe('matchInteraction', () => {
     });
 
     it('moves a placed source to another slot in its column', () => {
-      const container = render(BOWTIE_QTI);
+      const container = render(COLUMN_BANKS_QTI);
       const [first, second] = slotsFor(container, 'T_ACTIONS');
 
       place(container, 'ACT1', 'T_ACTIONS');
@@ -699,7 +727,7 @@ describe('matchInteraction', () => {
     });
 
     it('keeps the slot position in its accessible name whether empty or filled', () => {
-      const container = render(BOWTIE_QTI);
+      const container = render(COLUMN_BANKS_QTI);
       const slot = slotsFor(container, 'T_ACTIONS')[1];
       expect(slot.getAttribute('aria-label')).toBe('Actions to Take, slot 2 of 2, empty');
 
@@ -713,7 +741,7 @@ describe('matchInteraction', () => {
     });
 
     it('clears the selection when a picked-up source is removed with Backspace', () => {
-      const container = render(BOWTIE_QTI);
+      const container = render(COLUMN_BANKS_QTI);
       const [first, second] = slotsFor(container, 'T_ACTIONS');
       place(container, 'ACT1', 'T_ACTIONS');
 
@@ -730,7 +758,7 @@ describe('matchInteraction', () => {
     });
 
     it('shows the source’s rich content, not its flattened text, in a filled slot', () => {
-      const container = render(BOWTIE_QTI.replace('>Action 1<', '><img src="a.png" alt="Diagram A"><'));
+      const container = render(COLUMN_BANKS_QTI.replace('>Action 1<', '><img src="a.png" alt="Diagram A"><'));
       const slot = slotsFor(container, 'T_ACTIONS')[0];
       place(container, 'ACT1', 'T_ACTIONS');
 
@@ -741,7 +769,7 @@ describe('matchInteraction', () => {
     });
 
     it('names choices by their text and their images’ alt text together', () => {
-      const container = render(BOWTIE_QTI
+      const container = render(COLUMN_BANKS_QTI
         .replace('>Actions to Take<', '><img src="lung.png" alt="Lung diagram"> Region<')
         .replace('>Action 1<', '>Inspect <img src="a.png" alt="the airway"> first<'));
       place(container, 'ACT1', 'T_ACTIONS');
@@ -753,7 +781,7 @@ describe('matchInteraction', () => {
     });
 
     it('keeps placed answers inert when disabled, and reachable for review once read only', () => {
-      const container = render(BOWTIE_QTI);
+      const container = render(COLUMN_BANKS_QTI);
       const [filled, empty] = slotsFor(container, 'T_ACTIONS');
       place(container, 'ACT1', 'T_ACTIONS');
 
@@ -777,7 +805,7 @@ describe('matchInteraction', () => {
     });
 
     it('banks distractors beyond the target capacity', () => {
-      const container = render(BOWTIE_QTI.replace(
+      const container = render(COLUMN_BANKS_QTI.replace(
         '<qti-simple-associable-choice identifier="COND1"',
         '<qti-simple-associable-choice identifier="ACT3" match-max="1" match-group="T_ACTIONS">Action 3</qti-simple-associable-choice>\n<qti-simple-associable-choice identifier="COND1"'
       ));
@@ -796,7 +824,7 @@ describe('matchInteraction', () => {
       };
 
       it('places a source dragged from its own bank', () => {
-        const container = render(BOWTIE_QTI);
+        const container = render(COLUMN_BANKS_QTI);
         const source = sourceEl(container, 'ACT1');
 
         drag(source, 'dragstart');
@@ -807,7 +835,7 @@ describe('matchInteraction', () => {
       });
 
       it('returns a source dragged from its slot onto the bank', () => {
-        const container = render(BOWTIE_QTI);
+        const container = render(COLUMN_BANKS_QTI);
         const slot = slotsFor(container, 'T_ACTIONS')[0];
         place(container, 'ACT1', 'T_ACTIONS');
 
@@ -819,7 +847,7 @@ describe('matchInteraction', () => {
       });
 
       it('ignores a drop that did not start in this interaction', () => {
-        const container = render(BOWTIE_QTI);
+        const container = render(COLUMN_BANKS_QTI);
         const [, second] = slotsFor(container, 'T_ACTIONS');
         place(container, 'ACT1', 'T_ACTIONS');
 
@@ -835,7 +863,7 @@ describe('matchInteraction', () => {
     describe('with other interactions on the page', () => {
       // Document click handlers only see clicks on attached elements.
       const attached: HTMLElement[] = [];
-      const renderAttached = (qti = BOWTIE_QTI): HTMLElement => {
+      const renderAttached = (qti = COLUMN_BANKS_QTI): HTMLElement => {
         const container = render(qti);
         document.body.appendChild(container);
         attached.push(container);
@@ -886,7 +914,7 @@ describe('matchInteraction', () => {
 
       it('clears the selection when a choice or slot in another interaction is clicked', () => {
         const a = renderAttached();
-        const b = renderAttached(BOWTIE_QTI.replace('response-identifier="RB"', 'response-identifier="RB2"'));
+        const b = renderAttached(COLUMN_BANKS_QTI.replace('response-identifier="RB"', 'response-identifier="RB2"'));
 
         sourceEl(a, 'ACT1').click();
         slotsFor(b, 'T_ACTIONS')[0].click();
@@ -919,22 +947,22 @@ describe('matchInteraction', () => {
       };
 
       it('when a source has no match-group', () => {
-        expectShared(render(BOWTIE_QTI.replace(' match-group="T_CONDITION">Condition 2', '>Condition 2')));
+        expectShared(render(COLUMN_BANKS_QTI.replace(' match-group="T_CONDITION">Condition 2', '>Condition 2')));
       });
 
       it('when a source names a target that does not exist', () => {
-        expectShared(render(BOWTIE_QTI.replace('match-group="T_CONDITION">Condition 2', 'match-group="T_NOPE">Condition 2')));
+        expectShared(render(COLUMN_BANKS_QTI.replace('match-group="T_CONDITION">Condition 2', 'match-group="T_NOPE">Condition 2')));
       });
 
       it('when a source names more than one target', () => {
-        expectShared(render(BOWTIE_QTI.replace(
+        expectShared(render(COLUMN_BANKS_QTI.replace(
           'match-group="T_CONDITION">Condition 2',
           'match-group="T_CONDITION T_PARAMS">Condition 2'
         )));
       });
 
       it('when a target is named by no source', () => {
-        const container = render(BOWTIE_QTI.replace(
+        const container = render(COLUMN_BANKS_QTI.replace(
           /(<\/qti-simple-match-set>\s*<\/qti-match-interaction>)/,
           '<qti-simple-associable-choice identifier="T_EXTRA" match-max="1">Extra</qti-simple-associable-choice>$1'
         ));
@@ -1067,7 +1095,7 @@ describe('matchInteraction evaluation', () => {
 
   it('marks a slot whose source belongs in the column, and draws its state on the slot', () => {
     const container = render(
-      BOWTIE_QTI,
+      COLUMN_BANKS_QTI,
       '',
       `<qti-default-value><qti-value>ACT1 T_ACTIONS</qti-value><qti-value>PAR1 T_PARAMS</qti-value></qti-default-value>
        <qti-correct-response>
