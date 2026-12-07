@@ -271,6 +271,16 @@ describe('matchInteraction', () => {
       expect(container.querySelectorAll('.cutie-match-choice')).toHaveLength(4);
     });
 
+    it('keeps each header over its slots, with no placeholder in them', () => {
+      const container = render(SHARED_BANK_QTI);
+      for (const target of container.querySelectorAll('.cutie-match-target')) {
+        expect(target.firstElementChild!.classList.contains('cutie-match-target-header')).toBe(true);
+      }
+      for (const placeholder of container.querySelectorAll('.cutie-match-slot-placeholder')) {
+        expect(placeholder.childNodes).toHaveLength(0);
+      }
+    });
+
     it('initializes choices with aria-selected="false" and one tabbable choice', () => {
       const container = render(SHARED_BANK_QTI);
       const choices = Array.from(container.querySelectorAll('.cutie-match-choice'));
@@ -539,7 +549,7 @@ describe('matchInteraction', () => {
       expect(matchContainer.classList.contains('cutie-match-interaction--column-banks')).toBe(true);
       expect(container.querySelector('.cutie-match-body > .cutie-match-bank')).toBeNull();
 
-      expect(Array.from(container.querySelectorAll('.cutie-match-column > .cutie-match-bank'), (b) => b.getAttribute('data-target-id')))
+      expect(Array.from(container.querySelectorAll('.cutie-match-column > .cutie-match-source > .cutie-match-bank'), (b) => b.getAttribute('data-target-id')))
         .toEqual(['T_ACTIONS', 'T_CONDITION', 'T_PARAMS']);
     });
 
@@ -580,12 +590,28 @@ describe('matchInteraction', () => {
       expect(centered).toEqual([['cutie-match-target qti-valign-middle', 'T_CONDITION']]);
     });
 
-    it('presents each bank before its target slots in the DOM', () => {
+    it('presents each header, then its bank, before its target slots in the DOM', () => {
       const container = render(BOWTIE_QTI);
       for (const column of container.querySelectorAll('.cutie-match-column')) {
-        expect(column.firstElementChild!.classList.contains('cutie-match-bank')).toBe(true);
-        expect(column.lastElementChild!.querySelector('.cutie-match-slots')).not.toBeNull();
+        const order = Array.from(
+          column.querySelectorAll('.cutie-match-target-header, .cutie-match-bank, .cutie-match-slots'),
+          (el) => el.className
+        );
+        expect(order).toEqual(['cutie-match-target-header', 'cutie-match-bank', 'cutie-match-slots']);
+        expect(column.querySelector('.cutie-match-target .cutie-match-target-header')).toBeNull();
       }
+    });
+
+    it('shows the column header in each empty slot, hidden from assistive technology', () => {
+      const container = render(BOWTIE_QTI);
+      const slot = container.querySelector('.cutie-match-slot[data-target-id="T_ACTIONS"]')!;
+      const placeholder = slot.querySelector('.cutie-match-slot-placeholder')!;
+
+      expect(placeholder.textContent).toBe('Actions to Take');
+      expect(placeholder.getAttribute('aria-hidden')).toBe('true');
+      expect(placeholder.querySelector('[id]')).toBeNull();
+      // The slot's own name still says which target it belongs to
+      expect(slot.getAttribute('aria-label')).toMatch(/^Actions to Take, slot 1 of \d+, empty$/);
     });
 
     it('seeds and restores one tabbable choice per bank', () => {

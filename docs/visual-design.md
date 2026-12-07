@@ -99,6 +99,8 @@ shows only the green label.
 
 ### Match (columns and bowtie)
 
+- With a bank per column, the column's label sits over its bank, and each empty slot shows it in
+  muted text as a placeholder.
 - Placed answers keep their bold blue border. One in the key shows `Correct answer` at the bottom
   inside its border, like a correct choice.
 - Each answer a column is missing follows as a slot-sized box with a neutral grey border and
