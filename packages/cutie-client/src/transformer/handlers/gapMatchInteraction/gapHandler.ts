@@ -48,10 +48,9 @@ export class GapHandler implements ElementHandler {
     placeholder.className = 'cutie-gap-placeholder';
     placeholder.setAttribute('aria-hidden', 'true');
 
-    // Content span shown when filled (initially hidden)
+    // Content span shown when filled (the gap's filled class shows one or the other)
     const content = document.createElement('span');
     content.className = 'cutie-gap-content';
-    content.style.display = 'none';
 
     gap.appendChild(placeholder);
     gap.appendChild(content);

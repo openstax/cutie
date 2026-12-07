@@ -161,41 +161,38 @@ export const MATCH_INTERACTION_STYLES = `
   }
 
   /*
-   * Each column spans its rows of the shared grid and adopts them as a
-   * subgrid, so the columns line up row by row whatever each holds: every bank
-   * is as tall as the tallest, the headers and the first slots sit level
-   * across the row, and a key starts level under every column's slots. The
-   * source area and the target area are placed in turn (the source area
-   * first by default; see qti-choices-* below), never at numbered rows.
+   * Each column, and each area within it, spans its rows of the shared grid
+   * and adopts them as a subgrid, so the columns line up row by row whatever
+   * each holds: every bank is as tall as the tallest, the headers and the
+   * first slots sit level across the row, and a key starts level under every
+   * column's slots. The areas are placed in turn (the source area first by
+   * default; see qti-choices-* below), never at numbered rows.
    */
-  .cutie-match-column {
+  :is(.cutie-match-column, .cutie-match-source, .cutie-match-target) {
     display: grid;
-    grid-row: span calc(var(--cutie-match-source-rows) + var(--cutie-match-target-rows) + var(--cutie-match-key-rows));
     grid-template-rows: subgrid;
     row-gap: 0;
+  }
+
+  .cutie-match-column {
+    grid-row: span calc(var(--cutie-match-source-rows) + var(--cutie-match-target-rows) + var(--cutie-match-key-rows));
     text-align: center;
   }
 
-  /* The source area (a column's own bank, under its header) takes the column's source rows. */
+  /* The source area: a column's own bank, under its header */
   .cutie-match-source {
-    display: grid;
     grid-row: span var(--cutie-match-source-rows);
-    grid-template-rows: subgrid;
-    row-gap: 0;
   }
 
   /*
-   * The target area (its header when it has no bank of its own, its slots,
-   * then the key once there is one) takes the column's target and key rows.
-   * It sets the slot box padding the slots and key boxes share.
+   * The target area: its header when it has no bank of its own, its slots,
+   * then the key once there is one. It sets the slot box padding the slots
+   * and key boxes share.
    */
   .cutie-match-target {
     --cutie-match-slot-padding-block: 0.5em;
     --cutie-match-slot-padding-inline: 0.75em;
-    display: grid;
     grid-row: span calc(var(--cutie-match-target-rows) + var(--cutie-match-key-rows));
-    grid-template-rows: subgrid;
-    row-gap: 0;
   }
 
   /*
@@ -323,8 +320,11 @@ export const MATCH_INTERACTION_STYLES = `
 
   /*
    * An empty slot's placeholder: its column's header when the header labels
-   * the column's bank (see createColumn), in muted text (#666 on white,
-   * 5.7:1); otherwise a blank line, which holds the slot's height.
+   * the column's bank (see createColumn), in muted text (the theme holds it
+   * to 4.5:1 on both backgrounds a slot takes); otherwise a blank line, which
+   * holds the slot's height. Italic and regular weight, against a placed
+   * source's bold upright text, so it never reads as one by color alone
+   * (every drop target, filled or not, has the same dashed edge).
    */
   .cutie-match-slot > :is(.cutie-match-slot-placeholder, .cutie-match-slot-content) {
     grid-area: 1 / 1;
@@ -333,6 +333,7 @@ export const MATCH_INTERACTION_STYLES = `
   .cutie-match-slot-placeholder {
     color: var(--cutie-text-muted);
     font-weight: 400;
+    font-style: italic;
   }
 
   /* The filled class alone decides which of the two shows */
@@ -344,7 +345,7 @@ export const MATCH_INTERACTION_STYLES = `
     display: none;
   }
 
-  /* Forced colors drop the muted color; keep the placeholder distinct from a placed source */
+  /* Forced colors drop the muted color; map it to the system's muted text color */
   @media (forced-colors: active) {
     .cutie-match-slot-placeholder {
       color: GrayText;

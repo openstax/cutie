@@ -513,7 +513,8 @@ export class GapMatchController {
       const probe = document.createElement('span');
       probe.className = 'cutie-gap-content';
       probe.setAttribute('aria-hidden', 'true');
-      probe.style.cssText = 'position: absolute; visibility: hidden; white-space: nowrap;';
+      // Shown whatever the gap's state (an empty gap hides its content)
+      probe.style.cssText = 'display: inline; position: absolute; visibility: hidden; white-space: nowrap;';
       gap.appendChild(probe);
 
       let width = 0;
@@ -657,14 +658,7 @@ export class GapMatchController {
 
       // Update gap content: the choice, and a period read but not drawn, so
       // as a description it doesn't run into the next
-      const contentSpan = gapElement.querySelector('.cutie-gap-content');
-      const placeholderSpan = gapElement.querySelector('.cutie-gap-placeholder');
-
-      if (contentSpan && placeholderSpan) {
-        contentSpan.replaceChildren(content, createPunctuation('.'));
-        (contentSpan as HTMLElement).style.display = '';
-        (placeholderSpan as HTMLElement).style.display = 'none';
-      }
+      gapElement.querySelector('.cutie-gap-content')?.replaceChildren(content, createPunctuation('.'));
     }
 
     // Update choice exhaustion state
@@ -698,14 +692,7 @@ export class GapMatchController {
       this.describeGap(gapId);
 
       // Update gap content
-      const contentSpan = gapElement.querySelector('.cutie-gap-content');
-      const placeholderSpan = gapElement.querySelector('.cutie-gap-placeholder');
-
-      if (contentSpan && placeholderSpan) {
-        contentSpan.textContent = '';
-        (contentSpan as HTMLElement).style.display = 'none';
-        (placeholderSpan as HTMLElement).style.display = '';
-      }
+      gapElement.querySelector('.cutie-gap-content')?.replaceChildren();
     }
 
     // Update choice exhaustion state
