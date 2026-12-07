@@ -244,10 +244,16 @@ export const MATCH_INTERACTION_STYLES = `
     justify-content: flex-end;
   }
 
+  /*
+   * The placeholder and a placed source share the slot's one cell (the
+   * placeholder only hidden once filled), so a slot is as tall as the taller
+   * of the two and filling it never changes its height, however its
+   * placeholder wraps.
+   */
   .cutie-match-slot {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    place-items: center;
     /* A placed source's long word breaks within the slot, as in its bank */
     overflow-wrap: anywhere;
     min-height: 2.5em;
@@ -320,9 +326,17 @@ export const MATCH_INTERACTION_STYLES = `
    * the column's bank (see createColumn), in muted text (#666 on white,
    * 5.7:1); otherwise a blank line, which holds the slot's height.
    */
+  .cutie-match-slot > :is(.cutie-match-slot-placeholder, .cutie-match-slot-content) {
+    grid-area: 1 / 1;
+  }
+
   .cutie-match-slot-placeholder {
     color: var(--cutie-text-muted);
     font-weight: 400;
+  }
+
+  .cutie-match-slot--filled .cutie-match-slot-placeholder {
+    visibility: hidden;
   }
 
   .cutie-match-slot-placeholder:empty::before {

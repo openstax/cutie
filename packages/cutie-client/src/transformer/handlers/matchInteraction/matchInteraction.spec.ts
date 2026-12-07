@@ -609,6 +609,8 @@ describe('matchInteraction', () => {
 
       expect(placeholder.textContent).toBe('Actions to Take');
       expect(placeholder.getAttribute('aria-hidden')).toBe('true');
+      // Nothing copied into it (a link, an image) can take focus or be dragged
+      expect(placeholder.hasAttribute('inert')).toBe(true);
       expect(placeholder.querySelector('[id]')).toBeNull();
       // The slot's own name still says which target it belongs to
       expect(slot.getAttribute('aria-label')).toMatch(/^Actions to Take, slot 1 of \d+, empty$/);

@@ -160,8 +160,9 @@ function createColumn(
   // so qti-choices-* positioning places them together opposite the bank.
   const targetArea = document.createElement('div');
   targetArea.className = 'cutie-match-target';
-  // The target area renders the target, so it carries the target's classes
-  // (QTI shared vocabulary, e.g. qti-valign-*); the column's bank does not
+  // The target's classes (QTI shared vocabulary, e.g. qti-valign-*) go on its
+  // slots' area, not its bank; with a bank of its own, its header sits outside
+  // this area, over the bank
   const targetClasses = target.element.getAttribute('class');
   if (targetClasses) {
     targetArea.classList.add(...targetClasses.split(/\s+/).filter(Boolean));
