@@ -5,20 +5,12 @@
 
 Places where cutie diverges from the QTI 3.0 spec: mostly cutie-core's
 template/response processing, plus a few interaction behaviors in
-cutie-client. Items keep their numbers when they're fixed or new ones are
-added, so the numbering isn't an order of importance. Line references are as
+cutie-client. Fixed items are removed. The rest keep their numbers when
+others are fixed or added, so the numbering has gaps and isn't an order of
+importance. Line references are as
 of cutie-core 2.2.1.
 
 ---
-
-## 1. Template-driven visibility matches the wrong attribute
-
-**Status:** Fixed. `processTemplateConditionals` (`lib/visibility.ts`)
-looks up the template variable `template-identifier` names and compares its
-value with the element's `identifier`, following the QTI 3 Information Model
-(TemplateBlock §5.145, TemplateInline §5.155, SimpleChoice §5.132). The 1EdTech
-`template_image.xml` example is in the example app
-(`cutie-example/src/example-items/spec-template-image.ts`) and covered by tests.
 
 ## 2. Outcome variables are not reset between submissions
 
@@ -171,14 +163,6 @@ Only template variables are substituted, and only those that set `math-variable`
 with a `cn`, holding the value, and leave `mn` alone. Match MathML elements by
 namespace instead of by prefix.
 
-## 8. `pair` / `directedPair` / `point` values are stored differently in different places
-
-**Status:** Fixed. `parseValue` and `parseResponseValue`
-(`utils/typeParser.ts:22`, `:61`) both keep `point` and `directedPair` values as
-strings, and both normalize `pair` values with `normalizePair` (`:6`), so a
-`pair` matches without regard to order. Submitted responses are normalized the
-same way.
-
 ## 9. `map_response` / `qti-map-response` details
 
 **File:** `packages/cutie-core/src/lib/responseDeclarations.ts:187` (`mapResponse`),
@@ -289,17 +273,6 @@ which cutie doesn't support, so no supported interaction produces one today.
 **Suggested fix:** Read and write `qti-field-value` entries (with each field's
 base type) for record cardinality in both places.
 
-## 14. `qti-index` and `qti-repeat` ignore a variable `n` / `number-repeats`
-
-**Status:** Fixed. Both attributes can be an integer or a variable identifier,
-resolved by `resolveIntOrIdentifier` (`lib/expressionEvaluator/base.ts`).
-`qti-index` also returns NULL for a NULL container, and `qti-repeat` returns
-NULL for fewer than 1 repeat.
-
-**Still open:** `qti-repeat` should accept several sub-expressions, add the
-values of ordered ones individually, and ignore NULL ones. It currently takes
-exactly one and adds its value as is.
-
 ## 15. `qti-exit-response` crashes submission
 
 **File:** `packages/cutie-core/src/lib/responseProcessing.ts:232`
@@ -315,31 +288,6 @@ which `initializeState.ts:217` catches.
 
 **Suggested fix:** Catch `ExitResponseError` where response processing runs
 its rules, the same way template processing catches `ExitTemplateError`.
-
-## 16. Gap match treats `match-group` as shared group names
-
-**Status:** Fixed. Gap match now reads `match-group` as identifiers, the same
-way as `qti-match-interaction` and cutie-core's smart-tries count
-(`countPairings` in `lib/guessableOptions.ts`). A gap text's list names the
-gaps it may fill, and a gap's names the gap texts it accepts. A pairing needs
-each side that has a `match-group` to name the other, and a side without one
-adds no restriction. The check is shared by both interactions in cutie-client
-(`handlers/matchGroup.ts`). Word banks are built from the gaps each choice may
-fill (`gapMatchInteraction/wordBanks.ts`), and bank headings name a gap
-(`data-for-gap`). The editor picks identifiers instead of named groups, and the
-samples were converted.
-
-This reading is a best guess, not a spec requirement. The QTI 3 Information
-Model (GapText §5.58.4, Gap §5.55.4) types `match-group` as an
-`IdentifierList` and describes it as "a list of the identifiers for the
-objects that can be matched with" the element. It doesn't say how the two
-sides combine or what a missing value means. No 1EdTech QTI 3 example or
-conformance test uses the attribute, and certification doesn't check it.
-
-Before the fix, the client let a gap text and a gap pair when their lists
-shared a name. It refused a pairing when only one side had a `match-group`.
-Content written that way (`match-group="cause"` on both sides) gave cutie-core
-0 legal pairings, so `maxTries: 'smart'` fell back to 1 try.
 
 ## 17. `qti-map-response` of a NULL response returns 0
 
