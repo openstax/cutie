@@ -1,6 +1,6 @@
 import { CONTENT_CONTAINER } from '../../../styles/breakpoints.js';
 
-/** Space below which per-group word banks stack instead of sitting side by side */
+/** Space below which separate word banks stack instead of sitting side by side */
 const BANKS_MIN_WIDTH = '37.5rem';
 
 export const GAP_STYLES = `
@@ -291,8 +291,8 @@ export const GAP_MATCH_INTERACTION_STYLES = `
   }
 
   /*
-   * Per-group word banks: when the choices span 2+ match-groups, or a group
-   * has an authored heading, each group gets its own section (optional
+   * Separate word banks: when choices fit different gaps (by match-group), or
+   * a bank has an authored heading, each bank gets its own section (optional
    * heading over a bordered bank) inside a row. The row keeps the base
    * .cutie-gap-match-choices class so the qti-choices-* rules above position
    * it like a single bank; --multi-tray strips its own box chrome since each

@@ -1,3 +1,5 @@
+import { type MatchGroupMember, matchGroupsAllow } from '../matchGroup.js';
+
 /**
  * A choice of either match set, as the association rules see it.
  */
@@ -11,8 +13,7 @@ export interface AssociableChoice {
   matchGroups: string[];
 }
 
-interface ChoiceState extends Omit<AssociableChoice, 'matchGroups'> {
-  matchGroups: Set<string>;
+interface ChoiceState extends Omit<AssociableChoice, 'matchGroups'>, MatchGroupMember {
   connectedIds: Set<string>;
 }
 
@@ -69,6 +70,7 @@ export class MatchAssociations {
   private addChoice(choice: AssociableChoice): void {
     this.choices.set(choice.id, {
       ...choice,
+      identifier: choice.id,
       matchGroups: new Set(choice.matchGroups),
       connectedIds: new Set(),
     });
@@ -97,12 +99,9 @@ export class MatchAssociations {
    * the other choice's identifier.
    */
   groupsAllow(sourceId: string, targetId: string): boolean {
-    const sourceGroups = this.choices.get(sourceId)?.matchGroups;
-    const targetGroups = this.choices.get(targetId)?.matchGroups;
-
-    if (sourceGroups?.size && !sourceGroups.has(targetId)) return false;
-    if (targetGroups?.size && !targetGroups.has(sourceId)) return false;
-    return true;
+    const source = this.choices.get(sourceId);
+    const target = this.choices.get(targetId);
+    return !source || !target || matchGroupsAllow(source, target);
   }
 
   /**

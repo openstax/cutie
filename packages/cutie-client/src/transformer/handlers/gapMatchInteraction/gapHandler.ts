@@ -28,9 +28,6 @@ export class GapHandler implements ElementHandler {
       return fragment;
     }
 
-    // Get match-group if present (space-separated list)
-    const matchGroup = element.getAttribute('match-group') ?? '';
-
     // Create the gap span with initial structure
     const gap = document.createElement('span');
     gap.className = 'cutie-gap';
@@ -38,10 +35,6 @@ export class GapHandler implements ElementHandler {
     gap.setAttribute('role', 'button');
     gap.setAttribute('tabindex', '-1'); // Will be managed by controller
     gap.setAttribute('draggable', 'false'); // Initially not draggable, becomes draggable when filled
-
-    if (matchGroup) {
-      gap.setAttribute('data-match-group', matchGroup);
-    }
 
     // Placeholder shown when empty (empty space, sized by min-width in CSS)
     const placeholder = document.createElement('span');

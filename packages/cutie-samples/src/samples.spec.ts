@@ -303,3 +303,23 @@ describe.each(samples)('$id sample', (sample) => {
     expect(shownFeedback).toContain('ITEM_completed');
   });
 });
+
+/* tries under maxTries: 'smart', for samples whose match-group decides which
+ * pairings a learner can guess between */
+const smartTries: Record<string, number> = {
+  /* 3 cause options for one gap, 3 effect options for the other: 6 pairings */
+  'nclex-drag-and-drop-rationale': 3,
+  /* 3 cause options for one gap, 5 effect options for each of two: 13 pairings */
+  'nclex-drag-and-drop-rationale-triad': 4,
+  /* 14 options, each for one column */
+  'nclex-bowtie': 4,
+};
+
+describe.each(Object.entries(smartTries))('%s sample', (id, tries) => {
+  it(`gets ${tries} smart tries`, async () => {
+    const sample = samples.find(candidate => candidate.id === id);
+    expect(sample, 'no sample has this id').toBeDefined();
+    const { state } = await beginAttempt(sample!.item, undefined, { maxTries: 'smart' });
+    expect(state.triesAllowed).toBe(tries);
+  });
+});

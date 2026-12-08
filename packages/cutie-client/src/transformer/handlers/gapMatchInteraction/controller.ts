@@ -8,6 +8,7 @@ import {
   reportResponseChanges,
 } from '../../../utils/index.js';
 import type { TransformContext } from '../../types.js';
+import { type MatchGroupMember, matchGroupsAllow } from '../matchGroup.js';
 
 /**
  * Controller for managing gap match interaction state and behavior.
@@ -29,8 +30,8 @@ export class GapMatchController {
   private context: TransformContext;
   container: HTMLElement;
   private enabled = true;
-  private choiceMatchGroups = new Map<string, Set<string>>(); // choice-id -> set of group names
-  private gapMatchGroups = new Map<string, Set<string>>(); // gap-id -> set of group names
+  private choiceMembers = new Map<string, MatchGroupMember>(); // choice-id -> its match-group (gap ids it may fill)
+  private gapMembers = new Map<string, MatchGroupMember>(); // gap-id -> its match-group (choice ids it accepts)
   private documentClickHandler: (e: MouseEvent) => void;
   private maxAssociations: number;
   /** How to move a filled gap's choice, describing it while answering */
@@ -168,20 +169,18 @@ export class GapMatchController {
    * Register a choice element with the controller
    */
   registerChoice(
-    choiceId: string,
+    choice: MatchGroupMember,
     element: HTMLElement,
     maxCount: number,
-    content: string,
-    matchGroups: string[]
+    content: string
   ): void {
+    const choiceId = choice.identifier;
     this.choiceElements.set(choiceId, element);
     this.choiceMaxCounts.set(choiceId, maxCount);
     this.choiceUseCounts.set(choiceId, 0);
     this.choiceContents.set(choiceId, content);
 
-    if (matchGroups.length > 0) {
-      this.choiceMatchGroups.set(choiceId, new Set(matchGroups));
-    }
+    this.choiceMembers.set(choiceId, choice);
 
     this.wireChoiceEvents(choiceId, element);
   }
@@ -189,7 +188,8 @@ export class GapMatchController {
   /**
    * Register a gap element with the controller
    */
-  registerGap(gapId: string, element: HTMLElement, matchGroups: string[]): void {
+  registerGap(gap: MatchGroupMember, element: HTMLElement): void {
+    const gapId = gap.identifier;
     this.gapElements.set(gapId, element);
 
     // A gap is named by the sentence around it (see contextLabels); what it
@@ -200,9 +200,7 @@ export class GapMatchController {
       addAriaDescribedBy(element, content.id);
     }
 
-    if (matchGroups.length > 0) {
-      this.gapMatchGroups.set(gapId, new Set(matchGroups));
-    }
+    this.gapMembers.set(gapId, gap);
 
     this.wireGapEvents(gapId, element);
   }
@@ -447,7 +445,7 @@ export class GapMatchController {
   }
 
   /**
-   * Check if a choice can be placed in a gap (matchGroup compatibility)
+   * Check if a choice can be placed in a gap (max-associations and match-group)
    */
   private canPlaceInGap(gapId: string, choiceId: string): boolean {
     // If max-associations reached and this gap isn't already filled, can't place
@@ -461,24 +459,13 @@ export class GapMatchController {
   }
 
   /**
-   * Whether a gap's match groups accept a choice: neither has groups, or they
-   * share at least one
+   * Whether match-group lets a choice go in a gap: the choice's match-group,
+   * if any, names the gap, and the gap's, if any, names the choice
    */
   private matchGroupsAllow(gapId: string, choiceId: string): boolean {
-    const choiceGroups = this.choiceMatchGroups.get(choiceId);
-    const gapGroups = this.gapMatchGroups.get(gapId);
-
-    // If neither has groups, they're compatible
-    if (!choiceGroups && !gapGroups) return true;
-
-    // If only one has groups, they're not compatible
-    if (!choiceGroups || !gapGroups) return false;
-
-    // Check if they share at least one group
-    for (const group of choiceGroups) {
-      if (gapGroups.has(group)) return true;
-    }
-    return false;
+    const choice = this.choiceMembers.get(choiceId);
+    const gap = this.gapMembers.get(gapId);
+    return !choice || !gap || matchGroupsAllow(choice, gap);
   }
 
   /**
@@ -491,7 +478,7 @@ export class GapMatchController {
   }
 
   /**
-   * Size each gap to the widest choice its match groups accept, so placing a
+   * Size each gap to the widest choice match-group lets it accept, so placing a
    * choice (or showing the correct answer above a gap) never reflows the
    * content. Measures rendered text, so the gaps must be in the document; the
    * width is set in em so it follows the gap's font size.

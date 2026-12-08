@@ -7,6 +7,8 @@
 
 Note: gap-match is entirely **advanced** cert (Q6 is Level 2).
 
+Note: QTI 3 types `match-group` as an IdentifierList and describes it only as "a list of the identifiers for the objects that can be matched with" the element. It doesn't say how the two sides combine, no 1EdTech QTI 3 example or conformance test uses it, and certification doesn't check it, so cutie's reading is a best guess: a choice's `match-group` lists the gaps it may fill, a gap's lists the choices it accepts, and a pairing needs each side that has a `match-group` to name the other (a side without one adds no restriction). qti-match-interaction reads it the same way.
+
 ## gap-match interaction attributes
 
 | attribute | cert | cutie | notes |
@@ -22,7 +24,7 @@ Note: gap-match is entirely **advanced** cert (Q6 is Level 2).
 |---|---|---|---|
 | identifier | advanced | :white_check_mark: | |
 | match-max | advanced | :white_check_mark: | 0 = unlimited reuse |
-| match-group | advanced | :white_check_mark: | constrains which gaps accept which choices |
+| match-group | not in checklist | :white_check_mark: | the gaps it may fill (see note) |
 | match-min | not in checklist | :x: | |
 | template-identifier | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
 | show-hide | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
@@ -33,7 +35,7 @@ Note: gap-match is entirely **advanced** cert (Q6 is Level 2).
 |---|---|---|---|
 | identifier | advanced | :white_check_mark: | |
 | match-max | advanced | :white_check_mark: | |
-| match-group | advanced | :white_check_mark: | |
+| match-group | not in checklist | :white_check_mark: | the gaps it may fill (see note) |
 | match-min | not in checklist | :x: | |
 | object-label | not in checklist | :x: | alt text for the image |
 | top | not in checklist | :x: | CSS positioning |
@@ -46,7 +48,7 @@ Note: gap-match is entirely **advanced** cert (Q6 is Level 2).
 | attribute | cert | cutie | notes |
 |---|---|---|---|
 | identifier | advanced | :white_check_mark: | |
-| match-group | advanced | :white_check_mark: | |
+| match-group | not in checklist | :white_check_mark: | the choices it accepts (see note) |
 | required | not in checklist | :x: | |
 | template-identifier | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
 | show-hide | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
@@ -85,4 +87,4 @@ Note: gap-match is entirely **advanced** cert (Q6 is Level 2).
 
 | attribute | cutie | notes |
 |---|---|---|
-| data-for-match-group | :white_check_mark: | on an h1–h6 heading in the interaction: titles that match-group's word bank. See [Word Bank Headings](../../../README.md#word-bank-headings-data-for-match-group) |
+| data-for-gap | :white_check_mark: | on an h1–h6 heading in the interaction: titles the word bank of choices that fill that gap. See [Word Bank Headings](../../../README.md#word-bank-headings-data-for-gap) |

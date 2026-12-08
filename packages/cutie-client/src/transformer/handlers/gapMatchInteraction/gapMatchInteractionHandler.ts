@@ -13,9 +13,11 @@ import {
   parseDirectedPair,
   readCorrectResponse,
 } from '../evaluation/index.js';
+import { type MatchGroupMember, parseMatchGroup } from '../matchGroup.js';
 import { getDefaultValue } from '../responseUtils.js';
 import { GapMatchController } from './controller.js';
 import { GAP_MATCH_INTERACTION_STYLES } from './styles.js';
+import { isBankHeading, planWordBanks } from './wordBanks.js';
 
 function buildGapMatchConstraintText(min: number, max: number): string | null {
   if (min > 0 && max > 0 && min !== max) {
@@ -27,21 +29,9 @@ function buildGapMatchConstraintText(min: number, max: number): string | null {
   return null;
 }
 
-/**
- * Custom attribute on a heading inside the interaction naming the match-group
- * whose word bank it titles
- */
-const MATCH_GROUP_HEADING_ATTRIBUTE = 'data-for-match-group';
-
-function isBankHeading(element: Element): boolean {
-  return /^h[1-6]$/.test(element.tagName.toLowerCase()) && element.hasAttribute(MATCH_GROUP_HEADING_ATTRIBUTE);
-}
-
-interface ChoiceData {
-  identifier: string;
+interface ChoiceData extends MatchGroupMember {
   element: Element;
   matchMax: number;
-  matchGroups: string[];
   isImage: boolean;
 }
 
@@ -117,50 +107,34 @@ export class GapMatchInteractionHandler implements ElementHandler {
       }
 
       const matchMax = parseInt(choiceElement.getAttribute('match-max') ?? '1', 10);
-      const matchGroup = choiceElement.getAttribute('match-group') ?? '';
 
       choices.push({
         identifier,
         element: choiceElement,
         matchMax: isNaN(matchMax) ? 1 : matchMax,
-        matchGroups: matchGroup.split(/\s+/).filter(Boolean),
+        matchGroups: new Set(parseMatchGroup(choiceElement)),
         isImage: choiceElement.tagName.toLowerCase() === 'qti-gap-img',
       });
     }
 
-    // Word-bank headings: QTI has no vocabulary for labeling a match-group, so
-    // the author declares one as an ordinary heading in the interaction's
-    // content, tied to its group by a custom data attribute (QTI's extension
-    // point for behavior beyond the spec). Other delivery systems show it as
-    // plain content; here it moves into its group's bank and names it.
-    const headingForGroup = new Map<string, Element>();
-    for (const child of children) {
-      if (!isBankHeading(child)) continue;
-      const key = child.getAttribute(MATCH_GROUP_HEADING_ATTRIBUTE)!;
-      if (!headingForGroup.has(key)) headingForGroup.set(key, child);
-    }
+    // The gaps, in content order, for planning the word banks
+    const gaps: MatchGroupMember[] = Array.from(element.querySelectorAll('qti-gap')).flatMap((gap) => {
+      const identifier = gap.getAttribute('identifier');
+      return identifier ? [{ identifier, matchGroups: new Set(parseMatchGroup(gap)) }] : [];
+    });
 
     // Create the word bank(s); their position follows the interaction's
-    // qti-choices-* class. When the choices span 2+ match-groups (e.g. a
-    // flowing sentence whose gaps are scoped by match-group) or a group has a
-    // heading, each group gets its own word bank so the visual layout matches
-    // the functional restriction. Ungrouped choices form their own bucket. A
-    // choice in several match-groups fits more than one bank, so per-group
-    // banks would misrepresent where it can go: any such choice keeps the
-    // single shared bank (and its group headings are dropped).
-    const groupKey = (choice: ChoiceData): string => choice.matchGroups[0] ?? '';
-    // Banks follow the order their gaps appear in the content, so shuffled
-    // choices don't reorder them; a group with no gap follows, in choice order
-    const choiceGroupKeys = new Set(choices.map(groupKey));
-    const gapGroupKeys = Array.from(element.querySelectorAll('qti-gap')).flatMap((gap) => {
-      const matchGroups = (gap.getAttribute('match-group') ?? '').split(/\s+/).filter(Boolean);
-      return matchGroups.length ? matchGroups : [''];
-    });
-    const groupKeys = [
-      ...new Set([...gapGroupKeys.filter((key) => choiceGroupKeys.has(key)), ...choiceGroupKeys]),
-    ];
+    // qti-choices-* class. Choices that fit different gaps get separate banks
+    // when that shows where each can go (see planWordBanks).
+    //
+    // Word-bank headings: QTI has no vocabulary for labeling a word bank, so
+    // the author declares one as an ordinary heading in the interaction's
+    // content, tied to a gap by a custom data attribute (QTI's extension point
+    // for behavior beyond the spec). Other delivery systems show it as plain
+    // content; here it moves into the bank of choices that fill that gap.
+    const wordBanks = planWordBanks(choices, gaps, children.filter(isBankHeading));
     const choiceBanks: HTMLElement[] = [];
-    const bankForGroup = new Map<string, HTMLElement>();
+    const bankForChoice = new Map<string, HTMLElement>();
 
     // A bank is a listbox, named either by a referenced element
     // (aria-labelledby — its heading) or a literal string
@@ -179,29 +153,26 @@ export class GapMatchInteractionHandler implements ElementHandler {
 
     // The outer element keeps the cutie-gap-match-choices class either way,
     // so the qti-choices-* positioning rules apply to it unchanged
-    const hasMultiGroupChoice = choices.some((choice) => choice.matchGroups.length > 1);
-    const usePerGroupBanks =
-      !hasMultiGroupChoice && (groupKeys.length >= 2 || groupKeys.some((key) => headingForGroup.has(key)));
     let choicesContainer: HTMLElement;
-    if (usePerGroupBanks) {
+    if (wordBanks) {
       // A layout row, not itself a bank: role="group" because its children,
       // not it, are the listboxes
       const row = document.createElement('div');
       row.className = 'cutie-gap-match-choices cutie-gap-match-choices--multi-tray';
       row.setAttribute('role', 'group');
       row.setAttribute('aria-label', 'Available choices');
-      groupKeys.forEach((key, index) => {
+      wordBanks.forEach((wordBank, index) => {
         const section = document.createElement('div');
         section.className = 'cutie-gap-match-bank';
 
-        // match-group is an opaque author-chosen identifier with no display
-        // semantics, so a bank without a heading gets an ordinal name instead
-        const authoredHeading = headingForGroup.get(key);
+        // A bank without a heading gets an ordinal name
+        const authoredHeading = wordBank.heading;
         let bank: HTMLElement;
         if (authoredHeading) {
           const heading = document.createElement(authoredHeading.tagName.toLowerCase());
           heading.className = 'cutie-gap-match-bank-heading';
-          heading.id = `${responseIdentifier}-${key}-bank-heading`;
+          // A headed bank has a gap: its heading names one
+          heading.id = `${responseIdentifier}-${wordBank.gapIds[0]}-bank-heading`;
           if (context.transformChildren) {
             heading.appendChild(context.transformChildren(authoredHeading));
           } else {
@@ -213,10 +184,10 @@ export class GapMatchInteractionHandler implements ElementHandler {
           bank = createBank({ label: `Word bank ${index + 1}` });
         }
         bank.classList.add('cutie-gap-match-choices--group');
-        if (key) bank.setAttribute('data-match-group', key);
+        if (wordBank.gapIds.length > 0) bank.setAttribute('data-gaps', wordBank.gapIds.join(' '));
         section.appendChild(bank);
         row.appendChild(section);
-        bankForGroup.set(key, bank);
+        for (const choice of wordBank.choices) bankForChoice.set(choice.identifier, bank);
       });
       choicesContainer = row;
     } else {
@@ -256,7 +227,7 @@ export class GapMatchInteractionHandler implements ElementHandler {
         choiceBtn.textContent = content;
       }
 
-      (bankForGroup.get(groupKey(choice)) ?? choicesContainer).appendChild(choiceBtn);
+      (bankForChoice.get(choice.identifier) ?? choicesContainer).appendChild(choiceBtn);
       choiceButtons.set(choice.identifier, { button: choiceBtn, content });
     }
 
@@ -319,14 +290,12 @@ export class GapMatchInteractionHandler implements ElementHandler {
 
     // Register choices in DOM order (grouped by bank) so keyboard navigation
     // follows the layout
-    const orderedChoices = usePerGroupBanks
-      ? groupKeys.flatMap((key) => choices.filter((choice) => groupKey(choice) === key))
-      : choices;
+    const orderedChoices = wordBanks ? wordBanks.flatMap((wordBank) => wordBank.choices) : choices;
     for (const choice of orderedChoices) {
       const entry = choiceButtons.get(choice.identifier);
       if (!entry) continue;
 
-      controller.registerChoice(choice.identifier, entry.button, choice.matchMax, entry.content, choice.matchGroups);
+      controller.registerChoice(choice, entry.button, choice.matchMax, entry.content);
     }
 
     // Each bank is its own listbox: seed one tabbable choice per bank so Tab
@@ -335,13 +304,11 @@ export class GapMatchInteractionHandler implements ElementHandler {
 
     // Find and register all gap elements in the transformed content
     const gapElements = contentContainer.querySelectorAll('.cutie-gap');
+    const gapsById = new Map(gaps.map((gap) => [gap.identifier, gap]));
     for (const gapElement of gapElements) {
       const gapId = gapElement.getAttribute('data-identifier');
-      if (gapId) {
-        const matchGroup = gapElement.getAttribute('data-match-group') ?? '';
-        const matchGroups = matchGroup ? matchGroup.split(/\s+/) : [];
-        controller.registerGap(gapId, gapElement as HTMLElement, matchGroups);
-      }
+      const gap = gapId ? gapsById.get(gapId) : undefined;
+      if (gap) controller.registerGap(gap, gapElement as HTMLElement);
     }
 
     // Initialize with default values if present

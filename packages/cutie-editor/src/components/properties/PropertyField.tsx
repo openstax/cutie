@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useStyle } from '../../hooks/useStyle.js';
 
 interface PropertyFieldProps {
@@ -23,14 +24,16 @@ export function PropertyField({
   min,
 }: PropertyFieldProps): React.JSX.Element {
   useStyle('property-field', PROPERTY_FIELD_STYLES);
+  const id = useId();
 
   return (
     <div className="property-field">
-      <label className="property-label">
+      <label className="property-label" htmlFor={id}>
         {label}
         {required && <span className="required-indicator">*</span>}
       </label>
       <input
+        id={id}
         type={type}
         value={value}
         onChange={(e) => onChange(e.target.value)}
