@@ -1,4 +1,4 @@
-import { Editor, Element, Node, Transforms } from 'slate';
+import { Node, Transforms } from 'slate';
 import type { Path } from 'slate';
 import { useSlate } from 'slate-react';
 import { AddIcon, ArrowDownIcon, ArrowUpIcon, DeleteIcon } from '../../components/icons.js';
@@ -33,54 +33,19 @@ import {
   updateIdentifier,
 } from '../../utils/responseDeclaration.js';
 import { generateChoiceId, insertGapOrChoiceAtSelection } from './insertion.js';
-import { findGapMatchInteraction, getMatchGroups } from './matchGroups.js';
-import { MatchGroupSelect, MatchGroupsSection } from './MatchGroupsSection.js';
+import {
+  findGapMatchInteraction,
+  getChoiceIdentifiers,
+  getGapIdentifiers,
+  removeMatchGroupReferences,
+  renameMatchGroupReferences,
+} from './matchGroups.js';
+import { MatchGroupPicker } from './MatchGroupPicker.js';
 
 interface GapMatchPropertiesPanelProps {
   element: QtiGapMatchInteraction;
   path: Path;
   onUpdate: (path: Path, attributes: ElementAttributes, responseDeclaration?: XmlNode) => void;
-}
-
-/**
- * Get choice identifiers from the element
- */
-function getChoiceIdentifiers(element: QtiGapMatchInteraction): string[] {
-  const choicesContainer = element.children.find(
-    (child): child is { type: 'gap-match-choices'; children: Array<QtiGapText | QtiGapImg> } =>
-      'type' in child && child.type === 'gap-match-choices'
-  );
-
-  if (!choicesContainer) return [];
-
-  return choicesContainer.children
-    .filter(
-      (child): child is QtiGapText | QtiGapImg =>
-        'type' in child && (child.type === 'qti-gap-text' || child.type === 'qti-gap-img')
-    )
-    .map((choice) => choice.attributes.identifier)
-    .filter(Boolean);
-}
-
-/**
- * Get gap identifiers from the element's content
- */
-function getGapIdentifiers(editor: Editor, path: Path): string[] {
-  const gaps: string[] = [];
-
-  for (const [node] of Editor.nodes(editor, {
-    at: path,
-    match: (n) => Element.isElement(n) && 'type' in n && n.type === 'qti-gap',
-  })) {
-    if (Element.isElement(node) && 'attributes' in node) {
-      const attrs = node.attributes as { identifier?: string };
-      if (attrs.identifier) {
-        gaps.push(attrs.identifier);
-      }
-    }
-  }
-
-  return gaps;
 }
 
 /**
@@ -170,7 +135,7 @@ export function GapMatchPropertiesPanel({
   const responseDecl = element.responseDeclaration;
 
   const choiceIdentifiers = getChoiceIdentifiers(element);
-  const gapIdentifiers = getGapIdentifiers(editor, path);
+  const gapIdentifiers = getGapIdentifiers(element);
 
   const correctValues = getCorrectValues(responseDecl);
   const hasCorrectAnswer = hasCorrectResponse(responseDecl);
@@ -295,8 +260,6 @@ export function GapMatchPropertiesPanel({
           Position cursor in content, or select text to create a choice.
         </p>
       </div>
-
-      <MatchGroupsSection element={element} path={path} />
 
       <ToggleableFormSection
         label="Set correct answers"
@@ -434,7 +397,7 @@ export function GapTextPropertiesPanel({
 
   // Get interaction path for generating new IDs
   const interactionPath = parentPath.slice(0, -1);
-  const matchGroups = getMatchGroups(Node.get(editor, interactionPath) as QtiGapMatchInteraction);
+  const gapIdentifiers = getGapIdentifiers(Node.get(editor, interactionPath) as QtiGapMatchInteraction);
 
   const handleAttributeChange = (key: string, value: string) => {
     const newAttrs = { ...attrs };
@@ -446,6 +409,10 @@ export function GapTextPropertiesPanel({
       newAttrs[key] = value;
     }
     onUpdate(path, newAttrs);
+    // Choices are named by identifier in the gaps' match-groups
+    if (key === 'identifier') {
+      renameMatchGroupReferences(editor, interactionPath, 'choice', attrs.identifier, value);
+    }
   };
 
   const handleMoveLeft = () => {
@@ -466,6 +433,7 @@ export function GapTextPropertiesPanel({
 
   const handleDelete = () => {
     if (!canDelete) return;
+    removeMatchGroupReferences(editor, interactionPath, 'choice', attrs.identifier);
     Transforms.removeNodes(editor, { at: path });
   };
 
@@ -502,8 +470,10 @@ export function GapTextPropertiesPanel({
         min="0"
       />
 
-      <MatchGroupSelect
-        groups={matchGroups}
+      <MatchGroupPicker
+        legend="Gaps this choice can fill"
+        emptyHint="Leave all unchecked to allow any gap."
+        options={gapIdentifiers}
         value={attrs['match-group']}
         onChange={(val) => handleAttributeChange('match-group', val)}
       />
@@ -638,7 +608,7 @@ export function GapImgPropertiesPanel({
 
   // Get interaction path for generating new IDs
   const interactionPath = parentPath.slice(0, -1);
-  const matchGroups = getMatchGroups(Node.get(editor, interactionPath) as QtiGapMatchInteraction);
+  const gapIdentifiers = getGapIdentifiers(Node.get(editor, interactionPath) as QtiGapMatchInteraction);
 
   const handleAttributeChange = (key: string, value: string) => {
     const newAttrs = { ...attrs };
@@ -650,6 +620,10 @@ export function GapImgPropertiesPanel({
       newAttrs[key] = value;
     }
     onUpdate(path, newAttrs);
+    // Choices are named by identifier in the gaps' match-groups
+    if (key === 'identifier') {
+      renameMatchGroupReferences(editor, interactionPath, 'choice', attrs.identifier, value);
+    }
   };
 
   const handleMoveLeft = () => {
@@ -670,6 +644,7 @@ export function GapImgPropertiesPanel({
 
   const handleDelete = () => {
     if (!canDelete) return;
+    removeMatchGroupReferences(editor, interactionPath, 'choice', attrs.identifier);
     Transforms.removeNodes(editor, { at: path });
   };
 
@@ -706,8 +681,10 @@ export function GapImgPropertiesPanel({
         min="0"
       />
 
-      <MatchGroupSelect
-        groups={matchGroups}
+      <MatchGroupPicker
+        legend="Gaps this choice can fill"
+        emptyHint="Leave all unchecked to allow any gap."
+        options={gapIdentifiers}
         value={attrs['match-group']}
         onChange={(val) => handleAttributeChange('match-group', val)}
       />
@@ -779,7 +756,7 @@ export function GapPropertiesPanel({
   useStyle('gap-panel-actions', GAP_PANEL_ACTIONS_STYLES);
   const attrs = element.attributes;
   const found = findGapMatchInteraction(editor, path);
-  const matchGroups = found ? getMatchGroups(found.interaction) : [];
+  const choiceIdentifiers = found ? getChoiceIdentifiers(found.interaction) : [];
 
   const handleAttributeChange = (key: string, value: string) => {
     const newAttrs = { ...attrs };
@@ -791,9 +768,14 @@ export function GapPropertiesPanel({
       newAttrs[key] = value;
     }
     onUpdate(path, newAttrs);
+    // Gaps are named by identifier in the choices' match-groups
+    if (key === 'identifier' && found) {
+      renameMatchGroupReferences(editor, found.interactionPath, 'gap', attrs.identifier, value);
+    }
   };
 
   const handleDelete = () => {
+    if (found) removeMatchGroupReferences(editor, found.interactionPath, 'gap', attrs.identifier);
     Transforms.removeNodes(editor, { at: path });
   };
 
@@ -808,10 +790,21 @@ export function GapPropertiesPanel({
         required
       />
 
-      <MatchGroupSelect
-        groups={matchGroups}
+      <MatchGroupPicker
+        legend="Choices this gap accepts"
+        emptyHint="Leave all unchecked to accept any choice."
+        options={choiceIdentifiers}
         value={attrs['match-group']}
         onChange={(val) => handleAttributeChange('match-group', val)}
+      />
+
+      <PropertyField
+        label="Word bank heading"
+        value={element.bankHeading ?? ''}
+        onChange={(val) =>
+          Transforms.setNodes(editor, { bankHeading: val || null } as unknown as Partial<QtiGap>, { at: path })
+        }
+        placeholder="Over the choices that fill this gap (optional)"
       />
 
       <div className="gap-panel-actions">

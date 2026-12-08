@@ -63,16 +63,16 @@ adaptive="false" time-dependent="false" xml:lang="en">
     <p>A client with acute leukemia completed a cycle of chemotherapy 10 days ago. Today's laboratory results are a platelet count of 38,000/mm³, a white blood cell count of 6,200/mm³, and a hemoglobin of 12.8 g/dL.</p>
     <qti-gap-match-interaction response-identifier="RESPONSE" shuffle="true" min-associations="2">
       <qti-prompt>Complete the sentence by dragging an option into each blank.</qti-prompt>
-      <qti-gap-text identifier="bleeding" match-max="1" match-group="cause">bleeding</qti-gap-text>
-      <qti-gap-text identifier="infection" match-max="1" match-group="cause">infection</qti-gap-text>
-      <qti-gap-text identifier="fatigue" match-max="1" match-group="cause">fatigue from anemia</qti-gap-text>
-      <qti-gap-text identifier="platelets" match-max="1" match-group="effect">platelet count</qti-gap-text>
-      <qti-gap-text identifier="whiteCells" match-max="1" match-group="effect">white blood cell count</qti-gap-text>
-      <qti-gap-text identifier="hemoglobin" match-max="1" match-group="effect">hemoglobin</qti-gap-text>
-      <h3 data-for-match-group="cause">Risk</h3>
-      <h3 data-for-match-group="effect">Finding</h3>
+      <qti-gap-text identifier="bleeding" match-max="1" match-group="G1">bleeding</qti-gap-text>
+      <qti-gap-text identifier="infection" match-max="1" match-group="G1">infection</qti-gap-text>
+      <qti-gap-text identifier="fatigue" match-max="1" match-group="G1">fatigue from anemia</qti-gap-text>
+      <qti-gap-text identifier="platelets" match-max="1" match-group="G2">platelet count</qti-gap-text>
+      <qti-gap-text identifier="whiteCells" match-max="1" match-group="G2">white blood cell count</qti-gap-text>
+      <qti-gap-text identifier="hemoglobin" match-max="1" match-group="G2">hemoglobin</qti-gap-text>
+      <h3 data-for-gap="G1">Risk</h3>
+      <h3 data-for-gap="G2">Finding</h3>
       <p>
-        The client is at highest risk for <qti-gap identifier="G1" match-group="cause"/> as evidenced by the <qti-gap identifier="G2" match-group="effect"/>.
+        The client is at highest risk for <qti-gap identifier="G1"/> as evidenced by the <qti-gap identifier="G2"/>.
       </p>
     </qti-gap-match-interaction>
     <qti-feedback-block outcome-identifier="FEEDBACK" identifier="ITEM_completed" show-hide="show">

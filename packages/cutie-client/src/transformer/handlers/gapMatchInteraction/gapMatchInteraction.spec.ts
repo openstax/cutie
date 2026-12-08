@@ -386,17 +386,17 @@ describe('gapMatchInteraction', () => {
     });
   });
 
-  describe('match groups and layout', () => {
-    // Content laid out with the QTI layout grid, with gaps restricted to
-    // choices from their own match-group.
+  describe('match-group and layout', () => {
+    // Content laid out with the QTI layout grid, each choice's match-group
+    // naming the gap in its own column.
     const LAYOUT_COLUMNS_QTI = `
       <qti-gap-match-interaction response-identifier="R1">
-        <qti-gap-text identifier="ACT1" match-max="1" match-group="actions">Action 1</qti-gap-text>
-        <qti-gap-text identifier="ACT2" match-max="1" match-group="actions">Action 2</qti-gap-text>
-        <qti-gap-text identifier="PAR1" match-max="1" match-group="parameters">Parameter 1</qti-gap-text>
+        <qti-gap-text identifier="ACT1" match-max="1" match-group="GA1">Action 1</qti-gap-text>
+        <qti-gap-text identifier="ACT2" match-max="1" match-group="GA1">Action 2</qti-gap-text>
+        <qti-gap-text identifier="PAR1" match-max="1" match-group="GP1">Parameter 1</qti-gap-text>
         <div class="qti-layout-row">
-          <div class="qti-layout-col6"><p>Actions<qti-gap identifier="GA1" match-group="actions"></qti-gap></p></div>
-          <div class="qti-layout-col6"><p>Parameters<qti-gap identifier="GP1" match-group="parameters"></qti-gap></p></div>
+          <div class="qti-layout-col6"><p>Actions<qti-gap identifier="GA1"></qti-gap></p></div>
+          <div class="qti-layout-col6"><p>Parameters<qti-gap identifier="GP1"></qti-gap></p></div>
         </div>
       </qti-gap-match-interaction>
     `;
@@ -417,7 +417,7 @@ describe('gapMatchInteraction', () => {
       expect(row!.querySelectorAll(':scope > .qti-layout-col6').length).toBe(2);
     });
 
-    it('renders one word bank per match-group, each with one tabbable choice', () => {
+    it('renders one word bank per column, each with one tabbable choice', () => {
       const container = transformToContainer(LAYOUT_COLUMNS_QTI);
 
       const banks = container.querySelectorAll('.cutie-gap-match-choices--group');
@@ -431,16 +431,7 @@ describe('gapMatchInteraction', () => {
       });
     });
 
-    it('preserves each gap match-group so drops stay group-restricted', () => {
-      const container = transformToContainer(LAYOUT_COLUMNS_QTI);
-
-      const groups = Array.from(container.querySelectorAll('.cutie-gap')).map((g) =>
-        g.getAttribute('data-match-group')
-      );
-      expect(groups).toEqual(['actions', 'parameters']);
-    });
-
-    it('exposes only same-group gaps to the tab order when a choice is selected', () => {
+    it('exposes only the gaps a choice may fill to the tab order when it is selected', () => {
       const container = transformToContainer(LAYOUT_COLUMNS_QTI);
       document.body.appendChild(container);
 
@@ -455,7 +446,7 @@ describe('gapMatchInteraction', () => {
 
         actionChoice.click();
 
-        // Only the gap sharing the choice's match-group becomes focusable.
+        // Only the gap the choice's match-group names becomes focusable.
         expect(actionGap.getAttribute('tabindex')).toBe('0');
         expect(parameterGap.getAttribute('tabindex')).toBe('-1');
       } finally {
@@ -504,41 +495,101 @@ describe('gapMatchInteraction', () => {
     });
   });
 
-  describe('per-group word banks (flowing sentence, no layout columns)', () => {
-    // Two match-groups, one gap each, both gaps in ONE flowing sentence — no
-    // qti-layout-col at all. Shaped like the gap-match rationale "dyad".
+  describe('match-group', () => {
+    // Each match-group lists the identifiers of the other side it may pair
+    // with: a choice names gaps, a gap names choices
+    function availableGaps(qti: string, choiceId: string): string[] {
+      const container = document.createElement('div');
+      container.appendChild(transformInteraction(createQtiDocument(qti), itemState));
+      document.body.appendChild(container);
+      try {
+        container.querySelector<HTMLElement>(`.cutie-gap-text[data-identifier="${choiceId}"]`)!.click();
+        return Array.from(container.querySelectorAll('.cutie-gap[tabindex="0"]')).map((gap) =>
+          gap.getAttribute('data-identifier')!
+        );
+      } finally {
+        container.remove();
+      }
+    }
+
+    it('lets a choice go only in the gaps its match-group names', () => {
+      const qti = `
+        <qti-gap-match-interaction response-identifier="R1">
+          <qti-gap-text identifier="A" match-group="G2 G3">A</qti-gap-text>
+          <p><qti-gap identifier="G1"></qti-gap> <qti-gap identifier="G2"></qti-gap> <qti-gap identifier="G3"></qti-gap></p>
+        </qti-gap-match-interaction>
+      `;
+      expect(availableGaps(qti, 'A')).toEqual(['G2', 'G3']);
+    });
+
+    it('lets a gap accept only the choices its match-group names', () => {
+      const qti = `
+        <qti-gap-match-interaction response-identifier="R1">
+          <qti-gap-text identifier="A">A</qti-gap-text>
+          <qti-gap-text identifier="B">B</qti-gap-text>
+          <p><qti-gap identifier="G1" match-group="A"></qti-gap> <qti-gap identifier="G2"></qti-gap></p>
+        </qti-gap-match-interaction>
+      `;
+      expect(availableGaps(qti, 'A')).toEqual(['G1', 'G2']);
+      expect(availableGaps(qti, 'B')).toEqual(['G2']);
+    });
+
+    it('requires both sides to allow the pairing when both have a match-group', () => {
+      const qti = `
+        <qti-gap-match-interaction response-identifier="R1">
+          <qti-gap-text identifier="A" match-group="G1 G2">A</qti-gap-text>
+          <p><qti-gap identifier="G1" match-group="A"></qti-gap> <qti-gap identifier="G2" match-group="B"></qti-gap></p>
+        </qti-gap-match-interaction>
+      `;
+      expect(availableGaps(qti, 'A')).toEqual(['G1']);
+    });
+
+    it('does not read a shared name on both sides as a pairing', () => {
+      const qti = `
+        <qti-gap-match-interaction response-identifier="R1">
+          <qti-gap-text identifier="A" match-group="cause">A</qti-gap-text>
+          <p><qti-gap identifier="G1" match-group="cause"></qti-gap></p>
+        </qti-gap-match-interaction>
+      `;
+      expect(availableGaps(qti, 'A')).toEqual([]);
+    });
+  });
+
+  describe('separate word banks (flowing sentence, no layout columns)', () => {
+    // Two sets of choices, one gap each, both gaps in ONE flowing sentence —
+    // no qti-layout-col at all. Shaped like the gap-match rationale "dyad".
     const DYAD_QTI = `
       <qti-gap-match-interaction response-identifier="R1">
-        <qti-gap-text identifier="A1" match-max="1" match-group="cause">Cause A</qti-gap-text>
-        <qti-gap-text identifier="A2" match-max="1" match-group="cause">Cause B</qti-gap-text>
-        <qti-gap-text identifier="B1" match-max="1" match-group="effect">Effect A</qti-gap-text>
-        <qti-gap-text identifier="B2" match-max="1" match-group="effect">Effect B</qti-gap-text>
-        <p>The station data indicate a <qti-gap identifier="GC" match-group="cause"></qti-gap>,
-           evidenced by <qti-gap identifier="GE" match-group="effect"></qti-gap>.</p>
+        <qti-gap-text identifier="A1" match-max="1" match-group="GC">Cause A</qti-gap-text>
+        <qti-gap-text identifier="A2" match-max="1" match-group="GC">Cause B</qti-gap-text>
+        <qti-gap-text identifier="B1" match-max="1" match-group="GE">Effect A</qti-gap-text>
+        <qti-gap-text identifier="B2" match-max="1" match-group="GE">Effect B</qti-gap-text>
+        <p>The station data indicate a <qti-gap identifier="GC"></qti-gap>,
+           evidenced by <qti-gap identifier="GE"></qti-gap>.</p>
       </qti-gap-match-interaction>
     `;
 
-    // One match-group spanning two gaps, still one flowing sentence. Shaped
-    // like the gap-match rationale "triad".
+    // One set of choices spanning two gaps, still one flowing sentence.
+    // Shaped like the gap-match rationale "triad".
     const TRIAD_QTI = `
       <qti-gap-match-interaction response-identifier="R1">
-        <qti-gap-text identifier="A1" match-max="1" match-group="cause">Cause A</qti-gap-text>
-        <qti-gap-text identifier="B1" match-max="1" match-group="effects">Effect A</qti-gap-text>
-        <qti-gap-text identifier="B2" match-max="1" match-group="effects">Effect B</qti-gap-text>
-        <p>The station data indicate a <qti-gap identifier="GC" match-group="cause"></qti-gap>,
-           evidenced by <qti-gap identifier="GE1" match-group="effects"></qti-gap> and
-           <qti-gap identifier="GE2" match-group="effects"></qti-gap>.</p>
+        <qti-gap-text identifier="A1" match-max="1" match-group="GC">Cause A</qti-gap-text>
+        <qti-gap-text identifier="B1" match-max="1" match-group="GE1 GE2">Effect A</qti-gap-text>
+        <qti-gap-text identifier="B2" match-max="1" match-group="GE1 GE2">Effect B</qti-gap-text>
+        <p>The station data indicate a <qti-gap identifier="GC"></qti-gap>,
+           evidenced by <qti-gap identifier="GE1"></qti-gap> and
+           <qti-gap identifier="GE2"></qti-gap>.</p>
       </qti-gap-match-interaction>
     `;
 
-    // Grouped and ungrouped choices mixed, no columns — the ungrouped
-    // choices should still form their own bucket.
+    // A choice restricted to a gap that accepts only it, beside unrestricted
+    // choices: those fit only the other gap, so they get their own bank.
     const MIXED_QTI = `
       <qti-gap-match-interaction response-identifier="R1">
-        <qti-gap-text identifier="A1" match-max="1" match-group="a">Grouped A</qti-gap-text>
-        <qti-gap-text identifier="U1" match-max="1">Ungrouped A</qti-gap-text>
-        <qti-gap-text identifier="U2" match-max="1">Ungrouped B</qti-gap-text>
-        <p>Fill in <qti-gap identifier="G1" match-group="a"></qti-gap> and <qti-gap identifier="G2"></qti-gap>.</p>
+        <qti-gap-text identifier="A1" match-max="1" match-group="G1">Restricted A</qti-gap-text>
+        <qti-gap-text identifier="U1" match-max="1">Unrestricted A</qti-gap-text>
+        <qti-gap-text identifier="U2" match-max="1">Unrestricted B</qti-gap-text>
+        <p>Fill in <qti-gap identifier="G1" match-group="A1"></qti-gap> and <qti-gap identifier="G2"></qti-gap>.</p>
       </qti-gap-match-interaction>
     `;
 
@@ -559,7 +610,7 @@ describe('gapMatchInteraction', () => {
       expect(container.querySelector('.qti-layout-row')).toBeNull();
     });
 
-    it('splits choices into per-group banks for a dyad-shaped sentence', () => {
+    it('splits choices into a bank per gap for a dyad-shaped sentence', () => {
       const container = transformToContainer(DYAD_QTI);
 
       const wrapper = container.querySelector('.cutie-gap-match-choices--multi-tray')!;
@@ -585,7 +636,7 @@ describe('gapMatchInteraction', () => {
       expect(group2Ids).toEqual(['B1', 'B2']);
     });
 
-    it('splits choices into per-group banks for a triad-shaped sentence (one group spanning two gaps)', () => {
+    it('splits choices into banks for a triad-shaped sentence (one bank spanning two gaps)', () => {
       const container = transformToContainer(TRIAD_QTI);
 
       const groups = container.querySelectorAll('.cutie-gap-match-choices--group');
@@ -600,23 +651,24 @@ describe('gapMatchInteraction', () => {
     it('orders the banks by their gaps in the content, not by the shuffled choices', () => {
       const container = transformToContainer(`
         <qti-gap-match-interaction response-identifier="R1">
-          <qti-gap-text identifier="B1" match-max="1" match-group="effect">Effect A</qti-gap-text>
-          <qti-gap-text identifier="A1" match-max="1" match-group="cause">Cause A</qti-gap-text>
-          <qti-gap-text identifier="U1" match-max="1" match-group="unused">Unused</qti-gap-text>
-          <qti-gap-text identifier="B2" match-max="1" match-group="effect">Effect B</qti-gap-text>
-          <p>A <qti-gap identifier="GC" match-group="cause"></qti-gap>,
-             evidenced by <qti-gap identifier="GE" match-group="effect"></qti-gap>.</p>
+          <qti-gap-text identifier="B1" match-max="1" match-group="GE">Effect A</qti-gap-text>
+          <qti-gap-text identifier="A1" match-max="1" match-group="GC">Cause A</qti-gap-text>
+          <qti-gap-text identifier="U1" match-max="1" match-group="GX">Fits no gap</qti-gap-text>
+          <qti-gap-text identifier="B2" match-max="1" match-group="GE">Effect B</qti-gap-text>
+          <p>A <qti-gap identifier="GC"></qti-gap>,
+             evidenced by <qti-gap identifier="GE"></qti-gap>.</p>
         </qti-gap-match-interaction>
       `);
 
+      // A choice that fits no gap comes last
       const groups = Array.from(container.querySelectorAll('.cutie-gap-match-choices--group'));
-      expect(groups.map((group) => group.getAttribute('data-match-group'))).toEqual(['cause', 'effect', 'unused']);
+      expect(groups.map((group) => group.getAttribute('data-gaps'))).toEqual(['GC', 'GE', null]);
       expect(Array.from(groups[1]!.querySelectorAll('.cutie-gap-text')).map((el) =>
         el.getAttribute('data-identifier')
       )).toEqual(['B1', 'B2']);
     });
 
-    it('treats ungrouped choices as their own bucket when mixed with a grouped choice', () => {
+    it('gives unrestricted choices their own bank when a gap accepts only another choice', () => {
       const container = transformToContainer(MIXED_QTI);
 
       const groups = container.querySelectorAll('.cutie-gap-match-choices--group');
@@ -633,12 +685,12 @@ describe('gapMatchInteraction', () => {
       expect(group2Ids).toEqual(['U1', 'U2']);
     });
 
-    it('keeps a single word bank when every choice shares one match-group', () => {
+    it('keeps a single word bank when every choice fits the same gaps', () => {
       const container = transformToContainer(`
         <qti-gap-match-interaction response-identifier="R1">
-          <qti-gap-text identifier="A1" match-max="1" match-group="cause">Cause A</qti-gap-text>
-          <qti-gap-text identifier="A2" match-max="1" match-group="cause">Cause B</qti-gap-text>
-          <p>Fill in <qti-gap identifier="G1" match-group="cause"></qti-gap>.</p>
+          <qti-gap-text identifier="A1" match-max="1" match-group="G1">Cause A</qti-gap-text>
+          <qti-gap-text identifier="A2" match-max="1" match-group="G1">Cause B</qti-gap-text>
+          <p>Fill in <qti-gap identifier="G1"></qti-gap>.</p>
         </qti-gap-match-interaction>
       `);
 
@@ -650,14 +702,14 @@ describe('gapMatchInteraction', () => {
       expect(tray.querySelectorAll('.cutie-gap-text').length).toBe(2);
     });
 
-    it('keeps a single word bank, in choice order, when a choice is in several match-groups', () => {
+    it('keeps a single word bank, in choice order, when a choice fits the gaps of two banks', () => {
       const container = transformToContainer(`
         <qti-gap-match-interaction response-identifier="R1">
-          <qti-gap-text identifier="B1" match-max="1" match-group="effect">Effect A</qti-gap-text>
-          <qti-gap-text identifier="AB" match-max="1" match-group="cause effect">Either</qti-gap-text>
-          <qti-gap-text identifier="A1" match-max="1" match-group="cause">Cause A</qti-gap-text>
-          <p>A <qti-gap identifier="GC" match-group="cause"></qti-gap>,
-             evidenced by <qti-gap identifier="GE" match-group="effect"></qti-gap>.</p>
+          <qti-gap-text identifier="B1" match-max="1" match-group="GE">Effect A</qti-gap-text>
+          <qti-gap-text identifier="AB" match-max="1" match-group="GC GE">Either</qti-gap-text>
+          <qti-gap-text identifier="A1" match-max="1" match-group="GC">Cause A</qti-gap-text>
+          <p>A <qti-gap identifier="GC"></qti-gap>,
+             evidenced by <qti-gap identifier="GE"></qti-gap>.</p>
         </qti-gap-match-interaction>
       `);
 
@@ -670,13 +722,13 @@ describe('gapMatchInteraction', () => {
       expect(banks[0]!.querySelectorAll('.cutie-gap-text[tabindex="0"]').length).toBe(1);
     });
 
-    it('places a choice in several match-groups into a gap of its second group', () => {
+    it('places a choice whose match-group names two gaps into the second', () => {
       const container = transformToContainer(`
         <qti-gap-match-interaction response-identifier="R1">
-          <qti-gap-text identifier="AB" match-max="1" match-group="cause effect">Either</qti-gap-text>
-          <qti-gap-text identifier="A1" match-max="1" match-group="cause">Cause A</qti-gap-text>
-          <p>A <qti-gap identifier="GC" match-group="cause"></qti-gap>,
-             evidenced by <qti-gap identifier="GE" match-group="effect"></qti-gap>.</p>
+          <qti-gap-text identifier="AB" match-max="1" match-group="GC GE">Either</qti-gap-text>
+          <qti-gap-text identifier="A1" match-max="1" match-group="GC">Cause A</qti-gap-text>
+          <p>A <qti-gap identifier="GC"></qti-gap>,
+             evidenced by <qti-gap identifier="GE"></qti-gap>.</p>
         </qti-gap-match-interaction>
       `);
       document.body.appendChild(container);
@@ -753,12 +805,12 @@ describe('gapMatchInteraction', () => {
   describe('word bank headings', () => {
     const HEADINGS_QTI = `
       <qti-gap-match-interaction response-identifier="R1">
-        <qti-gap-text identifier="A1" match-max="1" match-group="cause">Cause A</qti-gap-text>
-        <qti-gap-text identifier="B1" match-max="1" match-group="effect">Effect A</qti-gap-text>
-        <h3 data-for-match-group="cause">Condition</h3>
-        <h4 data-for-match-group="effect">Evidence <em>found</em></h4>
-        <p>At risk for <qti-gap identifier="GC" match-group="cause"></qti-gap>,
-           evidenced by <qti-gap identifier="GE" match-group="effect"></qti-gap>.</p>
+        <qti-gap-text identifier="A1" match-max="1" match-group="GC">Cause A</qti-gap-text>
+        <qti-gap-text identifier="B1" match-max="1" match-group="GE">Effect A</qti-gap-text>
+        <h3 data-for-gap="GC">Condition</h3>
+        <h4 data-for-gap="GE">Evidence <em>found</em></h4>
+        <p>At risk for <qti-gap identifier="GC"></qti-gap>,
+           evidenced by <qti-gap identifier="GE"></qti-gap>.</p>
       </qti-gap-match-interaction>
     `;
 
@@ -770,7 +822,7 @@ describe('gapMatchInteraction', () => {
       return container;
     }
 
-    it('moves each heading into its group bank and names the listbox with it', () => {
+    it('moves each heading into the bank for its gap and names the listbox with it', () => {
       const container = transformToContainer(HEADINGS_QTI);
 
       const sections = container.querySelectorAll('.cutie-gap-match-bank');
@@ -798,13 +850,13 @@ describe('gapMatchInteraction', () => {
       expect(content.querySelector('h3, h4')).toBeNull();
     });
 
-    it('falls back to an ordinal name for a group without a heading', () => {
+    it('falls back to an ordinal name for a bank without a heading', () => {
       const container = transformToContainer(`
         <qti-gap-match-interaction response-identifier="R1">
-          <qti-gap-text identifier="A1" match-max="1" match-group="cause">Cause A</qti-gap-text>
-          <qti-gap-text identifier="B1" match-max="1" match-group="effect">Effect A</qti-gap-text>
-          <h3 data-for-match-group="cause">Condition</h3>
-          <p><qti-gap identifier="GC" match-group="cause"></qti-gap> <qti-gap identifier="GE" match-group="effect"></qti-gap></p>
+          <qti-gap-text identifier="A1" match-max="1" match-group="GC">Cause A</qti-gap-text>
+          <qti-gap-text identifier="B1" match-max="1" match-group="GE">Effect A</qti-gap-text>
+          <h3 data-for-gap="GC">Condition</h3>
+          <p><qti-gap identifier="GC"></qti-gap> <qti-gap identifier="GE"></qti-gap></p>
         </qti-gap-match-interaction>
       `);
 
@@ -813,13 +865,13 @@ describe('gapMatchInteraction', () => {
       expect(banks[1]!.getAttribute('aria-label')).toBe('Word bank 2');
     });
 
-    it('gives a single group its own headed bank', () => {
+    it('gives a single bank its own heading', () => {
       const container = transformToContainer(`
         <qti-gap-match-interaction response-identifier="R1">
-          <qti-gap-text identifier="A1" match-max="1" match-group="cause">Cause A</qti-gap-text>
-          <qti-gap-text identifier="A2" match-max="1" match-group="cause">Cause B</qti-gap-text>
-          <h3 data-for-match-group="cause">Condition</h3>
-          <p>Fill in <qti-gap identifier="G1" match-group="cause"></qti-gap>.</p>
+          <qti-gap-text identifier="A1" match-max="1">Cause A</qti-gap-text>
+          <qti-gap-text identifier="A2" match-max="1">Cause B</qti-gap-text>
+          <h3 data-for-gap="G1">Condition</h3>
+          <p>Fill in <qti-gap identifier="G1"></qti-gap>.</p>
         </qti-gap-match-interaction>
       `);
 
@@ -829,11 +881,28 @@ describe('gapMatchInteraction', () => {
       expect(sections[0]!.querySelectorAll('.cutie-gap-text').length).toBe(2);
     });
 
-    it('drops a heading whose group has no choices', () => {
+    it('titles a bank that spans two gaps by a heading for either', () => {
+      const container = transformToContainer(`
+        <qti-gap-match-interaction response-identifier="R1">
+          <qti-gap-text identifier="A1" match-max="1" match-group="GC">Cause A</qti-gap-text>
+          <qti-gap-text identifier="B1" match-max="1" match-group="GE1 GE2">Effect A</qti-gap-text>
+          <qti-gap-text identifier="B2" match-max="1" match-group="GE1 GE2">Effect B</qti-gap-text>
+          <h3 data-for-gap="GE2">Evidence</h3>
+          <p><qti-gap identifier="GC"></qti-gap> <qti-gap identifier="GE1"></qti-gap> <qti-gap identifier="GE2"></qti-gap></p>
+        </qti-gap-match-interaction>
+      `);
+
+      const sections = container.querySelectorAll('.cutie-gap-match-bank');
+      expect(sections[0]!.querySelector('h3')).toBeNull();
+      expect(sections[1]!.querySelector('h3')!.textContent).toBe('Evidence');
+      expect(sections[1]!.querySelectorAll('.cutie-gap-text').length).toBe(2);
+    });
+
+    it('drops a heading for a gap that is not in the interaction', () => {
       const container = transformToContainer(`
         <qti-gap-match-interaction response-identifier="R1">
           <qti-gap-text identifier="A1" match-max="1">Choice A</qti-gap-text>
-          <h3 data-for-match-group="unused">Unused</h3>
+          <h3 data-for-gap="unused">Unused</h3>
           <p>Fill in <qti-gap identifier="G1"></qti-gap>.</p>
         </qti-gap-match-interaction>
       `);
@@ -842,14 +911,14 @@ describe('gapMatchInteraction', () => {
       expect(container.querySelector('.cutie-gap-match-choices--multi-tray')).toBeNull();
     });
 
-    it('drops the headings when a choice in several match-groups keeps the single bank', () => {
+    it('drops the headings when a choice that fits two banks keeps the single bank', () => {
       const container = transformToContainer(`
         <qti-gap-match-interaction response-identifier="R1">
-          <qti-gap-text identifier="AB" match-max="1" match-group="cause effect">Either</qti-gap-text>
-          <qti-gap-text identifier="B1" match-max="1" match-group="effect">Effect A</qti-gap-text>
-          <h3 data-for-match-group="cause">Condition</h3>
-          <h3 data-for-match-group="effect">Evidence</h3>
-          <p><qti-gap identifier="GC" match-group="cause"></qti-gap> <qti-gap identifier="GE" match-group="effect"></qti-gap></p>
+          <qti-gap-text identifier="AB" match-max="1" match-group="GC GE">Either</qti-gap-text>
+          <qti-gap-text identifier="B1" match-max="1" match-group="GE">Effect A</qti-gap-text>
+          <h3 data-for-gap="GC">Condition</h3>
+          <h3 data-for-gap="GE">Evidence</h3>
+          <p><qti-gap identifier="GC"></qti-gap> <qti-gap identifier="GE"></qti-gap></p>
         </qti-gap-match-interaction>
       `);
 
@@ -872,17 +941,17 @@ describe('gapMatchInteraction', () => {
   });
 
   describe('response serialization', () => {
-    // Multiple gaps across two match-groups. This is the contract between the
+    // Multiple gaps across two word banks. This is the contract between the
     // client and the server scorer — the value collected for each filled gap
     // must be a "choiceId gapId" directedPair string.
     const MULTI_GAP_QTI = `
       <qti-gap-match-interaction response-identifier="R1">
-        <qti-gap-text identifier="ACT1" match-max="1" match-group="actions">Action 1</qti-gap-text>
-        <qti-gap-text identifier="ACT2" match-max="1" match-group="actions">Action 2</qti-gap-text>
-        <qti-gap-text identifier="PAR1" match-max="1" match-group="parameters">Parameter 1</qti-gap-text>
+        <qti-gap-text identifier="ACT1" match-max="1" match-group="GA1 GA2">Action 1</qti-gap-text>
+        <qti-gap-text identifier="ACT2" match-max="1" match-group="GA1 GA2">Action 2</qti-gap-text>
+        <qti-gap-text identifier="PAR1" match-max="1" match-group="GP1">Parameter 1</qti-gap-text>
         <div class="qti-layout-row">
-          <div class="qti-layout-col6"><p>Actions<qti-gap identifier="GA1" match-group="actions"></qti-gap><qti-gap identifier="GA2" match-group="actions"></qti-gap></p></div>
-          <div class="qti-layout-col6"><p>Parameters<qti-gap identifier="GP1" match-group="parameters"></qti-gap></p></div>
+          <div class="qti-layout-col6"><p>Actions<qti-gap identifier="GA1"></qti-gap><qti-gap identifier="GA2"></qti-gap></p></div>
+          <div class="qti-layout-col6"><p>Parameters<qti-gap identifier="GP1"></qti-gap></p></div>
         </div>
       </qti-gap-match-interaction>
     `;
@@ -1089,10 +1158,10 @@ describe('gapMatchInteraction evaluation', () => {
 describe('gapMatchInteraction gap sizing', () => {
   const GROUPED_QTI = `
     <qti-gap-match-interaction response-identifier="R1">
-      <qti-gap-text identifier="S1" match-group="short">at</qti-gap-text>
-      <qti-gap-text identifier="S2" match-group="short">atom</qti-gap-text>
-      <qti-gap-text identifier="L1" match-group="long">wavelength</qti-gap-text>
-      <p><qti-gap identifier="GS" match-group="short"></qti-gap> <qti-gap identifier="GL" match-group="long"></qti-gap></p>
+      <qti-gap-text identifier="S1" match-group="GS">at</qti-gap-text>
+      <qti-gap-text identifier="S2" match-group="GS">atom</qti-gap-text>
+      <qti-gap-text identifier="L1" match-group="GL">wavelength</qti-gap-text>
+      <p><qti-gap identifier="GS"></qti-gap> <qti-gap identifier="GL"></qti-gap></p>
     </qti-gap-match-interaction>
   `;
 

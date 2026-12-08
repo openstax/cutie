@@ -7,6 +7,8 @@
 
 Note: match is entirely **advanced** cert (Q13 is Level 2).
 
+Note: QTI 3 types `match-group` as an IdentifierList and describes it only as "a list of the identifiers for the objects that can be matched with" the element. It doesn't say how the two sides combine, no 1EdTech QTI 3 example or conformance test uses it, and certification doesn't check it, so cutie's reading is a best guess: a choice's `match-group` lists the choices in the other match set it may pair with, and a pairing needs each side that has a `match-group` to name the other (a side without one adds no restriction). qti-gap-match-interaction reads it the same way.
+
 ## match interaction attributes
 
 | attribute | cert | cutie | notes |
@@ -24,7 +26,7 @@ Note: match is entirely **advanced** cert (Q13 is Level 2).
 | match-max | advanced | :white_check_mark: | limits associations per choice |
 | fixed | advanced | :white_check_mark: | respected during shuffle |
 | match-min | not in checklist | :white_check_mark: | client-side validity and constraint text; pre-allocates a target column's slots |
-| match-group | not in checklist | :white_check_mark: | restricts pairing; when every source names exactly one target and every target is named, each target column gets its own bank |
+| match-group | not in checklist | :white_check_mark: | the choices of the other set it may pair with (see note); when every source names exactly one target and every target is named, each target column gets its own bank |
 | template-identifier | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
 | show-hide | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
 

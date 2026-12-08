@@ -318,33 +318,28 @@ its rules, the same way template processing catches `ExitTemplateError`.
 
 ## 16. Gap match treats `match-group` as shared group names
 
-**Files:** `packages/cutie-client/src/transformer/handlers/gapMatchInteraction/controller.ts`
-(`matchGroupsAllow`), `gapHandler.ts` (reads a gap's `match-group`)
+**Status:** Fixed. Gap match now reads `match-group` as identifiers, the same
+way as `qti-match-interaction` and cutie-core's smart-tries count
+(`countPairings` in `lib/guessableOptions.ts`). A gap text's list names the
+gaps it may fill, and a gap's names the gap texts it accepts. A pairing needs
+each side that has a `match-group` to name the other, and a side without one
+adds no restriction. The check is shared by both interactions in cutie-client
+(`handlers/matchGroup.ts`). Word banks are built from the gaps each choice may
+fill (`gapMatchInteraction/wordBanks.ts`), and bank headings name a gap
+(`data-for-gap`). The editor picks identifiers instead of named groups, and the
+samples were converted.
 
-**Spec:** QTI 3 Information Model, GapText §5.58.4 and Gap §5.55.4:
-`match-group` is an `IdentifierList`, "a list of the identifiers for the
-objects that can be matched with" this gap text or gap. A gap text lists the
-gaps it may fill, and a gap lists the gap texts it accepts. Either side can
-restrict the pairing on its own; a side with no `match-group` adds no
-restriction.
+This reading is a best guess, not a spec requirement. The QTI 3 Information
+Model (GapText §5.58.4, Gap §5.55.4) types `match-group` as an
+`IdentifierList` and describes it as "a list of the identifiers for the
+objects that can be matched with" the element. It doesn't say how the two
+sides combine or what a missing value means. No 1EdTech QTI 3 example or
+conformance test uses the attribute, and certification doesn't check it.
 
-**Cutie:** `matchGroupsAllow` treats each `match-group` as a set of shared
-group names. A gap text and a gap may pair only if their lists have a name in
-common, and a pairing is refused when only one of them has a `match-group`.
-So spec-conforming content breaks. Per the spec, a gap text with
-`match-group="G1"` may go only in gap `G1`; cutie refuses it there unless gap
-`G1` happens to have a `match-group` of its own that contains the word `G1`.
-And content written for cutie, such as `match-group="actions"` on both the gap
-texts and the gaps (as in the old gap-match bowtie example), isn't conforming
-QTI.
-
-`qti-match-interaction` already reads `match-group` as identifiers (see
-`MatchController.groupsAllow` in `matchInteraction/controller.ts`, from PR #25).
-
-**Suggested fix:** Check each side separately, as match does: when the gap
-text has a `match-group`, it must include the gap's identifier; when the gap
-has one, it must include the gap text's identifier. Anything authored with
-shared group names needs converting to identifier lists.
+Before the fix, the client let a gap text and a gap pair when their lists
+shared a name. It refused a pairing when only one side had a `match-group`.
+Content written that way (`match-group="cause"` on both sides) gave cutie-core
+0 legal pairings, so `maxTries: 'smart'` fell back to 1 try.
 
 ## 17. `qti-map-response` of a NULL response returns 0
 

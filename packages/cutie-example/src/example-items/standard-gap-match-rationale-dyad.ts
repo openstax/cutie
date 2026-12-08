@@ -2,15 +2,14 @@
 // Approximates the "Drop-down: Rationale" item type with a cause/effect dyad
 // (1 cause + 1 supporting effect) worth 1 point:
 //   - BOTH parts must be correct for credit (all-or-nothing; no partial credit).
-// A single gap-match interaction holds both gaps in one shared sentence. Its
-// choices are split into two visually separate word-bank boxes by cutie's
-// client renderer (one per match-group value: cause words, then effect
-// words — see packages/cutie-client's gapMatchInteractionHandler) — even
-// though both boxes belong to one
-// physical interaction/response, match-group scoping keeps each box's words
-// restricted to its own gap, and each box carries an authored heading
-// (an h3 tied to its group by data-for-match-group) — a cause word can't be dropped into the effect
-// gap, or vice versa.
+// A single gap-match interaction holds both gaps in one shared sentence. Each
+// choice's match-group names the one gap it may fill, so a cause word can't be
+// dropped into the effect gap, or vice versa. cutie's client renderer splits
+// the choices into two visually separate word-bank boxes, one per set of gaps
+// (cause words, then effect words — see packages/cutie-client's
+// gapMatchInteraction/wordBanks), even though both boxes belong to one
+// interaction/response, and each box carries an authored heading (an h3 tied
+// to its gap by data-for-gap).
 // Scoring is a plain qti-match against the whole (2-pair) correct response,
 // with an explicit MAXSCORE of 1.
 
@@ -48,16 +47,16 @@ adaptive="false" time-dependent="false" xml:lang="en">
 
     <qti-gap-match-interaction response-identifier="RESPONSE" shuffle="false" min-associations="2" max-associations="2">
       <qti-prompt>Drag the event and the reading into their blanks.</qti-prompt>
-      <qti-gap-text identifier="warm_front" match-max="1" match-group="cause">warm front</qti-gap-text>
-      <qti-gap-text identifier="cold_front" match-max="1" match-group="cause">cold front</qti-gap-text>
-      <qti-gap-text identifier="stationary_front" match-max="1" match-group="cause">stationary front</qti-gap-text>
-      <qti-gap-text identifier="rising_temperature" match-max="1" match-group="effect">a rising temperature</qti-gap-text>
-      <qti-gap-text identifier="falling_temperature" match-max="1" match-group="effect">a falling temperature</qti-gap-text>
-      <qti-gap-text identifier="steady_temperature" match-max="1" match-group="effect">a steady temperature</qti-gap-text>
-      <h3 data-for-match-group="cause">Event</h3>
-      <h3 data-for-match-group="effect">Reading</h3>
-      <p>The station data most likely indicate that a <qti-gap identifier="GC" match-group="cause"/>
-        is approaching, as evidenced by <qti-gap identifier="GE" match-group="effect"/>.</p>
+      <qti-gap-text identifier="warm_front" match-max="1" match-group="GC">warm front</qti-gap-text>
+      <qti-gap-text identifier="cold_front" match-max="1" match-group="GC">cold front</qti-gap-text>
+      <qti-gap-text identifier="stationary_front" match-max="1" match-group="GC">stationary front</qti-gap-text>
+      <qti-gap-text identifier="rising_temperature" match-max="1" match-group="GE">a rising temperature</qti-gap-text>
+      <qti-gap-text identifier="falling_temperature" match-max="1" match-group="GE">a falling temperature</qti-gap-text>
+      <qti-gap-text identifier="steady_temperature" match-max="1" match-group="GE">a steady temperature</qti-gap-text>
+      <h3 data-for-gap="GC">Event</h3>
+      <h3 data-for-gap="GE">Reading</h3>
+      <p>The station data most likely indicate that a <qti-gap identifier="GC"/>
+        is approaching, as evidenced by <qti-gap identifier="GE"/>.</p>
     </qti-gap-match-interaction>
 
     <qti-feedback-block outcome-identifier="FEEDBACK" identifier="CAUSE_correct" show-hide="show" data-feedback-type="correct">

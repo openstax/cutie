@@ -83,3 +83,19 @@ cell holds, and the table stretches to fit it.
 containers with a specific size. Naive inline-size containment on an auto-width cell collapses
 it, because containment ignores the content's width. It likely needs fixed table layout, an
 intrinsic size, or a container on an inner wrapper that the table sizes.
+
+## Match column banks read only the sources' match-group
+
+**Issue:** `planColumnBanks` (`matchInteraction/columnsPresentation.ts`) gives each target column
+its own word bank when every source's `match-group` names exactly one target. It ignores the
+targets' own `match-group`, while placement (`MatchAssociations.groupsAllow`, using the shared
+`matchGroupsAllow`) checks both sides.
+
+**Impact:** the banks can disagree with where sources can actually go. Content restricted from
+the target side (each column lists its sources, the sources list nothing) gets one shared bank
+instead of a bank per column. A source that names column A, when column A's `match-group` leaves
+it out, sits in A's bank but can't be placed anywhere. Placement itself is always correct.
+
+**Possible direction:** work out each source's allowed targets with `matchGroupsAllow` (both
+sides), bank a source under a column when exactly one target allows it, and keep falling back to
+one shared bank when that doesn't partition the sources, as gap match's `planWordBanks` does.

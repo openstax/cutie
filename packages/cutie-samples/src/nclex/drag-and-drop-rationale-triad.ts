@@ -80,18 +80,18 @@ adaptive="false" time-dependent="false" xml:lang="en">
     <p>A client with type 1 diabetes received insulin lispro before lunch but ate only a few bites. One hour later, the client is trembling and diaphoretic. The client's capillary blood glucose is 52 mg/dL, blood pressure is 126/78 mm Hg, respiratory rate is 16/min, and mucous membranes are moist.</p>
     <qti-gap-match-interaction response-identifier="RESPONSE" shuffle="true" min-associations="3">
       <qti-prompt>Complete the sentence by dragging an option into each blank.</qti-prompt>
-      <qti-gap-text identifier="hypoglycemia" match-max="1" match-group="cause">hypoglycemia</qti-gap-text>
-      <qti-gap-text identifier="hyperglycemia" match-max="1" match-group="cause">hyperglycemia</qti-gap-text>
-      <qti-gap-text identifier="deficientFluid" match-max="1" match-group="cause">deficient fluid volume</qti-gap-text>
-      <qti-gap-text identifier="glucose" match-max="1" match-group="effect">a capillary blood glucose of 52 mg/dL</qti-gap-text>
-      <qti-gap-text identifier="tremors" match-max="1" match-group="effect">trembling and diaphoresis</qti-gap-text>
-      <qti-gap-text identifier="respiratoryRate" match-max="1" match-group="effect">a respiratory rate of 16/min</qti-gap-text>
-      <qti-gap-text identifier="mucousMembranes" match-max="1" match-group="effect">moist mucous membranes</qti-gap-text>
-      <qti-gap-text identifier="bloodPressure" match-max="1" match-group="effect">a blood pressure of 126/78 mm Hg</qti-gap-text>
-      <h3 data-for-match-group="cause">Condition</h3>
-      <h3 data-for-match-group="effect">Findings</h3>
+      <qti-gap-text identifier="hypoglycemia" match-max="1" match-group="G1">hypoglycemia</qti-gap-text>
+      <qti-gap-text identifier="hyperglycemia" match-max="1" match-group="G1">hyperglycemia</qti-gap-text>
+      <qti-gap-text identifier="deficientFluid" match-max="1" match-group="G1">deficient fluid volume</qti-gap-text>
+      <qti-gap-text identifier="glucose" match-max="1" match-group="G2 G3">a capillary blood glucose of 52 mg/dL</qti-gap-text>
+      <qti-gap-text identifier="tremors" match-max="1" match-group="G2 G3">trembling and diaphoresis</qti-gap-text>
+      <qti-gap-text identifier="respiratoryRate" match-max="1" match-group="G2 G3">a respiratory rate of 16/min</qti-gap-text>
+      <qti-gap-text identifier="mucousMembranes" match-max="1" match-group="G2 G3">moist mucous membranes</qti-gap-text>
+      <qti-gap-text identifier="bloodPressure" match-max="1" match-group="G2 G3">a blood pressure of 126/78 mm Hg</qti-gap-text>
+      <h3 data-for-gap="G1">Condition</h3>
+      <h3 data-for-gap="G2">Findings</h3>
       <p>
-        The client is showing signs of <qti-gap identifier="G1" match-group="cause"/> as evidenced by <qti-gap identifier="G2" match-group="effect"/> and <qti-gap identifier="G3" match-group="effect"/>.
+        The client is showing signs of <qti-gap identifier="G1"/> as evidenced by <qti-gap identifier="G2"/> and <qti-gap identifier="G3"/>.
       </p>
     </qti-gap-match-interaction>
     <qti-feedback-block outcome-identifier="FEEDBACK" identifier="ITEM_completed" show-hide="show">

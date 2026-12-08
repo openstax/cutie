@@ -4,10 +4,10 @@ import { withQtiInteractions } from '../../plugins/withQtiInteractions.js';
 import type { CustomEditor, QtiGapMatchInteraction } from '../../types.js';
 import {
   findGapMatchInteraction,
-  generateMatchGroupId,
-  getMatchGroups,
-  removeMatchGroup,
-  setMatchGroups,
+  getChoiceIdentifiers,
+  getGapIdentifiers,
+  removeMatchGroupReferences,
+  renameMatchGroupReferences,
 } from './matchGroups.js';
 
 function createInteraction(): QtiGapMatchInteraction {
@@ -15,13 +15,12 @@ function createInteraction(): QtiGapMatchInteraction {
     type: 'qti-gap-match-interaction',
     attributes: { 'response-identifier': 'RESPONSE' },
     responseDeclaration: { tagName: 'qti-response-declaration', attributes: {}, children: [] },
-    matchGroups: [{ identifier: 'cause', heading: 'Condition' }],
     children: [
       {
         type: 'gap-match-choices',
         children: [
-          { type: 'qti-gap-text', attributes: { identifier: 'C', 'match-group': 'cause' }, children: [{ text: 'bleeding' }] },
-          { type: 'qti-gap-text', attributes: { identifier: 'E', 'match-group': 'effect cause' }, children: [{ text: 'platelets' }] },
+          { type: 'qti-gap-text', attributes: { identifier: 'C', 'match-group': 'G1' }, children: [{ text: 'bleeding' }] },
+          { type: 'qti-gap-text', attributes: { identifier: 'E', 'match-group': 'G1 G2' }, children: [{ text: 'platelets' }] },
         ],
       },
       {
@@ -32,7 +31,9 @@ function createInteraction(): QtiGapMatchInteraction {
             attributes: {},
             children: [
               { text: 'At risk for ' },
-              { type: 'qti-gap', attributes: { identifier: 'G1', 'match-group': 'cause' }, children: [{ text: '' }] },
+              { type: 'qti-gap', attributes: { identifier: 'G1', 'match-group': 'C' }, children: [{ text: '' }] },
+              { text: ', evidenced by ' },
+              { type: 'qti-gap', attributes: { identifier: 'G2' }, children: [{ text: '' }] },
               { text: '' },
             ],
           },
@@ -48,19 +49,18 @@ function createTestEditor(): CustomEditor {
   return editor;
 }
 
-describe('matchGroups', () => {
-  it('lists declared groups first, then groups only named by choices or gaps', () => {
-    expect(getMatchGroups(createInteraction())).toEqual([
-      { identifier: 'cause', heading: 'Condition' },
-      { identifier: 'effect', heading: '' },
-    ]);
-  });
+function matchGroups(editor: CustomEditor): Record<string, string | undefined> {
+  const [choices, content] = (editor.children[0] as QtiGapMatchInteraction).children as any[];
+  const gaps = content.children[0].children.filter((node: any) => node.type === 'qti-gap');
+  return Object.fromEntries(
+    [...choices.children, ...gaps].map((node: any) => [node.attributes.identifier, node.attributes['match-group']])
+  );
+}
 
-  it('generates an identifier not already in use', () => {
-    expect(generateMatchGroupId([{ identifier: 'group2', heading: '' }])).toBe('group3');
-    expect(generateMatchGroupId([{ identifier: 'a', heading: '' }, { identifier: 'group3', heading: '' }])).toBe(
-      'group4'
-    );
+describe('matchGroups', () => {
+  it('lists the choice and gap identifiers', () => {
+    expect(getChoiceIdentifiers(createInteraction())).toEqual(['C', 'E']);
+    expect(getGapIdentifiers(createInteraction())).toEqual(['G1', 'G2']);
   });
 
   it('finds the interaction above a gap', () => {
@@ -68,24 +68,33 @@ describe('matchGroups', () => {
     expect(findGapMatchInteraction(editor, [0, 1, 0, 1])?.interactionPath).toEqual([0]);
   });
 
-  it('sets the declared groups', () => {
+  it('renames a gap in the choices that name it, not in the gaps', () => {
     const editor = createTestEditor();
-    setMatchGroups(editor, [0], [{ identifier: 'cause', heading: 'Risk' }]);
-    expect((editor.children[0] as QtiGapMatchInteraction).matchGroups).toEqual([
-      { identifier: 'cause', heading: 'Risk' },
-    ]);
+    renameMatchGroupReferences(editor, [0], 'gap', 'G1', 'RISK');
+    expect(matchGroups(editor)).toEqual({ C: 'RISK', E: 'RISK G2', G1: 'C', G2: undefined });
   });
 
-  it('removes a group from the declarations and from every choice and gap', () => {
+  it('renames a choice in the gaps that name it', () => {
     const editor = createTestEditor();
-    removeMatchGroup(editor, [0], 'cause');
+    renameMatchGroupReferences(editor, [0], 'choice', 'C', 'bleeding');
+    expect(matchGroups(editor)).toEqual({ C: 'G1', E: 'G1 G2', G1: 'bleeding', G2: undefined });
+  });
 
-    const interaction = editor.children[0] as QtiGapMatchInteraction;
-    expect(interaction.matchGroups).toEqual([{ identifier: 'effect', heading: '' }]);
+  it('leaves the match-groups alone while an identifier is empty', () => {
+    const editor = createTestEditor();
+    renameMatchGroupReferences(editor, [0], 'gap', 'G1', '');
+    expect(matchGroups(editor).C).toBe('G1');
+  });
 
-    const [choices, content] = interaction.children as any[];
-    expect(choices.children[0].attributes).not.toHaveProperty('match-group');
-    expect(choices.children[1].attributes['match-group']).toBe('effect');
-    expect(content.children[0].children[1].attributes).not.toHaveProperty('match-group');
+  it('drops a deleted gap from the choices, removing a match-group left empty', () => {
+    const editor = createTestEditor();
+    removeMatchGroupReferences(editor, [0], 'gap', 'G1');
+    expect(matchGroups(editor)).toEqual({ C: undefined, E: 'G2', G1: 'C', G2: undefined });
+  });
+
+  it('drops a deleted choice from the gaps', () => {
+    const editor = createTestEditor();
+    removeMatchGroupReferences(editor, [0], 'choice', 'C');
+    expect(matchGroups(editor).G1).toBeUndefined();
   });
 });

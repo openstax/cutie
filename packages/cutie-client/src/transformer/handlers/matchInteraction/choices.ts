@@ -1,4 +1,5 @@
 import type { TransformContext } from '../../types.js';
+import { parseMatchGroup } from '../matchGroup.js';
 import type { AssociableChoice } from './associations.js';
 
 /**
@@ -9,9 +10,6 @@ export interface MatchChoice {
   element: Element;
   choice: AssociableChoice;
 }
-
-const getMatchGroups = (choice: Element): string[] =>
-  (choice.getAttribute('match-group') ?? '').split(/\s+/).filter(Boolean);
 
 /**
  * A choice's plain-text name, used for announcements and accessible labels: its
@@ -57,7 +55,7 @@ export function readMatchSet(matchSet: Element): MatchChoice[] {
         matchMin: parseCount(element, 'match-min', 0),
         matchMax: parseCount(element, 'match-max', 1),
         content: getChoiceText(element),
-        matchGroups: getMatchGroups(element),
+        matchGroups: parseMatchGroup(element),
       },
     }];
   });
