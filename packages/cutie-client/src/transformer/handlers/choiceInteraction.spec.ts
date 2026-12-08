@@ -1176,6 +1176,45 @@ describe('choiceInteraction validation', () => {
       expect(result.invalidCount).toBe(1);
     });
   });
+
+  describe('clicking the choice', () => {
+    const render = (wrapperAttrs = '') => {
+      const doc = createQtiDocument(`
+        <qti-choice-interaction response-identifier="R1" max-choices="1">
+          <qti-simple-choice identifier="A"><p>Alpha <a href="#more">more</a></p></qti-simple-choice>
+          <qti-simple-choice identifier="B"><p>Beta</p></qti-simple-choice>
+        </qti-choice-interaction>
+      `);
+      const host = document.createElement('div');
+      host.innerHTML = `<div ${wrapperAttrs}></div>`;
+      document.body.appendChild(host);
+      onTestFinished(() => host.remove());
+      host.firstElementChild!.appendChild(transformInteraction(doc, itemState));
+      const inputs = Array.from(host.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
+      const texts = Array.from(host.querySelectorAll<HTMLElement>('.cutie-simple-choice-text p'));
+      return { host, inputs, texts };
+    };
+
+    it('selects the choice when its text is clicked, as a label would', () => {
+      const { inputs, texts } = render();
+      texts[1]!.click();
+      expect(inputs[1]!.checked).toBe(true);
+    });
+
+    it('selects the choice when the item sits inside a focusable host wrapper', () => {
+      const { inputs, texts } = render('tabindex="-1" role="group"');
+      texts[1]!.click();
+      expect(inputs[1]!.checked).toBe(true);
+    });
+
+    it('leaves interactive content in the choice text to itself', () => {
+      const { host, inputs } = render();
+      const link = host.querySelector<HTMLAnchorElement>('a[href]')!;
+      link.addEventListener('click', (event) => event.preventDefault());
+      link.click();
+      expect(inputs[0]!.checked).toBe(false);
+    });
+  });
 });
 
 describe('choiceInteraction evaluation', () => {

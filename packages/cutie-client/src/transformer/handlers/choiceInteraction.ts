@@ -174,7 +174,10 @@ function createChoice(
 
   box.addEventListener('click', (event) => {
     const target = event.target as Element | null;
-    if (target === input || target?.closest(INTERACTIVE)) return;
+    // The nearest interactive element, or the choice itself if there's none
+    // inside it: the search stops at the choice, so a focusable host wrapper
+    // (tabindex="-1") above the item doesn't swallow the click
+    if (target?.closest(`${INTERACTIVE}, .cutie-simple-choice`) !== box) return;
     if (input.disabled) return;
     // As a label click: focus without the keyboard focus ring
     input.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
