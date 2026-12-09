@@ -13,7 +13,7 @@ import { initializeRovingTabindex, updateRovingTabindex } from '../../utils/rovi
 import { registry } from '../registry.js';
 import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext } from '../types.js';
 import { applyChoiceLayout, CHOICE_GAP_EM } from './choiceLayout.js';
-import { answerMarkId, isAccepted, markAnswer, readCorrectResponse } from './evaluation/index.js';
+import { answerMarkId, keyAnswerOf, markAnswer, optionAnswerFacts, readCorrectResponse } from './evaluation/index.js';
 import { getDefaultValue } from './responseUtils.js';
 
 /**
@@ -268,7 +268,8 @@ class ChoiceInteractionHandler implements ElementHandler {
 
     // Process each simple-choice element
     const inputElements: HTMLInputElement[] = [];
-    const acceptedIds = new Set<string>();
+    // The QTI choices, which hold core's credit stamps
+    const choiceHolders = new Map<string, Element>();
     for (const choiceElement of choiceElements) {
       const choiceIdentifier = choiceElement.getAttribute('identifier');
       if (!choiceIdentifier) {
@@ -286,7 +287,7 @@ class ChoiceInteractionHandler implements ElementHandler {
         context,
         label: choiceLabel(sourceClasses, inputElements.length),
       });
-      if (isAccepted(choiceElement)) acceptedIds.add(choiceIdentifier);
+      choiceHolders.set(choiceIdentifier, choiceElement);
       inputElements.push(input);
       choicesContainer.appendChild(box);
     }
@@ -354,6 +355,8 @@ class ChoiceInteractionHandler implements ElementHandler {
     // focusable. It's read first and drawn last, at the box's bottom corner.
     if (correctResponse) {
       container.classList.add('cutie-choice-interaction--answers-shown');
+      // The choices core shows as missing, on the interaction
+      const keyAnswer = keyAnswerOf(element);
       inputElements.forEach((input, index) => {
         const box = input.closest<HTMLElement>('.cutie-simple-choice');
         const content = box?.querySelector(':scope > .cutie-simple-choice-content');
@@ -362,11 +365,7 @@ class ChoiceInteractionHandler implements ElementHandler {
         const mark = markAnswer({
           host: box,
           describes: input,
-          facts: {
-            yours: input.checked,
-            correct: correctResponse.includes(input.value),
-            accepted: acceptedIds.has(input.value),
-          },
+          facts: optionAnswerFacts(input.value, input.checked, correctResponse, choiceHolders.get(input.value), keyAnswer),
           placement: 'block',
           id: answerMarkId(responseIdentifier, index),
         });

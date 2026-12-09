@@ -30,12 +30,23 @@ export interface PresentationInput {
 }
 
 /**
+ * The answer key of a finished attempt, target by target, as both
+ * presentations draw it (see readMatchKey)
+ */
+export interface MatchKey {
+  /** Whether the key credits a pair the learner made */
+  credits(source: string, target: string): boolean;
+  /** The sources to show at a target as missing, given those it holds */
+  shownAt(target: string, holding: readonly string[]): string[];
+}
+
+/**
  * A drawn presentation of the interaction: its controller, and how to draw
  * the correct-answer key.
  */
 export interface MatchPresentation {
   controller: MatchView;
-  drawKey(pairs: DirectedPair[]): void;
+  drawKey(key: MatchKey): void;
   /** Make the controls read-only while the response is final, where the presentation has a read-only state */
   setReadOnly?(readOnly: boolean): void;
 }

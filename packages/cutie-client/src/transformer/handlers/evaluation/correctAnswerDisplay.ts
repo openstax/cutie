@@ -5,8 +5,9 @@
  * `'correctResponse'` level of the showEvaluation delivery option.
  *
  * Draws from what core sent: a `qti-correct-response` in the response
- * declaration and the learner's response as its default value (what is
- * correct per control: see KeyMatch). The verdict on the item as a whole
+ * declaration, the learner's response as its default value, and core's
+ * stamps on what the key credits (see isCredited) and what it shows as
+ * missing (see keyAnswerOf). The verdict on the item as a whole
  * (see itemVerdict.ts) is the only right/wrong statement: the marks drawn here only say what is in the
  * answer key.
  *
@@ -32,10 +33,9 @@
  *
  * | State            | When                                  | Mark                         |
  * |------------------|---------------------------------------|------------------------------|
- * | `yours-correct`  | chosen, in the correct response       | Correct answer (per control: Correct) |
- * | `yours-accepted` | chosen, accepted by the key's mapping | Correct answer (per control: Correct) |
- * | `yours`          | chosen, neither                       | none (inline: the key value) |
- * | `missed`         | in the correct response, not chosen   | Correct answer (: value)     |
+ * | `yours-correct`  | chosen, credited by the answer key    | Correct answer (per control: Correct) |
+ * | `yours`          | chosen, not credited                  | none (inline: the key value) |
+ * | `missed`         | in the key's answer, not chosen       | Correct answer (: value)     |
  *
  * Marks are real text, read in reading order, and describe the control they
  * mark when it stays focusable once finished. Hosts with no mark have no
@@ -53,7 +53,7 @@ export const CORRECT_ANSWER_TEXT = 'Correct answer';
 /**
  * Visible text of a per-control mark on a value the learner gave that the
  * answer key gives full credit (an exact match, or a full-credit mapping hit,
- * see isAccepted): "Correct". Never its opposite: there is no per-control
+ * see isCredited): "Correct". Never its opposite: there is no per-control
  * "Incorrect", and the item verdict is the only item-level statement.
  */
 export const CORRECT_TEXT = 'Correct';
@@ -113,36 +113,46 @@ export function registerCorrectAnswerStyles(styleManager?: StyleManager): void {
 }
 
 /**
- * What can be said of one option or control once answers are shown (how
- * `correct` and `accepted` are decided: see KeyMatch):
+ * What can be said of one option or control once answers are shown:
  * - `yours`: the learner chose it (or, for an inline control, gave a value)
- * - `correct`: it is in the correct response
- * - `accepted`: the answer key's mapping credits it like a correct value
+ * - `correct`: the answer key has it: credits it, when it's the learner's
+ *   (see isCredited), or shows it as missing, when it isn't (see keyAnswerOf)
  */
 export interface AnswerFacts {
   yours: boolean;
   correct: boolean;
-  accepted?: boolean;
 }
 
 /**
  * The one state an option gets, set on its host as data-cutie-answer:
- * - `yours-correct`: chosen, in the correct response
- * - `yours-accepted`: chosen, not in the correct response, but accepted by
- *   the key's mapping. Drawn and read exactly as `yours-correct`; the state
- *   stays distinct for tests and analytics.
- * - `yours`: chosen, neither
- * - `missed`: in the correct response, not chosen
- * Neither chosen nor correct has no state.
+ * - `yours-correct`: chosen, credited by the answer key
+ * - `yours`: chosen, not credited
+ * - `missed`: in the key's answer, not chosen
+ * Neither chosen nor in the key has no state.
  */
-export type AnswerMark = 'yours-correct' | 'yours-accepted' | 'yours' | 'missed';
+export type AnswerMark = 'yours-correct' | 'yours' | 'missed';
 
 export function answerMarkOf(facts: AnswerFacts): AnswerMark | null {
-  if (facts.yours) {
-    if (facts.correct) return 'yours-correct';
-    return facts.accepted ? 'yours-accepted' : 'yours';
-  }
+  if (facts.yours) return facts.correct ? 'yours-correct' : 'yours';
   return facts.correct ? 'missed' : null;
+}
+
+/**
+ * The facts for an option (a choice, a hottext) of a finished attempt: the
+ * learner's is correct when the key credits it (see creditsIdentifier; the
+ * option's QTI element holds core's stamp), and one they didn't choose is
+ * missed when core shows it as missing from the interaction (see
+ * keyAnswerOf), or, without core's stamp, when the correct response has it.
+ */
+export function optionAnswerFacts(
+  identifier: string,
+  chosen: boolean,
+  correctResponse: readonly string[],
+  holder: Element | undefined,
+  keyAnswer: readonly string[] | null
+): AnswerFacts {
+  if (chosen) return { yours: true, correct: creditsIdentifier(identifier, correctResponse, holder) };
+  return { yours: false, correct: (keyAnswer ?? correctResponse).includes(identifier) };
 }
 
 /** Whether a state says the thing is in the answer key */
@@ -151,59 +161,53 @@ function isKey(mark: AnswerMark): boolean {
 }
 
 /**
- * What the answer key gives the value a control holds: `correct`, one of
- * the correct response's values; `accepted`, a value the key's mapping
- * credits like a correct one; or null. The client half of the contract (the
- * wire half, what core stamps: see cutie-core's markKeyMatches):
- * - Text entry reads core's `correct` stamp (keyMatchOf): core compares text
- *   as scoring does; the client never compares text.
- * - Inline choice and gap: identifierKeyMatch, `correct` by membership of
- *   the learner's identifier in the correct response (per gap for a gap),
- *   which is identity, not judgement.
- * - Options (choice, hottext): AnswerFacts.correct by membership in the
- *   correct response, AnswerFacts.accepted from isAccepted.
- * - `accepted` always comes from core's stamp, and is never on a correct
- *   value.
+ * Whether the answer key gives full credit to a value the learner gave
+ * (cutie-core's data-cutie-key-match on the element holding it): one of the
+ * correct response's values, or one its mapping accepts in their place.
+ * Core judges, so text is compared as scoring compares it; the client never
+ * compares text. An empty stamp credits the one value its holder holds; a
+ * match target's lists the sources it credits there, so give `value` to ask
+ * about one of them.
+ *
+ * Text entry reads it alone; an identifier the learner gave goes through
+ * creditsIdentifier, which also credits it by the correct response.
  */
-export type KeyMatch = 'correct' | 'accepted';
-
-/** cutie-core's stamp on a control (see KeyMatch) */
-export function keyMatchOf(element: Element | null | undefined): KeyMatch | null {
-  const stamp = element?.getAttribute('data-cutie-key-match');
-  return stamp === 'correct' || stamp === 'accepted' ? stamp : null;
+export function isCredited(holder: Element | null | undefined, value?: string): boolean {
+  const stamp = holder?.getAttribute('data-cutie-key-match');
+  if (stamp === null || stamp === undefined) return false;
+  if (stamp.trim() === '') return true;
+  return value !== undefined && stamp.trim().split(/\s+/).includes(value);
 }
 
 /**
- * The key match of an identifier the learner gave (see KeyMatch): `correct`
- * when it's among the correct identifiers, else `accepted` when core stamped
- * its holder so, else null
+ * Whether the answer key credits an identifier the learner gave (a choice,
+ * a hottext, an inline choice, a gap's choice, a match source at a target):
+ * when the correct response has it, so a template without core's stamps (an
+ * older core, or another server) still credits it, or when core's stamp on
+ * its holder does (see isCredited).
  */
-export function identifierKeyMatch(
+export function creditsIdentifier(
   identifier: string | null,
   correctIdentifiers: readonly string[],
   holder: Element | null | undefined
-): KeyMatch | null {
-  if (identifier === null) return null;
-  if (correctIdentifiers.includes(identifier)) return 'correct';
-  return isAccepted(holder) ? 'accepted' : null;
+): boolean {
+  if (identifier === null) return false;
+  return correctIdentifiers.includes(identifier) || isCredited(holder, identifier);
 }
 
 /**
- * The value cutie-core picked to show with a control holding no correct or
- * accepted value (data-cutie-key-answer). Core stamps every such keyed
- * control of the interactions it picks for, so that where the key allows
- * more than one way to fill one, the answer shown avoids a value the learner
- * already put to use elsewhere where it can. Null without a stamp (an
- * interaction core doesn't pick for, or a template from an older core): show
- * the correct response.
+ * The values cutie-core picked to show at a holder as missing from the
+ * learner's answer (data-cutie-key-answer), as identifiers: none when
+ * nothing is missing. Where the key allows more than one way to fill an
+ * interaction, these avoid showing as missing a value the learner already
+ * gave elsewhere, or one an accepted value stands in for. Null without a
+ * stamp (an interaction core doesn't pick for, or a template from an older
+ * core): show the correct response.
  */
-export function keyAnswerOf(element: Element | null | undefined): string | null {
-  return element?.getAttribute('data-cutie-key-answer') || null;
-}
-
-/** Whether cutie-core marked an element as holding a value the answer key accepts (see keyMatchOf) */
-export function isAccepted(element: Element | null | undefined): boolean {
-  return keyMatchOf(element) === 'accepted';
+export function keyAnswerOf(holder: Element | null | undefined): string[] | null {
+  const stamp = holder?.getAttribute('data-cutie-key-answer');
+  if (stamp === null || stamp === undefined) return null;
+  return stamp.split(/\s+/).filter(Boolean);
 }
 
 /**
@@ -339,7 +343,7 @@ function markParts(
 ): (Node | string)[] {
   // The learner's value is a key value: the key adds nothing to show, and a
   // per-control mark says the learner's value is correct
-  if (mark === 'yours-correct' || mark === 'yours-accepted') {
+  if (mark === 'yours-correct') {
     return [keyTag(perControl ? CORRECT_TEXT : CORRECT_ANSWER_TEXT)];
   }
   if (values.length === 0) {
@@ -449,8 +453,8 @@ export function combineInText(value: HTMLElement, mark: HTMLElement): void {
 export interface InlineAnswerOptions {
   /** The learner gave a value */
   answered: boolean;
-  /** What the key gives the learner's value (see KeyMatch) */
-  keyMatch: KeyMatch | null;
+  /** The key credits the learner's value (see isCredited) */
+  credited: boolean;
   /** The correct values as displayed, any one of which is correct */
   correctValues: string[];
   /** The shape of the control, which a key value it doesn't hold is drawn in (see KeyValueShape) */
@@ -460,18 +464,16 @@ export interface InlineAnswerOptions {
 /**
  * Mark an inline control (a text entry, an inline choice, a gap) and create
  * the mark for the caller to combine with it (see combineInText):
- * - "Correct" when the learner's value is a correct or accepted one (a
- *   per-control mark judges the learner's own value)
+ * - "Correct" when the key credits the learner's value (a per-control mark
+ *   judges the learner's own value)
  * - otherwise (a different value, or an empty blank) "Correct answer:" and
  *   the key's value as an element of its own, in the control's shape
  */
 export function markInlineAnswer(control: HTMLElement, id: string, options: InlineAnswerOptions): HTMLElement {
-  const correct = options.answered && options.keyMatch === 'correct';
-  const accepted = options.answered && options.keyMatch === 'accepted';
-  const keeps = correct || accepted;
+  const keeps = options.answered && options.credited;
   return markAnswer({
     host: control,
-    facts: { yours: options.answered, correct: correct || !options.answered, accepted },
+    facts: { yours: options.answered, correct: keeps || !options.answered },
     placement: 'inText',
     id,
     correctValues: keeps ? undefined : options.correctValues,

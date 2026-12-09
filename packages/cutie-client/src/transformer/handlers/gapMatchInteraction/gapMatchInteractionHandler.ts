@@ -8,7 +8,7 @@ import type { ElementHandler, InteractionState, TransformContext } from '../../t
 import { parseChoicesContainerWidth } from '../../vocabUtils.js';
 import {
   combineInText,
-  identifierKeyMatch,
+  creditsIdentifier,
   keyAnswerOf,
   markInlineAnswer,
   parseDirectedPair,
@@ -313,10 +313,10 @@ export class GapMatchInteractionHandler implements ElementHandler {
     }
 
     // Draw the correct answer: in one box with each gap (see
-    // markInlineAnswer, combineInText), the learner's placement as the correct or an
-    // accepted answer, or else the choice core picked for the gap (see
-    // keyAnswerOf), or, in a template without core's pick, the choice (or
-    // alternatives) the correct response gives it
+    // markInlineAnswer, combineInText), the learner's placement as correct
+    // when the key credits it, or else the choice core picked for the gap
+    // (see keyAnswerOf), or, in a template without core's pick, the choice
+    // (or alternatives) the correct response gives it
     if (correctResponse) {
       const correctByGap = new Map<string, string[]>();
       for (const pair of correctResponse.map(parseDirectedPair)) {
@@ -330,15 +330,14 @@ export class GapMatchInteractionHandler implements ElementHandler {
         if (!gapId || !correctChoiceIds) continue;
 
         const placed = gapElement.getAttribute('data-choice-identifier');
-        // The QTI gap: where it sits, and core's "accepted" and answer
-        // stamps. The placed choice is correct when it belongs in this gap
+        // The QTI gap: where it sits, and core's credit and answer stamps
         const source = Array.from(element.getElementsByTagName('qti-gap'))
           .find((gap) => gap.getAttribute('identifier') === gapId);
         const keyAnswer = keyAnswerOf(source);
         const mark = markInlineAnswer(gapElement as HTMLElement, `correct-answer-${responseIdentifier}-${gapId}`, {
           answered: placed !== null,
-          keyMatch: identifierKeyMatch(placed, correctChoiceIds, source),
-          correctValues: (keyAnswer ? [keyAnswer] : correctChoiceIds)
+          credited: creditsIdentifier(placed, correctChoiceIds, source),
+          correctValues: (keyAnswer ?? correctChoiceIds)
             .map((choiceId) => choiceButtons.get(choiceId)?.content ?? choiceId),
           valueShape: 'box',
         });

@@ -1468,22 +1468,41 @@ describe('choiceInteraction evaluation', () => {
     expect(container.querySelector('.cutie-choice-interaction--answers-shown')).not.toBeNull();
   });
 
-  it('marks a choice core says the key accepts', () => {
-    const doc = createQtiDocument(`
-      <qti-response-declaration identifier="R1" cardinality="multiple" base-type="identifier">
-        <qti-default-value><qti-value>B</qti-value></qti-default-value>
-        <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
-      </qti-response-declaration>
-      <qti-choice-interaction response-identifier="R1" max-choices="3">
-        <qti-simple-choice identifier="A">Alpha</qti-simple-choice>
-        <qti-simple-choice identifier="B" data-cutie-key-match="accepted">Beta</qti-simple-choice>
-      </qti-choice-interaction>
-    `);
-    const container = document.createElement('div');
-    container.appendChild(transformInteraction(doc, itemState));
-    // Shown and read as any correct answer; the state stays distinct
-    expect(markOf(container, 'B')).toBe('Correct answer.');
-    expect(stateOf(container, 'B')).toBe('yours-accepted');
+  describe('core\'s stamps', () => {
+    /* The correct response gives A; the key also credits B */
+    const render = (keyAnswer: string | null) => {
+      const doc = createQtiDocument(`
+        <qti-response-declaration identifier="R1" cardinality="multiple" base-type="identifier">
+          <qti-default-value><qti-value>B</qti-value></qti-default-value>
+          <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
+        </qti-response-declaration>
+        <qti-choice-interaction response-identifier="R1" max-choices="3"${keyAnswer === null ? '' : ` data-cutie-key-answer="${keyAnswer}"`}>
+          <qti-simple-choice identifier="A">Alpha</qti-simple-choice>
+          <qti-simple-choice identifier="B" data-cutie-key-match="">Beta</qti-simple-choice>
+          <qti-simple-choice identifier="C">Gamma</qti-simple-choice>
+        </qti-choice-interaction>
+      `);
+      const container = document.createElement('div');
+      container.appendChild(transformInteraction(doc, itemState));
+      return container;
+    };
+
+    it('marks a choice core credits as any correct answer', () => {
+      const container = render('');
+      expect(markOf(container, 'B')).toBe('Correct answer.');
+      expect(stateOf(container, 'B')).toBe('yours-correct');
+    });
+
+    it('shows as missed only the choices core shows as missing', () => {
+      // B stands in for A: nothing is missing
+      expect(stateOf(render(''), 'A')).toBeUndefined();
+      expect(stateOf(render('C'), 'C')).toBe('missed');
+      expect(stateOf(render('C'), 'A')).toBeUndefined();
+    });
+
+    it('shows the correct response as missed without core\'s pick', () => {
+      expect(stateOf(render(null), 'A')).toBe('missed');
+    });
   });
 
   it('marks nothing without a correct response', () => {

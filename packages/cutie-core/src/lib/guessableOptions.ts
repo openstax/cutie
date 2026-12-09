@@ -1,4 +1,5 @@
 /* spell-checker: ignore hottext */
+import { gapChoices, gaps, matchSets } from './interactionParts.js';
 import { isFormulaResponse } from './responseDeclarations.js';
 
 /**
@@ -16,18 +17,12 @@ const OPTION_COUNTERS: Record<string, OptionCounter> = {
   'qti-hottext-interaction': (interaction) => countDescendants(interaction, 'qti-hottext'),
 
   // Every word or image that may go in every gap
-  'qti-gap-match-interaction': (interaction) =>
-    countPairings(
-      [...descendants(interaction, 'qti-gap-text'), ...descendants(interaction, 'qti-gap-img')],
-      descendants(interaction, 'qti-gap')
-    ),
+  'qti-gap-match-interaction': (interaction) => countPairings(gapChoices(interaction), gaps(interaction)),
 
   // Every source in the first set that may pair with every target in the second
   'qti-match-interaction': (interaction) => {
-    const [sources, targets] = descendants(interaction, 'qti-simple-match-set').map((set) =>
-      descendants(set, 'qti-simple-associable-choice')
-    );
-    return sources && targets ? countPairings(sources, targets) : null;
+    const sets = matchSets(interaction);
+    return sets ? countPairings(sets.sources, sets.targets) : null;
   },
 
   // A text or formula entry is no easier to answer for being retried, so it

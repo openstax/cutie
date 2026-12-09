@@ -617,14 +617,14 @@ describe('inlineChoiceInteraction evaluation', () => {
     expect(container.querySelector<HTMLElement>('.cutie-inline-choice-value')!.dataset.cutieAnswer).toBe('yours-correct');
   });
 
-  it('marks the select as accepted when core says the key accepts the choice', () => {
+  it('marks the select as correct when core says the key credits a choice the correct response lacks', () => {
     const container = render(
-      'data-cutie-key-match="accepted"',
+      'data-cutie-key-match=""',
       `<qti-default-value><qti-value>LYON</qti-value></qti-default-value>
        <qti-correct-response><qti-value>PARIS</qti-value></qti-correct-response>`,
     );
     expect(textOf(markOf(container))).toBe('Correct.');
-    expect(container.querySelector<HTMLElement>('.cutie-inline-choice-value')!.dataset.cutieAnswer).toBe('yours-accepted');
+    expect(container.querySelector<HTMLElement>('.cutie-inline-choice-value')!.dataset.cutieAnswer).toBe('yours-correct');
   });
 
   it('keeps the required indicator once read only, after the box holding the value and the mark', () => {

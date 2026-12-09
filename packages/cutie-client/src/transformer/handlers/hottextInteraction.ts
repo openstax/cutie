@@ -17,7 +17,14 @@ import {
 } from '../../utils/rovingTabindex.js';
 import { registry } from '../registry.js';
 import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext } from '../types.js';
-import { answerMarkId, isAccepted, markAnswer, placeInText, readCorrectResponse } from './evaluation/index.js';
+import {
+  answerMarkId,
+  keyAnswerOf,
+  markAnswer,
+  optionAnswerFacts,
+  placeInText,
+  readCorrectResponse,
+} from './evaluation/index.js';
 import { getDefaultValue } from './responseUtils.js';
 
 /**
@@ -62,8 +69,8 @@ function getResponseCardinality(
 
 /**
  * Mark the hottexts once answers are shown (see markAnswer): each hottext the
- * learner selected or that is in the correct response gets its state, and
- * one in the key its mark right after it.
+ * learner selected or that the key shows as missing gets its state (see
+ * optionAnswerFacts), and one in the key its mark right after it.
  * Draws nothing when there is no correct response to mark.
  */
 function drawAnswerMarks(
@@ -72,7 +79,8 @@ function drawAnswerMarks(
   correctResponse: string[],
   isSelected: (button: HTMLElement) => boolean,
   responseIdentifier: string,
-  acceptedIds: Set<string>
+  holders: ReadonlyMap<string, Element>,
+  keyAnswer: string[] | null
 ): void {
   if (correctResponse.length === 0) return;
 
@@ -81,11 +89,7 @@ function drawAnswerMarks(
     const identifier = button.getAttribute('data-hottext-identifier') ?? '';
     const mark = markAnswer({
       host: button,
-      facts: {
-        yours: isSelected(button),
-        correct: correctResponse.includes(identifier),
-        accepted: acceptedIds.has(identifier),
-      },
+      facts: optionAnswerFacts(identifier, isSelected(button), correctResponse, holders.get(identifier), keyAnswer),
       placement: 'inText',
       perControl: true,
       id: answerMarkId(responseIdentifier, index),
@@ -337,11 +341,11 @@ class HottextInteractionHandler implements ElementHandler {
     // Draw the correct answer: "Correct answer" right after each hottext in
     // the answer key
     if (correctResponse) {
-      // core's "accepted" stamps, on the QTI hottexts (a correct one is by membership)
-      const acceptedIds = new Set(Array.from(element.getElementsByTagName('qti-hottext'))
-        .filter((hottext) => isAccepted(hottext))
-        .map((hottext) => hottext.getAttribute('identifier') ?? ''));
-      drawAnswerMarks(container, buttons, correctResponse, isSelected, responseIdentifier, acceptedIds);
+      // The QTI hottexts hold core's credit stamps; the interaction, the
+      // hottexts it shows as missing
+      const holders = new Map(Array.from(element.getElementsByTagName('qti-hottext'))
+        .map((hottext) => [hottext.getAttribute('identifier') ?? '', hottext]));
+      drawAnswerMarks(container, buttons, correctResponse, isSelected, responseIdentifier, holders, keyAnswerOf(element));
     }
 
     const checkValidity = (): boolean => {

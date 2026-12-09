@@ -1,7 +1,7 @@
 import type { TransformContext } from '../../types.js';
-import { answerMarkId, markAnswer } from '../evaluation/index.js';
+import { answerMarkId, markAnswer, parseDirectedPair } from '../evaluation/index.js';
 import { choiceLabelId, renderChoiceContent } from './choices.js';
-import type { DirectedPair, MatchPresentation, PresentationInput } from './presentation.js';
+import type { MatchKey, MatchPresentation, PresentationInput } from './presentation.js';
 import { TabularMatchController } from './tabularController.js';
 
 /**
@@ -96,7 +96,7 @@ export function createTable(input: PresentationInput): MatchPresentation {
 
   return {
     controller,
-    drawKey: (pairs) => drawKey(table, pairs, responseIdentifier),
+    drawKey: (key) => drawKey(table, key, responseIdentifier),
     setReadOnly: (readOnly) => controller.setReadOnly(readOnly),
   };
 }
@@ -148,28 +148,31 @@ function makeScrollable(scroller: HTMLElement, container: HTMLElement, context: 
 
 /**
  * The correct-answer key of a table, as in a choice interaction: each cell
- * in the correct response gets its mark (see markAnswer) under its input,
- * outside the label so it is read in its own right, and describing the
- * input. The checked input alone says which cells are the learner's; nothing
- * is drawn on the cell. Nothing is reserved before answers are shown: rows
- * with marked cells grow by the mark's height.
- *
- * Draws nothing when no pair of the correct response could be read.
+ * the key credits or shows as missing gets its mark (see markAnswer) under
+ * its input, outside the label so it is read in its own right, and
+ * describing the input. The checked input alone says which cells are the
+ * learner's; nothing is drawn on the cell. Nothing is reserved before
+ * answers are shown: rows with marked cells grow by the mark's height.
  */
-function drawKey(table: HTMLTableElement, pairs: DirectedPair[], responseIdentifier: string): void {
-  if (pairs.length === 0) return;
-  const correct = new Set(pairs.map(({ source, target }) => `${source} ${target}`));
+function drawKey(table: HTMLTableElement, key: MatchKey, responseIdentifier: string): void {
   table.classList.add('cutie-match-table--evaluated');
-
-  table.querySelectorAll<HTMLElement>('.cutie-match-cell').forEach((cell, index) => {
+  // Each cell's input holds its pair, "source target"
+  const cells = Array.from(table.querySelectorAll<HTMLElement>('.cutie-match-cell')).flatMap((cell) => {
     const input = cell.querySelector('input');
     const td = cell.closest('td');
-    if (!input || !td) return;
+    const pair = input ? parseDirectedPair(input.value) : null;
+    return input && td && pair ? [{ input, td, ...pair }] : [];
+  });
+  const holdingAt = (target: string) =>
+    cells.filter((cell) => cell.target === target && cell.input.checked).map((cell) => cell.source);
 
+  cells.forEach(({ input, td, source, target }, index) => {
     const mark = markAnswer({
       host: td,
       describes: input,
-      facts: { yours: input.checked, correct: correct.has(input.value) },
+      facts: input.checked
+        ? { yours: true, correct: key.credits(source, target) }
+        : { yours: false, correct: key.shownAt(target, holdingAt(target)).includes(source) },
       placement: 'cell',
       id: answerMarkId(responseIdentifier, `cell-${index}`),
     });

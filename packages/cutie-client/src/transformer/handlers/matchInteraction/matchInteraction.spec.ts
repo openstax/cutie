@@ -1030,6 +1030,36 @@ describe('matchInteraction evaluation', () => {
     expect(container.querySelector('.cutie-match-bank .cutie-answer-mark')).toBeNull();
   });
 
+  describe('core\'s stamps', () => {
+    /* S1 and S2 go in T1 or T2, either way round; the learner swapped them in T1 */
+    const swapped = (t1: string, t2: string) => render(
+      BASIC_MATCH_QTI
+        .replace('<qti-simple-associable-choice identifier="T1"', `<qti-simple-associable-choice identifier="T1" ${t1}`)
+        .replace('<qti-simple-associable-choice identifier="T2"', `<qti-simple-associable-choice identifier="T2" ${t2}`),
+      '',
+      `<qti-default-value><qti-value>S2 T1</qti-value></qti-default-value>
+       <qti-correct-response><qti-value>S1 T1</qti-value><qti-value>S2 T2</qti-value></qti-correct-response>`,
+    );
+
+    it('marks a placed source core credits as correct, and shows as missing only what core shows', () => {
+      const container = swapped('data-cutie-key-match="S2" data-cutie-key-answer=""', 'data-cutie-key-answer="S1"');
+      expect(marksIn(container, 'T1')).toEqual(['Correct answer.']);
+      expect(column(container, 'T1').querySelector('.cutie-match-key')).toBeNull();
+      expect(marksIn(container, 'T2')).toEqual(['Correct answer, Source 1.']);
+    });
+
+    it('credits only the sources a target\'s stamp lists', () => {
+      const container = swapped('data-cutie-key-match="S1" data-cutie-key-answer=""', 'data-cutie-key-answer="S1"');
+      expect(column(container, 'T1').querySelector<HTMLElement>('.cutie-match-slot--filled')!.dataset.cutieAnswer).toBe('yours');
+    });
+
+    it('shows the correct response without core\'s stamps', () => {
+      const container = swapped('', '');
+      expect(marksIn(container, 'T1')).toEqual(['Correct answer, Source 1.']);
+      expect(marksIn(container, 'T2')).toEqual(['Correct answer, Source 2.']);
+    });
+  });
+
   it('draws the sources a column is missing in a key after its slots, not among them', () => {
     const container = render(
       BASIC_MATCH_QTI,
@@ -1540,6 +1570,20 @@ describe('matchInteraction tabular (qti-match-tabular)', () => {
       );
       const ids = Array.from(container.querySelectorAll('.cutie-answer-mark'), (mark) => mark.id);
       expect(new Set(ids).size).toBe(2);
+    });
+
+    it('marks the cells core credits and shows as missing', () => {
+      // F1 and F2 go in either column, one each; the learner put F2 in IND
+      const container = render(
+        tabular()
+          .replace('identifier="IND"', 'identifier="IND" data-cutie-key-match="F2" data-cutie-key-answer=""')
+          .replace('identifier="NOT"', 'identifier="NOT" data-cutie-key-answer="F1"'),
+        `<qti-default-value><qti-value>F2 IND</qti-value></qti-default-value>${correctResponse}`
+      );
+      expect(tdOf(container, 'F2', 'IND').dataset.cutieAnswer).toBe('yours-correct');
+      expect(tdOf(container, 'F1', 'IND').dataset.cutieAnswer).toBeUndefined();
+      expect(tdOf(container, 'F1', 'NOT').dataset.cutieAnswer).toBe('missed');
+      expect(tdOf(container, 'F2', 'NOT').dataset.cutieAnswer).toBeUndefined();
     });
 
     it('draws nothing when no pair of the correct response can be read', () => {

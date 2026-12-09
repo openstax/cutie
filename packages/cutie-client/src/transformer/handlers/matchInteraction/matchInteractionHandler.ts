@@ -5,11 +5,11 @@ import {
 } from '../../../errors/validationDisplay.js';
 import { announce } from '../../../utils/liveRegion.js';
 import type { ElementHandler, InteractionState, TransformContext } from '../../types.js';
-import { parseDirectedPair, readCorrectResponse } from '../evaluation/index.js';
+import { creditsIdentifier, keyAnswerOf, parseDirectedPair, readCorrectResponse } from '../evaluation/index.js';
 import { getDefaultValue } from '../responseUtils.js';
 import { type MatchChoice, readMatchSet, warnDuplicateIdentifiers } from './choices.js';
 import { createColumns } from './columnsPresentation.js';
-import type { DirectedPair } from './presentation.js';
+import type { DirectedPair, MatchKey } from './presentation.js';
 import { MATCH_INTERACTION_STYLES } from './styles.js';
 import { createTable } from './tabularPresentation.js';
 
@@ -186,13 +186,9 @@ export class MatchInteractionHandler implements ElementHandler {
       controller.initializeFromDefaults(defaults);
     }
 
-    // Draw the correct answer
-    if (correctResponse) {
-      const pairs = correctResponse
-        .map(parseDirectedPair)
-        .filter((pair): pair is DirectedPair => pair !== null);
-      presentation.drawKey(pairs);
-    }
+    // Draw the correct answer, when a pair of it could be read
+    const key = correctResponse ? readMatchKey(correctResponse, targets) : null;
+    if (key) presentation.drawKey(key);
 
     // Register response accessor with itemState
     if (context.itemState) {
@@ -236,4 +232,25 @@ export class MatchInteractionHandler implements ElementHandler {
     fragment.appendChild(container);
     return fragment;
   }
+}
+
+/**
+ * The answer key at each target: core's stamps on the QTI targets, the
+ * sources it credits there (see isCredited) and those it shows as missing
+ * (see keyAnswerOf), and without them the correct response's pairs. Null
+ * when no pair of the correct response could be read.
+ */
+function readMatchKey(correctResponse: string[], targets: MatchChoice[]): MatchKey | null {
+  const pairs = correctResponse
+    .map(parseDirectedPair)
+    .filter((pair): pair is DirectedPair => pair !== null);
+  if (pairs.length === 0) return null;
+  const correctAt = (target: string) => pairs.filter((pair) => pair.target === target).map((pair) => pair.source);
+  const elementOf = (target: string) => targets.find(({ choice }) => choice.id === target)?.element;
+
+  return {
+    credits: (source, target) => creditsIdentifier(source, correctAt(target), elementOf(target)),
+    shownAt: (target, holding) =>
+      keyAnswerOf(elementOf(target)) ?? correctAt(target).filter((source) => !holding.includes(source)),
+  };
 }
