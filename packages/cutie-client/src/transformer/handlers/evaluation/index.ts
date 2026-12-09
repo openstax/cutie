@@ -16,6 +16,7 @@ export {
   type InlineAnswerOptions,
   identifierKeyMatch,
   isAccepted,
+  keyAnswerOf,
   type KeyMatch,
   keyMatchOf,
   markAnswer,

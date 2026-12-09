@@ -1,4 +1,5 @@
 /* spell-checker: ignore hottext */
+import { splitDirectedPair, toStringList } from '../utils/typeParser.js';
 import { KEY_MATCH_ATTRIBUTE } from './content.js';
 import {
   compareResponseValues,
@@ -115,17 +116,34 @@ function acceptedValues(
   if (!getResponseDeclaration(itemDoc, identifier)) return [];
 
   const mapping = getResponseMapping(itemDoc, identifier);
-  const correct = toList(getCorrectResponse(itemDoc, identifier));
+  const correct = toStringList(getCorrectResponse(itemDoc, identifier));
   if (!mapping || correct.length === 0) return [];
 
-  return toList(response).filter((value) => {
-    const entry = findMapEntry(value, mapping);
-    if (!entry) return false;
+  return toStringList(response).filter((value) =>
+    byGap ? isAcceptedInGap(value, correct, mapping) : isAccepted(value, correct, mapping)
+  );
+}
 
-    const standsFor = byGap ? correct.filter((c) => gapOf(c) === gapOf(value)) : correct;
-    const key = keyValue(standsFor, mapping);
-    return key !== null && entry.mappedValue >= key;
-  });
+/**
+ * Whether the answer key accepts a gap match's directedPair "choice gap" in
+ * its gap: judged against the correct values for the same gap only (see
+ * markKeyMatches). Shared with markKeyAnswers, so an answer core suggests is
+ * one it would also mark accepted.
+ */
+export function isAcceptedInGap(pair: string, correct: string[], mapping: ResponseMapping): boolean {
+  const gap = splitDirectedPair(pair).target;
+  return isAccepted(pair, correct.filter((value) => splitDirectedPair(value).target === gap), mapping);
+}
+
+/**
+ * Whether the answer key accepts a value in place of the correct values it
+ * stands in for: it hits a map entry worth at least their key value K.
+ */
+function isAccepted(value: string, standsFor: string[], mapping: ResponseMapping): boolean {
+  const entry = findMapEntry(value, mapping);
+  if (!entry) return false;
+  const key = keyValue(standsFor, mapping);
+  return key !== null && entry.mappedValue >= key;
 }
 
 /**
@@ -152,7 +170,7 @@ function holdersOf(interaction: Element, value: string): Element[] {
     case 'qti-hottext-interaction':
       return byIdentifier(interaction, 'qti-hottext', value);
     case 'qti-gap-match-interaction': {
-      const gap = gapOf(value);
+      const gap = splitDirectedPair(value).target;
       return gap ? byIdentifier(interaction, 'qti-gap', gap) : [];
     }
     default:
@@ -163,14 +181,4 @@ function holdersOf(interaction: Element, value: string): Element[] {
 function byIdentifier(interaction: Element, tag: string, identifier: string): Element[] {
   return Array.from(interaction.getElementsByTagName(tag))
     .filter((element) => element.getAttribute('identifier') === identifier);
-}
-
-/** The gap of a directedPair "choice gap" value */
-function gapOf(value: string): string | undefined {
-  return value.trim().split(/\s+/)[1];
-}
-
-function toList(value: unknown): string[] {
-  if (value === null || value === undefined) return [];
-  return (Array.isArray(value) ? value : [value]).map(String);
 }
