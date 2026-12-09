@@ -166,15 +166,23 @@ The correct answers are: cause = **hypoglycemia**, findings = **a capillary bloo
    (e.g. a blood pressure of 126/78 mm Hg), then click "Submit".
    - [ ] Score displayed is **1 / 2** (partial credit)
 
-6. Reset. Fill the cause gap with the wrong cause (e.g. hyperglycemia) but both finding gaps
+6. Set "Show evaluation" to "Correct response" in the delivery options. Reset. Fill the cause gap
+   with **hypoglycemia**, the first finding gap with **trembling and diaphoresis** (the finding
+   the key lists second), and the second finding gap with **a blood pressure of 126/78 mm Hg**,
+   then click "Submit".
+   - [ ] The first finding gap is marked correct
+   - [ ] The second finding gap shows "Correct answer: a capillary blood glucose of 52 mg/dL",
+     not trembling and diaphoresis, which the first finding gap already holds
+
+7. Reset. Fill the cause gap with the wrong cause (e.g. hyperglycemia) but both finding gaps
    correctly, then click "Submit".
    - [ ] Score displayed is **0 / 2** (cause gate — no credit without the correct cause)
    - [ ] The worked solution appears below the sentence
 
-7. Verify the findings bank enforces one use per option: drag **trembling and diaphoresis** into
+8. Verify the findings bank enforces one use per option: drag **trembling and diaphoresis** into
    the first finding gap.
    - [ ] The option becomes disabled/unavailable in its bank (`match-max="1"`) and cannot be
      dragged into the second finding gap as well
 
-8. After any submission.
+9. After any submission.
    - [ ] The interaction becomes disabled

@@ -8,6 +8,24 @@ export function normalizePair(text: string): string {
 }
 
 /**
+ * Split a directedPair into its source and target identifiers: "source
+ * target", which for a gap match is "choice gap". A missing part is empty.
+ */
+export function splitDirectedPair(text: string): { source: string; target: string } {
+  const [source = '', target = ''] = text.trim().split(/\s+/);
+  return { source, target };
+}
+
+/**
+ * A variable's value as the list of its values, as strings: one for a single
+ * value, none for null.
+ */
+export function toStringList(value: unknown): string[] {
+  if (value === null || value === undefined) return [];
+  return (Array.isArray(value) ? value : [value]).map(String);
+}
+
+/**
  * Parse a value from string to the appropriate type for template variables.
  *
  * This version is used during template initialization and for qti-base-value,

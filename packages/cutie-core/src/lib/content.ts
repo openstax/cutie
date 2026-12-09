@@ -27,10 +27,13 @@ export const PREVIEW_ATTRIBUTE = 'data-cutie-preview';
 /** Marks a control holding a learner value the answer key gives full credit (see markKeyMatches) */
 export const KEY_MATCH_ATTRIBUTE = 'data-cutie-key-match';
 
+/** The answer to show with a control holding no correct or accepted value (see markKeyAnswers) */
+export const KEY_ANSWER_ATTRIBUTE = 'data-cutie-key-answer';
+
 /**
  * The attributes cutie-core adds for the client.
  */
-const RESERVED_ATTRIBUTES = [VERDICT_ATTRIBUTE, RETRY_MESSAGE_ATTRIBUTE, PREVIEW_ATTRIBUTE, KEY_MATCH_ATTRIBUTE];
+const RESERVED_ATTRIBUTES = [VERDICT_ATTRIBUTE, RETRY_MESSAGE_ATTRIBUTE, PREVIEW_ATTRIBUTE, KEY_MATCH_ATTRIBUTE, KEY_ANSWER_ATTRIBUTE];
 
 /**
  * Removes any authored copy of the attributes cutie-core adds for the client,

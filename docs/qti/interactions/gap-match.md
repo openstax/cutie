@@ -7,6 +7,8 @@
 
 Note: gap-match is entirely **advanced** cert (Q6 is Level 2).
 
+Note: when a finished attempt shows the correct response, a gap that holds no correct or accepted choice shows the choice cutie-core picks for it (`data-cutie-key-answer`): its own correct choice if still free, else a free choice the mapping accepts there, else its own correct choice though it is used. The picks are greedy, gap by gap, so an unusual key can still repeat a used choice where another assignment would not.
+
 Note: QTI 3 types `match-group` as an IdentifierList and describes it only as "a list of the identifiers for the objects that can be matched with" the element. It doesn't say how the two sides combine, no 1EdTech QTI 3 example or conformance test uses it, and certification doesn't check it, so cutie's reading is a best guess: a choice's `match-group` lists the gaps it may fill, a gap's lists the choices it accepts, and a pairing needs each side that has a `match-group` to name the other (a side without one adds no restriction). qti-match-interaction reads it the same way.
 
 ## gap-match interaction attributes

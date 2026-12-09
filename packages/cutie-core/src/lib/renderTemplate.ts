@@ -10,6 +10,7 @@ import {
 } from './content.js';
 import { canEvaluate } from './deliveryOptions.js';
 import { ResponseEvaluation } from './evaluateResponses.js';
+import { markKeyAnswers } from './keyAnswer.js';
 import { markKeyMatches } from './keyMatch.js';
 import { getCorrectResponse } from './responseDeclarations.js';
 import { inlineDockedStimuli } from './stimulus.js';
@@ -260,7 +261,8 @@ function removeWithheldFeedback(root: Element, withheld: FeedbackIdentity[]): vo
  *   "partial") on the item body, judging the attempt as a whole (see evaluateTry)
  * - `'correctResponse'`: the verdict, plus a qti-correct-response holding this
  *   attempt's correct value in each response declaration that has one, and
- *   data-cutie-key-match marks (see markKeyMatches)
+ *   data-cutie-key-match marks (see markKeyMatches) and data-cutie-key-answer
+ *   marks (see markKeyAnswers)
  *
  * The verdict judges the item, never a single interaction: response processing
  * can combine responses, so a response judged on its own can mislead.
@@ -276,6 +278,7 @@ function applyEvaluation(root: Element, itemDoc: Document, state: AttemptState):
   if (showEvaluation === 'correctResponse') {
     addCorrectResponses(root, itemDoc);
     markKeyMatches(root, itemDoc, state.variables);
+    markKeyAnswers(root, itemDoc, state.variables);
   }
 }
 

@@ -188,6 +188,19 @@ export function identifierKeyMatch(
   return isAccepted(holder) ? 'accepted' : null;
 }
 
+/**
+ * The value cutie-core picked to show with a control holding no correct or
+ * accepted value (data-cutie-key-answer). Core stamps every such keyed
+ * control of the interactions it picks for, so that where the key allows
+ * more than one way to fill one, the answer shown avoids a value the learner
+ * already put to use elsewhere where it can. Null without a stamp (an
+ * interaction core doesn't pick for, or a template from an older core): show
+ * the correct response.
+ */
+export function keyAnswerOf(element: Element | null | undefined): string | null {
+  return element?.getAttribute('data-cutie-key-answer') || null;
+}
+
 /** Whether cutie-core marked an element as holding a value the answer key accepts (see keyMatchOf) */
 export function isAccepted(element: Element | null | undefined): boolean {
   return keyMatchOf(element) === 'accepted';
