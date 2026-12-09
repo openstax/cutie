@@ -88,11 +88,11 @@ The correct answers are: cause gap = **warm front**, effect gap = **a rising tem
 1. Observe the rendered item.
    - [ ] One interaction is visible: a single sentence with two gaps (cause, then effect), and
      two bordered word-bank boxes below/beside it, side by side
-   - [ ] The first box has the heading "Event" (also its screen-reader name) and shows the
+   - [ ] The first box has the label "Event" (also its screen-reader name) and shows the
      cause words: "warm front", "cold front", "stationary front"
-   - [ ] The second box has the heading "Reading" and shows the effect words: "a rising
+   - [ ] The second box has the label "Reading" and shows the effect words: "a rising
      temperature", "a falling temperature", "a steady temperature"
-   - [ ] The headings appear only over the boxes, not in the sentence area
+   - [ ] The labels appear only over the boxes, not in the sentence area
    - [ ] The constraint text reads "Fill at least 2 gaps."
 
 2. Try to drag an effect word (e.g. a rising temperature) into the cause gap, and a cause word
@@ -139,12 +139,12 @@ The correct answers are: cause = **hypoglycemia**, findings = **a capillary bloo
 1. Observe the rendered item.
    - [ ] One interaction is visible: a single sentence with three gaps (a cause, then two
      findings), and two bordered word banks side by side
-   - [ ] One bank has the heading "Condition" (also its screen-reader name) and shows the
+   - [ ] One bank has the label "Condition" (also its screen-reader name) and shows the
      causes: "hypoglycemia", "hyperglycemia", "deficient fluid volume"
-   - [ ] The other bank has the heading "Findings" and shows all five findings: "a capillary
+   - [ ] The other bank has the label "Findings" and shows all five findings: "a capillary
      blood glucose of 52 mg/dL", "trembling and diaphoresis", "a respiratory rate of 16/min",
      "moist mucous membranes", "a blood pressure of 126/78 mm Hg"
-   - [ ] The headings appear only over the banks, not in the sentence area
+   - [ ] The labels appear only over the banks, not in the sentence area
    - [ ] The constraint text reads "Fill at least 3 gaps."
 
 2. Try to drag a finding (e.g. trembling and diaphoresis) into the cause gap, and a cause (e.g.

@@ -8,8 +8,8 @@
 // the choices into two visually separate word-bank boxes, one per set of gaps
 // (cause words, then effect words — see packages/cutie-client's
 // gapMatchInteraction/wordBanks), even though both boxes belong to one
-// interaction/response, and each box carries an authored heading (an h3 tied
-// to its gap by data-for-gap).
+// interaction/response, and each box carries the label its gap gives in
+// data-bank-label.
 // Scoring is a plain qti-match against the whole (2-pair) correct response,
 // with an explicit MAXSCORE of 1.
 
@@ -53,10 +53,8 @@ adaptive="false" time-dependent="false" xml:lang="en">
       <qti-gap-text identifier="rising_temperature" match-max="1" match-group="GE">a rising temperature</qti-gap-text>
       <qti-gap-text identifier="falling_temperature" match-max="1" match-group="GE">a falling temperature</qti-gap-text>
       <qti-gap-text identifier="steady_temperature" match-max="1" match-group="GE">a steady temperature</qti-gap-text>
-      <h3 data-for-gap="GC">Event</h3>
-      <h3 data-for-gap="GE">Reading</h3>
-      <p>The station data most likely indicate that a <qti-gap identifier="GC"/>
-        is approaching, as evidenced by <qti-gap identifier="GE"/>.</p>
+      <p>The station data most likely indicate that a <qti-gap identifier="GC" data-bank-label="Event"/>
+        is approaching, as evidenced by <qti-gap identifier="GE" data-bank-label="Reading"/>.</p>
     </qti-gap-match-interaction>
 
     <qti-feedback-block outcome-identifier="FEEDBACK" identifier="CAUSE_correct" show-hide="show" data-feedback-type="correct">

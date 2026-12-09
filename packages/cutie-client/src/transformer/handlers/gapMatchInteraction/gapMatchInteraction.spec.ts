@@ -802,15 +802,13 @@ describe('gapMatchInteraction', () => {
     });
   });
 
-  describe('word bank headings', () => {
-    const HEADINGS_QTI = `
+  describe('word bank labels', () => {
+    const LABELS_QTI = `
       <qti-gap-match-interaction response-identifier="R1">
         <qti-gap-text identifier="A1" match-max="1" match-group="GC">Cause A</qti-gap-text>
         <qti-gap-text identifier="B1" match-max="1" match-group="GE">Effect A</qti-gap-text>
-        <h3 data-for-gap="GC">Condition</h3>
-        <h4 data-for-gap="GE">Evidence <em>found</em></h4>
-        <p>At risk for <qti-gap identifier="GC"></qti-gap>,
-           evidenced by <qti-gap identifier="GE"></qti-gap>.</p>
+        <p>At risk for <qti-gap identifier="GC" data-bank-label="Condition"></qti-gap>,
+           evidenced by <qti-gap identifier="GE" data-bank-label="  Evidence  "></qti-gap>.</p>
       </qti-gap-match-interaction>
     `;
 
@@ -822,41 +820,36 @@ describe('gapMatchInteraction', () => {
       return container;
     }
 
-    it('moves each heading into the bank for its gap and names the listbox with it', () => {
-      const container = transformToContainer(HEADINGS_QTI);
+    const labels = (container: HTMLElement) =>
+      Array.from(container.querySelectorAll('.cutie-gap-match-bank')).map(
+        (section) => section.querySelector('.cutie-gap-match-bank-label')?.textContent ?? null
+      );
 
-      const sections = container.querySelectorAll('.cutie-gap-match-bank');
-      expect(sections.length).toBe(2);
+    it('labels the bank for each gap and names the listbox with the label', () => {
+      const container = transformToContainer(LABELS_QTI);
 
-      const heading = sections[0]!.querySelector('h3.cutie-gap-match-bank-heading')!;
-      expect(heading.textContent).toBe('Condition');
-      const bank = sections[0]!.querySelector('[role="listbox"]')!;
-      expect(bank.getAttribute('aria-labelledby')).toBe(heading.id);
+      expect(labels(container)).toEqual(['Condition', 'Evidence']);
+      const section = container.querySelector('.cutie-gap-match-bank')!;
+      const label = section.querySelector('.cutie-gap-match-bank-label')!;
+      const bank = section.querySelector('[role="listbox"]')!;
+      expect(bank.getAttribute('aria-labelledby')).toBe(label.id);
       expect(bank.hasAttribute('aria-label')).toBe(false);
       expect(bank.querySelector('.cutie-gap-text')!.getAttribute('data-identifier')).toBe('A1');
     });
 
-    it('keeps the authored heading level and inline markup', () => {
-      const container = transformToContainer(HEADINGS_QTI);
+    it('renders the label as a label, not a heading', () => {
+      const container = transformToContainer(LABELS_QTI);
 
-      const heading = container.querySelectorAll('.cutie-gap-match-bank')[1]!.querySelector('h4')!;
-      expect(heading.querySelector('em')!.textContent).toBe('found');
+      expect(container.querySelector('.cutie-gap-match-bank-label')!.tagName).toBe('DIV');
+      expect(container.querySelector('h1, h2, h3, h4, h5, h6')).toBeNull();
     });
 
-    it('leaves the headings out of the content', () => {
-      const container = transformToContainer(HEADINGS_QTI);
-
-      const content = container.querySelector('.cutie-gap-match-content')!;
-      expect(content.querySelector('h3, h4')).toBeNull();
-    });
-
-    it('falls back to an ordinal name for a bank without a heading', () => {
+    it('falls back to an ordinal name for a bank without a label', () => {
       const container = transformToContainer(`
         <qti-gap-match-interaction response-identifier="R1">
           <qti-gap-text identifier="A1" match-max="1" match-group="GC">Cause A</qti-gap-text>
           <qti-gap-text identifier="B1" match-max="1" match-group="GE">Effect A</qti-gap-text>
-          <h3 data-for-gap="GC">Condition</h3>
-          <p><qti-gap identifier="GC"></qti-gap> <qti-gap identifier="GE"></qti-gap></p>
+          <p><qti-gap identifier="GC" data-bank-label="Condition"></qti-gap> <qti-gap identifier="GE" data-bank-label=" "></qti-gap></p>
         </qti-gap-match-interaction>
       `);
 
@@ -865,69 +858,48 @@ describe('gapMatchInteraction', () => {
       expect(banks[1]!.getAttribute('aria-label')).toBe('Word bank 2');
     });
 
-    it('gives a single bank its own heading', () => {
+    it('gives a single bank its own label', () => {
       const container = transformToContainer(`
         <qti-gap-match-interaction response-identifier="R1">
           <qti-gap-text identifier="A1" match-max="1">Cause A</qti-gap-text>
           <qti-gap-text identifier="A2" match-max="1">Cause B</qti-gap-text>
-          <h3 data-for-gap="G1">Condition</h3>
-          <p>Fill in <qti-gap identifier="G1"></qti-gap>.</p>
+          <p>Fill in <qti-gap identifier="G1" data-bank-label="Condition"></qti-gap>.</p>
         </qti-gap-match-interaction>
       `);
 
-      const sections = container.querySelectorAll('.cutie-gap-match-bank');
-      expect(sections.length).toBe(1);
-      expect(sections[0]!.querySelector('h3')!.textContent).toBe('Condition');
-      expect(sections[0]!.querySelectorAll('.cutie-gap-text').length).toBe(2);
+      expect(labels(container)).toEqual(['Condition']);
+      expect(container.querySelector('.cutie-gap-match-bank')!.querySelectorAll('.cutie-gap-text').length).toBe(2);
     });
 
-    it('titles a bank that spans two gaps by a heading for either', () => {
+    it('labels a bank that spans two gaps by the first of them with a label', () => {
       const container = transformToContainer(`
         <qti-gap-match-interaction response-identifier="R1">
           <qti-gap-text identifier="A1" match-max="1" match-group="GC">Cause A</qti-gap-text>
           <qti-gap-text identifier="B1" match-max="1" match-group="GE1 GE2">Effect A</qti-gap-text>
           <qti-gap-text identifier="B2" match-max="1" match-group="GE1 GE2">Effect B</qti-gap-text>
-          <h3 data-for-gap="GE2">Evidence</h3>
-          <p><qti-gap identifier="GC"></qti-gap> <qti-gap identifier="GE1"></qti-gap> <qti-gap identifier="GE2"></qti-gap></p>
+          <p><qti-gap identifier="GC"></qti-gap> <qti-gap identifier="GE1"></qti-gap>
+             <qti-gap identifier="GE2" data-bank-label="Evidence"></qti-gap></p>
         </qti-gap-match-interaction>
       `);
 
-      const sections = container.querySelectorAll('.cutie-gap-match-bank');
-      expect(sections[0]!.querySelector('h3')).toBeNull();
-      expect(sections[1]!.querySelector('h3')!.textContent).toBe('Evidence');
-      expect(sections[1]!.querySelectorAll('.cutie-gap-text').length).toBe(2);
+      expect(labels(container)).toEqual([null, 'Evidence']);
     });
 
-    it('drops a heading for a gap that is not in the interaction', () => {
-      const container = transformToContainer(`
-        <qti-gap-match-interaction response-identifier="R1">
-          <qti-gap-text identifier="A1" match-max="1">Choice A</qti-gap-text>
-          <h3 data-for-gap="unused">Unused</h3>
-          <p>Fill in <qti-gap identifier="G1"></qti-gap>.</p>
-        </qti-gap-match-interaction>
-      `);
-
-      expect(container.querySelector('h3')).toBeNull();
-      expect(container.querySelector('.cutie-gap-match-choices--multi-tray')).toBeNull();
-    });
-
-    it('drops the headings when a choice that fits two banks keeps the single bank', () => {
+    it('drops the labels when a choice that fits two banks keeps the single bank', () => {
       const container = transformToContainer(`
         <qti-gap-match-interaction response-identifier="R1">
           <qti-gap-text identifier="AB" match-max="1" match-group="GC GE">Either</qti-gap-text>
           <qti-gap-text identifier="B1" match-max="1" match-group="GE">Effect A</qti-gap-text>
-          <h3 data-for-gap="GC">Condition</h3>
-          <h3 data-for-gap="GE">Evidence</h3>
-          <p><qti-gap identifier="GC"></qti-gap> <qti-gap identifier="GE"></qti-gap></p>
+          <p><qti-gap identifier="GC" data-bank-label="Condition"></qti-gap> <qti-gap identifier="GE" data-bank-label="Evidence"></qti-gap></p>
         </qti-gap-match-interaction>
       `);
 
-      expect(container.querySelector('h3')).toBeNull();
+      expect(container.querySelector('.cutie-gap-match-bank-label')).toBeNull();
       expect(container.querySelector('.cutie-gap-match-bank')).toBeNull();
       expect(container.querySelector('[role="listbox"]')!.getAttribute('aria-label')).toBe('Available choices');
     });
 
-    it('keeps a heading without the data attribute as ordinary content', () => {
+    it('keeps a heading in the content as ordinary content', () => {
       const container = transformToContainer(`
         <qti-gap-match-interaction response-identifier="R1">
           <qti-gap-text identifier="A1" match-max="1">Choice A</qti-gap-text>

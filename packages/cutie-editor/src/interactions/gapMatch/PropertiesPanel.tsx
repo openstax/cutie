@@ -799,11 +799,9 @@ export function GapPropertiesPanel({
       />
 
       <PropertyField
-        label="Word bank heading"
-        value={element.bankHeading ?? ''}
-        onChange={(val) =>
-          Transforms.setNodes(editor, { bankHeading: val || null } as unknown as Partial<QtiGap>, { at: path })
-        }
+        label="Word bank label"
+        value={attrs['data-bank-label'] ?? ''}
+        onChange={(val) => handleAttributeChange('data-bank-label', val)}
         placeholder="Over the choices that fill this gap (optional)"
       />
 

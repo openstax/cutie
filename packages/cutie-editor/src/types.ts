@@ -269,12 +269,9 @@ export interface QtiGap {
   attributes: {
     identifier: string;
     'match-group'?: string;
+    /** Label for the word bank of choices that fill this gap (a cutie extension) */
+    'data-bank-label'?: string;
   } & ElementAttributes;
-  /**
-   * Heading for the word bank of choices that fill this gap. Serialized as a
-   * heading inside the interaction (see matchGroups.ts).
-   */
-  bankHeading?: string;
 }
 
 /**
