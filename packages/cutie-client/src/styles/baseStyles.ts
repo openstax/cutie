@@ -88,13 +88,20 @@ const BASE_STYLES = `
 
   .cutie-item-container table {
     border-collapse: collapse;
-    margin: 0.75rem 0;
+    margin: 0.75rem auto;
   }
 
+  /*
+   * A caption spans the content container, not just its table, so a narrow
+   * table's caption doesn't wrap to the table's width. A caption's percentage
+   * margins resolve against the table's width, so each side reaches out by
+   * half the gap between the table and the container (cqi: CONTENT_CONTAINER)
+   */
   .cutie-item-container caption {
-    text-align: left;
+    text-align: center;
     font-weight: 600;
     padding: 0.5rem 0;
+    margin-inline: calc(50% - 50cqi);
   }
 
   .cutie-item-container th,
