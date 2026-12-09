@@ -1,7 +1,7 @@
-/* spell-checker: ignore hottext */
 import { splitDirectedPair } from '../utils/typeParser.js';
 import { KEY_MATCH_ATTRIBUTE } from './content.js';
-import { byIdentifier, gaps, matchSets } from './interactionParts.js';
+import type { Credits } from './interactionHelpers/keyAnswers.js';
+import { interactionHooks, interactionsIn } from './interactions/index.js';
 import {
   compareResponseValues,
   findMapEntry,
@@ -21,15 +21,11 @@ import {
  * alternative spelling, two effects in either order). The client doesn't
  * tell the two apart: both are shown as correct.
  *
- * The attribute goes on the element that holds the value:
- * - qti-text-entry-interaction, qti-inline-choice-interaction: the interaction
- * - qti-choice-interaction, qti-hottext-interaction: the qti-simple-choice or
- *   qti-hottext with the value's identifier
- * - qti-gap-match-interaction: the qti-gap named in the pair
- * - qti-match-interaction: the target named in the pair
- * Empty, it credits the one value its element holds. A match target can
- * hold several pairs, some credited and some not, so its stamp lists the
- * sources of its credited pairs instead.
+ * The attribute goes on the element that holds the value (each
+ * interaction's keyHolders: the interaction, or the choice or slot the
+ * value names). Empty, it credits the one value its element holds. An
+ * element that holds several values, some credited and some not, lists the
+ * credited ones instead.
  *
  * Only the declarations are read: each response declaration's qti-mapping
  * and qti-correct-response, and the learner's response. Response processing
@@ -42,10 +38,10 @@ import {
  * value, or the mapping's default value when it hits none), so "accepted"
  * always means the key gives the value at least what it gives any correct
  * value there. The correct values it stands in for:
- * - for a directedPair whose target is a slot (gap match "choice gap",
- *   match "source target"), those for the same target, so each target is
- *   judged on its own (in the rationale triads the cause maps to 2 and each
- *   effect to 1 in either effect gap)
+ * - for a directedPair whose target is a slot (an interaction keyedByTarget,
+ *   such as gap match "choice gap"), those for the same target, so each
+ *   target is judged on its own (in the rationale triads the cause maps to 2
+ *   and each effect to 1 in either effect gap)
  * - otherwise, every correct value of the declaration.
  * Nothing is accepted when there is no mapping or correct response, when K
  * isn't positive, or for a value that misses every entry (the default value
@@ -56,17 +52,15 @@ import {
  * response (see applyEvaluation).
  */
 export function markKeyMatches(root: Element, itemDoc: Document, variables: Record<string, unknown>): void {
-  for (const interaction of Array.from(root.getElementsByTagName('*'))) {
-    const holders = KEY_HOLDERS[interaction.tagName];
-    const identifier = interaction.getAttribute('response-identifier');
-    if (!holders || !identifier) continue;
+  for (const { interaction, hooks, responseIdentifier: identifier } of interactionsIn(root)) {
+    if (!hooks.keyHolders) continue;
 
-    const credits = keyCredits(itemDoc, identifier, interaction.tagName);
+    const credits = keyCredits(itemDoc, identifier, interaction);
     if (!credits) continue;
 
     const listed = new Map<Element, string[]>();
     for (const value of responseValues(variables[identifier]).filter(credits)) {
-      const { holders: elements, listing } = holders(interaction, String(value));
+      const { holders: elements, listing } = hooks.keyHolders(interaction, String(value));
       for (const holder of elements) {
         if (listing === undefined) holder.setAttribute(KEY_MATCH_ATTRIBUTE, '');
         else listed.set(holder, [...(listed.get(holder) ?? []), listing]);
@@ -77,33 +71,6 @@ export function markKeyMatches(root: Element, itemDoc: Document, variables: Reco
 }
 
 /**
- * The elements holding a value, and what a holder's stamp lists for it:
- * undefined when the holder holds that one value alone
- */
-type KeyHolders = (interaction: Element, value: string) => { holders: Element[]; listing?: string };
-
-const KEY_HOLDERS: Record<string, KeyHolders> = {
-  'qti-text-entry-interaction': (interaction) => ({ holders: [interaction] }),
-  'qti-inline-choice-interaction': (interaction) => ({ holders: [interaction] }),
-  'qti-choice-interaction': (interaction, value) => ({
-    holders: byIdentifier(Array.from(interaction.getElementsByTagName('qti-simple-choice')), value),
-  }),
-  'qti-hottext-interaction': (interaction, value) => ({
-    holders: byIdentifier(Array.from(interaction.getElementsByTagName('qti-hottext')), value),
-  }),
-  'qti-gap-match-interaction': (interaction, value) => ({
-    holders: byIdentifier(gaps(interaction), splitDirectedPair(value).target),
-  }),
-  'qti-match-interaction': (interaction, value) => {
-    const { source, target } = splitDirectedPair(value);
-    return { holders: byIdentifier(matchSets(interaction)?.targets ?? [], target), listing: source };
-  },
-};
-
-/** Interactions whose directedPair values are judged at their target (see markKeyMatches) */
-const BY_TARGET = new Set(['qti-gap-match-interaction', 'qti-match-interaction']);
-
-/**
  * Whether the answer key credits a value of a declaration (see
  * markKeyMatches): one of its correct values, or one its mapping accepts in
  * their place. Takes the value as response processing stored it, so it is
@@ -111,13 +78,13 @@ const BY_TARGET = new Set(['qti-gap-match-interaction', 'qti-match-interaction']
  * correct response, so nothing is credited. Shared with markKeyAnswers, so
  * an answer core suggests is one it would also mark.
  */
-export function keyCredits(itemDoc: Document, identifier: string, interactionTag: string): ((value: unknown) => boolean) | null {
+export function keyCredits(itemDoc: Document, identifier: string, interaction: Element): Credits | null {
   const correct = getCorrectResponse(itemDoc, identifier);
   if (!getResponseDeclaration(itemDoc, identifier) || correct === null) return null;
   const correctValues = responseValues(correct);
   const correctStrings = correctValues.map(String);
   const mapping = getResponseMapping(itemDoc, identifier);
-  const byTarget = BY_TARGET.has(interactionTag);
+  const byTarget = interactionHooks(interaction)?.keyedByTarget ?? false;
 
   return (value) => {
     if (correctValues.some((key) => compareResponseValues(itemDoc, identifier, value, key))) return true;

@@ -1,0 +1,6 @@
+import type { InteractionHooks } from './types.js';
+
+/** qti-order-interaction */
+export const orderInteraction: InteractionHooks = {
+  guessableOptions: (interaction) => interaction.getElementsByTagName('qti-simple-choice').length,
+};

@@ -33,3 +33,93 @@ reach.
 through `inferResponseMaxScore`, and fall back to the correct response (as
 `evaluateResponse` already does when there's no mapping maximum) when it gives
 null.
+
+## Gap match shuffle misplaces `fixed` choices in mixed text and image banks
+
+**Issue:** when a gap match shuffle order is created (`shuffleGroups` in
+`packages/cutie-core/src/lib/interactions/gapMatch.ts`), the choices are listed
+as every `qti-gap-text` and then every `qti-gap-img`, not in document order.
+`generateShuffleOrder` keeps a `fixed="true"` choice at its index in that list,
+so a fixed choice keeps the wrong position whenever text and image choices are
+interleaved.
+
+QTI 3 doesn't define `fixed` on GapText or GapImg (the Information Model gives
+it only to SimpleChoice, InlineChoice and SimpleAssociableChoice), though
+GapMatchInteraction's `shuffle` description refers to "the fixed attribute of
+each choice". So this misplaces an attribute cutie honors beyond the standard,
+rather than breaking a requirement.
+
+**Impact:** in a gap match whose bank mixes `qti-gap-text` and `qti-gap-img`,
+a choice the author marked `fixed` can move when the choices are shuffled.
+
+**Suggested fix:** list the choices in document order (`gapChoices` in the same
+module). This only changes the orders of new attempts; saved orders are applied
+by identifier.
+
+## Shuffled choices are reinserted at the wrong place in the template
+
+**Issue:** the reorder helpers in
+`packages/cutie-core/src/lib/interactionHelpers/shuffleGroups.ts` don't put the
+shuffled choices back where the first one was:
+
+- `reorderChildrenByIdentifier` (choice, inline choice and match sets) reads the
+  insertion point from the first choice after removing it, so it's always null
+  and the choices are appended at the end of their parent.
+- `reorderChildChoices` (gap match) looks for the removed first choice among the
+  remaining children, never finds it, and inserts the choices at the start of
+  the interaction, ahead of a `qti-prompt` or other content.
+
+**Impact:** probably none today: the client lays out each interaction's choices
+itself rather than by their place in the template. An alternative renderer that
+follows document order would show the choices in the wrong place.
+
+**Suggested fix:** remember the node after the last choice (or the first choice's
+previous sibling) before removing the choices, and insert in front of it.
+
+## Response validation ignores the default max-choices and max-associations
+
+**Issue:** `countViolations`
+(`packages/cutie-core/src/lib/interactionHelpers/constraints.ts`) treats a
+missing `max-choices` or `max-associations` as no limit. QTI 3 gives both a
+default of 1: `max-choices` on ChoiceInteraction and HottextInteraction, and
+`max-associations` on MatchInteraction and GapMatchInteraction. Only an explicit
+0 means no limit. The same interactions' `maxChoices` hooks already apply the
+`max-choices` default when inferring a maximum score.
+
+**Impact:** an item that leaves the attribute out accepts any number of values
+on submission, where a conformant delivery system accepts one.
+
+**Suggested fix:** apply each interaction's default in its `validate` hook.
+Change it together with the client, which also treats a missing
+`max-associations` as no limit (see `docs/outstanding-client-issues.md`), and
+check the samples and example items for ones that rely on no limit.
+
+## pattern-mask matches anywhere in the value
+
+**Issue:** `patternMaskViolations`
+(`packages/cutie-core/src/lib/interactionHelpers/constraints.ts`) tests
+`new RegExp(patternMask)` against the value, which passes when the pattern
+matches any part of it. QTI 3 defines `pattern-mask` (TextEntryInteraction,
+ExtendedTextInteraction) in the regular expression language of XML Schema
+Part 2, Appendix F, where a pattern must match the whole value. The client
+checks the same way (`textEntryInteraction.ts`).
+
+**Impact:** a `pattern-mask` of `[0-9]+` accepts "abc1".
+
+**Suggested fix:** anchor the pattern (`^(?:...)$`) in both core and the client.
+XML Schema regular expressions also differ from JavaScript's in other ways (character class
+subtraction, `\i` and `\c`), which anchoring doesn't cover.
+
+## Order interaction choices aren't shuffled
+
+**Issue:** `qti-order-interaction` has no `shuffleGroups` hook
+(`packages/cutie-core/src/lib/interactions/order.ts`), so its `shuffle`
+attribute is ignored. QTI 3 has the delivery engine randomize the order of its
+choices when `shuffle` is true, subject to each choice's `fixed`.
+
+**Impact:** none while the client doesn't render order interactions; once it
+does, every learner sees the authored order, which for an ordering task is
+usually the answer or close to it.
+
+**Suggested fix:** add `shuffleGroups: (interaction) =>
+[childShuffleGroup(interaction, 'qti-simple-choice')]` when order support lands.

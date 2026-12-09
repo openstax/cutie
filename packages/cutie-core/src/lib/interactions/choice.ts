@@ -1,0 +1,21 @@
+import { byIdentifier, identifiersOf } from '../../utils/dom.js';
+import { choiceCountViolations } from '../interactionHelpers/constraints.js';
+import { answerOptions } from '../interactionHelpers/keyAnswers.js';
+import { readMaxChoices } from '../interactionHelpers/selection.js';
+import { childShuffleGroup } from '../interactionHelpers/shuffleGroups.js';
+import type { InteractionHooks } from './types.js';
+
+function choices(interaction: Element): Element[] {
+  return Array.from(interaction.getElementsByTagName('qti-simple-choice'));
+}
+
+/** qti-choice-interaction */
+export const choiceInteraction: InteractionHooks = {
+  guessableOptions: (interaction) => choices(interaction).length,
+  validate: choiceCountViolations,
+  shuffleGroups: (interaction) => [childShuffleGroup(interaction, 'qti-simple-choice')],
+  maxChoices: (interaction) => readMaxChoices(interaction, 1),
+  selectable: (interaction) => identifiersOf(choices(interaction)),
+  keyHolders: (interaction, value) => ({ holders: byIdentifier(choices(interaction), value) }),
+  keyAnswers: answerOptions,
+};
