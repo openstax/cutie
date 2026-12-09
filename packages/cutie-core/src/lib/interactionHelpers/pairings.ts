@@ -1,0 +1,37 @@
+/**
+ * Interactions whose response pairs choices with the places they go
+ * (directedPair "source target"): what pairings may be made, and how often
+ * a choice may be used.
+ */
+
+/**
+ * The pairings a learner may make between two sets: every source and target
+ * that each allow the other. A `match-group` lists the identifiers its element
+ * may be matched with; without one, an element may be matched with any
+ * (QTI 3 Information Model, SimpleAssociableChoice, Gap and GapText `match-group`).
+ */
+export function countPairings(sources: Element[], targets: Element[]): number {
+  let pairings = 0;
+  for (const source of sources) {
+    for (const target of targets) {
+      if (allowsMatch(source, target) && allowsMatch(target, source)) pairings++;
+    }
+  }
+  return pairings;
+}
+
+function allowsMatch(element: Element, other: Element): boolean {
+  const matchGroup = element.getAttribute('match-group')?.trim();
+  if (!matchGroup) return true;
+  return matchGroup.split(/\s+/).includes(other.getAttribute('identifier') ?? '');
+}
+
+/**
+ * The uses a choice allows: its match-max, which QTI 3 requires on associable
+ * choices (a non-negative integer, 0 meaning no limit). An invalid item
+ * without one gets a single use.
+ */
+export function usesOf(choice: Element): number {
+  const matchMax = parseInt(choice.getAttribute('match-max') ?? '1', 10);
+  return Number.isNaN(matchMax) ? 1 : matchMax === 0 ? Infinity : matchMax;
+}

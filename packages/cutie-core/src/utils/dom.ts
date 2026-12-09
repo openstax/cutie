@@ -49,3 +49,19 @@ export function findAncestor(element: Element, localName: string): Element | nul
   }
   return null;
 }
+
+/**
+ * The elements with the given identifier attribute
+ */
+export function byIdentifier(elements: Element[], identifier: string): Element[] {
+  return elements.filter((element) => element.getAttribute('identifier') === identifier);
+}
+
+/**
+ * The identifier attributes of the elements that have one, in order
+ */
+export function identifiersOf(elements: Element[]): string[] {
+  return elements
+    .map((element) => element.getAttribute('identifier'))
+    .filter((identifier): identifier is string => identifier !== null);
+}

@@ -1,6 +1,6 @@
-/* spell-checker: ignore hottext */
 import { findAncestor, getChildElements } from '../utils/dom.js';
 import { parseNumber } from '../utils/typeParser.js';
+import { findInteraction } from './interactions/index.js';
 import {
   getAreaMapping,
   getMaxAreaMappedValue,
@@ -11,25 +11,6 @@ import {
   getResponseCardinality,
   getResponseMapping,
 } from './responseDeclarations.js';
-
-/**
- * Interactions whose response is a selection of up to max-choices of their
- * choices, with the tag name of those choices
- */
-const CHOICE_INTERACTIONS = [
-  { interaction: 'qti-choice-interaction', choice: 'qti-simple-choice' },
-  { interaction: 'qti-hottext-interaction', choice: 'qti-hottext' },
-];
-
-/**
- * The default max-choices of each interaction whose max-choices limits the
- * response, from the QTI 3 XSD (0 means no limit)
- */
-const DEFAULT_MAX_CHOICES: Record<string, number> = {
-  'qti-choice-interaction': 1,
-  'qti-hottext-interaction': 1,
-  'qti-select-point-interaction': 0,
-};
 
 /**
  * Derives the maximum score for an assessment item: its declared maximum when it
@@ -167,9 +148,10 @@ export function inferExpressionMaxScore(
  * Infers the most a response's mapping (qti-mapping or qti-area-mapping) can
  * award. Single cardinality takes the best entry. Multiple and ordered
  * responses are only inferred where the interaction limits how many values
- * count: choice and hottext interactions (max-choices choices) and select point
- * interactions (max-choices points). For other interactions how mapped values
- * combine depends on the interaction (gaps, match-max, ...), so no guess is made.
+ * count, by its max-choices (its maxChoices hook): a selection of that many
+ * of its identifiers (its selectable hook), or of that many points. For other
+ * interactions how mapped values combine depends on the interaction (gaps,
+ * match-max, ...), so no guess is made.
  *
  * @param itemDoc The QTI assessment item document
  * @param identifier The response identifier
@@ -183,16 +165,12 @@ export function inferResponseMaxScore(itemDoc: Document, identifier: string): nu
     if (mapping.entries.length === 0) return null;
     if (isSingle) return getMaxMappedValue(mapping, 'single');
 
-    for (const { interaction, choice } of CHOICE_INTERACTIONS) {
-      const choiceInteraction = findInteraction(itemDoc, interaction, identifier);
-      if (choiceInteraction) {
-        const choiceIdentifiers = Array.from(choiceInteraction.getElementsByTagName(choice))
-          .map((element) => element.getAttribute('identifier'))
-          .filter((choiceIdentifier): choiceIdentifier is string => choiceIdentifier !== null);
-        return getMaxChoiceMappedValue(mapping, choiceIdentifiers, getMaxChoices(choiceInteraction));
-      }
-    }
-    return null;
+    // A response selecting up to max-choices of a fixed set of identifiers
+    const bound = findInteraction(itemDoc, identifier);
+    const selectable = bound?.hooks.selectable;
+    const maxChoices = bound?.hooks.maxChoices;
+    if (!bound || !selectable || !maxChoices) return null;
+    return getMaxChoiceMappedValue(mapping, selectable(bound.interaction), maxChoices(bound.interaction));
   }
 
   const areaMapping = getAreaMapping(itemDoc, identifier);
@@ -200,8 +178,10 @@ export function inferResponseMaxScore(itemDoc: Document, identifier: string): nu
     if (areaMapping.entries.length === 0) return null;
     if (isSingle) return getMaxAreaMappedValue(areaMapping, 'single');
 
-    const selectPoint = findInteraction(itemDoc, 'qti-select-point-interaction', identifier);
-    return selectPoint ? getMaxSelectedAreasMappedValue(areaMapping, getMaxChoices(selectPoint)) : null;
+    // A response selecting up to max-choices points
+    const bound = findInteraction(itemDoc, identifier);
+    const maxChoices = bound?.hooks.maxChoices;
+    return bound && maxChoices ? getMaxSelectedAreasMappedValue(areaMapping, maxChoices(bound.interaction)) : null;
   }
 
   return null;
@@ -263,17 +243,6 @@ function inferOutcomeMaxScore(
 }
 
 /**
- * Read an interaction's max-choices (0 for no limit), falling back to the
- * interaction's default when it's missing, negative or not a number
- */
-function getMaxChoices(interaction: Element): number {
-  const maxChoices = parseInt(interaction.getAttribute('max-choices') ?? '', 10);
-  return Number.isNaN(maxChoices) || maxChoices < 0
-    ? DEFAULT_MAX_CHOICES[interaction.localName] ?? 1
-    : maxChoices;
-}
-
-/**
  * Find the expression SCORE is set to when response processing sets it with a
  * single top-level qti-set-outcome-value, and nowhere else.
  */
@@ -297,14 +266,6 @@ function isConstantExpression(expression: Element): boolean {
   return !['qti-map-response', 'qti-map-response-point', 'qti-variable'].some(
     (tagName) => expression.localName === tagName || expression.getElementsByTagName(tagName).length > 0
   );
-}
-
-/**
- * Find the interaction of the given type bound to a response
- */
-function findInteraction(itemDoc: Document, tagName: string, responseIdentifier: string): Element | null {
-  return Array.from(itemDoc.getElementsByTagName(tagName))
-    .find((interaction) => interaction.getAttribute('response-identifier') === responseIdentifier) ?? null;
 }
 
 /**
