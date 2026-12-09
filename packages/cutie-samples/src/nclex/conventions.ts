@@ -58,9 +58,9 @@ Put the cause and effect options in two word banks. Set \
 \`match-group\` on each cause option to the cause gap's identifier, and on each \
 effect option to the effect gaps' identifiers, separated by spaces, such as \
 \`match-group="G2 G3"\`, so each blank only accepts options from its own bank. \
-Leave \`match-group\` off the gaps. Title each bank with an \`h3\` placed after \
-the options and before the sentence, tied by \`data-for-gap\` to a gap its \
-options fill, such as \`<h3 data-for-gap="G1">Risk</h3>\`. Name what the blanks \
+Leave \`match-group\` off the gaps. Label each bank with \`data-bank-label\` on \
+the first gap its options fill, such as \
+\`<qti-gap identifier="G1" data-bank-label="Risk"/>\`. Name what the blanks \
 hold, not the answer.`;
 
 export const rationaleTriadScoring = `\

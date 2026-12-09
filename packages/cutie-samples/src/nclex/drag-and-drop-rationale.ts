@@ -69,10 +69,8 @@ adaptive="false" time-dependent="false" xml:lang="en">
       <qti-gap-text identifier="platelets" match-max="1" match-group="G2">platelet count</qti-gap-text>
       <qti-gap-text identifier="whiteCells" match-max="1" match-group="G2">white blood cell count</qti-gap-text>
       <qti-gap-text identifier="hemoglobin" match-max="1" match-group="G2">hemoglobin</qti-gap-text>
-      <h3 data-for-gap="G1">Risk</h3>
-      <h3 data-for-gap="G2">Finding</h3>
       <p>
-        The client is at highest risk for <qti-gap identifier="G1"/> as evidenced by the <qti-gap identifier="G2"/>.
+        The client is at highest risk for <qti-gap identifier="G1" data-bank-label="Risk"/> as evidenced by the <qti-gap identifier="G2" data-bank-label="Finding"/>.
       </p>
     </qti-gap-match-interaction>
     <qti-feedback-block outcome-identifier="FEEDBACK" identifier="ITEM_completed" show-hide="show">

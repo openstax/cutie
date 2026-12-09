@@ -97,6 +97,8 @@ shows only the green label.
 - **Word bank:** words follow the choice convention: a neutral grey border, and a bold blue border on
   the picked-up word, which stays until it's placed or another is picked. Used words are faded.
   Once finished, the bank is plain grey.
+- With separate word banks, a bank's label sits over it, like a match column's label. Gaps show
+  no placeholder.
 
 ### Match (columns)
 

@@ -88,10 +88,8 @@ adaptive="false" time-dependent="false" xml:lang="en">
       <qti-gap-text identifier="respiratoryRate" match-max="1" match-group="G2 G3">a respiratory rate of 16/min</qti-gap-text>
       <qti-gap-text identifier="mucousMembranes" match-max="1" match-group="G2 G3">moist mucous membranes</qti-gap-text>
       <qti-gap-text identifier="bloodPressure" match-max="1" match-group="G2 G3">a blood pressure of 126/78 mm Hg</qti-gap-text>
-      <h3 data-for-gap="G1">Condition</h3>
-      <h3 data-for-gap="G2">Findings</h3>
       <p>
-        The client is showing signs of <qti-gap identifier="G1"/> as evidenced by <qti-gap identifier="G2"/> and <qti-gap identifier="G3"/>.
+        The client is showing signs of <qti-gap identifier="G1" data-bank-label="Condition"/> as evidenced by <qti-gap identifier="G2" data-bank-label="Findings"/> and <qti-gap identifier="G3"/>.
       </p>
     </qti-gap-match-interaction>
     <qti-feedback-block outcome-identifier="FEEDBACK" identifier="ITEM_completed" show-hide="show">

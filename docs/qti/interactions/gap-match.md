@@ -87,4 +87,4 @@ Note: QTI 3 types `match-group` as an IdentifierList and describes it only as "a
 
 | attribute | cutie | notes |
 |---|---|---|
-| data-for-gap | :white_check_mark: | on an h1–h6 heading in the interaction: titles the word bank of choices that fill that gap. See [Word Bank Headings](../../../README.md#word-bank-headings-data-for-gap) |
+| data-bank-label | :white_check_mark: | on a qti-gap: labels the word bank of choices that fill it. See [Word Bank Labels](../../../README.md#word-bank-labels-data-bank-label) |

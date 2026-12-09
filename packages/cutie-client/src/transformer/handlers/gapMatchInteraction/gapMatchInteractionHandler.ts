@@ -17,7 +17,7 @@ import { type MatchGroupMember, parseMatchGroup } from '../matchGroup.js';
 import { getDefaultValue } from '../responseUtils.js';
 import { GapMatchController } from './controller.js';
 import { GAP_MATCH_INTERACTION_STYLES } from './styles.js';
-import { isBankHeading, planWordBanks } from './wordBanks.js';
+import { type BankGap, parseBankLabel, planWordBanks } from './wordBanks.js';
 
 function buildGapMatchConstraintText(min: number, max: number): string | null {
   if (min > 0 && max > 0 && min !== max) {
@@ -118,26 +118,23 @@ export class GapMatchInteractionHandler implements ElementHandler {
     }
 
     // The gaps, in content order, for planning the word banks
-    const gaps: MatchGroupMember[] = Array.from(element.querySelectorAll('qti-gap')).flatMap((gap) => {
+    const gaps: BankGap[] = Array.from(element.querySelectorAll('qti-gap')).flatMap((gap) => {
       const identifier = gap.getAttribute('identifier');
-      return identifier ? [{ identifier, matchGroups: new Set(parseMatchGroup(gap)) }] : [];
+      return identifier
+        ? [{ identifier, matchGroups: new Set(parseMatchGroup(gap)), bankLabel: parseBankLabel(gap) }]
+        : [];
     });
 
     // Create the word bank(s); their position follows the interaction's
     // qti-choices-* class. Choices that fit different gaps get separate banks
-    // when that shows where each can go (see planWordBanks).
-    //
-    // Word-bank headings: QTI has no vocabulary for labeling a word bank, so
-    // the author declares one as an ordinary heading in the interaction's
-    // content, tied to a gap by a custom data attribute (QTI's extension point
-    // for behavior beyond the spec). Other delivery systems show it as plain
-    // content; here it moves into the bank of choices that fill that gap.
-    const wordBanks = planWordBanks(choices, gaps, children.filter(isBankHeading));
+    // when that shows where each can go, each labeled by its gaps'
+    // data-bank-label (see planWordBanks).
+    const wordBanks = planWordBanks(choices, gaps);
     const choiceBanks: HTMLElement[] = [];
     const bankForChoice = new Map<string, HTMLElement>();
 
     // A bank is a listbox, named either by a referenced element
-    // (aria-labelledby — its heading) or a literal string
+    // (aria-labelledby — its label) or a literal string
     const createBank = (naming: { label: string } | { labelledBy: string }): HTMLElement => {
       const bank = document.createElement('div');
       bank.className = 'cutie-gap-match-choices';
@@ -165,21 +162,18 @@ export class GapMatchInteractionHandler implements ElementHandler {
         const section = document.createElement('div');
         section.className = 'cutie-gap-match-bank';
 
-        // A bank without a heading gets an ordinal name
-        const authoredHeading = wordBank.heading;
+        // A bank without a label gets an ordinal name. Its label is a plain
+        // label, not a heading: the item can't know its place in the page's
+        // heading outline, and the bank, a listbox, only needs a name
         let bank: HTMLElement;
-        if (authoredHeading) {
-          const heading = document.createElement(authoredHeading.tagName.toLowerCase());
-          heading.className = 'cutie-gap-match-bank-heading';
-          // A headed bank has a gap: its heading names one
-          heading.id = `${responseIdentifier}-${wordBank.gapIds[0]}-bank-heading`;
-          if (context.transformChildren) {
-            heading.appendChild(context.transformChildren(authoredHeading));
-          } else {
-            heading.textContent = authoredHeading.textContent;
-          }
-          section.appendChild(heading);
-          bank = createBank({ labelledBy: heading.id });
+        if (wordBank.label) {
+          const label = document.createElement('div');
+          label.className = 'cutie-gap-match-bank-label';
+          // A labeled bank has a gap: its label comes from one
+          label.id = `${responseIdentifier}-${wordBank.gapIds[0]}-bank-label`;
+          label.textContent = wordBank.label;
+          section.appendChild(label);
+          bank = createBank({ labelledBy: label.id });
         } else {
           bank = createBank({ label: `Word bank ${index + 1}` });
         }
@@ -240,8 +234,7 @@ export class GapMatchInteractionHandler implements ElementHandler {
       return (
         tagName !== 'qti-prompt' &&
         tagName !== 'qti-gap-text' &&
-        tagName !== 'qti-gap-img' &&
-        !isBankHeading(child)
+        tagName !== 'qti-gap-img'
       );
     });
 

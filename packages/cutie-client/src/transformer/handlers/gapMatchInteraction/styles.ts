@@ -292,8 +292,8 @@ export const GAP_MATCH_INTERACTION_STYLES = `
 
   /*
    * Separate word banks: when choices fit different gaps (by match-group), or
-   * a bank has an authored heading, each bank gets its own section (optional
-   * heading over a bordered bank) inside a row. The row keeps the base
+   * a bank has a label, each bank gets its own section (optional label over
+   * a bordered bank) inside a row. The row keeps the base
    * .cutie-gap-match-choices class so the qti-choices-* rules above position
    * it like a single bank; --multi-tray strips its own box chrome since each
    * bank inside draws its own border.
@@ -316,10 +316,11 @@ export const GAP_MATCH_INTERACTION_STYLES = `
     min-width: 10em;
   }
 
-  .cutie-gap-match-bank-heading {
-    margin: 0 0 0.5em;
-    font-size: 1em;
-    font-weight: 600;
+  /* Like a match column's label over its bank */
+  .cutie-gap-match-bank-label {
+    margin-bottom: 0.5em;
+    font-weight: 700;
+    color: var(--cutie-text);
   }
 
   /* Fill the section so banks in a row share a height */

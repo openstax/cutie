@@ -186,55 +186,36 @@ describe('Gap Match Interaction', () => {
     });
   });
 
-  describe('word-bank headings', () => {
-    const headingsXml = `<?xml version="1.0" encoding="UTF-8"?>
+  describe('word bank labels', () => {
+    const labelsXml = `<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
-                     identifier="headings" title="Headings" adaptive="false" time-dependent="false">
+                     identifier="labels" title="Labels" adaptive="false" time-dependent="false">
   <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair"/>
   <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
   <qti-item-body>
     <qti-gap-match-interaction response-identifier="RESPONSE">
       <qti-gap-text identifier="C" match-max="1" match-group="G1">bleeding</qti-gap-text>
       <qti-gap-text identifier="E" match-max="1" match-group="G2">platelet count</qti-gap-text>
-      <h3 data-for-gap="G1">Condition</h3>
-      <p>At risk for <qti-gap identifier="G1"/> as evidenced by <qti-gap identifier="G2"/>.</p>
+      <p>At risk for <qti-gap identifier="G1" data-bank-label="Condition"/> as evidenced by <qti-gap identifier="G2"/>.</p>
     </qti-gap-match-interaction>
   </qti-item-body>
 </qti-assessment-item>`;
 
-    const findInteraction = (nodes: any[]) =>
-      nodes.find((n) => 'type' in n && n.type === 'qti-gap-match-interaction');
-
-    const findGaps = (interaction: any): any[] => {
+    it('keeps the bank label as a gap attribute', () => {
+      const interaction = parseXmlToSlate(labelsXml).find(
+        (n: any) => 'type' in n && n.type === 'qti-gap-match-interaction'
+      ) as any;
       const content = interaction.children.find((c: any) => c.type === 'gap-match-content');
-      return content.children[0].children.filter((n: any) => n.type === 'qti-gap');
-    };
+      const gaps = content.children[0].children.filter((n: any) => n.type === 'qti-gap');
 
-    it('parses each heading onto its gap, not into the content', () => {
-      const interaction = findInteraction(parseXmlToSlate(headingsXml));
-
-      expect(findGaps(interaction).map((gap) => gap.bankHeading)).toEqual(['Condition', undefined]);
-      const content = interaction.children.find((c: any) => c.type === 'gap-match-content');
-      expect(JSON.stringify(content)).not.toContain('"text":"Condition"');
+      expect(gaps.map((gap: any) => gap.attributes['data-bank-label'])).toEqual(['Condition', undefined]);
     });
 
-    it('round-trips headings after the choices', () => {
-      const parsed = parseXmlToSlate(headingsXml);
-      const result = serializeSlateToQti(parsed, headingsXml);
+    it('round-trips the bank label', () => {
+      const parsed = parseXmlToSlate(labelsXml);
+      const result = serializeSlateToQti(parsed, labelsXml);
 
-      expect(result.xml).toMatch(
-        /platelet count<\/qti-gap-text>\s*<h3 data-for-gap="G1">Condition<\/h3>\s*<p>/
-      );
-    });
-
-    it('serializes only headings that have text', () => {
-      const parsed = parseXmlToSlate(headingsXml);
-      const interaction = findInteraction(parsed);
-      findGaps(interaction)[1].bankHeading = '  ';
-      const result = serializeSlateToQti(parsed, headingsXml);
-
-      expect(result.xml).toContain('data-for-gap="G1"');
-      expect(result.xml).not.toContain('data-for-gap="G2"');
+      expect(result.xml).toMatch(/<qti-gap identifier="G1" data-bank-label="Condition"\s*\/>/);
     });
   });
 });

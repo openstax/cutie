@@ -3,24 +3,6 @@ import type { Path } from 'slate';
 import type { QtiGapMatchInteraction } from '../../types.js';
 
 /**
- * QTI has no vocabulary for labeling a word bank, so a word-bank heading is an
- * ordinary heading inside the interaction, tied by this custom data attribute
- * (QTI's extension point for behavior beyond the spec) to a gap: it titles the
- * bank of choices that fill that gap.
- */
-export const BANK_HEADING_ATTRIBUTE = 'data-for-gap';
-
-/**
- * Whether an XML element is a word-bank heading
- */
-export function isBankHeading(element: globalThis.Element): boolean {
-  return (
-    /^h[1-6]$/.test(element.tagName.toLowerCase()) &&
-    element.hasAttribute(BANK_HEADING_ATTRIBUTE)
-  );
-}
-
-/**
  * Split a match-group attribute (an IdentifierList) into its identifiers
  */
 export function parseMatchGroupAttribute(value: string | undefined): string[] {

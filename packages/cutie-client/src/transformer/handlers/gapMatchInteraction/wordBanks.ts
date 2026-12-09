@@ -1,26 +1,36 @@
 import { type MatchGroupMember, matchGroupsAllow } from '../matchGroup.js';
 
 /**
- * Custom attribute on a heading inside the interaction naming a gap; the
- * heading titles the word bank whose choices fill that gap
+ * Custom attribute on a qti-gap labeling the word bank of choices that fill
+ * it. QTI has no vocabulary for labeling a word bank; a data attribute is its
+ * extension point for behavior beyond the spec, and other delivery systems,
+ * which show one shared bank, ignore it.
  */
-export const BANK_HEADING_ATTRIBUTE = 'data-for-gap';
+export const BANK_LABEL_ATTRIBUTE = 'data-bank-label';
 
 /**
- * Whether an element is a word-bank heading
+ * A gap, as word-bank planning sees it: its match-group, and the label it
+ * gives its bank, if any
  */
-export function isBankHeading(element: Element): boolean {
-  return /^h[1-6]$/.test(element.tagName.toLowerCase()) && element.hasAttribute(BANK_HEADING_ATTRIBUTE);
+export interface BankGap extends MatchGroupMember {
+  bankLabel: string | null;
+}
+
+/**
+ * The bank label an authored qti-gap gives, or null if it gives none
+ */
+export function parseBankLabel(gap: Element): string | null {
+  return gap.getAttribute(BANK_LABEL_ATTRIBUTE)?.trim() || null;
 }
 
 /**
  * One word bank: the gaps its choices may fill (in content order), the
- * choices, and the heading that titles it, if any
+ * choices, and its label, if any
  */
 export interface WordBank<Choice> {
   gapIds: string[];
   choices: Choice[];
-  heading: Element | null;
+  label: string | null;
 }
 
 /**
@@ -28,48 +38,46 @@ export interface WordBank<Choice> {
  * together.
  *
  * Choices that may fill the same gaps (by match-group) share a bank. Separate
- * banks are used when there are 2 or more such sets, or a set's gaps have a
- * heading, so the layout shows where each choice can go. They're used only
+ * banks are used when there are 2 or more such sets, or a set's gaps label
+ * their bank, so the layout shows where each choice can go. They're used only
  * when no gap is fed by two banks: a choice that fits gaps of two banks would
  * misrepresent where it can go, so then every choice shares one bank (and the
- * headings are dropped).
+ * labels are dropped).
  *
- * Banks follow the order of their gaps in the content, so shuffled choices
- * don't reorder them; choices that fit no gap come last.
+ * A bank takes the label of the first of its gaps that has one. Banks follow
+ * the order of their gaps in the content, so shuffled choices don't reorder
+ * them; choices that fit no gap come last.
  *
  * @param choices the choices, in display order
  * @param gaps the gaps, in content order
- * @param headings headings marked with BANK_HEADING_ATTRIBUTE, in content order
  */
 export function planWordBanks<Choice extends MatchGroupMember>(
   choices: Choice[],
-  gaps: MatchGroupMember[],
-  headings: Element[]
+  gaps: BankGap[]
 ): WordBank<Choice>[] | null {
   const banks = new Map<string, WordBank<Choice>>();
   for (const choice of choices) {
-    const gapIds = gaps.filter((gap) => matchGroupsAllow(choice, gap)).map((gap) => gap.identifier);
-    const key = gapIds.join(' ');
-    const bank = banks.get(key) ?? { gapIds, choices: [], heading: null };
+    const allowed = gaps.filter((gap) => matchGroupsAllow(choice, gap));
+    const key = allowed.map((gap) => gap.identifier).join(' ');
+    const bank = banks.get(key) ?? {
+      gapIds: allowed.map((gap) => gap.identifier),
+      choices: [],
+      label: allowed.find((gap) => gap.bankLabel)?.bankLabel ?? null,
+    };
     bank.choices.push(choice);
     banks.set(key, bank);
   }
 
-  const bankForGap = new Map<string, WordBank<Choice>>();
+  const fedGaps = new Set<string>();
   for (const bank of banks.values()) {
     for (const gapId of bank.gapIds) {
-      if (bankForGap.has(gapId)) return null;
-      bankForGap.set(gapId, bank);
+      if (fedGaps.has(gapId)) return null;
+      fedGaps.add(gapId);
     }
   }
 
-  for (const heading of headings) {
-    const bank = bankForGap.get(heading.getAttribute(BANK_HEADING_ATTRIBUTE) ?? '');
-    if (bank && !bank.heading) bank.heading = heading;
-  }
-
   const planned = [...banks.values()];
-  if (planned.length < 2 && !planned.some((bank) => bank.heading)) return null;
+  if (planned.length < 2 && !planned.some((bank) => bank.label)) return null;
 
   const gapOrder = new Map(gaps.map((gap, index) => [gap.identifier, index]));
   const position = (bank: WordBank<Choice>): number =>

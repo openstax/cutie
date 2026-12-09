@@ -1,10 +1,9 @@
-import { type Descendant, Node as SlateNode, Element as SlateNodeElement } from 'slate';
+import type { Descendant } from 'slate';
 import type { SerializationContext } from '../../serialization/slateToXml.js';
 import type { ConvertChildrenFn, ParserContext } from '../../serialization/xmlToSlate.js';
 import { createXmlElement, isTextNode } from '../../serialization/xmlUtils.js';
-import type { QtiGap, QtiGapText, SlateElement, XmlNode } from '../../types.js';
+import type { QtiGapText, SlateElement, XmlNode } from '../../types.js';
 import { gapMatchInteractionConfig } from './config.js';
-import { BANK_HEADING_ATTRIBUTE, isBankHeading } from './matchGroups.js';
 
 /**
  * Create a default response declaration for a gap-match interaction
@@ -47,7 +46,6 @@ function parseGapMatchInteraction(
   const children = Array.from(element.childNodes);
   const choiceElements: Node[] = [];
   const contentElements: Node[] = [];
-  const bankHeadings = new Map<string, string>();
   let promptElement: SlateElement | null = null;
 
   for (const child of children) {
@@ -59,9 +57,6 @@ function parseGapMatchInteraction(
       } else if (tagName === 'qti-prompt') {
         // Parse the prompt with the shared qti-prompt parser
         promptElement = convertChildrenStructural([el])[0] as SlateElement;
-      } else if (isBankHeading(el)) {
-        const gapId = el.getAttribute(BANK_HEADING_ATTRIBUTE) ?? '';
-        if (!bankHeadings.has(gapId)) bankHeadings.set(gapId, el.textContent?.trim() ?? '');
       } else {
         contentElements.push(child);
       }
@@ -77,17 +72,8 @@ function parseGapMatchInteraction(
   // Convert choices
   const choices = convertChildren(choiceElements);
 
-  // Convert content (which includes qti-gap elements), and give each gap its
-  // word-bank heading. A heading for a gap that isn't there is dropped.
+  // Convert content (which includes qti-gap elements)
   const content = convertChildren(contentElements);
-  for (const node of content) {
-    for (const [descendant] of SlateNode.descendants(node as SlateNode)) {
-      if (!SlateNodeElement.isElement(descendant) || descendant.type !== 'qti-gap') continue;
-      const gap = descendant as QtiGap;
-      const heading = bankHeadings.get(gap.attributes.identifier);
-      if (heading) gap.bankHeading = heading;
-    }
-  }
 
   return {
     type: 'qti-gap-match-interaction',
@@ -268,10 +254,8 @@ function serializeGapMatchInteraction(
   for (const child of element.children) {
     if ('type' in child) {
       if (child.type === 'gap-match-choices') {
-        // Unwrap: serialize choice children directly to interaction, then
-        // the word-bank headings (block content, so after the choices)
+        // Unwrap: serialize choice children directly to interaction
         convertChildren(child.children, xmlElement);
-        appendBankHeadings(context.doc, xmlElement, element);
       } else if (child.type === 'gap-match-content') {
         // Unwrap: serialize content children directly to interaction
         convertChildren(child.children, xmlElement);
@@ -283,22 +267,6 @@ function serializeGapMatchInteraction(
   }
 
   return xmlElement;
-}
-
-/**
- * Append each gap's word-bank heading, in content order, tied to its gap
- */
-function appendBankHeadings(doc: XMLDocument, parent: Element, interaction: SlateElement): void {
-  for (const [node] of SlateNode.descendants(interaction as SlateNode)) {
-    if (!SlateNodeElement.isElement(node) || node.type !== 'qti-gap') continue;
-    const gap = node as QtiGap;
-    const heading = gap.bankHeading?.trim();
-    if (!gap.attributes.identifier || !heading) continue;
-    const headingElement = createXmlElement(doc, 'h3');
-    headingElement.setAttribute(BANK_HEADING_ATTRIBUTE, gap.attributes.identifier);
-    headingElement.textContent = heading;
-    parent.appendChild(headingElement);
-  }
 }
 
 /**
