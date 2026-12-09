@@ -95,12 +95,9 @@ function spokenText(node: Node): string {
 describe('answerMarkOf', () => {
   it('gives each state one mark', () => {
     expect(answerMarkOf({ yours: true, correct: true })).toBe('yours-correct');
-    expect(answerMarkOf({ yours: true, correct: false, accepted: true })).toBe('yours-accepted');
     expect(answerMarkOf({ yours: true, correct: false })).toBe('yours');
     expect(answerMarkOf({ yours: false, correct: true })).toBe('missed');
     expect(answerMarkOf({ yours: false, correct: false })).toBeNull();
-    // The canonical correct answer wins over an accepted one
-    expect(answerMarkOf({ yours: true, correct: true, accepted: true })).toBe('yours-correct');
   });
 });
 
@@ -112,14 +109,9 @@ describe('markAnswer', () => {
     return { host, input, element };
   };
 
-  it('says "Correct answer" for everything in the key, an accepted answer included', () => {
+  it('says "Correct answer" for everything in the key', () => {
     expect(spokenText(mark({ yours: true, correct: true }).element!)).toBe('Correct answer.');
     expect(spokenText(mark({ yours: false, correct: true }).element!)).toBe('Correct answer.');
-    expect(spokenText(mark({ yours: true, correct: false, accepted: true }).element!)).toBe('Correct answer.');
-  });
-
-  it('keeps an accepted answer\'s own state on its host', () => {
-    expect(mark({ yours: true, correct: false, accepted: true }).host.dataset.cutieAnswer).toBe('yours-accepted');
   });
 
   it('gives a chosen option outside the key its state but no words and no description', () => {
@@ -213,7 +205,6 @@ describe('markAnswer', () => {
     for (const facts of [
       { yours: true, correct: true },
       { yours: false, correct: true },
-      { yours: true, correct: false, accepted: true },
     ]) {
       expect(mark(facts).element!.textContent).not.toMatch(/incorrect|wrong|right\b|your answer|accepted|not the/i);
     }
@@ -224,22 +215,16 @@ describe('markInlineAnswer', () => {
   const inline = (options: Partial<Parameters<typeof markInlineAnswer>[2]>) => {
     const input = document.createElement('input');
     const element = markInlineAnswer(input, 'e', {
-      answered: true, keyMatch: null, correctValues: ['York'], ...options,
+      answered: true, credited: false, correctValues: ['York'], ...options,
     });
     return { input, element };
   };
 
-  it('says "Correct" of the learner\'s matching value, a per-control mark', () => {
-    const { input, element } = inline({ keyMatch: 'correct' });
-    expect(spokenText(element)).toBe('Correct.');
-    expect(input.dataset.cutieAnswer).toBe('yours-correct');
-  });
-
-  it('says "Correct" of an accepted value too, with no correct value beside it', () => {
-    const { input, element } = inline({ keyMatch: 'accepted' });
+  it('says "Correct" of a value the key credits, a per-control mark, with no correct value beside it', () => {
+    const { input, element } = inline({ credited: true });
     expect(spokenText(element)).toBe('Correct.');
     expect(element.querySelector('.cutie-answer-value')).toBeNull();
-    expect(input.dataset.cutieAnswer).toBe('yours-accepted');
+    expect(input.dataset.cutieAnswer).toBe('yours-correct');
   });
 
   it('draws the correct value as an element of its own after a different value, after its label', () => {
@@ -282,13 +267,13 @@ describe('markInlineAnswer', () => {
     box.textContent = value;
     p.append(before, box, after);
     const element = markInlineAnswer(box, 'e', {
-      answered: value !== '', keyMatch: null, correctValues: ['York'], ...options,
+      answered: value !== '', credited: false, correctValues: ['York'], ...options,
     });
     return { p, box, element };
   };
 
   it('combines the value and its mark in one box, the value first, after a comma read but not drawn', () => {
-    const { p, box, element } = inSentence('', 'York', '.', { keyMatch: 'correct' });
+    const { p, box, element } = inSentence('', 'York', '.', { credited: true });
     combineInText(box, element);
     const combined = p.firstElementChild!;
     expect(combined.classList.contains('cutie-answer-combined')).toBe(true);

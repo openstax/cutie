@@ -11,7 +11,7 @@ import type { ElementHandler, InteractionState, ResponseAccessorOptions, Transfo
 import { parseInputWidth } from '../vocabUtils.js';
 import {
   combineInText,
-  identifierKeyMatch,
+  creditsIdentifier,
   markInlineAnswer,
   readCorrectResponse,
 } from './evaluation/index.js';
@@ -152,7 +152,7 @@ class InlineChoiceInteractionHandler implements ElementHandler {
     const answerMark = correctResponse
       ? markInlineAnswer(valueBox, `correct-answer-${responseIdentifier}`, {
         answered: select.value !== '',
-        keyMatch: identifierKeyMatch(select.value === '' ? null : select.value, correctResponse, element),
+        credited: creditsIdentifier(select.value === '' ? null : select.value, correctResponse, element),
         correctValues: correctResponse
           .map((id) => Array.from(select.options).find((option) => option.value === id)?.textContent ?? id),
       })

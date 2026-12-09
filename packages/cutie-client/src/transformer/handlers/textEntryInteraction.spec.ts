@@ -692,9 +692,9 @@ describe('textEntryInteraction evaluation', () => {
     expect(container.querySelector('input')!.value).toBe('york');
   });
 
-  it('marks the input as the correct answer when core stamps the learner\'s value correct', () => {
+  it('marks the input as the correct answer when core credits the learner\'s value', () => {
     const container = render(
-      'data-cutie-key-match="correct"',
+      'data-cutie-key-match=""',
       `<qti-default-value><qti-value>York</qti-value></qti-default-value>
        <qti-correct-response><qti-value>York</qti-value></qti-correct-response>`,
     );
@@ -702,22 +702,22 @@ describe('textEntryInteraction evaluation', () => {
     expect(boxOf(container).dataset.cutieAnswer).toBe('yours-correct');
   });
 
-  it('marks the input as accepted when core says the key accepts the value', () => {
+  it('marks a value core credits as correct, though the correct response lacks it', () => {
     const container = render(
-      'data-cutie-key-match="accepted"',
+      'data-cutie-key-match=""',
       `<qti-default-value><qti-value>york</qti-value></qti-default-value>
        <qti-correct-response><qti-value>York</qti-value></qti-correct-response>`,
     );
     expect(textOf(markOf(container))).toBe('Correct.');
     expect(container.querySelector('.cutie-answer-value')).toBeNull();
-    expect(boxOf(container).dataset.cutieAnswer).toBe('yours-accepted');
+    expect(boxOf(container).dataset.cutieAnswer).toBe('yours-correct');
   });
 
   it('compares no values itself: only core\'s stamp says a value is correct', () => {
     const declaration = `<qti-default-value><qti-value>3.0</qti-value></qti-default-value>
        <qti-correct-response><qti-value>3</qti-value></qti-correct-response>`;
     // Core judges "3.0" as it judges responses (see cutie-core's markKeyMatches)
-    expect(textOf(markOf(render('data-cutie-key-match="correct"', declaration)))).toBe('Correct.');
+    expect(textOf(markOf(render('data-cutie-key-match=""', declaration)))).toBe('Correct.');
     // Without its stamp, even a value written exactly as the key's shows the key
     const unstamped = render('', `<qti-default-value><qti-value>3</qti-value></qti-default-value>
        <qti-correct-response><qti-value>3</qti-value></qti-correct-response>`);

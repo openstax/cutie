@@ -4,7 +4,7 @@ import type { TransformContext } from '../../types.js';
 import { answerMarkId, cloneLabel, markAnswer } from '../evaluation/index.js';
 import { choiceLabelId, type MatchChoice, renderChoiceContent } from './choices.js';
 import { MatchController } from './controller.js';
-import type { DirectedPair, MatchPresentation, PresentationInput } from './presentation.js';
+import type { MatchKey, MatchPresentation, PresentationInput } from './presentation.js';
 import { matchColumnStyles, matchColumnStylesId } from './styles.js';
 
 /**
@@ -69,7 +69,7 @@ export function createColumns(input: PresentationInput): MatchPresentation {
 
   return {
     controller,
-    drawKey: (pairs) => drawKey(container, pairs, responseIdentifier),
+    drawKey: (key) => drawKey(container, key, responseIdentifier),
     setReadOnly: (readOnly) => controller.setReadOnly(readOnly),
   };
 }
@@ -196,16 +196,16 @@ function createColumn(
 
 /**
  * The correct-answer key, slot by slot, as on option boxes (a slot looks like
- * one): a filled slot whose source belongs in the column says "Correct
- * answer", inside its border; one whose source doesn't gets nothing. Under the column's
- * slots, in its key area, each source that belongs in the column and wasn't placed there is
- * drawn as a box of its own with a slot's grey edge, holding the source and,
- * in the same place as on a placed one, "Correct answer", as a missed option
- * box is labelled.
+ * one): a filled slot whose source the key credits in the column says
+ * "Correct answer", inside its border; one it doesn't gets nothing. Under
+ * the column's slots, in its key area, each source the key shows as missing
+ * from the column is drawn as a box of its own with a slot's grey edge,
+ * holding the source and, in the same place as on a placed one, "Correct
+ * answer", as a missed option box is labelled.
  */
 function drawKey(
   container: HTMLElement,
-  pairs: DirectedPair[],
+  key: MatchKey,
   responseIdentifier: string
 ): void {
   // The sources' rendered labels (images, math), copied into the key
@@ -220,17 +220,11 @@ function drawKey(
     return label ? cloneLabel(label) : sourceId;
   };
 
-  const correctByTarget = new Map<string, Set<string>>();
-  for (const { source, target } of pairs) {
-    correctByTarget.set(target, (correctByTarget.get(target) ?? new Set()).add(source));
-  }
-
   let index = 0;
   for (const column of container.querySelectorAll<HTMLElement>('.cutie-match-column')) {
     const targetId = column.getAttribute('data-target-id');
     const slots = column.querySelector<HTMLElement>('.cutie-match-slots');
     if (!targetId || !slots) continue;
-    const correct = correctByTarget.get(targetId) ?? new Set<string>();
 
     const placed = new Set<string>();
     for (const slot of slots.querySelectorAll<HTMLElement>('.cutie-match-slot')) {
@@ -239,7 +233,7 @@ function drawKey(
       placed.add(sourceId);
       const mark = markAnswer({
         host: slot,
-        facts: { yours: true, correct: correct.has(sourceId) },
+        facts: { yours: true, correct: key.credits(sourceId, targetId) },
         placement: 'cell',
         // "Correct answer", as on an option box, which a slot looks like
         id: answerMarkId(responseIdentifier, index++),
@@ -255,13 +249,13 @@ function drawKey(
       }
     }
 
-    // Each source that belongs in the column and wasn't placed there, as a
-    // slot of its own outlined in the key color, labelled like a placed one.
+    // Each source the key shows as missing from the column, as a slot of
+    // its own outlined in the key color, labelled like a placed one.
     // They go in a key area of their own, after the slots: the key row the
     // columns share (see styles), so the slots keep their alignment in the
     // slot row once answers are shown.
-    let key: HTMLElement | null = null;
-    for (const sourceId of [...correct].filter((id) => !placed.has(id))) {
+    let keyArea: HTMLElement | null = null;
+    for (const sourceId of key.shownAt(targetId, [...placed])) {
       const mark = markAnswer({
         facts: { yours: false, correct: true },
         placement: 'cell',
@@ -270,12 +264,12 @@ function drawKey(
         valueShape: 'slot',
       });
       if (!mark) continue;
-      if (!key) {
-        key = document.createElement('div');
-        key.className = 'cutie-match-key';
-        slots.after(key);
+      if (!keyArea) {
+        keyArea = document.createElement('div');
+        keyArea.className = 'cutie-match-key';
+        slots.after(keyArea);
       }
-      key.append(mark);
+      keyArea.append(mark);
       // The column's group is described by what it's missing
       addAriaDescribedBy(slots, mark.id);
     }

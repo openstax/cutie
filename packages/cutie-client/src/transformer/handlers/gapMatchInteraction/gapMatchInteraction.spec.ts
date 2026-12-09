@@ -1085,19 +1085,19 @@ describe('gapMatchInteraction evaluation', () => {
     expect(gap.dataset.cutieAnswer).toBe('yours-correct');
   });
 
-  it('marks a gap as accepted when core says the key accepts its placement', () => {
+  it('marks a gap\'s placement correct when core credits it, though the correct response lacks it', () => {
     const doc = createQtiDocument(`
       <qti-response-declaration identifier="R1" cardinality="multiple" base-type="directedPair">
         <qti-default-value><qti-value>C1 G1</qti-value></qti-default-value>
         <qti-correct-response><qti-value>C2 G1</qti-value></qti-correct-response>
       </qti-response-declaration>
-      ${BASIC_GAP_MATCH_QTI.replace('<qti-gap identifier="G1"', '<qti-gap data-cutie-key-match="accepted" identifier="G1"')}
+      ${BASIC_GAP_MATCH_QTI.replace('<qti-gap identifier="G1"', '<qti-gap data-cutie-key-match="" identifier="G1"')}
     `);
     const container = document.createElement('div');
     container.appendChild(transformInteraction(doc, itemState));
     const gap = container.querySelector<HTMLElement>('.cutie-gap[data-identifier="G1"]')!;
     expect(textOf(markAfter(gap))).toBe('Correct.');
-    expect(gap.dataset.cutieAnswer).toBe('yours-accepted');
+    expect(gap.dataset.cutieAnswer).toBe('yours-correct');
   });
 
   it('shows the choice core picked for a gap over the one the correct response gives it', () => {
@@ -1108,7 +1108,7 @@ describe('gapMatchInteraction evaluation', () => {
         <qti-correct-response><qti-value>C1 G1</qti-value><qti-value>C2 G2</qti-value></qti-correct-response>
       </qti-response-declaration>
       ${BASIC_GAP_MATCH_QTI
-    .replace('<qti-gap identifier="G1"', '<qti-gap data-cutie-key-match="accepted" identifier="G1"')
+    .replace('<qti-gap identifier="G1"', '<qti-gap data-cutie-key-match="" identifier="G1"')
     .replace('<qti-gap identifier="G2"', '<qti-gap data-cutie-key-answer="C1" identifier="G2"')}
     `);
     const container = document.createElement('div');
