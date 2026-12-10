@@ -3,7 +3,7 @@
   "description": "Example application demonstrating QTI v3 assessment items",
   "version": "1.0.5",
   "dependencies": {
-    "@openstax/cutie-client": "2.2.8",
+    "@openstax/cutie-client": "2.2.9",
     "@openstax/cutie-core": "2.2.5",
     "@openstax/cutie-editor": "2.1.5",
     "@openstax/cutie-samples": "1.1.6",
