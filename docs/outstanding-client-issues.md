@@ -99,15 +99,3 @@ it out, sits in A's bank but can't be placed anywhere. Placement itself is alway
 **Possible direction:** work out each source's allowed targets with `matchGroupsAllow` (both
 sides), bank a source under a column when exactly one target allows it, and keep falling back to
 one shared bank when that doesn't partition the sources, as gap match's `planWordBanks` does.
-
-## Word bank options use aria-pressed, which options don't support
-
-**Issue:** gap-match word bank choices are `<button role="option">` inside a `role="listbox"`
-bank, and the picked-up state is set with `aria-pressed` (`gapMatchInteractionHandler.ts`,
-`controller.ts`). WAI-ARIA 1.2 doesn't list `aria-pressed` among the states supported on
-`option`; options carry their state with `aria-selected`, as in the APG Listbox pattern.
-
-**Impact:** screen readers may not announce which word is picked up in a bank.
-
-**Possible direction:** set the picked-up state with `aria-selected` instead, in the controller's
-pick and place handling, and check how the change is announced with a screen reader.

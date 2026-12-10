@@ -440,15 +440,15 @@ describe('gapMatchInteraction', () => {
         const actionGap = container.querySelector<HTMLElement>('.cutie-gap[data-identifier="GA1"]')!;
         const parameterGap = container.querySelector<HTMLElement>('.cutie-gap[data-identifier="GP1"]')!;
 
-        // Before selection, no gap is in the tab order.
-        expect(actionGap.getAttribute('tabindex')).toBe('-1');
-        expect(parameterGap.getAttribute('tabindex')).toBe('-1');
+        // Before selection, no empty gap is in the tab order.
+        expect(actionGap.hasAttribute('tabindex')).toBe(false);
+        expect(parameterGap.hasAttribute('tabindex')).toBe(false);
 
         actionChoice.click();
 
         // Only the gap the choice's match-group names becomes focusable.
         expect(actionGap.getAttribute('tabindex')).toBe('0');
-        expect(parameterGap.getAttribute('tabindex')).toBe('-1');
+        expect(parameterGap.hasAttribute('tabindex')).toBe(false);
       } finally {
         container.remove();
       }
@@ -467,7 +467,7 @@ describe('gapMatchInteraction', () => {
 
         // Toggling the same choice off clears the selection.
         actionChoice.click();
-        expect(actionGap.getAttribute('tabindex')).toBe('-1');
+        expect(actionGap.hasAttribute('tabindex')).toBe(false);
       } finally {
         container.remove();
       }
@@ -492,6 +492,99 @@ describe('gapMatchInteraction', () => {
       } finally {
         container.remove();
       }
+    });
+  });
+
+  describe('keyboard', () => {
+    // G1 holds C1; G2 is empty
+    const FILLED_QTI = `
+      <qti-response-declaration identifier="R1" cardinality="multiple" base-type="directedPair">
+        <qti-default-value><qti-value>C1 G1</qti-value></qti-default-value>
+      </qti-response-declaration>
+      ${BASIC_GAP_MATCH_QTI}
+    `;
+    let container: HTMLElement;
+    const gap = (id: string) => container.querySelector<HTMLElement>(`.cutie-gap[data-identifier="${id}"]`)!;
+    const choice = (id: string) => container.querySelector<HTMLElement>(`.cutie-gap-text[data-identifier="${id}"]`)!;
+    const press = (element: HTMLElement, key: string) => {
+      element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    };
+
+    beforeEach(() => {
+      container = document.createElement('div');
+      container.appendChild(transformInteraction(createQtiDocument(FILLED_QTI), itemState));
+      document.body.appendChild(container);
+    });
+
+    afterEach(() => {
+      container.remove();
+    });
+
+    it('makes filled gaps tab stops while nothing is selected, and marks empty ones disabled', () => {
+      expect(gap('G1').getAttribute('tabindex')).toBe('0');
+      expect(gap('G1').getAttribute('aria-disabled')).toBe('false');
+      expect(gap('G2').hasAttribute('tabindex')).toBe(false);
+      expect(gap('G2').getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('keeps the gap a choice was picked up from as a tab stop', () => {
+      gap('G1').focus();
+      press(gap('G1'), 'Enter');
+      expect(gap('G1').getAttribute('tabindex')).toBe('0');
+      expect(gap('G2').getAttribute('tabindex')).toBe('0');
+      expect(gap('G2').getAttribute('aria-disabled')).toBe('false');
+    });
+
+    it('marks the held choice with aria-selected, not aria-pressed', () => {
+      press(choice('C2'), 'Enter');
+      expect(choice('C2').getAttribute('aria-selected')).toBe('true');
+      expect(choice('C1').getAttribute('aria-selected')).toBe('false');
+      expect(container.querySelector('[aria-pressed]')).toBeNull();
+      press(choice('C2'), 'Escape');
+      expect(choice('C2').getAttribute('aria-selected')).toBe('false');
+    });
+
+    it('moves focus to the returned choice in its bank on Backspace', () => {
+      gap('G1').focus();
+      press(gap('G1'), 'Backspace');
+      expect(gap('G1').classList.contains('cutie-gap--filled')).toBe(false);
+      expect(gap('G1').hasAttribute('tabindex')).toBe(false);
+      expect(document.activeElement).toBe(choice('C1'));
+      expect(choice('C1').getAttribute('tabindex')).toBe('0');
+      expect(choice('C2').getAttribute('tabindex')).toBe('-1');
+    });
+
+    it('returns focus to the bank choice on Escape from a gap that is no longer a tab stop', () => {
+      press(choice('C2'), 'Enter');
+      gap('G2').focus();
+      press(gap('G2'), 'Escape');
+      expect(choice('C2').getAttribute('aria-selected')).toBe('false');
+      expect(document.activeElement).toBe(choice('C2'));
+    });
+
+    it('returns focus to the gap a choice was picked up from on Escape', () => {
+      press(gap('G1'), 'Enter');
+      gap('G2').focus();
+      press(gap('G2'), 'Escape');
+      expect(document.activeElement).toBe(gap('G1'));
+      expect(gap('G1').classList.contains('cutie-gap--selected')).toBe(false);
+    });
+
+    it('keeps focus on a filled gap on Escape', () => {
+      gap('G1').focus();
+      press(gap('G1'), 'Enter');
+      press(gap('G1'), 'Escape');
+      expect(document.activeElement).toBe(gap('G1'));
+    });
+
+    it('leaves no gap focusable while disabled, and restores the tab stops when enabled again', () => {
+      itemState.setInteractionState('disabled');
+      expect(container.querySelectorAll('.cutie-gap[tabindex]').length).toBe(0);
+      expect(gap('G1').getAttribute('aria-disabled')).toBe('true');
+      itemState.setInteractionState('readonly');
+      itemState.setInteractionState('enabled');
+      expect(gap('G1').getAttribute('tabindex')).toBe('0');
+      expect(gap('G2').hasAttribute('tabindex')).toBe(false);
     });
   });
 
@@ -1149,11 +1242,11 @@ describe('gapMatchInteraction evaluation', () => {
       .map((id) => container.querySelector(`[id="${id}"]`)!.textContent);
     // Named by its sentence (see contextLabels), never by what it holds
     expect(gap.hasAttribute('aria-label')).toBe(false);
-    expect(description()).toEqual(['Choice 1.', 'Drag or click to move.']);
+    expect(description()).toEqual(['Choice 1.', 'Press Enter to pick up, or Backspace to remove.']);
     itemState.setInteractionState('readonly');
     expect(description()).toEqual(['Choice 1.']);
     itemState.setInteractionState('enabled');
-    expect(description()).toEqual(['Choice 1.', 'Drag or click to move.']);
+    expect(description()).toEqual(['Choice 1.', 'Press Enter to pick up, or Backspace to remove.']);
     // An empty gap is described by nothing it holds
     const empty = container.querySelector<HTMLElement>('.cutie-gap[data-identifier="G2"]')!;
     expect(container.querySelector(`[id="${empty.getAttribute('aria-describedby')}"]`)!.textContent).toBe('');

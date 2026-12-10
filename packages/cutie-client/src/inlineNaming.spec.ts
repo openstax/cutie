@@ -114,7 +114,7 @@ describe('inline control names', () => {
     const gap = controls().gap;
     const description = (gap.getAttribute('aria-describedby') ?? '').split(/\s+/)
       .map((id) => container.querySelector(`[id="${id}"]`)?.textContent ?? '');
-    expect(description).toEqual(['one.', 'Drag or click to move.']);
+    expect(description).toEqual(['one.', 'Press Enter to pick up, or Backspace to remove.']);
     expect(gap.hasAttribute('aria-label')).toBe(false);
   });
 

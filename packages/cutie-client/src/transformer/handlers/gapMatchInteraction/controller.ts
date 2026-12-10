@@ -6,6 +6,7 @@ import {
   focusPrev,
   highlightDropTargets,
   reportResponseChanges,
+  updateRovingTabindex,
 } from '../../../utils/index.js';
 import type { TransformContext } from '../../types.js';
 import { type MatchGroupMember, matchGroupsAllow } from '../matchGroup.js';
@@ -53,7 +54,7 @@ export class GapMatchController {
     this.instruction = document.createElement('span');
     this.instruction.id = `gap-instruction-${responseIdentifier}`;
     this.instruction.hidden = true;
-    this.instruction.textContent = 'Drag or click to move.';
+    this.instruction.textContent = 'Press Enter to pick up, or Backspace to remove.';
     container.appendChild(this.instruction);
 
     // Wire up the choice banks as drop targets for returning choices
@@ -203,6 +204,55 @@ export class GapMatchController {
     this.gapMembers.set(gapId, gap);
 
     this.wireGapEvents(gapId, element);
+    this.syncGap(gapId);
+  }
+
+  /**
+   * Whether a gap is a working control right now: while a choice is held, the
+   * gaps that can take it and the gap it came from (activating that one
+   * cancels); otherwise the filled gaps (pick up, remove). None while the
+   * interaction is disabled.
+   */
+  private isGapActionable(gapId: string): boolean {
+    if (!this.enabled) return false;
+    if (this.selectedChoice) {
+      return gapId === this.selectedFromGap || this.canPlaceInGap(gapId, this.selectedChoice);
+    }
+    return this.gapAssignments.has(gapId);
+  }
+
+  /**
+   * Bring a gap's tab stop and disabled state up to date, as match does its
+   * slots: an actionable gap is a tab stop; any other is not focusable at all,
+   * so a click can't strand focus on it, and is aria-disabled. While read only
+   * every gap stays a tab stop, aria-disabled, so placements and correct
+   * answers can be reviewed; while disabled (a submission pending) none is
+   * focusable.
+   */
+  private syncGap(gapId: string): void {
+    const element = this.gapElements.get(gapId);
+    if (!element) return;
+    const actionable = this.isGapActionable(gapId);
+    if (actionable || (this.readOnly && !this.enabled)) {
+      element.setAttribute('tabindex', '0');
+    } else {
+      element.removeAttribute('tabindex');
+    }
+    element.setAttribute('aria-disabled', String(!actionable));
+  }
+
+  private syncGaps(): void {
+    for (const gapId of this.gapElements.keys()) this.syncGap(gapId);
+  }
+
+  /**
+   * Focus a choice in its word bank, making it the bank's tab stop
+   */
+  private focusChoice(choiceId: string): void {
+    const element = this.choiceElements.get(choiceId);
+    if (!element) return;
+    updateRovingTabindex(this.bankChoices(choiceId), element);
+    element.focus();
   }
 
   /**
@@ -342,9 +392,23 @@ export class GapMatchController {
         e.preventDefault();
         if (currentChoiceInGap) {
           this.removeChoiceFromGap(gapId);
+          // Drop any selection too: it may be this very choice, picked up
+          this.clearSelection();
+          // The emptied gap is inert now; follow the choice back to its bank
+          this.focusChoice(currentChoiceInGap);
         }
       } else if (e.key === 'Escape') {
+        const held = this.selectedChoice;
+        const fromGap = this.selectedFromGap;
         this.clearSelection();
+        // An empty gap is inert again; return focus to where the selection began
+        if (held && !element.hasAttribute('tabindex')) {
+          if (fromGap) {
+            this.gapElements.get(fromGap)?.focus();
+          } else {
+            this.focusChoice(held);
+          }
+        }
       }
     }));
 
@@ -538,7 +602,7 @@ export class GapMatchController {
       const element = this.choiceElements.get(choiceId);
       if (element) {
         element.classList.add('cutie-gap-text--selected');
-        element.setAttribute('aria-pressed', 'true');
+        element.setAttribute('aria-selected', 'true');
       }
     }
 
@@ -557,15 +621,15 @@ export class GapMatchController {
       this.bankFor(choiceId)?.classList.add('cutie-gap-match-choices--drop-target');
     }
 
-    // Make only the gaps that can accept this choice focusable, so keyboard and
-    // screen-reader users Tab through the valid targets only — the same
-    // match-group restriction the visual drop-target highlight uses. Invalid
-    // gaps stay out of the tab order rather than silently rejecting Enter.
+    // Make only the gaps that can accept this choice (and the gap it came
+    // from) tab stops, so keyboard and screen-reader users Tab through the
+    // valid targets only — the same match-group restriction the visual
+    // drop-target highlight uses. Invalid gaps stay out of the tab order
+    // rather than silently rejecting Enter.
+    this.syncGaps();
     let availableGaps = 0;
-    for (const [gapId, gapElement] of this.gapElements) {
-      const canPlace = this.canPlaceInGap(gapId, choiceId);
-      gapElement.setAttribute('tabindex', canPlace ? '0' : '-1');
-      if (canPlace) availableGaps++;
+    for (const gapId of this.gapElements.keys()) {
+      if (this.canPlaceInGap(gapId, choiceId)) availableGaps++;
     }
 
     const content = this.choiceContents.get(choiceId) ?? '';
@@ -592,7 +656,7 @@ export class GapMatchController {
         const element = this.choiceElements.get(this.selectedChoice);
         if (element) {
           element.classList.remove('cutie-gap-text--selected');
-          element.setAttribute('aria-pressed', 'false');
+          element.setAttribute('aria-selected', 'false');
         }
       }
 
@@ -605,10 +669,8 @@ export class GapMatchController {
         bank.classList.remove('cutie-gap-match-choices--drop-target');
       }
 
-      // Remove tabindex from gaps when no selection
-      for (const gapElement of this.gapElements.values()) {
-        gapElement.setAttribute('tabindex', '-1');
-      }
+      // With nothing selected, only the filled gaps are tab stops
+      this.syncGaps();
     }
   }
 
@@ -648,8 +710,9 @@ export class GapMatchController {
       gapElement.querySelector('.cutie-gap-content')?.replaceChildren(content, createPunctuation('.'));
     }
 
-    // Update choice exhaustion state
+    // Update choice exhaustion state, and which gaps are tab stops
     this.updateChoiceExhaustion(choiceId);
+    this.syncGaps();
 
     if (!silent) {
       const content = this.choiceContents.get(choiceId) ?? '';
@@ -682,8 +745,9 @@ export class GapMatchController {
       gapElement.querySelector('.cutie-gap-content')?.replaceChildren();
     }
 
-    // Update choice exhaustion state
+    // Update choice exhaustion state, and which gaps are tab stops
     this.updateChoiceExhaustion(choiceId);
+    this.syncGaps();
 
     if (!silent) {
       const content = this.choiceContents.get(choiceId) ?? '';
@@ -751,22 +815,17 @@ export class GapMatchController {
       this.initRovingTabindex();
     }
 
-    // Update gap elements
+    // Update gap elements: draggable only while enabled and filled
     for (const [gapId, element] of this.gapElements) {
-      if (enabled) {
-        element.setAttribute('tabindex', '-1');
-        // Restore draggable state based on whether gap is filled
-        element.setAttribute('draggable', this.gapAssignments.has(gapId) ? 'true' : 'false');
-      } else {
-        element.setAttribute('tabindex', '-1');
-        element.setAttribute('draggable', 'false');
-      }
+      element.setAttribute('draggable', enabled && this.gapAssignments.has(gapId) ? 'true' : 'false');
     }
 
     // Clear any selection when disabled
     if (!enabled) {
       this.clearSelection();
     }
+
+    this.syncGaps();
   }
 
   /** Describe a filled gap with how to move its choice, unless the response is read only */
@@ -788,9 +847,9 @@ export class GapMatchController {
     this.readOnly = readOnly;
     this.container.classList.toggle('cutie-gap-match-interaction--readonly', readOnly);
     for (const gapId of this.gapElements.keys()) this.describeGap(gapId);
+    this.syncGaps();
 
     if (!readOnly) {
-      for (const element of this.gapElements.values()) element.removeAttribute('aria-disabled');
       // Only while enabled: leaving read only for a pending submission
       // (disabled) keeps every token non-draggable and aria-disabled
       if (this.enabled) {
@@ -799,10 +858,6 @@ export class GapMatchController {
       return;
     }
 
-    for (const element of this.gapElements.values()) {
-      element.setAttribute('tabindex', '0');
-      element.setAttribute('aria-disabled', 'true');
-    }
     for (const element of this.choiceElements.values()) {
       element.setAttribute('aria-disabled', 'true');
     }
