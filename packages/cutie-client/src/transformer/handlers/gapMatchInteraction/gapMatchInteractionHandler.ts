@@ -203,7 +203,7 @@ export class GapMatchInteractionHandler implements ElementHandler {
       choiceBtn.setAttribute('data-identifier', choice.identifier);
       choiceBtn.setAttribute('data-match-max', String(choice.matchMax));
       choiceBtn.setAttribute('draggable', 'true');
-      choiceBtn.setAttribute('aria-pressed', 'false');
+      choiceBtn.setAttribute('aria-selected', 'false');
 
       let content: string;
       if (choice.isImage) {

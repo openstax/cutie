@@ -100,14 +100,29 @@ it out, sits in A's bank but can't be placed anywhere. Placement itself is alway
 sides), bank a source under a column when exactly one target allows it, and keep falling back to
 one shared bank when that doesn't partition the sources, as gap match's `planWordBanks` does.
 
-## Word bank options use aria-pressed, which options don't support
+## A picked-up placement has no ARIA state
 
-**Issue:** gap-match word bank choices are `<button role="option">` inside a `role="listbox"`
-bank, and the picked-up state is set with `aria-pressed` (`gapMatchInteractionHandler.ts`,
-`controller.ts`). WAI-ARIA 1.2 doesn't list `aria-pressed` among the states supported on
-`option`; options carry their state with `aria-selected`, as in the APG Listbox pattern.
+**Issue:** picking up a choice from a gap-match gap (or a source from a match slot) only adds a
+class (`cutie-gap--selected`, `cutie-match-slot--selected`) and announces it once
+(`selectChoice` in both controllers). The gap or slot, a `role="button"`, carries no state saying
+it is picked up. A choice held from a word bank is marked with `aria-selected`.
 
-**Impact:** screen readers may not announce which word is picked up in a bank.
+**Impact:** a screen reader user who moves away and comes back can't tell which gap or slot is
+holding the picked-up choice (WCAG 2.2 SC 4.1.2).
 
-**Possible direction:** set the picked-up state with `aria-selected` instead, in the controller's
-pick and place handling, and check how the change is announced with a screen reader.
+**Possible direction:** add "picked up" to the gap's or slot's description while it is the
+selection's source, in both interactions. `aria-pressed` would also work but makes every filled
+gap a toggle button.
+
+## Returning a placed choice needs a keyboard or a drag
+
+**Issue:** a choice placed in a gap-match gap or match slot goes back to its word bank by
+Backspace/Delete, by dragging, or by clicking the word bank's background while it is picked up.
+The background isn't a named, focusable control, and a filled gap's hint ("Press Enter to pick
+up, or Backspace to remove.") names a hardware key.
+
+**Impact:** touch screen reader users (iOS VoiceOver, TalkBack) have no announced way to empty
+a gap or slot. Keyboard users can (WCAG 2.1.1 is met).
+
+**Possible direction:** needs a design call, for both interactions. One option: activating the
+picked-up choice's own option in its bank (or the bank) returns it.
