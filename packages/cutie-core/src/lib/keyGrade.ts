@@ -3,8 +3,8 @@ import type { Credits } from './interactionHelpers/keyAnswers.js';
 import { interactionHooks, interactionsIn } from './interactions/index.js';
 import {
   compareResponseValues,
-  findMapEntry,
   getCorrectResponse,
+  getMappedValue,
   getResponseDeclaration,
   getResponseMapping,
   type ResponseMapping,
@@ -102,7 +102,6 @@ export function keyGrades(itemDoc: Document, identifier: string, interaction: El
   const correct = getCorrectResponse(itemDoc, identifier);
   if (!getResponseDeclaration(itemDoc, identifier) || correct === null) return null;
   const correctValues = responseValues(correct);
-  const correctStrings = correctValues.map(String);
   const mapping = getResponseMapping(itemDoc, identifier);
   const alternativesOf = interactionHooks(interaction)?.alternatives;
 
@@ -114,8 +113,8 @@ export function keyGrades(itemDoc: Document, identifier: string, interaction: El
     const text = String(value);
     const alternatives = alternativesOf(interaction, text);
     const standsFor = alternatives === null
-      ? correctStrings
-      : correctStrings.filter((key) => alternatives.some((alternative) => sameValue(alternative, key)));
+      ? correctValues
+      : correctValues.filter((key) => alternatives.some((alternative) => compareResponseValues(itemDoc, identifier, alternative, key)));
     return gradeMapped(text, standsFor, alternatives, mapping);
   };
 }
@@ -130,60 +129,42 @@ export function keyCredits(itemDoc: Document, identifier: string, interaction: E
 }
 
 /**
- * Grades a value by what the mapping gives it, against the range the mapping
- * allows in its place:
+ * Grades a value by what the mapping gives it (its entry's value, or the
+ * default value when it hits none; see getMappedValue), against the range
+ * the mapping allows in its place:
  * - the key value K is the most that a correct value it stands in for maps
- *   to (its entry's value, or the default value when it hits none);
+ *   to;
  * - the bottom is the least that any value could get there, or 0 when that
  *   is higher: a value at 0 or below earns nothing.
  *
- * A value that hits an entry worth at least K is correct. Otherwise one at
- * or below the bottom is incorrect, and one between the bottom and K is
- * partially correct. The mapping's lower and upper bounds play no part:
- * they clamp the total, not a single entry.
+ * A value worth at least K is correct, whether by its entry or by the
+ * default value (a mapping may give the most to everything it doesn't
+ * list). Otherwise one at or below the bottom is incorrect, and one between
+ * the bottom and K is partially correct. The mapping's lower and upper
+ * bounds play no part: they clamp the total, not a single entry.
  *
- * No grade when K isn't positive (the key gives a correct value nothing, so
- * there's no range to read) or for a value that hits no entry when the
- * default value is at least K (the default never makes a value correct, and
- * one that pays as much as K can't be called less).
+ * Where no correct value stands (a gap or match target the key leaves
+ * empty), there is no K: a value worth nothing there (0 or less) is
+ * incorrect, as it would be without a mapping, and one worth something gets
+ * no grade. Where the correct values map to nothing positive, there's no
+ * range to read, and nothing is graded.
  *
  * @param alternatives - Every value that could stand in the value's place
  *   (see InteractionHooks.alternatives), or null when any value could
  */
-function gradeMapped(value: string, standsFor: string[], alternatives: string[] | null, mapping: ResponseMapping): KeyGrade | null {
-  const key = keyValue(standsFor, mapping);
-  if (key === null) return null;
+function gradeMapped(value: string, standsFor: unknown[], alternatives: string[] | null, mapping: ResponseMapping): KeyGrade | null {
+  const mapped = getMappedValue(value, mapping);
+  if (standsFor.length === 0) return mapped <= 0 ? 'incorrect' : null;
 
-  const entry = findMapEntry(value, mapping);
-  if (!entry && mapping.defaultValue >= key) return null;
-  const mapped = mappedValue(value, mapping);
+  const key = Math.max(...standsFor.map((correct) => getMappedValue(correct, mapping)));
+  if (!(key > 0)) return null;
   if (mapped >= key) return 'correct';
 
   const reachable = alternatives === null
     ? [mapping.defaultValue, ...mapping.entries.map((each) => each.mappedValue)]
-    : alternatives.map((alternative) => mappedValue(alternative, mapping));
+    : alternatives.map((alternative) => getMappedValue(alternative, mapping));
   const bottom = Math.max(0, Math.min(mapped, ...reachable));
   return mapped <= bottom ? 'incorrect' : 'partial';
-}
-
-/**
- * K: the most a correct value maps to, or null when there is none or it
- * isn't positive.
- */
-function keyValue(correct: string[], mapping: ResponseMapping): number | null {
-  if (correct.length === 0) return null;
-  const key = Math.max(...correct.map((value) => mappedValue(value, mapping)));
-  return key > 0 ? key : null;
-}
-
-/** What a value maps to: its entry's value, or the default value when it hits none */
-function mappedValue(value: string, mapping: ResponseMapping): number {
-  return findMapEntry(value, mapping)?.mappedValue ?? mapping.defaultValue;
-}
-
-/** Whether two values are the same, however their parts are spaced ("A  G1" and "A G1") */
-function sameValue(a: string, b: string): boolean {
-  return a.trim().split(/\s+/).join(' ') === b.trim().split(/\s+/).join(' ');
 }
 
 /** A variable's values as stored, one for a single value, none for null */

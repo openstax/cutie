@@ -372,7 +372,7 @@ function markParts(
 /**
  * A grade: the item verdict's icon and its words. The icon is decorative;
  * the words say it. In running text (`iconOnly`) the words are read but not
- * drawn: inline, at no size, so they join the text around them.
+ * drawn, visually hidden as the verdict icon's label is.
  */
 function gradeTag(grade: KeyGrade, options: { iconOnly: boolean; id: string }): HTMLSpanElement {
   const tag = document.createElement('span');
@@ -635,14 +635,24 @@ const EVALUATION_STYLES = `
     transform: none;
   }
 
-  /* In running text the icon stands alone; the words are read, not drawn (inline, so they join the text around them) */
+  /*
+   * In running text the icon stands alone; the words are read, not drawn,
+   * hidden as the verdict icon's own label is (see .cutie-feedback-sr-text)
+   */
   .cutie-answer-grade--icon-only > .cutie-feedback-icon {
     margin-inline-end: 0;
   }
 
   .cutie-answer-grade--icon-only > .cutie-answer-grade__text {
-    font-size: 0;
-    white-space: pre;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   /* In an option box, at its bottom inline-end corner, at the option text's size; the choice interaction places it */

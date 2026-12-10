@@ -156,7 +156,7 @@ export function getResponseMapping(itemDoc: Document, identifier: string): Respo
  * Per QTI spec, string mapping is case-insensitive by default.
  * Individual map entries can override this with case-sensitive="true".
  */
-function getMappedValue(value: unknown, mapping: ResponseMapping): number {
+export function getMappedValue(value: unknown, mapping: ResponseMapping): number {
   return findMapEntry(value, mapping)?.mappedValue ?? mapping.defaultValue;
 }
 

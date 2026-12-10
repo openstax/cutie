@@ -275,9 +275,10 @@ describe('markKeyGrades', () => {
       expect(marked(await finish(item, ['B']), 'qti-simple-choice')).toEqual([]);
     });
 
-    test('never counts the default value as a match, even a positive one', async () => {
-      const item = wrap(declaration('multiple', 'identifier', ['A'], { A: 1 }, 1), choices, mapScore());
-      expect(marked(await finish(item, ['A', 'C']), 'qti-simple-choice')).toEqual(['A']);
+    test('counts an unlisted option worth the key value by default as a match', async () => {
+      // Every option the mapping doesn't list is worth 1, as much as A
+      const item = wrap(declaration('multiple', 'identifier', ['A'], { A: 1, B: 0 }, 1), choices, mapScore());
+      expect(marked(await finish(item, ['A', 'B', 'C']), 'qti-simple-choice')).toEqual(['A', 'C']);
     });
 
     test('counts a correct value missing from the mapping at the default value', async () => {
@@ -512,10 +513,10 @@ describe('markKeyGrades', () => {
         expect(graded(await finish(item, 'helium'), textEntry)).toEqual(['RESPONSE:partial']);
       });
 
-      test('grades no unlisted value when the default value is at least the key value', async () => {
+      test('grades any unlisted value correct when the default value is at least the key value', async () => {
+        // Anything typed earns full credit, but the half-credit entry: it is the worst answer here
         const item = textItem({ hydrogen: 1, hydrogn: 0.5 }, 'default-value="1"');
-        expect(graded(await finish(item, 'helium'), textEntry)).toEqual([]);
-        // A listed value is still graded: it maps below every other
+        expect(graded(await finish(item, 'helium'), textEntry)).toEqual(['RESPONSE:correct']);
         expect(graded(await finish(item, 'hydrogn'), textEntry)).toEqual(['RESPONSE:incorrect']);
         expect(graded(await finish(item, 'hydrogen'), textEntry)).toEqual(['RESPONSE:correct']);
       });
@@ -569,9 +570,10 @@ describe('markKeyGrades', () => {
         expect(graded(doc, 'qti-simple-choice')).toEqual([]);
       });
 
-      test('grades no unlisted option when the default value is at least the key value', async () => {
-        const doc = await finish(choiceItem({ A: 1, C: -1 }, ['A'], 'default-value="1"'), ['A', 'B', 'C']);
-        expect(graded(doc, 'qti-simple-choice')).toEqual(['A:correct', 'C:incorrect']);
+      test('grades nothing worth something where the key leaves a gap empty', async () => {
+        // G2 has no correct value, so no key value: what earns points there can't be judged
+        const item = gapItem({ 'X G1': 1, 'Y G2': 0.5 }, ['X G1']);
+        expect(graded(await finish(item, ['X G1', 'Y G2']), 'qti-gap')).toEqual(['G1:correct']);
       });
 
       test('grades nothing in an interaction without holders, such as an order interaction', async () => {
@@ -584,6 +586,33 @@ describe('markKeyGrades', () => {
         const doc = await finish(item, ['B', 'A']);
         expect(graded(doc, 'qti-simple-choice')).toEqual([]);
         expect(graded(doc, 'qti-order-interaction')).toEqual([]);
+      });
+    });
+
+    describe('an unlisted option is worth the default value, as any other', () => {
+      test('is correct when the default value is the most there is', async () => {
+        // The mapping lists only what it penalizes; every other option is worth full credit
+        const doc = await finish(choiceItem({ C: -1, D: 0 }, ['A'], 'default-value="1"'), ['A', 'B', 'C', 'D']);
+        expect(graded(doc, 'qti-simple-choice')).toEqual(['A:correct', 'B:correct', 'C:incorrect', 'D:incorrect']);
+      });
+
+      test('is partially correct when a listed option is worth less', async () => {
+        const doc = await finish(choiceItem({ A: 1, B: 1, C: 0 }, ['A', 'B'], 'default-value="0.5"'), ['D']);
+        expect(graded(doc, 'qti-simple-choice')).toEqual(['D:partial']);
+      });
+
+      test('is incorrect when it is the least there is', async () => {
+        const doc = await finish(choiceItem({ A: 1, B: 1, C: 0.75 }, ['A', 'B'], 'default-value="0.5"'), ['C', 'D']);
+        expect(graded(doc, 'qti-simple-choice')).toEqual(['C:partial', 'D:incorrect']);
+      });
+    });
+
+    describe('where the key leaves a gap or target empty', () => {
+      test('a choice worth nothing there is incorrect, as without a mapping', async () => {
+        const item = gapItem({ 'X G1': 1, 'Y G2': -1 }, ['X G1']);
+        expect(graded(await finish(item, ['X G1', 'Y G2']), 'qti-gap')).toEqual(['G1:correct', 'G2:incorrect']);
+        // Unlisted, at the default 0
+        expect(graded(await finish(item, ['X G1', 'Z G2']), 'qti-gap')).toEqual(['G1:correct', 'G2:incorrect']);
       });
     });
 
