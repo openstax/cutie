@@ -6,57 +6,75 @@
  *
  * Draws from what core sent: a `qti-correct-response` in the response
  * declaration, the learner's response as its default value, and core's
- * stamps on what the key credits (see isCredited) and what it shows as
- * missing (see keyAnswerOf). The verdict on the item as a whole
- * (see itemVerdict.ts) is the only right/wrong statement: the marks drawn here only say what is in the
- * answer key.
+ * stamps on how the key grades each of the learner's values (see gradeOf)
+ * and what it shows as missing (see keyAnswerOf). The client never judges a
+ * value itself. The verdict on the item as a whole (see itemVerdict.ts) is
+ * the only statement on the item's score: a grade here only compares one
+ * value with the key in its own place.
  *
- * Two signals, each shown one way (see docs/visual-design.md):
+ * Three signals, each shown one way (see docs/visual-design.md):
  * - Chosen: exactly what the learner saw while answering (a checked input,
  *   a primary-colored border or underline, the value in a control), kept
- *   read only. Never words, never green. Each interaction draws it.
- * - In the answer key: a label on the element it is about (at the
- *   trailing edge of an option, leading a key value's chip), and nowhere
- *   else, one label per control. On a choice, a table cell or a match
- *   slot, "Correct answer": this option is the correct answer. On a
- *   per-control mark (an inline control, a passage span), a value
- *   the learner gave that the key gives full credit says "Correct", and a
- *   key value the learner didn't give is drawn as an element of its own (a
- *   read-only chip with a solid 1px edge, never a control) holding
- *   "Correct answer:" and the value (in a match column, a slot-sized box
- *   holding the value, labelled "Correct answer" as a missed option is). So "Correct answer" always names the key's value,
- *   and "Correct" always judges the learner's own value; there is never a
- *   per-control "Incorrect".
+ *   read only. Each interaction draws it.
+ * - Graded: how the key grades a value the learner gave, with the item
+ *   verdict's icon (✓, ◐, ✕) and words: "Correct", "Partially correct",
+ *   "Incorrect". Where there's room (an option box, a table cell, a match
+ *   slot) the words show beside the icon; in running text (an inline
+ *   control, a passage span) the icon stands alone and the words are read,
+ *   not drawn.
+ * - In the answer key: "Correct answer", in green, on what the learner
+ *   didn't give: an option, cell or slot the key has, or a key value drawn
+ *   as an element of its own (a read-only chip with a solid 1px edge, never
+ *   a control) holding "Correct answer:" and the value (in a match column,
+ *   a slot-sized box holding the value, labelled "Correct answer" as a
+ *   missed option is). So a grade only ever judges the learner's own value,
+ *   and "Correct answer" only ever names the key's.
  *
  * Every option or control gets at most one state (see answerMarkOf), set on
  * its host as data-cutie-answer for the interaction's styles to draw:
  *
- * | State            | When                                  | Mark                         |
- * |------------------|---------------------------------------|------------------------------|
- * | `yours-correct`  | chosen, credited by the answer key    | Correct answer (per control: Correct) |
- * | `yours`          | chosen, not credited                  | none (inline: the key value) |
- * | `missed`         | in the key's answer, not chosen       | Correct answer (: value)     |
+ * | State             | When                                  | Mark                              |
+ * |-------------------|---------------------------------------|-----------------------------------|
+ * | `yours-correct`   | chosen, graded correct                | ✓ Correct                         |
+ * | `yours-partial`   | chosen, graded partially correct      | ◐ Partially correct (inline: + the key value) |
+ * | `yours-incorrect` | chosen, graded incorrect              | ✕ Incorrect (inline: + the key value) |
+ * | `yours`           | chosen, not graded                    | none (inline: the key value)      |
+ * | `missed`          | in the key's answer, not chosen       | Correct answer (: value)          |
  *
  * Marks are real text, read in reading order, and describe the control they
  * mark when it stays focusable once finished. Hosts with no mark have no
  * description: their native state (checked, pressed, the value) says they're
  * the learner's.
  */
-import { addAriaDescribedBy, createPunctuation } from '../../../utils/aria.js';
+import { addAriaDescribedBy, createPunctuation, removeAriaDescribedBy } from '../../../utils/aria.js';
 import { markNotLabel } from '../../contextLabels/index.js';
 import type { StyleManager } from '../../types.js';
+import { createFeedbackIcon, FEEDBACK_ICON_STYLES } from '../feedback/feedbackIcons.js';
 import { getCorrectResponse, toValueList } from '../responseUtils.js';
 
 /** Visible text of the marks */
 export const CORRECT_ANSWER_TEXT = 'Correct answer';
 
 /**
- * Visible text of a per-control mark on a value the learner gave that the
- * answer key gives full credit (an exact match, or a full-credit mapping hit,
- * see isCredited): "Correct". Never its opposite: there is no per-control
- * "Incorrect", and the item verdict is the only item-level statement.
+ * How cutie-core's answer key grades a value the learner gave, in its own
+ * place (see gradeOf): the best the key gives there, between the best and
+ * the worst, or the worst
  */
-export const CORRECT_TEXT = 'Correct';
+export type KeyGrade = 'correct' | 'partial' | 'incorrect';
+
+/** The words of each grade, the item verdict's own */
+export const GRADE_TEXT: Readonly<Record<KeyGrade, string>> = {
+  correct: 'Correct',
+  partial: 'Partially correct',
+  incorrect: 'Incorrect',
+};
+
+/** The stamp core puts on the element holding a value, for each grade */
+const GRADE_ATTRIBUTES: Readonly<Record<KeyGrade, string>> = {
+  correct: 'data-cutie-key-match',
+  partial: 'data-cutie-key-partial',
+  incorrect: 'data-cutie-key-mismatch',
+};
 
 /**
  * Read the correct response core sent for an interaction's declaration (one
@@ -110,39 +128,47 @@ export function registerCorrectAnswerStyles(styleManager?: StyleManager): void {
   if (styleManager && !styleManager.hasStyle(CORRECT_ANSWER_STYLE_ID)) {
     styleManager.addStyle(CORRECT_ANSWER_STYLE_ID, EVALUATION_STYLES);
   }
+  // The grades' icons (see gradeTag)
+  if (styleManager && !styleManager.hasStyle('cutie-feedback-icon')) {
+    styleManager.addStyle('cutie-feedback-icon', FEEDBACK_ICON_STYLES);
+  }
 }
 
 /**
- * What can be said of one option or control once answers are shown:
- * - `yours`: the learner chose it (or, for an inline control, gave a value)
- * - `correct`: the answer key has it: credits it, when it's the learner's
- *   (see isCredited), or shows it as missing, when it isn't (see keyAnswerOf)
+ * What can be said of one option or control once answers are shown: the
+ * learner chose it (or, for an inline control, gave a value), with the key's
+ * grade for it (see gradeOf; null when core graded nothing); or they didn't,
+ * and it is missed when the key shows it as missing (see keyAnswerOf)
  */
-export interface AnswerFacts {
-  yours: boolean;
-  correct: boolean;
-}
+export type AnswerFacts =
+  | { yours: true; grade: KeyGrade | null }
+  | { yours: false; missed: boolean };
 
 /**
  * The one state an option gets, set on its host as data-cutie-answer:
- * - `yours-correct`: chosen, credited by the answer key
- * - `yours`: chosen, not credited
+ * - `yours-correct`, `yours-partial`, `yours-incorrect`: chosen, and graded
+ * - `yours`: chosen, not graded
  * - `missed`: in the key's answer, not chosen
  * Neither chosen nor in the key has no state.
  */
-export type AnswerMark = 'yours-correct' | 'yours' | 'missed';
+export type AnswerMark = `yours-${KeyGrade}` | 'yours' | 'missed';
 
 export function answerMarkOf(facts: AnswerFacts): AnswerMark | null {
-  if (facts.yours) return facts.correct ? 'yours-correct' : 'yours';
-  return facts.correct ? 'missed' : null;
+  if (facts.yours) return facts.grade ? `yours-${facts.grade}` : 'yours';
+  return facts.missed ? 'missed' : null;
+}
+
+/** The grade a state gives the learner's value, or null */
+function gradeIn(mark: AnswerMark): KeyGrade | null {
+  return mark.startsWith('yours-') ? (mark.slice('yours-'.length) as KeyGrade) : null;
 }
 
 /**
  * The facts for an option (a choice, a hottext) of a finished attempt: the
- * learner's is correct when the key credits it (see creditsIdentifier; the
- * option's QTI element holds core's stamp), and one they didn't choose is
- * missed when core shows it as missing from the interaction (see
- * keyAnswerOf), or, without core's stamp, when the correct response has it.
+ * learner's is graded by core's stamp on the option's QTI element (see
+ * gradeOf), and one they didn't choose is missed when core shows it as
+ * missing from the interaction (see keyAnswerOf), or, without core's pick,
+ * when the correct response has it.
  */
 export function optionAnswerFacts(
   identifier: string,
@@ -151,48 +177,31 @@ export function optionAnswerFacts(
   holder: Element | undefined,
   keyAnswer: readonly string[] | null
 ): AnswerFacts {
-  if (chosen) return { yours: true, correct: creditsIdentifier(identifier, correctResponse, holder) };
-  return { yours: false, correct: (keyAnswer ?? correctResponse).includes(identifier) };
-}
-
-/** Whether a state says the thing is in the answer key */
-function isKey(mark: AnswerMark): boolean {
-  return mark !== 'yours';
+  if (chosen) return { yours: true, grade: gradeOf(holder) };
+  return { yours: false, missed: (keyAnswer ?? correctResponse).includes(identifier) };
 }
 
 /**
- * Whether the answer key gives full credit to a value the learner gave
- * (cutie-core's data-cutie-key-match on the element holding it): one of the
- * correct response's values, or one its mapping accepts in their place.
- * Core judges, so text is compared as scoring compares it; the client never
- * compares text. An empty stamp credits the one value its holder holds; a
- * match target's lists the sources it credits there, so give `value` to ask
- * about one of them.
+ * How the answer key grades a value the learner gave, from cutie-core's
+ * stamps on the element holding it (data-cutie-key-match,
+ * data-cutie-key-partial, data-cutie-key-mismatch). Core grades, so text is
+ * compared as scoring compares it; the client never judges a value. An
+ * empty stamp grades the one value its holder holds; a match target's list
+ * the sources they grade there, so give `value` to ask about one of them.
  *
- * Text entry reads it alone; an identifier the learner gave goes through
- * creditsIdentifier, which also credits it by the correct response.
+ * Null when no stamp grades the value: core couldn't read the key there, or
+ * the template comes from a server that doesn't grade. Then nothing is
+ * judged.
  */
-export function isCredited(holder: Element | null | undefined, value?: string): boolean {
-  const stamp = holder?.getAttribute('data-cutie-key-match');
-  if (stamp === null || stamp === undefined) return false;
-  if (stamp.trim() === '') return true;
-  return value !== undefined && stamp.trim().split(/\s+/).includes(value);
-}
-
-/**
- * Whether the answer key credits an identifier the learner gave (a choice,
- * a hottext, an inline choice, a gap's choice, a match source at a target):
- * when the correct response has it, so a template without core's stamps (an
- * older core, or another server) still credits it, or when core's stamp on
- * its holder does (see isCredited).
- */
-export function creditsIdentifier(
-  identifier: string | null,
-  correctIdentifiers: readonly string[],
-  holder: Element | null | undefined
-): boolean {
-  if (identifier === null) return false;
-  return correctIdentifiers.includes(identifier) || isCredited(holder, identifier);
+export function gradeOf(holder: Element | null | undefined, value?: string): KeyGrade | null {
+  if (!holder) return null;
+  for (const grade of Object.keys(GRADE_ATTRIBUTES) as KeyGrade[]) {
+    const stamp = holder.getAttribute(GRADE_ATTRIBUTES[grade]);
+    if (stamp === null) continue;
+    if (stamp.trim() === '') return grade;
+    if (value !== undefined && stamp.trim().split(/\s+/).includes(value)) return grade;
+  }
+  return null;
 }
 
 /**
@@ -239,19 +248,11 @@ export interface MarkAnswerOptions {
   /**
    * The key's values, where the thing marked doesn't show them itself (an
    * inline control, a match column): each drawn as an element of its own,
-   * then labelled "Correct answer", by a `missed` or `yours` mark
+   * then labelled "Correct answer", by any mark but `yours-correct`
    */
   correctValues?: (Node | string)[];
   /** How the values join: "or" for alternatives (default), "and" for values all needed */
   joiner?: 'or' | 'and';
-  /**
-   * A per-control mark (an inline control, a passage span): a value the
-   * learner gave that the key gives full credit says "Correct", and the key's
-   * own value elsewhere says "Correct answer". Choices, table cells and match
-   * slots leave it off: their "Correct answer" names the option, whoever
-   * chose it.
-   */
-  perControl?: boolean;
   /**
    * The shape a key value is drawn in, matching the control it stands for:
    * `field` for a text entry or drop-down (default), `box` for a gap, `slot`
@@ -302,7 +303,7 @@ export function markAnswer(options: MarkAnswerOptions): HTMLElement | null {
   }
   if (!mark) return null;
 
-  const parts = markParts(mark, options.correctValues ?? [], options.joiner ?? 'or', options.valueShape ?? 'field', options.perControl ?? false);
+  const parts = markParts(mark, options.correctValues ?? [], options.joiner ?? 'or', options.valueShape ?? 'field', placement, id);
   if (parts.length === 0) return null;
 
   const element = document.createElement(placement === 'block' ? 'div' : 'span');
@@ -316,10 +317,12 @@ export function markAnswer(options: MarkAnswerOptions): HTMLElement | null {
   markNotLabel(element);
   element.append(...parts);
   // A description ends with a period, so it doesn't run into the next. It
-  // goes inside the last part (the key chip, or the tag alone): after it, a
-  // block tag would read "Correct answer ."
-  (element.querySelector('.cutie-answer-keyed') ?? element.querySelector('.cutie-answer-tag'))
-    ?.appendChild(createPunctuation('.'));
+  // goes inside the last part (the key chip, or the grade or tag alone):
+  // after it, a block tag would read "Correct answer ."
+  const last = element.querySelector('.cutie-answer-keyed')
+    ?? element.querySelector('.cutie-answer-grade__text')
+    ?? element.querySelector('.cutie-answer-tag');
+  last?.appendChild(createPunctuation('.'));
 
   const described = describes ?? (host && isFocusableHost(host) ? host : undefined);
   if (described) addAriaDescribedBy(described, id);
@@ -327,27 +330,28 @@ export function markAnswer(options: MarkAnswerOptions): HTMLElement | null {
 }
 
 /**
- * The parts of a mark: "Correct answer", labelling the thing marked; or,
- * where the thing marked doesn't hold a key value, the key's values as
- * elements of their own, after the label "Correct answer:" ("Correct answer:
- * Philadelphia."), or, in a match slot's shape, labelled after them as an
- * option is ("Philadelphia, Correct answer."). Nothing for a chosen option outside the key: its chosen
- * state says it's the learner's.
+ * The parts of a mark: the grade of the learner's value (see gradeTag), and
+ * then, where the thing marked doesn't hold a key value, the key's values
+ * as elements of their own, after the label "Correct answer:" ("Correct
+ * answer: Philadelphia."), or, in a match slot's shape, labelled after them
+ * as an option is ("Philadelphia, Correct answer."). A missed option, cell
+ * or slot that shows itself is labelled "Correct answer". Nothing for a
+ * chosen option core didn't grade: its chosen state says it's the
+ * learner's.
  */
 function markParts(
   mark: AnswerMark,
   values: (Node | string)[],
   joiner: 'or' | 'and',
   shape: KeyValueShape,
-  perControl: boolean
+  placement: MarkPlacement,
+  id: string
 ): (Node | string)[] {
-  // The learner's value is a key value: the key adds nothing to show, and a
-  // per-control mark says the learner's value is correct
-  if (mark === 'yours-correct') {
-    return [keyTag(perControl ? CORRECT_TEXT : CORRECT_ANSWER_TEXT)];
-  }
-  if (values.length === 0) {
-    return isKey(mark) ? [keyTag(CORRECT_ANSWER_TEXT)] : [];
+  const grade = gradeIn(mark);
+  const graded = grade ? [gradeTag(grade, { iconOnly: placement === 'inText', id: `${id}-grade` })] : [];
+  // A correct value is a key value: the key adds nothing to show
+  if (grade === 'correct' || values.length === 0) {
+    return mark === 'missed' ? [keyTag(CORRECT_ANSWER_TEXT)] : graded;
   }
   const keyed = document.createElement('span');
   keyed.className = `cutie-answer-keyed cutie-answer-keyed--${shape}`;
@@ -360,7 +364,28 @@ function markParts(
     // narrow chip breaks at the space after the label first
     keyed.append(keyTag(`${CORRECT_ANSWER_TEXT}:`), ' ', ...keyValues(values, joiner, shape));
   }
-  return [keyed];
+  // The grade, then the key's value: a comma read between them
+  graded[0]?.querySelector('.cutie-answer-grade__text')?.append(createPunctuation(', '));
+  return [...graded, keyed];
+}
+
+/**
+ * A grade: the item verdict's icon and its words. The icon is decorative;
+ * the words say it. In running text (`iconOnly`) the words are read but not
+ * drawn, visually hidden as the verdict icon's label is.
+ */
+function gradeTag(grade: KeyGrade, options: { iconOnly: boolean; id: string }): HTMLSpanElement {
+  const tag = document.createElement('span');
+  tag.id = options.id;
+  tag.className = `cutie-answer-tag cutie-answer-grade cutie-answer-grade--${grade}`;
+  if (options.iconOnly) tag.classList.add('cutie-answer-grade--icon-only');
+  tag.dataset.grade = grade;
+
+  const text = document.createElement('span');
+  text.className = 'cutie-answer-grade__text';
+  text.textContent = GRADE_TEXT[grade];
+  tag.append(createFeedbackIcon(grade, { decorative: true }), text);
+  return tag;
 }
 
 /** Each value as an element of its own, joined by "or" or "and" (", " between three or more) */
@@ -430,31 +455,54 @@ export function placeInText(target: Element, mark: HTMLElement): void {
 
 /**
  * Combine an inline control's read-only value (a value box, a gap) and its
- * mark into one box, outlined as a field: the learner's value, a slim
- * divider, then the mark ("Correct", or "Correct answer: …"); for an empty
- * blank, the mark alone. The value stays the focusable, named element the
- * mark describes, and is read first ("1776, Correct."); the box shows its
+ * mark into one box, outlined as a field: the grade's icon, the learner's
+ * value, then, where the key has another value, a slim divider and
+ * "Correct answer: …" ("✓ 1776", "✕ Boston | Correct answer:
+ * Philadelphia"); for an empty blank, "Correct answer: …" alone. The value
+ * stays the focusable, named element the grade and the key describe ("Boston,
+ * Incorrect, Correct answer: Philadelphia."), and in reading order the
+ * grade's words come first ("Incorrect, Boston, …"); the box shows its
  * focus. The box is one unit in the sentence: it moves to the next line
  * whole, and its text wraps inside its outline when wider than the line.
  */
-export function combineInText(value: HTMLElement, mark: HTMLElement): void {
+export function combineInText(value: HTMLElement, mark: HTMLElement | null): void {
   const box = document.createElement('span');
   box.className = 'cutie-answer-combined';
   if (value.dataset.cutieAnswer === 'missed') box.classList.add('cutie-answer-combined--empty');
+  value.replaceWith(box);
+  value.classList.add('cutie-answer-combined__value');
+
+  // The grade leads the box, read before the value: its period becomes a comma
+  const grade = mark?.querySelector<HTMLElement>('.cutie-answer-grade');
+  if (grade) {
+    const punctuation = grade.querySelector('.cutie-answer-punctuation');
+    if (punctuation) punctuation.textContent = ',';
+    else grade.querySelector('.cutie-answer-grade__text')?.append(createPunctuation(','));
+    markNotLabel(grade);
+    box.append(grade, ' ');
+  }
+  box.append(value);
+
+  // The rest of the mark, the key's value, after the divider
+  const keeps = mark !== null && mark.childNodes.length > 0;
+  if (mark) {
+    removeAriaDescribedBy(value, mark.id);
+    if (grade) addAriaDescribedBy(value, grade.id);
+    if (keeps) addAriaDescribedBy(value, mark.id);
+  }
+  if (!keeps) return;
   const key = document.createElement('span');
   key.className = 'cutie-answer-combined__key';
   markNotLabel(key);
   key.append(mark);
-  value.replaceWith(box);
-  value.classList.add('cutie-answer-combined__value');
-  box.append(value, createLead(), key);
+  box.append(createLead(), key);
 }
 
 export interface InlineAnswerOptions {
   /** The learner gave a value */
   answered: boolean;
-  /** The key credits the learner's value (see isCredited) */
-  credited: boolean;
+  /** How the key grades the learner's value (see gradeOf), null when it doesn't */
+  grade: KeyGrade | null;
   /** The correct values as displayed, any one of which is correct */
   correctValues: string[];
   /** The shape of the control, which a key value it doesn't hold is drawn in (see KeyValueShape) */
@@ -464,22 +512,19 @@ export interface InlineAnswerOptions {
 /**
  * Mark an inline control (a text entry, an inline choice, a gap) and create
  * the mark for the caller to combine with it (see combineInText):
- * - "Correct" when the key credits the learner's value (a per-control mark
- *   judges the learner's own value)
- * - otherwise (a different value, or an empty blank) "Correct answer:" and
- *   the key's value as an element of its own, in the control's shape
+ * - the grade of the learner's value, its icon alone (see gradeTag)
+ * - unless it is correct (or an empty blank), "Correct answer:" and the
+ *   key's value as an element of its own, in the control's shape
  */
-export function markInlineAnswer(control: HTMLElement, id: string, options: InlineAnswerOptions): HTMLElement {
-  const keeps = options.answered && options.credited;
+export function markInlineAnswer(control: HTMLElement, id: string, options: InlineAnswerOptions): HTMLElement | null {
   return markAnswer({
     host: control,
-    facts: { yours: options.answered, correct: keeps || !options.answered },
+    facts: options.answered ? { yours: true, grade: options.grade } : { yours: false, missed: true },
     placement: 'inText',
     id,
-    correctValues: keeps ? undefined : options.correctValues,
+    correctValues: options.correctValues,
     valueShape: options.valueShape,
-    perControl: true,
-  }) as HTMLElement;
+  });
 }
 
 /**
@@ -530,7 +575,10 @@ const CORRECT_ANSWER_STYLE_ID = 'cutie-correct-answer-display';
 
 /*
  * Colors: the label uses --cutie-feedback-correct, which promises 4.5:1
- * contrast on --cutie-bg and --cutie-bg-alt; it is the only green. A key
+ * contrast on --cutie-bg and --cutie-bg-alt; it is the only green. A grade's
+ * words and icon take its verdict color, each a text color by the theme
+ * contract (see ThemeOptions): --cutie-feedback-correct,
+ * --cutie-feedback-info for partially correct, --cutie-feedback-incorrect. A key
  * value sits in a chip with a solid 1px edge in --cutie-border (the controls'
  * own border color, 4.5:1) and no fill, after its label: the edge, not a
  * fill, sets it apart from the sentence, in every mode, and the label
@@ -546,13 +594,65 @@ const EVALUATION_STYLES = `
     color: var(--cutie-text);
   }
 
-  /* The label: the same words, weight and color everywhere, never split */
-  .cutie-answer-tag--key {
-    color: var(--cutie-feedback-correct);
+  /* A label, a grade or "Correct answer": the same size and weight everywhere, never split */
+  .cutie-answer-tag {
     font-size: 0.875em;
     font-weight: 600;
     line-height: 1.4;
     white-space: nowrap;
+  }
+
+  /* "Correct answer": the key's green */
+  .cutie-answer-tag--key {
+    color: var(--cutie-feedback-correct);
+  }
+
+  /*
+   * A grade: the item verdict's icon and its words, both in the grade's
+   * color (see FEEDBACK_ICON_STYLES). The icon never says it alone: the
+   * words are always there, drawn or read.
+   */
+  .cutie-answer-grade--correct {
+    color: var(--cutie-feedback-correct);
+  }
+
+  .cutie-answer-grade--partial {
+    color: var(--cutie-feedback-info);
+  }
+
+  .cutie-answer-grade--incorrect {
+    color: var(--cutie-feedback-incorrect);
+  }
+
+  .cutie-answer-grade > .cutie-feedback-icon {
+    display: inline;
+    margin-inline-end: 0.25em;
+  }
+
+  /* Centered on the words' capitals: a 1em icon dropped below the baseline, not nudged (as the verdict's) */
+  .cutie-answer-grade .cutie-feedback-icon__svg {
+    vertical-align: -0.15em;
+    transform: none;
+  }
+
+  /*
+   * In running text the icon stands alone; the words are read, not drawn,
+   * hidden as the verdict icon's own label is (see .cutie-feedback-sr-text)
+   */
+  .cutie-answer-grade--icon-only > .cutie-feedback-icon {
+    margin-inline-end: 0;
+  }
+
+  .cutie-answer-grade--icon-only > .cutie-answer-grade__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   /* In an option box, at its bottom inline-end corner, at the option text's size; the choice interaction places it */
@@ -560,7 +660,7 @@ const EVALUATION_STYLES = `
     line-height: 1.5;
   }
 
-  .cutie-answer-mark--block .cutie-answer-tag--key {
+  .cutie-answer-mark--block .cutie-answer-tag {
     font-size: 1em;
     line-height: 1.5;
   }

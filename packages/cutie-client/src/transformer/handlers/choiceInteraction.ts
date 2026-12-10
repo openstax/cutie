@@ -735,14 +735,15 @@ const CHOICE_INTERACTION_STYLES = `
   /* ── Answers shown (finished attempt) ───────────────────────── */
 
   /*
-   * A choice in the key gets its mark, in its own box after its text (see
-   * markAnswer): the only change to the markup. Two signals, each one shape
-   * (see correctAnswerDisplay.ts):
+   * A chosen or missed choice gets its mark, in its own box after its text
+   * (see markAnswer): the only change to the markup. Three signals, each one
+   * shape (see correctAnswerDisplay.ts):
    * - Chosen: the checked input and the primary border, as while answering.
-   * - In the answer key: "Correct answer" at the bottom of the box, at its
-   *   inline end; a missed one (in the key, not chosen) keeps its 2px grey border.
-   * So a right pick has both, a wrong pick only the first, a missed answer
-   * only the second. An option with neither (not chosen, not in the key)
+   * - Graded: a chosen choice's grade ("✓ Correct", "◐ Partially correct",
+   *   "✕ Incorrect") at the bottom of the box, at its inline end.
+   * - In the answer key: "Correct answer" in the same place on a missed one
+   *   (in the key, not chosen), which keeps its 2px grey border.
+   * An option with neither (not chosen, not in the key)
    * steps back: its border turns a lighter grey (the border color mixed
    * halfway into the background, so it follows a theme, light or dark), at
    * the same width, so nothing moves. Read only, it is an inactive control
@@ -753,7 +754,7 @@ const CHOICE_INTERACTION_STYLES = `
   }
 
   /*
-   * "Correct answer", at the option text's size: first in the choice's
+   * The mark (a grade, or "Correct answer"), at the option text's size: first in the choice's
    * content, so it's read first, but drawn last, at the bottom of the box at
    * its inline end, after the text and any explanation. The content fills the
    * box's height, so in a grid row (stretched to its tallest box) every label
@@ -774,7 +775,7 @@ const CHOICE_INTERACTION_STYLES = `
     text-align: end;
   }
 
-  .cutie-choice-interaction .cutie-simple-choice-group--stacked .cutie-answer-mark--block .cutie-answer-tag--key {
+  .cutie-choice-interaction .cutie-simple-choice-group--stacked .cutie-answer-mark--block .cutie-answer-tag {
     white-space: normal;
   }
 

@@ -123,3 +123,22 @@ usually the answer or close to it.
 
 **Suggested fix:** add `shuffleGroups: (interaction) =>
 [childShuffleGroup(interaction, 'qti-simple-choice')]` when order support lands.
+
+## Map entries match identifiers case-insensitively
+
+**Issue:** `findMapEntry` (`packages/cutie-core/src/lib/responseDeclarations.ts`)
+matches every map key case-insensitively unless the entry sets
+`case-sensitive="true"`, whatever the response's base type. QTI 3 gives
+MapEntry's `case-sensitive` (Information Model §7.21.3, default false) to
+"whether or not a qti-map-entry string is matched case sensitively", and says
+identifiers "are always compared case-sensitively". So the case-insensitive
+default is right for `string` responses, but not for `identifier`, `pair` or
+`directedPair` ones.
+
+**Impact:** only an interaction with two identifiers that differ by case alone
+is affected. With choices `a` and `A` and a map entry `A` worth 1, picking `a`
+scores 1, and the per-control grades (`keyGrade.ts`, which looks values up the
+same way) mark it correct.
+
+**Suggested fix:** apply the case-insensitive default only to `string`
+responses, in `findMapEntry`, so scoring and grading change together.

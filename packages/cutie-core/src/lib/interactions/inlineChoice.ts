@@ -1,3 +1,4 @@
+import { identifiersOf } from '../../utils/dom.js';
 import type { ConstraintViolation } from '../interactionHelpers/constraints.js';
 import { childShuffleGroup } from '../interactionHelpers/shuffleGroups.js';
 import type { InteractionHooks } from './types.js';
@@ -8,6 +9,7 @@ export const inlineChoiceInteraction: InteractionHooks = {
   validate,
   shuffleGroups: (interaction) => [childShuffleGroup(interaction, 'qti-inline-choice')],
   keyHolders: (interaction) => ({ holders: [interaction] }),
+  alternatives: (interaction) => identifiersOf(Array.from(interaction.getElementsByTagName('qti-inline-choice'))),
 };
 
 /** A selection is needed when the interaction is required or its min-choices is at least 1 */

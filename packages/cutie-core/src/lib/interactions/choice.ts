@@ -17,5 +17,6 @@ export const choiceInteraction: InteractionHooks = {
   maxChoices: (interaction) => readMaxChoices(interaction, 1),
   selectable: (interaction) => identifiersOf(choices(interaction)),
   keyHolders: (interaction, value) => ({ holders: byIdentifier(choices(interaction), value) }),
+  alternatives: (interaction) => identifiersOf(choices(interaction)),
   keyAnswers: answerOptions,
 };

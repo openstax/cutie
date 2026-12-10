@@ -5,6 +5,7 @@ import {
   cloneLabel,
   combineInText,
   createCorrectAnswerSummary,
+  gradeOf,
   markAnswer,
   markInlineAnswer,
   parseDirectedPair,
@@ -94,10 +95,40 @@ function spokenText(node: Node): string {
 
 describe('answerMarkOf', () => {
   it('gives each state one mark', () => {
-    expect(answerMarkOf({ yours: true, correct: true })).toBe('yours-correct');
-    expect(answerMarkOf({ yours: true, correct: false })).toBe('yours');
-    expect(answerMarkOf({ yours: false, correct: true })).toBe('missed');
-    expect(answerMarkOf({ yours: false, correct: false })).toBeNull();
+    expect(answerMarkOf({ yours: true, grade: 'correct' })).toBe('yours-correct');
+    expect(answerMarkOf({ yours: true, grade: 'partial' })).toBe('yours-partial');
+    expect(answerMarkOf({ yours: true, grade: 'incorrect' })).toBe('yours-incorrect');
+    expect(answerMarkOf({ yours: true, grade: null })).toBe('yours');
+    expect(answerMarkOf({ yours: false, missed: true })).toBe('missed');
+    expect(answerMarkOf({ yours: false, missed: false })).toBeNull();
+  });
+});
+
+describe('gradeOf', () => {
+  const holder = (attributes: Record<string, string>) => {
+    const element = document.createElement('qti-gap');
+    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+    return element;
+  };
+
+  it('reads each of core\'s grade stamps, empty for the one value its holder holds', () => {
+    expect(gradeOf(holder({ 'data-cutie-key-match': '' }))).toBe('correct');
+    expect(gradeOf(holder({ 'data-cutie-key-partial': '' }))).toBe('partial');
+    expect(gradeOf(holder({ 'data-cutie-key-mismatch': '' }))).toBe('incorrect');
+  });
+
+  it('finds a value in the stamp that lists it, on a holder of several values', () => {
+    const target = holder({ 'data-cutie-key-match': 'S1', 'data-cutie-key-partial': 'S2', 'data-cutie-key-mismatch': 'S3 S4' });
+    expect(gradeOf(target, 'S1')).toBe('correct');
+    expect(gradeOf(target, 'S2')).toBe('partial');
+    expect(gradeOf(target, 'S4')).toBe('incorrect');
+    expect(gradeOf(target, 'S5')).toBeNull();
+  });
+
+  it('grades nothing without a stamp, whatever the correct response says: the client never judges', () => {
+    expect(gradeOf(holder({}))).toBeNull();
+    expect(gradeOf(null)).toBeNull();
+    expect(gradeOf(holder({ 'data-cutie-key-mismatch': 'S1' }))).toBeNull();
   });
 });
 
@@ -109,75 +140,98 @@ describe('markAnswer', () => {
     return { host, input, element };
   };
 
-  it('says "Correct answer" for everything in the key', () => {
-    expect(spokenText(mark({ yours: true, correct: true }).element!)).toBe('Correct answer.');
-    expect(spokenText(mark({ yours: false, correct: true }).element!)).toBe('Correct answer.');
+  it('grades a chosen option in the verdict\'s words, and labels a missed one "Correct answer"', () => {
+    expect(spokenText(mark({ yours: true, grade: 'correct' }).element!)).toBe('Correct.');
+    expect(spokenText(mark({ yours: true, grade: 'partial' }).element!)).toBe('Partially correct.');
+    expect(spokenText(mark({ yours: true, grade: 'incorrect' }).element!)).toBe('Incorrect.');
+    expect(spokenText(mark({ yours: false, missed: true }).element!)).toBe('Correct answer.');
   });
 
-  it('gives a chosen option outside the key its state but no words and no description', () => {
-    const { host, input, element } = mark({ yours: true, correct: false });
+  it('draws the verdict\'s icon beside a grade, decorative, and none beside "Correct answer"', () => {
+    for (const grade of ['correct', 'partial', 'incorrect'] as const) {
+      const { element } = mark({ yours: true, grade });
+      const tag = element!.querySelector('.cutie-answer-grade')!;
+      expect(tag.querySelector(`.cutie-feedback-icon--${grade} svg`)!.getAttribute('aria-hidden')).toBe('true');
+      expect(tag.querySelector('.cutie-feedback-sr-text')).toBeNull();
+    }
+    expect(mark({ yours: false, missed: true }).element!.querySelector('svg')).toBeNull();
+  });
+
+  it('shows a grade\'s words beside its icon where there is room, and only reads them in running text', () => {
+    expect(mark({ yours: true, grade: 'incorrect' }, 'block').element!
+      .querySelector('.cutie-answer-grade--icon-only')).toBeNull();
+    expect(mark({ yours: true, grade: 'incorrect' }, 'cell').element!
+      .querySelector('.cutie-answer-grade--icon-only')).toBeNull();
+    const inText = mark({ yours: true, grade: 'incorrect' }, 'inText').element!;
+    expect(inText.querySelector('.cutie-answer-grade--icon-only')).not.toBeNull();
+    expect(spokenText(inText)).toBe('Incorrect.');
+  });
+
+  it('gives a chosen option core didn\'t grade its state but no words and no description', () => {
+    const { host, input, element } = mark({ yours: true, grade: null });
     expect(element).toBeNull();
     expect(host.dataset.cutieAnswer).toBe('yours');
     expect(input.hasAttribute('aria-describedby')).toBe(false);
   });
 
-  it('never hides the mark, and draws no icon', () => {
-    const { element } = mark({ yours: true, correct: true });
+  it('never hides the mark', () => {
+    const { element } = mark({ yours: true, grade: 'incorrect' });
     expect(element!.hasAttribute('aria-hidden')).toBe(false);
-    expect(element!.querySelector('svg, [aria-hidden]')).toBeNull();
   });
 
-  it('puts the closing period inside the last tag, so a block tag doesn\'t read "Correct answer ."', () => {
+  it('puts the closing period inside the last words, so a block tag doesn\'t read "Correct answer ."', () => {
     for (const placement of ['block', 'cell', 'inText'] as const) {
-      const { element } = mark({ yours: false, correct: true }, placement);
-      const last = element!.lastElementChild!;
-      expect(last.classList.contains('cutie-answer-tag')).toBe(true);
-      expect(last.lastChild!.textContent).toBe('.');
+      const missed = mark({ yours: false, missed: true }, placement).element!.lastElementChild!;
+      expect(missed.classList.contains('cutie-answer-tag')).toBe(true);
+      expect(missed.lastChild!.textContent).toBe('.');
+      const graded = mark({ yours: true, grade: 'partial' }, placement).element!.querySelector('.cutie-answer-grade__text')!;
+      expect(graded.lastChild!.textContent).toBe('.');
     }
   });
 
   it('is never label text for a neighboring control', () => {
-    expect(mark({ yours: true, correct: true }).element!.hasAttribute('data-cutie-not-label')).toBe(true);
+    expect(mark({ yours: true, grade: 'correct' }).element!.hasAttribute('data-cutie-not-label')).toBe(true);
   });
 
   it('describes a focusable host by default, and never a select', () => {
     const focusable = document.createElement('span');
     focusable.tabIndex = 0;
-    markAnswer({ host: focusable, facts: { yours: true, correct: true }, placement: 'inText', id: 'h' });
+    markAnswer({ host: focusable, facts: { yours: true, grade: 'correct' }, placement: 'inText', id: 'h' });
     expect(focusable.getAttribute('aria-describedby')).toBe('h');
 
     const select = document.createElement('select');
-    markAnswer({ host: select, facts: { yours: true, correct: true }, placement: 'inText', id: 's' });
+    markAnswer({ host: select, facts: { yours: true, grade: 'correct' }, placement: 'inText', id: 's' });
     expect(select.hasAttribute('aria-describedby')).toBe(false);
 
     const plain = document.createElement('span');
-    markAnswer({ host: plain, facts: { yours: true, correct: true }, placement: 'inText', id: 'p' });
+    markAnswer({ host: plain, facts: { yours: true, grade: 'correct' }, placement: 'inText', id: 'p' });
     expect(plain.hasAttribute('aria-describedby')).toBe(false);
   });
 
   it('sets the state on its host and describes a focusable control', () => {
-    const { host, input, element } = mark({ yours: false, correct: true });
+    const { host, input, element } = mark({ yours: false, missed: true });
     expect(host.dataset.cutieAnswer).toBe('missed');
     expect(element!.id).toBe('m');
     expect(input.getAttribute('aria-describedby')).toBe('m');
+    expect(mark({ yours: true, grade: 'incorrect' }).host.dataset.cutieAnswer).toBe('yours-incorrect');
   });
 
-  it('says nothing about an option that is neither chosen nor correct', () => {
-    const { host, input, element } = mark({ yours: false, correct: false });
+  it('says nothing about an option that is neither chosen nor in the key', () => {
+    const { host, input, element } = mark({ yours: false, missed: false });
     expect(element).toBeNull();
     expect(host.dataset.cutieAnswer).toBeUndefined();
     expect(input.hasAttribute('aria-describedby')).toBe(false);
   });
 
   it('sets an in-text mark without parentheses, ending in a period read but not drawn', () => {
-    const { element } = mark({ yours: true, correct: true }, 'inText');
+    const { element } = mark({ yours: false, missed: true }, 'inText');
     expect(element!.textContent).toBe('Correct answer.');
     expect(element!.lastElementChild!.lastElementChild!.classList.contains('cutie-answer-punctuation')).toBe(true);
   });
 
   it('labels the key values, then draws each as an element of its own, joined by "or" or "and"', () => {
     const values = (joiner?: 'or' | 'and', list = ['A', 'B', 'C'], valueShape?: 'field' | 'box' | 'slot') =>
-      markAnswer({ facts: { yours: false, correct: true }, placement: 'cell', id: 'v', correctValues: list, joiner, valueShape })!;
+      markAnswer({ facts: { yours: false, missed: true }, placement: 'cell', id: 'v', correctValues: list, joiner, valueShape })!;
     const or = values();
     expect(spokenText(or)).toBe('Correct answer: A, B or C.');
     expect(Array.from(or.querySelectorAll('.cutie-answer-value')).map((value) => value.textContent)).toEqual(['A', 'B', 'C']);
@@ -201,13 +255,15 @@ describe('markAnswer', () => {
     expect(slot.querySelector('.cutie-answer-tag')!.textContent).toBe('Correct answer');
   });
 
-  it('never states a per-control verdict, or says "Your answer"', () => {
+  it('never says "Your answer", and keeps grades and "Correct answer" apart', () => {
     for (const facts of [
-      { yours: true, correct: true },
-      { yours: false, correct: true },
-    ]) {
-      expect(mark(facts).element!.textContent).not.toMatch(/incorrect|wrong|right\b|your answer|accepted|not the/i);
+      { yours: true, grade: 'correct' },
+      { yours: true, grade: 'incorrect' },
+      { yours: false, missed: true },
+    ] as const) {
+      expect(mark(facts).element!.textContent).not.toMatch(/wrong|right\b|your answer|accepted|not the/i);
     }
+    expect(mark({ yours: true, grade: 'correct' }).element!.textContent).not.toMatch(/answer/i);
   });
 });
 
@@ -215,23 +271,31 @@ describe('markInlineAnswer', () => {
   const inline = (options: Partial<Parameters<typeof markInlineAnswer>[2]>) => {
     const input = document.createElement('input');
     const element = markInlineAnswer(input, 'e', {
-      answered: true, credited: false, correctValues: ['York'], ...options,
-    });
+      answered: true, grade: 'incorrect', correctValues: ['York'], ...options,
+    })!;
     return { input, element };
   };
 
-  it('says "Correct" of a value the key credits, a per-control mark, with no correct value beside it', () => {
-    const { input, element } = inline({ credited: true });
+  it('grades a correct value with no correct value beside it', () => {
+    const { input, element } = inline({ grade: 'correct' });
     expect(spokenText(element)).toBe('Correct.');
     expect(element.querySelector('.cutie-answer-value')).toBeNull();
+    expect(element.querySelector('.cutie-answer-grade--icon-only')).not.toBeNull();
     expect(input.dataset.cutieAnswer).toBe('yours-correct');
   });
 
-  it('draws the correct value as an element of its own after a different value, after its label', () => {
-    const { input, element } = inline({});
+  it('grades a partially correct or incorrect value, then draws the correct value after its label', () => {
+    expect(spokenText(inline({}).element)).toBe('Incorrect, Correct answer: York.');
+    expect(spokenText(inline({ grade: 'partial' }).element)).toBe('Partially correct, Correct answer: York.');
+    expect(inline({}).input.dataset.cutieAnswer).toBe('yours-incorrect');
+    expect(inline({}).element.querySelector('.cutie-answer-value')!.textContent).toBe('York');
+  });
+
+  it('draws only the correct value after a value core didn\'t grade', () => {
+    const { input, element } = inline({ grade: null });
     expect(spokenText(element)).toBe('Correct answer: York.');
+    expect(element.querySelector('.cutie-answer-grade')).toBeNull();
     expect(input.dataset.cutieAnswer).toBe('yours');
-    expect(element.querySelector('.cutie-answer-value')!.textContent).toBe('York');
   });
 
   it('holds the label, then a space, then the value, in one chip', () => {
@@ -244,14 +308,14 @@ describe('markInlineAnswer', () => {
   });
 
   it('gives only the correct value for an empty blank', () => {
-    const { input, element } = inline({ answered: false });
+    const { input, element } = inline({ answered: false, grade: null });
     expect(spokenText(element)).toBe('Correct answer: York.');
     expect(input.dataset.cutieAnswer).toBe('missed');
   });
 
   it('joins alternative correct values with "or"', () => {
     const { element } = inline({ correctValues: ['York', 'Lancaster'] });
-    expect(spokenText(element)).toBe('Correct answer: York or Lancaster.');
+    expect(spokenText(element.querySelector('.cutie-answer-keyed')!)).toBe('Correct answer: York or Lancaster.');
   });
 
   it('describes the control it marks, which stays focusable', () => {
@@ -267,38 +331,48 @@ describe('markInlineAnswer', () => {
     box.textContent = value;
     p.append(before, box, after);
     const element = markInlineAnswer(box, 'e', {
-      answered: value !== '', credited: false, correctValues: ['York'], ...options,
+      answered: value !== '', grade: value === '' ? null : 'incorrect', correctValues: ['York'], ...options,
     });
     return { p, box, element };
   };
 
-  it('combines the value and its mark in one box, the value first, after a comma read but not drawn', () => {
-    const { p, box, element } = inSentence('', 'York', '.', { credited: true });
+  it('leads the box with a correct value\'s icon, its words read first, and draws no divider', () => {
+    const { p, box, element } = inSentence('', 'York', '.', { grade: 'correct' });
     combineInText(box, element);
     const combined = p.firstElementChild!;
     expect(combined.classList.contains('cutie-answer-combined')).toBe(true);
-    // The box itself is no label text boundary: its parts are (the lead, the
-    // key half), and the value is the control's own
+    // The box itself is no label text boundary: its parts are (the grade),
+    // and the value is the control's own
     expect(combined.hasAttribute('data-cutie-not-label')).toBe(false);
-    const [value, lead, key] = Array.from(combined.children);
+    const [grade, value] = Array.from(combined.children);
+    expect(grade!.classList.contains('cutie-answer-grade--correct')).toBe(true);
+    expect(grade!.hasAttribute('data-cutie-not-label')).toBe(true);
     expect(value).toBe(box);
+    expect(combined.children).toHaveLength(2);
     expect(box.classList.contains('cutie-answer-combined__value')).toBe(true);
-    expect(lead!.classList.contains('cutie-answer-lead')).toBe(true);
-    expect(key!.classList.contains('cutie-answer-combined__key')).toBe(true);
-    expect(key!.firstElementChild).toBe(element);
-    // Read in order: "York, Correct.", and the description is the mark alone
-    expect(spokenText(combined)).toBe('York, Correct.');
-    expect(box.getAttribute('aria-describedby')).toBe(element.id);
+    // Read in order: "Correct, York", and the grade alone describes the value
+    expect(spokenText(combined)).toBe('Correct, York');
+    expect(box.getAttribute('aria-describedby')).toBe(grade!.id);
     // The sentence's punctuation stays in the sentence, free to break onto the next line
     expect(combined.nextSibling!.textContent).toBe('.');
   });
 
-  it('holds the key\'s value in the same box when the learner\'s value differs, and the mark alone for an empty blank', () => {
+  it('leads with the grade and holds the key\'s value after a divider when the learner\'s value isn\'t correct', () => {
     const wrong = inSentence('', 'Leeds', '.', {});
     combineInText(wrong.box, wrong.element);
-    expect(spokenText(wrong.p.querySelector('.cutie-answer-combined')!)).toBe('Leeds, Correct answer: York.');
-    expect(wrong.p.querySelector('.cutie-answer-combined--empty')).toBeNull();
+    const combined = wrong.p.querySelector('.cutie-answer-combined')!;
+    const [grade, value, lead, key] = Array.from(combined.children);
+    expect(grade!.classList.contains('cutie-answer-grade--incorrect')).toBe(true);
+    expect(value).toBe(wrong.box);
+    expect(lead!.classList.contains('cutie-answer-lead')).toBe(true);
+    expect(key!.classList.contains('cutie-answer-combined__key')).toBe(true);
+    expect(spokenText(combined)).toBe('Incorrect, Leeds, Correct answer: York.');
+    // Focus reads the grade, then the key
+    expect(wrong.box.getAttribute('aria-describedby')).toBe(`${grade!.id} ${wrong.element!.id}`);
+    expect(combined.classList.contains('cutie-answer-combined--empty')).toBe(false);
+  });
 
+  it('holds the mark alone for an empty blank', () => {
     const empty = inSentence('', '', '.', {});
     combineInText(empty.box, empty.element);
     const combined = empty.p.querySelector('.cutie-answer-combined')!;
@@ -306,13 +380,14 @@ describe('markInlineAnswer', () => {
     // The empty value stays, to take focus and be described by the mark
     expect(combined.contains(empty.box)).toBe(true);
     expect(spokenText(combined)).toBe(', Correct answer: York.');
+    expect(empty.box.getAttribute('aria-describedby')).toBe(empty.element!.id);
   });
 
   it('follows running text with the same comma, without an anchor', () => {
     const p = document.createElement('p');
     const span = document.createElement('span');
     p.append(span, ' more');
-    const element = markAnswer({ host: span, facts: { yours: false, correct: true }, placement: 'inText', id: 't' })!;
+    const element = markAnswer({ host: span, facts: { yours: false, missed: true }, placement: 'inText', id: 't' })!;
     placeInText(span, element);
     expect(span.nextElementSibling!.classList.contains('cutie-answer-lead')).toBe(true);
     expect(span.nextElementSibling!.nextElementSibling).toBe(element);

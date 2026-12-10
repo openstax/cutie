@@ -2,7 +2,7 @@ import { byIdentifier } from '../../utils/dom.js';
 import { splitDirectedPair } from '../../utils/typeParser.js';
 import { associationCountViolations } from '../interactionHelpers/constraints.js';
 import { answerTargets } from '../interactionHelpers/keyAnswers.js';
-import { countPairings } from '../interactionHelpers/pairings.js';
+import { countPairings, pairingsAt } from '../interactionHelpers/pairings.js';
 import { reorderChildChoices } from '../interactionHelpers/shuffleGroups.js';
 import type { InteractionHooks } from './types.js';
 
@@ -20,7 +20,8 @@ export const gapMatchInteraction: InteractionHooks = {
     reorder: (order) => reorderChildChoices(interaction, isGapChoice, order),
   }],
   keyHolders: (interaction, value) => ({ holders: byIdentifier(gaps(interaction), splitDirectedPair(value).target) }),
-  keyedByTarget: true,
+  // Each choice that may go in the value's gap
+  alternatives: (interaction, value) => pairingsAt(gapChoices(interaction), gaps(interaction), value),
   // A gap holds one choice
   keyAnswers: (interaction, ...rest) =>
     answerTargets(gapChoices(interaction), gaps(interaction).map((gap) => ({ element: gap, holds: 1 })), ...rest),

@@ -1048,6 +1048,8 @@ describe('gapMatchInteraction evaluation', () => {
     return key.firstElementChild as HTMLElement;
   };
   const textOf = (mark: Element) => mark.textContent!.replace('\u2060', '');
+  /** The grade leading a gap's box, before the gap (see combineInText) */
+  const gradeBefore = (gap: Element) => gap.parentElement!.querySelector(':scope > .cutie-answer-grade');
 
   it('gives the correct choice in one box with each gap whose placement differs, read in order', () => {
     const container = render(
@@ -1070,7 +1072,7 @@ describe('gapMatchInteraction evaluation', () => {
     expect(gaps[0]!.querySelector('.cutie-gap-content')!.textContent).toBe('Choice 1.');
   });
 
-  it('marks a gap\'s placement correct when its pair is in the correct response, with no stamp', () => {
+  it('judges nothing without core\'s stamp, even a placement in the correct response', () => {
     const doc = createQtiDocument(`
       <qti-response-declaration identifier="R1" cardinality="multiple" base-type="directedPair">
         <qti-default-value><qti-value>C2 G1</qti-value></qti-default-value>
@@ -1081,11 +1083,12 @@ describe('gapMatchInteraction evaluation', () => {
     const container = document.createElement('div');
     container.appendChild(transformInteraction(doc, itemState));
     const gap = container.querySelector<HTMLElement>('.cutie-gap[data-identifier="G1"]')!;
-    expect(textOf(markAfter(gap))).toBe('Correct.');
-    expect(gap.dataset.cutieAnswer).toBe('yours-correct');
+    expect(gradeBefore(gap)).toBeNull();
+    expect(textOf(markAfter(gap))).toBe('Correct answer: Choice 2.');
+    expect(gap.dataset.cutieAnswer).toBe('yours');
   });
 
-  it('marks a gap\'s placement correct when core credits it, though the correct response lacks it', () => {
+  it('leads a gap\'s box with the icon of a placement core grades correct, though the correct response lacks it', () => {
     const doc = createQtiDocument(`
       <qti-response-declaration identifier="R1" cardinality="multiple" base-type="directedPair">
         <qti-default-value><qti-value>C1 G1</qti-value></qti-default-value>
@@ -1096,8 +1099,30 @@ describe('gapMatchInteraction evaluation', () => {
     const container = document.createElement('div');
     container.appendChild(transformInteraction(doc, itemState));
     const gap = container.querySelector<HTMLElement>('.cutie-gap[data-identifier="G1"]')!;
-    expect(textOf(markAfter(gap))).toBe('Correct.');
+    const grade = gradeBefore(gap)!;
+    expect(grade.classList.contains('cutie-answer-grade--correct')).toBe(true);
+    expect(grade.nextSibling!.textContent).toBe(' ');
+    expect(grade.nextElementSibling).toBe(gap);
+    // No key value, so no divider
+    expect(gap.nextElementSibling).toBeNull();
     expect(gap.dataset.cutieAnswer).toBe('yours-correct');
+    expect(gap.getAttribute('aria-describedby')).toContain(grade.id);
+  });
+
+  it('leads a gap\'s box with the icon of a placement core grades incorrect, then gives the key\'s choice', () => {
+    const doc = createQtiDocument(`
+      <qti-response-declaration identifier="R1" cardinality="multiple" base-type="directedPair">
+        <qti-default-value><qti-value>C1 G1</qti-value></qti-default-value>
+        <qti-correct-response><qti-value>C2 G1</qti-value></qti-correct-response>
+      </qti-response-declaration>
+      ${BASIC_GAP_MATCH_QTI.replace('<qti-gap identifier="G1"', '<qti-gap data-cutie-key-mismatch="" identifier="G1"')}
+    `);
+    const container = document.createElement('div');
+    container.appendChild(transformInteraction(doc, itemState));
+    const gap = container.querySelector<HTMLElement>('.cutie-gap[data-identifier="G1"]')!;
+    expect(gradeBefore(gap)!.classList.contains('cutie-answer-grade--incorrect')).toBe(true);
+    expect(textOf(markAfter(gap))).toBe('Correct answer: Choice 2.');
+    expect(gap.dataset.cutieAnswer).toBe('yours-incorrect');
   });
 
   it('shows the choice core picked for a gap over the one the correct response gives it', () => {

@@ -1,12 +1,12 @@
 import { toStringList } from '../utils/typeParser.js';
 import { KEY_ANSWER_ATTRIBUTE } from './content.js';
 import { interactionsIn } from './interactions/index.js';
-import { keyCredits } from './keyMatch.js';
+import { keyCredits } from './keyGrade.js';
 import { getCorrectResponse, getResponseDeclaration } from './responseDeclarations.js';
 
 /**
  * Picks the answer the client shows where the learner's credited values
- * (see markKeyMatches) leave something out (data-cutie-key-answer: the
+ * (see markKeyGrades) leave something out (data-cutie-key-answer: the
  * identifiers to show, space-separated, empty when nothing is missing).
  * Where the answer key allows more than one way to fill an interaction, the
  * correct response alone can show a value as missing that the learner
@@ -17,7 +17,7 @@ import { getCorrectResponse, getResponseDeclaration } from './responseDeclaratio
  * holder without a stamp (a template from an older core) is the client's to
  * show the correct response for.
  *
- * Like markKeyMatches it claims only what the declared answer key says,
+ * Like markKeyGrades it claims only what the declared answer key says,
  * through the same credit test (keyCredits), and never sends mapped values.
  * It also reads the interaction's own structure, such as how often a choice
  * may be used.

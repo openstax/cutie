@@ -1,3 +1,5 @@
+import { splitDirectedPair } from '../../utils/typeParser.js';
+
 /**
  * Interactions whose response pairs choices with the places they go
  * (directedPair "source target"): what pairings may be made, and how often
@@ -18,6 +20,20 @@ export function countPairings(sources: Element[], targets: Element[]): number {
     }
   }
   return pairings;
+}
+
+/**
+ * The pairings a learner may make at the target of a pairing: each source
+ * that may go there, as "source target". None when the target isn't one of
+ * the targets.
+ */
+export function pairingsAt(sources: Element[], targets: Element[], pairing: string): string[] {
+  const { target: identifier } = splitDirectedPair(pairing);
+  const target = targets.find((element) => element.getAttribute('identifier') === identifier);
+  if (!target) return [];
+  return sources
+    .filter((source) => allowsMatch(source, target) && allowsMatch(target, source))
+    .map((source) => `${source.getAttribute('identifier') ?? ''} ${identifier}`);
 }
 
 function allowsMatch(element: Element, other: Element): boolean {

@@ -22,33 +22,44 @@ and survives high contrast mode.
 |---|---|---|
 | **Selected** | "You chose this" | An accessible control holding the state (checked, pressed, the value), which may be visually hidden, plus a bold blue decoration: a border on boxes, an underline on passage text. |
 | **Neutral** | "You can choose this" | A thin grey edge. |
-| **Correct answer** | "This is in the answer key" | Green text, `Correct answer`, on the option, cell, phrase or value that is in the key. |
+| **Grade** | "How your answer compares with the key, in its own place" | The item verdict's icon and words on something the learner chose: ✓ `Correct` (green icon), ◐ `Partially correct` (blue icon), ✕ `Incorrect` (red icon). The words are in the icon's color. |
+| **Correct answer** | "This is in the answer key" | Green text, `Correct answer`, on the option, cell, phrase or value in the key that the learner didn't give. |
 | **Drop target** | "You can drop here" | A dashed blue edge, only while a choice is being placed. |
 | **Item verdict** | Whether the item as a whole was right | One panel at the top of the item: Correct, Incorrect or Partially correct. |
 
-### `Correct` on inline values
+### Grades compare with the key, not the score
 
-Text entry, drop-downs, gaps and passage phrases sit inline in a sentence. When the learner's own
-value is in the key, or the scoring map gives it full credit, the green text says `Correct` instead
-of repeating the value. It's the same cue, worded for a value the learner gave.
+A grade says how one answer compares with the answer key in its own place (an option, a gap, a
+match slot, a blank). cutie-core works it out from the declared key alone, the correct response and
+the scoring map, and never from response processing:
 
-- A matching value: `[1776 | Correct]`
-- A different value: `[Boston | Correct answer: Philadelphia]`
+- **Correct:** in the correct response, or worth as much as the best correct value there.
+- **Partially correct:** worth something, but less than the best correct value.
+- **Incorrect:** worth the least anything could get in that place, or nothing (0 or less).
+
+Without a scoring map, an answer is correct or incorrect. Where core can't read the key with
+confidence, it sends no grade, and the answer shows only its selected look.
+
+Grades are not the item's score. An item that gates or offsets its score can be Incorrect while
+some of its answers are graded Correct, and the grades show why. The item verdict is the only
+statement on the item's score. An item whose scoring disagrees with its key will look inconsistent:
+that's the author's to fix.
+
+Only what the learner chose is graded. A missed answer is never judged: it shows `Correct answer`.
+
+### Grades on inline values
+
+Text entry, drop-downs, gaps and passage phrases sit inline in a sentence. There the grade's icon
+stands alone, and its words are read but not drawn. Each blank's box leads with the icon:
+
+- A correct value: `[✓ 1776]`
+- A partially correct or incorrect value: `[✕ Boston | Correct answer: Philadelphia]` (◐ for
+  partial)
+- A value core didn't grade: `[Boston | Correct answer: Philadelphia]`
 - An empty blank: `[Correct answer: thirteen]`
 
-Match slots look like option boxes, so they follow the choice wording and say `Correct answer`.
-
-### Never "Incorrect" on a control
-
-No option, cell or control is ever marked "Incorrect", and nothing draws a cross or a red state on a
-learner's answer. QTI scoring is flexible: an answer that isn't the canonical correct response can
-still earn full or partial credit (alternate spellings, mappings, partial credit), and some items
-combine or gate scores across controls. "Not the canonical answer" doesn't reliably mean wrong. The
-display shows the key next to the learner's answer, and the item verdict is the only right/wrong
-statement.
-
-So a right pick shows both cues, a wrong pick shows only the selected look, and a missed answer
-shows only the green label.
+Option boxes, match slots and table cells have room for the words, so they show the icon and the
+words.
 
 ## Rules that apply everywhere
 
@@ -56,12 +67,13 @@ shows only the green label.
   looks exactly as it did when they chose it. Submitting may add marks and dim untouched
   distractors; it doesn't restyle what the learner chose.
 - **Blue means selected or drop target, nothing else.** Neutral controls and options have grey
-  edges. Don't make an unselected thing blue, or the selected one can't stand out.
+  edges. Don't make an unselected thing blue, or the selected one can't stand out. The one
+  exception is the partially correct grade's icon, which is the item verdict's own.
 - **Inline controls are not choices.** A text entry, a drop-down and a gap are one control type: a
   thin grey box with a focus ring and no bold selected decoration, filled or empty. Filling one
   doesn't change its edge.
-- **Labels are words.** Color is never the only signal, and there are no check or cross icons on
-  controls.
+- **Labels are words.** Color is never the only signal. An icon appears only with a grade, beside
+  its words (drawn, or read in running text), never on or in place of a native control.
 - **Nothing is dashed once answers are shown.** Dashes mean only "you can drop here". (Dashed edges
   for missed answers or wrong picks were tried and dropped: wrong and missed then differed only by
   blue vs grey.)
@@ -79,18 +91,20 @@ shows only the green label.
 
 ### Choice (single and multiple)
 
-- A chosen option keeps its bold blue border, right or wrong.
-- A correct option shows `Correct answer` in green at the bottom-right of its box, after the option
-  text and any explanation. In the markup it comes first in the option content, so screen readers
-  hear it before the option text.
-- A missed correct option keeps its neutral grey border plus the label.
+- A chosen option keeps its bold blue border, whatever its grade.
+- A chosen option shows its grade (`✓ Correct`, `◐ Partially correct`, `✕ Incorrect`) at the
+  bottom-right of its box, after the option text and any explanation. In the markup it comes first
+  in the option content, so screen readers hear it before the option text.
+- A missed correct option keeps its neutral grey border and shows `Correct answer` in green in the
+  same place.
 - Untouched distractors (not chosen, not in the key) get a lighter grey border, so the options that
   matter stand out.
 
 ### Text entry, drop-down and gap match
 
-- Finished, each blank becomes one outlined box: the learner's value, a slim divider, then the green
-  label. All three types look identical: a thin grey box, no blue and no drop-down arrow.
+- Finished, each blank becomes one outlined box: the grade's icon, the learner's value, and, unless
+  the value is correct, a slim divider and the key's value after the green label (see "Grades on
+  inline values"). All three types look identical: a thin grey box, no blue and no drop-down arrow.
 - The box moves to the next line as a unit when it doesn't fit, and its text wraps inside it.
 - While answering, a gap is the same thin grey box as a text entry. Picking up a word turns every
   gap that can take it into a dashed drop target.
@@ -106,21 +120,22 @@ shows only the green label.
   the picked-up option.
 - With a bank per column, the column's label sits over its bank, and each empty slot shows it in
   muted italic text as a placeholder.
-- Placed answers keep their bold blue border. One in the key shows `Correct answer` at the bottom
-  inside its border, like a correct choice.
+- Placed answers keep their bold blue border, and show their grade at the bottom inside it, like a
+  chosen option.
 - Each answer a column is missing follows as a slot-sized box with a neutral grey border and
   `Correct answer`, like a missed choice.
 
 ### Match table (matrix)
 
-- Checked inputs keep their normal look. A key cell shows `Correct answer` under its input. No cell
-  fills.
+- Checked inputs keep their normal look. A checked cell shows its grade under its input; a key cell
+  the learner didn't check shows `Correct answer`. No cell fills.
 
 ### Hottext (highlight passages)
 
 - Each selectable phrase keeps its underline: dotted, or a bold blue underline when chosen.
-- After each phrase in the key, a small raised green label: `Correct` if the learner chose it,
-  `Correct answer` if they missed it. No outlines or boxes around text.
+- After each phrase the learner chose, its grade's icon, small and raised; after each phrase in the
+  key they missed, a small raised green `Correct answer`. The icon judges what was chosen and the
+  words name the key, so the two stay apart. No outlines or boxes around text.
 
 ### Extended text and formula
 
@@ -151,7 +166,8 @@ shows only the green label.
 ## Adding or changing an interaction
 
 - Use the shared marks in `correctAnswerDisplay.ts` and the shared `CORRECT_ANSWER_TEXT` and
-  `CORRECT_TEXT`; don't write new label text or a new mark style.
+  `GRADE_TEXT`; don't write new label text or a new mark style. Read grades from core's stamps
+  (`gradeOf`); never judge a value in the client.
 - Decide which existing pattern the interaction is closest to (an option box, an inline control, a
   passage phrase, a free response) and follow that section above.
 - Carry every cue in a real control or real text first, then decorate it.

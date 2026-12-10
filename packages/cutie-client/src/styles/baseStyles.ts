@@ -50,7 +50,7 @@ const BASE_STYLES = `
     --cutie-primary-hover: #1e88e5;
     --cutie-feedback-correct: #0d7741;
     --cutie-feedback-incorrect: #d32f2f;
-    --cutie-feedback-info: #4a90e2;
+    --cutie-feedback-info: #1f6fc5;
     --cutie-line-height: 1.5;
     /*
      * Line height of a block holding inline controls (text entries,

@@ -196,8 +196,9 @@ function createColumn(
 
 /**
  * The correct-answer key, slot by slot, as on option boxes (a slot looks like
- * one): a filled slot whose source the key credits in the column says
- * "Correct answer", inside its border; one it doesn't gets nothing. Under
+ * one): a filled slot says how the key grades its source in the column
+ * ("✓ Correct", "◐ Partially correct", "✕ Incorrect"), inside its border;
+ * one core doesn't grade gets nothing. Under
  * the column's slots, in its key area, each source the key shows as missing
  * from the column is drawn as a box of its own with a slot's grey edge,
  * holding the source and, in the same place as on a placed one, "Correct
@@ -233,7 +234,7 @@ function drawKey(
       placed.add(sourceId);
       const mark = markAnswer({
         host: slot,
-        facts: { yours: true, correct: key.credits(sourceId, targetId) },
+        facts: { yours: true, grade: key.grade(sourceId, targetId) },
         placement: 'cell',
         // "Correct answer", as on an option box, which a slot looks like
         id: answerMarkId(responseIdentifier, index++),
@@ -257,7 +258,7 @@ function drawKey(
     let keyArea: HTMLElement | null = null;
     for (const sourceId of key.shownAt(targetId, [...placed])) {
       const mark = markAnswer({
-        facts: { yours: false, correct: true },
+        facts: { yours: false, missed: true },
         placement: 'cell',
         id: answerMarkId(responseIdentifier, index++),
         correctValues: [labelOf(sourceId)],

@@ -16,5 +16,6 @@ export const hottextInteraction: InteractionHooks = {
   maxChoices: (interaction) => readMaxChoices(interaction, 1),
   selectable: (interaction) => identifiersOf(hottexts(interaction)),
   keyHolders: (interaction, value) => ({ holders: byIdentifier(hottexts(interaction), value) }),
+  alternatives: (interaction) => identifiersOf(hottexts(interaction)),
   keyAnswers: answerOptions,
 };
