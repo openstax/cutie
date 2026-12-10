@@ -1043,14 +1043,30 @@ describe('matchInteraction evaluation', () => {
 
     it('marks a placed source core credits as correct, and shows as missing only what core shows', () => {
       const container = swapped('data-cutie-key-match="S2" data-cutie-key-answer=""', 'data-cutie-key-answer="S1"');
-      expect(marksIn(container, 'T1')).toEqual(['Correct answer.']);
+      expect(marksIn(container, 'T1')).toEqual(['Correct.']);
       expect(column(container, 'T1').querySelector('.cutie-match-key')).toBeNull();
       expect(marksIn(container, 'T2')).toEqual(['Correct answer, Source 1.']);
     });
 
-    it('credits only the sources a target\'s stamp lists', () => {
+    it('grades only the sources a target\'s stamps list', () => {
       const container = swapped('data-cutie-key-match="S1" data-cutie-key-answer=""', 'data-cutie-key-answer="S1"');
       expect(column(container, 'T1').querySelector<HTMLElement>('.cutie-match-slot--filled')!.dataset.cutieAnswer).toBe('yours');
+    });
+
+    it('grades each placed source by the stamp that lists it', () => {
+      for (const [stamp, grade, text] of [
+        ['data-cutie-key-partial="S2"', 'partial', 'Partially correct.'],
+        ['data-cutie-key-mismatch="S2"', 'incorrect', 'Incorrect.'],
+      ]) {
+        document.body.replaceChildren();
+        const container = swapped(`data-cutie-key-match="S1" ${stamp} data-cutie-key-answer="S1"`, 'data-cutie-key-answer=""');
+        const slot = column(container, 'T1').querySelector<HTMLElement>('.cutie-match-slot--filled')!;
+        expect(slot.dataset.cutieAnswer).toBe(`yours-${grade}`);
+        expect(marksIn(container, 'T1')).toEqual([text, 'Correct answer, Source 1.']);
+        // Words beside the icon: a slot has room for them
+        expect(slot.previousElementSibling!.querySelector(`.cutie-answer-grade--${grade} svg`)).not.toBeNull();
+        expect(slot.previousElementSibling!.querySelector('.cutie-answer-grade--icon-only')).toBeNull();
+      }
     });
 
     it('shows the correct response without core\'s stamps', () => {
@@ -1111,7 +1127,7 @@ describe('matchInteraction evaluation', () => {
 
   it('describes each filled slot by its own mark', () => {
     const container = render(
-      BASIC_MATCH_QTI,
+      BASIC_MATCH_QTI.replace('identifier="T1"', 'identifier="T1" data-cutie-key-match="S1"'),
       '',
       `<qti-default-value><qti-value>S1 T1</qti-value></qti-default-value>
        <qti-correct-response><qti-value>S1 T1</qti-value></qti-correct-response>`,
@@ -1119,13 +1135,15 @@ describe('matchInteraction evaluation', () => {
     const slot = column(container, 'T1').querySelector<HTMLElement>('.cutie-match-slot--filled')!;
     const mark = slot.previousElementSibling!;
     expect(slot.getAttribute('aria-describedby')).toContain(mark.id);
-    // Shown and read "Correct answer", as on an option box
-    expect(mark.querySelector('.cutie-answer-tag')!.textContent).toBe('Correct answer.');
+    // Shown and read "Correct", as on an option box
+    expect(mark.querySelector('.cutie-answer-tag')!.textContent).toBe('Correct.');
   });
 
-  it('marks a slot whose source belongs in the column, and draws its state on the slot', () => {
+  it('grades each filled slot, and draws its state on the slot', () => {
     const container = render(
-      COLUMN_BANKS_QTI,
+      COLUMN_BANKS_QTI
+        .replace('identifier="T_ACTIONS"', 'identifier="T_ACTIONS" data-cutie-key-match="ACT1"')
+        .replace('identifier="T_PARAMS"', 'identifier="T_PARAMS" data-cutie-key-mismatch="PAR1"'),
       '',
       `<qti-default-value><qti-value>ACT1 T_ACTIONS</qti-value><qti-value>PAR1 T_PARAMS</qti-value></qti-default-value>
        <qti-correct-response>
@@ -1135,10 +1153,10 @@ describe('matchInteraction evaluation', () => {
          <qti-value>PAR2 T_PARAMS</qti-value>
        </qti-correct-response>`,
     );
-    // A right placement says "Correct answer", as an option box does
-    expect(marksIn(container, 'T_ACTIONS')).toEqual(['Correct answer.', 'Correct answer, Action 2.']);
+    // A placement says its grade, as an option box does
+    expect(marksIn(container, 'T_ACTIONS')).toEqual(['Correct.', 'Correct answer, Action 2.']);
     expect(marksIn(container, 'T_CONDITION')).toEqual(['Correct answer, Condition 1.']);
-    expect(marksIn(container, 'T_PARAMS')).toEqual(['Correct answer, Parameter 2.']);
+    expect(marksIn(container, 'T_PARAMS')).toEqual(['Incorrect.', 'Correct answer, Parameter 2.']);
 
     const slots = Array.from(column(container, 'T_ACTIONS').querySelectorAll<HTMLElement>('.cutie-match-slot'));
     expect(slots.map((slot) => slot.dataset.cutieAnswer)).toEqual(['yours-correct', undefined]);

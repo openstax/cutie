@@ -586,6 +586,9 @@ describe('inlineChoiceInteraction evaluation', () => {
     return mark;
   };
   const textOf = (mark: Element) => mark.textContent!.replace('⁠', '');
+  /** The grade leading the box that holds the value box (see combineInText) */
+  const gradeIn = (container: HTMLElement) =>
+    container.querySelector('.cutie-answer-combined')!.querySelector(':scope > .cutie-answer-grade');
 
   it('renders nothing when there is no correct response', () => {
     const container = render('', '<qti-default-value><qti-value>LYON</qti-value></qti-default-value>');
@@ -607,24 +610,45 @@ describe('inlineChoiceInteraction evaluation', () => {
     expect(select.value).toBe('LYON');
   });
 
-  it('marks the learner\'s choice correct by membership in the correct response, with no stamp', () => {
+  it('judges nothing without core\'s stamp, even a choice in the correct response', () => {
     const container = render(
       '',
       `<qti-default-value><qti-value>PARIS</qti-value></qti-default-value>
        <qti-correct-response><qti-value>PARIS</qti-value></qti-correct-response>`,
     );
-    expect(textOf(markOf(container))).toBe('Correct.');
-    expect(container.querySelector<HTMLElement>('.cutie-inline-choice-value')!.dataset.cutieAnswer).toBe('yours-correct');
+    expect(gradeIn(container)).toBeNull();
+    expect(textOf(markOf(container))).toBe('Correct answer: Paris.');
+    expect(container.querySelector<HTMLElement>('.cutie-inline-choice-value')!.dataset.cutieAnswer).toBe('yours');
   });
 
-  it('marks the select as correct when core says the key credits a choice the correct response lacks', () => {
+  it('leads the box with a correct choice\'s icon alone, its words read, and no key value', () => {
     const container = render(
       'data-cutie-key-match=""',
       `<qti-default-value><qti-value>LYON</qti-value></qti-default-value>
        <qti-correct-response><qti-value>PARIS</qti-value></qti-correct-response>`,
     );
-    expect(textOf(markOf(container))).toBe('Correct.');
-    expect(container.querySelector<HTMLElement>('.cutie-inline-choice-value')!.dataset.cutieAnswer).toBe('yours-correct');
+    const grade = gradeIn(container)!;
+    expect(grade.classList.contains('cutie-answer-grade--correct')).toBe(true);
+    expect(grade.classList.contains('cutie-answer-grade--icon-only')).toBe(true);
+    expect(textOf(grade)).toBe('Correct,');
+    expect(container.querySelector('.cutie-answer-mark')).toBeNull();
+    const box = container.querySelector<HTMLElement>('.cutie-inline-choice-value')!;
+    expect(box.dataset.cutieAnswer).toBe('yours-correct');
+    expect(box.getAttribute('aria-describedby')).toBe(grade.id);
+  });
+
+  it('leads the box with an incorrect or partially correct choice\'s icon, then gives the correct choice', () => {
+    for (const [stamp, grade] of [['data-cutie-key-mismatch', 'incorrect'], ['data-cutie-key-partial', 'partial']]) {
+      document.body.replaceChildren();
+      const container = render(
+        `${stamp}=""`,
+        `<qti-default-value><qti-value>LYON</qti-value></qti-default-value>
+         <qti-correct-response><qti-value>PARIS</qti-value></qti-correct-response>`,
+      );
+      expect(gradeIn(container)!.classList.contains(`cutie-answer-grade--${grade}`)).toBe(true);
+      expect(textOf(markOf(container))).toBe('Correct answer: Paris.');
+      expect(container.querySelector<HTMLElement>('.cutie-inline-choice-value')!.dataset.cutieAnswer).toBe(`yours-${grade}`);
+    }
   });
 
   it('keeps the required indicator once read only, after the box holding the value and the mark', () => {

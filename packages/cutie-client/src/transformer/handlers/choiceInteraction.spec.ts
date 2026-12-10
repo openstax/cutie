@@ -1224,16 +1224,27 @@ describe('choiceInteraction evaluation', () => {
     itemState = new ItemStateImpl();
   });
 
-  function render(interactionAttrs: string, declaration: string, maxChoices = '1', prompt = ''): HTMLElement {
+  /**
+   * @param grades - Core's grade stamp on each choice the learner chose, as
+   *   core sends it (see cutie-core's markKeyGrades)
+   */
+  function render(
+    interactionAttrs: string,
+    declaration: string,
+    maxChoices = '1',
+    prompt = '',
+    grades: Record<string, 'match' | 'partial' | 'mismatch'> = {},
+  ): HTMLElement {
+    const stamp = (id: string) => (grades[id] ? ` data-cutie-key-${grades[id]}=""` : '');
     const doc = createQtiDocument(`
       <qti-response-declaration identifier="R1" cardinality="${maxChoices === '1' ? 'single' : 'multiple'}" base-type="identifier">
         ${declaration}
       </qti-response-declaration>
       <qti-choice-interaction response-identifier="R1" max-choices="${maxChoices}" ${interactionAttrs}>
         ${prompt}
-        <qti-simple-choice identifier="A">Alpha</qti-simple-choice>
-        <qti-simple-choice identifier="B">Beta</qti-simple-choice>
-        <qti-simple-choice identifier="C">Gamma</qti-simple-choice>
+        <qti-simple-choice identifier="A"${stamp('A')}>Alpha</qti-simple-choice>
+        <qti-simple-choice identifier="B"${stamp('B')}>Beta</qti-simple-choice>
+        <qti-simple-choice identifier="C"${stamp('C')}>Gamma</qti-simple-choice>
       </qti-choice-interaction>
     `);
     const container = document.createElement('div');
@@ -1421,6 +1432,9 @@ describe('choiceInteraction evaluation', () => {
       '',
       `<qti-default-value><qti-value>A</qti-value></qti-default-value>
        <qti-correct-response><qti-value>A</qti-value></qti-correct-response>`,
+      '1',
+      '',
+      { A: 'match' },
     );
     const review = reviewOf(container, 'A');
     // The mark leads the choice's content, beside its text (drawn at the end of its first line)
@@ -1429,12 +1443,33 @@ describe('choiceInteraction evaluation', () => {
     expect(mark.closest('label')).toBeNull();
     expect(mark.hasAttribute('aria-hidden')).toBe(false);
     expect(review.querySelector('.cutie-simple-choice-text')!.textContent).toBe('Alpha');
-    expect(markOf(container, 'A')).toBe('Correct answer.');
-    expect(description(container, 'A')).toBe('Correct answer.');
+    expect(markOf(container, 'A')).toBe('Correct.');
+    expect(description(container, 'A')).toBe('Correct.');
     expect(stateOf(container, 'A')).toBe('yours-correct');
+    // The grade's icon and words, never the key's label
+    expect(review.querySelector('.cutie-answer-grade--correct svg')).not.toBeNull();
   });
 
-  it('marks a missed correct choice, and gives a wrong pick its state with no words', () => {
+  it('grades a pick core grades partially correct or incorrect, in words beside the icon', () => {
+    const container = render(
+      '',
+      `<qti-default-value><qti-value>A</qti-value><qti-value>B</qti-value></qti-default-value>
+       <qti-correct-response><qti-value>C</qti-value></qti-correct-response>`,
+      '3',
+      '',
+      { A: 'partial', B: 'mismatch' },
+    );
+    expect([markOf(container, 'A'), markOf(container, 'B'), markOf(container, 'C')])
+      .toEqual(['Partially correct.', 'Incorrect.', 'Correct answer.']);
+    expect(['A', 'B', 'C'].map((value) => stateOf(container, value))).toEqual(['yours-partial', 'yours-incorrect', 'missed']);
+    expect(description(container, 'B')).toBe('Incorrect.');
+    expect(reviewOf(container, 'A').querySelector('.cutie-answer-grade--partial svg')).not.toBeNull();
+    expect(reviewOf(container, 'B').querySelector('.cutie-answer-grade--incorrect svg')).not.toBeNull();
+    // A missed answer is never judged: no icon
+    expect(reviewOf(container, 'C').querySelector('svg')).toBeNull();
+  });
+
+  it('marks a missed correct choice, and gives a pick core didn\'t grade its state with no words', () => {
     const container = render(
       '',
       `<qti-default-value><qti-value>B</qti-value></qti-default-value>
@@ -1449,18 +1484,20 @@ describe('choiceInteraction evaluation', () => {
     // Gamma is neither: no mark, no description
     expect(stateOf(container, 'C')).toBeUndefined();
     expect(container.querySelector('input[value="C"]')!.hasAttribute('aria-describedby')).toBe(false);
-    // Nothing says "incorrect" about a choice: that is the item verdict's job
+    // Without core's grade the client judges nothing, whatever the correct response says
     expect(container.textContent).not.toMatch(/incorrect/i);
   });
 
-  it('shows all four states for multiple cardinality', () => {
+  it('shows each state for multiple cardinality', () => {
     const container = render(
       '',
       `<qti-default-value><qti-value>A</qti-value><qti-value>B</qti-value></qti-default-value>
        <qti-correct-response><qti-value>A</qti-value><qti-value>C</qti-value></qti-correct-response>`,
       '3',
+      '',
+      { A: 'match', B: 'mismatch' },
     );
-    expect(['A', 'B', 'C'].map((value) => stateOf(container, value))).toEqual(['yours-correct', 'yours', 'missed']);
+    expect(['A', 'B', 'C'].map((value) => stateOf(container, value))).toEqual(['yours-correct', 'yours-incorrect', 'missed']);
     // Once final, the chosen treatment is on the review boxes of the checked choices
     itemState.setInteractionState('readonly');
     expect(['A', 'B', 'C'].map((value) => reviewOf(container, value).classList.contains('cutie-simple-choice--chosen')))
@@ -1487,9 +1524,9 @@ describe('choiceInteraction evaluation', () => {
       return container;
     };
 
-    it('marks a choice core credits as any correct answer', () => {
+    it('marks a choice core grades correct as any correct answer', () => {
       const container = render('');
-      expect(markOf(container, 'B')).toBe('Correct answer.');
+      expect(markOf(container, 'B')).toBe('Correct.');
       expect(stateOf(container, 'B')).toBe('yours-correct');
     });
 

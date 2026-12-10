@@ -8,4 +8,6 @@ export const textEntryInteraction: InteractionHooks = {
   guessableOptions: () => 0,
   validate: (interaction, response) => patternMaskViolations(interaction, String(response ?? '')),
   keyHolders: (interaction) => ({ holders: [interaction] }),
+  // Anything can be typed
+  alternatives: () => null,
 };

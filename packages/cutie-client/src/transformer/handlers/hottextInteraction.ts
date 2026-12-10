@@ -91,7 +91,6 @@ function drawAnswerMarks(
       host: button,
       facts: optionAnswerFacts(identifier, isSelected(button), correctResponse, holders.get(identifier), keyAnswer),
       placement: 'inText',
-      perControl: true,
       id: answerMarkId(responseIdentifier, index),
     });
     if (mark) placeInText(button, mark);
@@ -592,7 +591,7 @@ const HOTTEXT_INTERACTION_STYLES = `
     line-height: 1;
   }
 
-  .cutie-hottext-content .cutie-hottext + .cutie-answer-lead + .cutie-answer-mark--in-text .cutie-answer-tag--key {
+  .cutie-hottext-content .cutie-hottext + .cutie-answer-lead + .cutie-answer-mark--in-text .cutie-answer-tag {
     font-size: 0.8em;
     line-height: 1;
   }
@@ -612,8 +611,8 @@ const HOTTEXT_INTERACTION_STYLES = `
     text-decoration-thickness: 4px;
   }
 
-  .cutie-hottext-content .cutie-hottext:is(:hover, :focus-visible) + .cutie-answer-lead + .cutie-answer-mark--in-text .cutie-answer-tag--key,
-  .cutie-hottext-content .cutie-answer-mark--in-text:hover .cutie-answer-tag--key {
+  .cutie-hottext-content .cutie-hottext:is(:hover, :focus-visible) + .cutie-answer-lead + .cutie-answer-mark--in-text .cutie-answer-tag,
+  .cutie-hottext-content .cutie-answer-mark--in-text:hover .cutie-answer-tag {
     text-decoration: underline 1px;
     text-underline-offset: 0.15em;
   }
@@ -626,7 +625,7 @@ const HOTTEXT_INTERACTION_STYLES = `
     line-height: 1.4;
   }
 
-  .cutie-hottext-content :is(td, th) .cutie-hottext + .cutie-answer-lead + .cutie-answer-mark--in-text .cutie-answer-tag--key {
+  .cutie-hottext-content :is(td, th) .cutie-hottext + .cutie-answer-lead + .cutie-answer-mark--in-text .cutie-answer-tag {
     font-size: 0.875em;
     line-height: 1.4;
   }

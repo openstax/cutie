@@ -24,8 +24,14 @@ export const RETRY_MESSAGE_ATTRIBUTE = 'data-cutie-retry-message';
  */
 export const PREVIEW_ATTRIBUTE = 'data-cutie-preview';
 
-/** Marks a control holding a learner value the answer key gives full credit (see markKeyMatches) */
+/** Marks a control holding a learner value the answer key grades correct (see markKeyGrades) */
 export const KEY_MATCH_ATTRIBUTE = 'data-cutie-key-match';
+
+/** Marks a control holding a learner value the answer key grades partially correct (see markKeyGrades) */
+export const KEY_PARTIAL_ATTRIBUTE = 'data-cutie-key-partial';
+
+/** Marks a control holding a learner value the answer key grades incorrect (see markKeyGrades) */
+export const KEY_MISMATCH_ATTRIBUTE = 'data-cutie-key-mismatch';
 
 /** The answer to show with a control holding no correct or accepted value (see markKeyAnswers) */
 export const KEY_ANSWER_ATTRIBUTE = 'data-cutie-key-answer';
@@ -33,7 +39,15 @@ export const KEY_ANSWER_ATTRIBUTE = 'data-cutie-key-answer';
 /**
  * The attributes cutie-core adds for the client.
  */
-const RESERVED_ATTRIBUTES = [VERDICT_ATTRIBUTE, RETRY_MESSAGE_ATTRIBUTE, PREVIEW_ATTRIBUTE, KEY_MATCH_ATTRIBUTE, KEY_ANSWER_ATTRIBUTE];
+const RESERVED_ATTRIBUTES = [
+  VERDICT_ATTRIBUTE,
+  RETRY_MESSAGE_ATTRIBUTE,
+  PREVIEW_ATTRIBUTE,
+  KEY_MATCH_ATTRIBUTE,
+  KEY_PARTIAL_ATTRIBUTE,
+  KEY_MISMATCH_ATTRIBUTE,
+  KEY_ANSWER_ATTRIBUTE,
+];
 
 /**
  * Removes any authored copy of the attributes cutie-core adds for the client,

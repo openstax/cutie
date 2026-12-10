@@ -656,9 +656,19 @@ describe('hottextInteraction', () => {
         ${correct.length ? `<qti-correct-response>${correct.map((v) => `<qti-value>${v}</qti-value>`).join('')}</qti-correct-response>` : ''}
       </qti-response-declaration>`;
 
-    const renderEvaluated = (defaults: string[], correct: string[], attrs = 'max-choices="0"', cardinality = 'multiple') => {
+    /** Core's grade stamps on the hottexts the learner chose (see cutie-core's markKeyGrades) */
+    const graded = (grades: Record<string, 'match' | 'partial' | 'mismatch'>) => Object.entries(grades)
+      .reduce((text, [id, grade]) => text.replace(`identifier="${id}"`, `identifier="${id}" data-cutie-key-${grade}=""`), passage);
+
+    const renderEvaluated = (
+      defaults: string[],
+      correct: string[],
+      attrs = 'max-choices="0"',
+      cardinality = 'multiple',
+      grades: Record<string, 'match' | 'partial' | 'mismatch'> = { A: 'match', C: 'mismatch' },
+    ) => {
       const doc = createQtiDocument(
-        `<qti-hottext-interaction response-identifier="RESPONSE" ${attrs}>${passage}</qti-hottext-interaction>`,
+        `<qti-hottext-interaction response-identifier="RESPONSE" ${attrs}>${graded(grades)}</qti-hottext-interaction>`,
         evaluatedDecl(defaults, correct, cardinality)
       );
       return render(doc, itemState);
@@ -681,15 +691,25 @@ describe('hottextInteraction', () => {
     it('marks each hottext in the key right after it, and gives every chosen or key hottext its state', () => {
       const container = renderEvaluated(['A', 'C'], ['A', 'B']);
 
-      // A: selected and correct; B: correct, missed; C: selected, not correct; D: neither
-      // A per-control mark: the learner's own correct pick says "Correct"
+      // A: selected and correct; B: correct, missed; C: selected, incorrect; D: neither
+      // A pick's grade is its icon alone, its words read; a missed phrase is spelled out
       expect(markAfter(container, 'A')!.textContent).toBe('Correct.');
+      expect(markAfter(container, 'A')!.querySelector('.cutie-answer-grade--icon-only svg')).not.toBeNull();
       expect(markAfter(container, 'B')!.textContent).toBe('Correct answer.');
-      expect(markAfter(container, 'C')).toBeNull();
+      expect(markAfter(container, 'B')!.querySelector('svg')).toBeNull();
+      expect(markAfter(container, 'C')!.textContent).toBe('Incorrect.');
+      expect(markAfter(container, 'C')!.querySelector('.cutie-answer-grade--incorrect')).not.toBeNull();
       expect(markAfter(container, 'D')).toBeNull();
 
       expect(['A', 'B', 'C', 'D'].map((id) => button(container, id).dataset.cutieAnswer))
-        .toEqual(['yours-correct', 'missed', 'yours', undefined]);
+        .toEqual(['yours-correct', 'missed', 'yours-incorrect', undefined]);
+    });
+
+    it('gives a pick core didn\'t grade its state but no mark', () => {
+      const container = renderEvaluated(['A', 'C'], ['A', 'B'], undefined, undefined, {});
+      expect(markAfter(container, 'A')).toBeNull();
+      expect(markAfter(container, 'C')).toBeNull();
+      expect(button(container, 'A').dataset.cutieAnswer).toBe('yours');
       expect(container.textContent).not.toMatch(/incorrect/i);
     });
 
@@ -700,8 +720,8 @@ describe('hottextInteraction', () => {
       expect(mark.hasAttribute('aria-hidden')).toBe(false);
       // The hottext is a tab stop: described by its own mark too
       expect(button(container, 'A').getAttribute('aria-describedby')).toBe(mark.id);
-      // A chosen hottext outside the key says so by being pressed: no description
-      expect(button(container, 'C').hasAttribute('aria-describedby')).toBe(false);
+      // An incorrect pick is described by its grade too
+      expect(button(container, 'C').getAttribute('aria-describedby')).toBe(markAfter(container, 'C')!.id);
     });
 
     it('keeps the response and identifiers intact with marks drawn', () => {

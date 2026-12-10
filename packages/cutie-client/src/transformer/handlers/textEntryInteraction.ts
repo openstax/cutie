@@ -10,7 +10,7 @@ import type { ElementHandler, InteractionState, ResponseAccessorOptions, Transfo
 import { parseInputWidth } from '../vocabUtils.js';
 import {
   combineInText,
-  isCredited,
+  gradeOf,
   markInlineAnswer,
   readCorrectResponse,
 } from './evaluation/index.js';
@@ -134,13 +134,13 @@ class TextEntryInteractionHandler implements ElementHandler {
 
     // The correct answer of a finished attempt, in one box with the value
     // box (see markInlineAnswer, combineInText): the learner's value as
-    // correct when core credits it (see isCredited: the client never
+    // core grades it (see gradeOf: the client never
     // compares text), or else the correct value
     const correctResponse = readCorrectResponse(element, responseIdentifier, context.styleManager);
     const answerMark = correctResponse
       ? markInlineAnswer(valueBox, `correct-answer-${responseIdentifier}`, {
         answered: input.value.trim() !== '',
-        credited: isCredited(element),
+        grade: gradeOf(element),
         correctValues: correctResponse,
       })
       : null;

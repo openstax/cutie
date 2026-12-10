@@ -668,6 +668,9 @@ describe('textEntryInteraction evaluation', () => {
     return mark;
   };
   const textOf = (mark: Element) => mark.textContent!.replace('⁠', '');
+  /** The grade leading the box that holds the value box (see combineInText) */
+  const gradeIn = (container: HTMLElement) =>
+    container.querySelector('.cutie-answer-combined')!.querySelector(':scope > .cutie-answer-grade');
 
   it('renders nothing when there is no correct response', () => {
     const container = render('', '<qti-default-value><qti-value>york</qti-value></qti-default-value>');
@@ -692,32 +695,51 @@ describe('textEntryInteraction evaluation', () => {
     expect(container.querySelector('input')!.value).toBe('york');
   });
 
-  it('marks the input as the correct answer when core credits the learner\'s value', () => {
+  it('leads the box with a correct value\'s icon alone, its words read first, when core grades it correct', () => {
     const container = render(
       'data-cutie-key-match=""',
       `<qti-default-value><qti-value>York</qti-value></qti-default-value>
        <qti-correct-response><qti-value>York</qti-value></qti-correct-response>`,
     );
-    expect(textOf(markOf(container))).toBe('Correct.');
+    const grade = gradeIn(container)!;
+    expect(grade.classList.contains('cutie-answer-grade--correct')).toBe(true);
+    expect(grade.classList.contains('cutie-answer-grade--icon-only')).toBe(true);
+    expect(textOf(container.querySelector('.cutie-answer-combined')!)).toBe('Correct, York');
+    // No key value, and no divider
+    expect(container.querySelector('.cutie-answer-mark')).toBeNull();
     expect(boxOf(container).dataset.cutieAnswer).toBe('yours-correct');
+    expect(boxOf(container).getAttribute('aria-describedby')).toBe(grade.id);
   });
 
-  it('marks a value core credits as correct, though the correct response lacks it', () => {
+  it('marks a value core grades correct, though the correct response lacks it', () => {
     const container = render(
       'data-cutie-key-match=""',
       `<qti-default-value><qti-value>york</qti-value></qti-default-value>
        <qti-correct-response><qti-value>York</qti-value></qti-correct-response>`,
     );
-    expect(textOf(markOf(container))).toBe('Correct.');
+    expect(gradeIn(container)!.classList.contains('cutie-answer-grade--correct')).toBe(true);
     expect(container.querySelector('.cutie-answer-value')).toBeNull();
     expect(boxOf(container).dataset.cutieAnswer).toBe('yours-correct');
   });
 
-  it('compares no values itself: only core\'s stamp says a value is correct', () => {
+  it('grades a value core grades incorrect or partially correct, then gives the correct value', () => {
+    const declaration = `<qti-default-value><qti-value>Leeds</qti-value></qti-default-value>
+       <qti-correct-response><qti-value>York</qti-value></qti-correct-response>`;
+    const incorrect = render('data-cutie-key-mismatch=""', declaration);
+    expect(textOf(incorrect.querySelector('.cutie-answer-combined')!)).toBe('Incorrect, Leeds, Correct answer: York.');
+    expect(boxOf(incorrect).dataset.cutieAnswer).toBe('yours-incorrect');
+    expect(boxOf(incorrect).getAttribute('aria-describedby'))
+      .toBe(`${gradeIn(incorrect)!.id} ${markOf(incorrect).id}`);
+    document.body.replaceChildren();
+    const partial = render('data-cutie-key-partial=""', declaration);
+    expect(textOf(partial.querySelector('.cutie-answer-combined')!)).toBe('Partially correct, Leeds, Correct answer: York.');
+  });
+
+  it('compares no values itself: only core\'s stamp grades a value', () => {
     const declaration = `<qti-default-value><qti-value>3.0</qti-value></qti-default-value>
        <qti-correct-response><qti-value>3</qti-value></qti-correct-response>`;
-    // Core judges "3.0" as it judges responses (see cutie-core's markKeyMatches)
-    expect(textOf(markOf(render('data-cutie-key-match=""', declaration)))).toBe('Correct.');
+    // Core judges "3.0" as it judges responses (see cutie-core's markKeyGrades)
+    expect(gradeIn(render('data-cutie-key-match=""', declaration))!.classList.contains('cutie-answer-grade--correct')).toBe(true);
     // Without its stamp, even a value written exactly as the key's shows the key
     const unstamped = render('', `<qti-default-value><qti-value>3</qti-value></qti-default-value>
        <qti-correct-response><qti-value>3</qti-value></qti-correct-response>`);

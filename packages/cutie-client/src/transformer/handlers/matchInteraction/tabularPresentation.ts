@@ -148,7 +148,7 @@ function makeScrollable(scroller: HTMLElement, container: HTMLElement, context: 
 
 /**
  * The correct-answer key of a table, as in a choice interaction: each cell
- * the key credits or shows as missing gets its mark (see markAnswer) under
+ * the learner chose and the key grades, or the key shows as missing, gets its mark (see markAnswer) under
  * its input, outside the label so it is read in its own right, and
  * describing the input. The checked input alone says which cells are the
  * learner's; nothing is drawn on the cell. Nothing is reserved before
@@ -171,8 +171,8 @@ function drawKey(table: HTMLTableElement, key: MatchKey, responseIdentifier: str
       host: td,
       describes: input,
       facts: input.checked
-        ? { yours: true, correct: key.credits(source, target) }
-        : { yours: false, correct: key.shownAt(target, holdingAt(target)).includes(source) },
+        ? { yours: true, grade: key.grade(source, target) }
+        : { yours: false, missed: key.shownAt(target, holdingAt(target)).includes(source) },
       placement: 'cell',
       id: answerMarkId(responseIdentifier, `cell-${index}`),
     });

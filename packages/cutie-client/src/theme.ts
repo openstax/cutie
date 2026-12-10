@@ -18,7 +18,7 @@
  * | `primaryColor` | Non-text UI + accent text | 3:1 (1.4.11) | `bgColor` |
  * | `feedbackCorrectColor` | Icons, borders, correct-answer text | 4.5:1 (AA) | `bgColor`, `bgAltColor` |
  * | `feedbackIncorrectColor` | Icons, borders, error text | 4.5:1 (AA) | `bgColor`, `bgAltColor` |
- * | `feedbackInfoColor` | Icons, borders | 3:1 (1.4.11) | `bgColor` |
+ * | `feedbackInfoColor` | Icons, borders, partially-correct text | 4.5:1 (AA) | `bgColor` |
  *
  * `colorScheme` isn't a color: it tells the browser whether the theme is
  * light or dark (CSS `color-scheme`), so native controls (checkboxes, radios,
@@ -46,7 +46,7 @@ export interface ThemeOptions {
   feedbackCorrectColor?: string;
   /** Incorrect/error icon, border, and text color (default `#d32f2f`). Must meet 4.5:1 against `bgColor` and `bgAltColor`. */
   feedbackIncorrectColor?: string;
-  /** Info feedback icon and border color (default `#4a90e2`). Must meet 3:1 against `bgColor`. */
+  /** Info feedback icon and border, and partially-correct text color (default `#1f6fc5`). Must meet 4.5:1 against `bgColor`. */
   feedbackInfoColor?: string;
   /** Whether the theme is light or dark, for native controls (CSS `color-scheme`, default `'light'`). */
   colorScheme?: 'light' | 'dark';

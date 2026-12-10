@@ -31,11 +31,16 @@ export interface InteractionHooks {
   /** The identifiers a learner selects from, for bounding a mapped score (see inferResponseMaxScore) */
   selectable?(interaction: Element): string[];
 
-  /** The elements holding a value, for its key match stamp (see markKeyMatches) */
+  /** The elements holding a value, for its key grade stamp (see markKeyGrades) */
   keyHolders?(interaction: Element, value: string): KeyHolding;
 
-  /** Whether its directedPair values are judged at their target (see markKeyMatches) */
-  keyedByTarget?: boolean;
+  /**
+   * Every value a learner could give in the place a value takes, for the
+   * range the mapping allows there (see keyGrades): each of its options, or
+   * each of its choices placed at the value's target. Null when any value
+   * could be given (a typed entry).
+   */
+  alternatives?(interaction: Element, value: string): string[] | null;
 
   /**
    * The values to show at each of its holders where the learner's credited

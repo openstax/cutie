@@ -97,7 +97,29 @@ const marked = (doc: Document, tag: string): string[] =>
       return values ? `${id}=${values}` : `${id}`;
     });
 
-describe('markKeyMatches', () => {
+const GRADE_ATTRIBUTES = [
+  ['data-cutie-key-match', 'correct'],
+  ['data-cutie-key-partial', 'partial'],
+  ['data-cutie-key-mismatch', 'incorrect'],
+] as const;
+
+/**
+ * Each grade stamped: "identifier:grade" when the stamp grades its holder's
+ * own value (an empty stamp), else "identifier:grade=values" for the values
+ * it lists
+ */
+const graded = (doc: Document, tag: string): string[] =>
+  Array.from(doc.getElementsByTagName(tag)).flatMap((element) => {
+    const id = element.getAttribute('identifier') || element.getAttribute('response-identifier');
+    return GRADE_ATTRIBUTES
+      .filter(([attribute]) => element.hasAttribute(attribute))
+      .map(([attribute, grade]) => {
+        const values = element.getAttribute(attribute);
+        return values ? `${id}:${grade}=${values}` : `${id}:${grade}`;
+      });
+  });
+
+describe('markKeyGrades', () => {
   test('marks a text entry whose value hits a case-insensitive map entry in another case', async () => {
     const doc = await finish(textEntryItem, 'Hydrogen');
     expect(marked(doc, 'qti-text-entry-interaction')).toEqual(['RESPONSE']);
@@ -364,6 +386,264 @@ describe('markKeyMatches', () => {
         </p></qti-hottext-interaction>`,
       );
       expect(marked(await finish(hottextItem, ['H2']), 'qti-hottext')).toEqual([]);
+    });
+  });
+
+  describe('grades: correct, partially correct and incorrect in each value\'s own place', () => {
+    const declaration = (
+      cardinality: string,
+      baseType: string,
+      correct: string[],
+      entries: Record<string, number> | null,
+      mappingAttributes = 'default-value="0"',
+    ) => `
+      <qti-response-declaration identifier="RESPONSE" cardinality="${cardinality}" base-type="${baseType}">
+        ${correct.length ? `<qti-correct-response>${correct.map((v) => `<qti-value>${v}</qti-value>`).join('')}</qti-correct-response>` : ''}
+        ${entries ? `<qti-mapping ${mappingAttributes}>
+          ${Object.entries(entries).map(([key, value]) => `<qti-map-entry map-key="${key}" mapped-value="${value}"/>`).join('')}
+        </qti-mapping>` : ''}
+      </qti-response-declaration>`;
+    const choices = (ids = ['A', 'B', 'C', 'D']) => `<qti-choice-interaction response-identifier="RESPONSE" max-choices="0">
+      ${ids.map((id) => `<qti-simple-choice identifier="${id}">${id}</qti-simple-choice>`).join('')}
+    </qti-choice-interaction>`;
+    const choiceItem = (entries: Record<string, number> | null, correct = ['A', 'B'], mappingAttributes?: string, ids?: string[]) =>
+      wrap(declaration('multiple', 'identifier', correct, entries, mappingAttributes), choices(ids), entries ? mapScore() : '');
+    const textItem = (entries: Record<string, number> | null, mappingAttributes?: string) => wrap(
+      declaration('single', 'string', ['hydrogen'], entries, mappingAttributes),
+      '<p>Two atoms of <qti-text-entry-interaction response-identifier="RESPONSE"/>.</p>',
+      entries ? mapScore() : '',
+    );
+    const gapItem = (entries: Record<string, number>, correct: string[], g1MatchGroup = '') => wrap(
+      declaration('multiple', 'directedPair', correct, entries),
+      `<qti-gap-match-interaction response-identifier="RESPONSE">
+        ${['X', 'Y', 'Z'].map((id) => `<qti-gap-text identifier="${id}" match-max="0">${id}</qti-gap-text>`).join('')}
+        <p><qti-gap identifier="G1"${g1MatchGroup ? ` match-group="${g1MatchGroup}"` : ''}/> and <qti-gap identifier="G2"/></p>
+      </qti-gap-match-interaction>`,
+      mapScore(),
+    );
+    const textEntry = 'qti-text-entry-interaction';
+
+    describe('the triad: each gap judged on its own, whatever the item scores', () => {
+      test('a wrong cause is incorrect while both effects are correct', async () => {
+        const doc = await finish(triadItem, ['hyperglycemia G1', 'glucose G2', 'tremors G3']);
+        expect(graded(doc, 'qti-gap')).toEqual(['G1:incorrect', 'G2:correct', 'G3:correct']);
+      });
+
+      test('grades the same when response processing gates the effects and scores 0', async () => {
+        const gated = triadItem.replace(mapScore(), `
+          <qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value>`);
+        const doc = await finish(gated, ['hyperglycemia G1', 'glucose G2', 'tremors G3']);
+        expect(graded(doc, 'qti-gap')).toEqual(['G1:incorrect', 'G2:correct', 'G3:correct']);
+      });
+
+      test('an effect in the cause gap is incorrect there, though it earns 1 in an effect gap', async () => {
+        const doc = await finish(triadItem, ['glucose G1', 'tremors G2', 'hypoglycemia G3']);
+        expect(graded(doc, 'qti-gap')).toEqual(['G1:incorrect', 'G2:correct', 'G3:incorrect']);
+      });
+
+      test('grades nothing in an empty gap', async () => {
+        const doc = await finish(triadItem, ['hypoglycemia G1']);
+        expect(graded(doc, 'qti-gap')).toEqual(['G1:correct']);
+      });
+    });
+
+    describe('the bottom: the least a value could get in its place, or 0 when that is higher', () => {
+      test('with +1/-1 options, a -1 option is incorrect', async () => {
+        const doc = await finish(choiceItem({ A: 1, B: 1, C: -1, D: -1 }), ['A', 'C']);
+        expect(graded(doc, 'qti-simple-choice')).toEqual(['A:correct', 'C:incorrect']);
+      });
+
+      test('an unlisted option at a default of 0 is incorrect, though other options map below 0', async () => {
+        const doc = await finish(choiceItem({ A: 1, B: 1, C: -1 }), ['D']);
+        expect(graded(doc, 'qti-simple-choice')).toEqual(['D:incorrect']);
+      });
+
+      test('every value at or below 0 is incorrect, however far below', async () => {
+        const doc = await finish(choiceItem({ A: 1, B: -2, C: -1, D: 0 }, ['A']), ['B', 'C', 'D']);
+        expect(graded(doc, 'qti-simple-choice')).toEqual(['B:incorrect', 'C:incorrect', 'D:incorrect']);
+      });
+
+      test('a half-credit option is partially correct', async () => {
+        const doc = await finish(choiceItem({ A: 1, B: 1, C: 0.5, D: -1 }), ['A', 'C', 'D']);
+        expect(graded(doc, 'qti-simple-choice')).toEqual(['A:correct', 'C:partial', 'D:incorrect']);
+      });
+
+      test('the lowest option is incorrect even when every option earns credit', async () => {
+        const doc = await finish(choiceItem({ A: 2, B: 1, C: 1, D: 1.5 }, ['A']), ['B', 'D']);
+        expect(graded(doc, 'qti-simple-choice')).toEqual(['B:incorrect', 'D:partial']);
+      });
+
+      test('an unlisted option counts toward the bottom at the default value', async () => {
+        // D is unlisted, so it maps to the default 0 and the bottom is 0: B is above it
+        const doc = await finish(choiceItem({ A: 2, B: 1, C: 1 }, ['A']), ['B']);
+        expect(graded(doc, 'qti-simple-choice')).toEqual(['B:partial']);
+      });
+
+      test('the mapping\'s bounds play no part: they clamp the total, not an entry', async () => {
+        const doc = await finish(choiceItem({ A: 1, B: 1, C: -1, D: 0.5 }, ['A', 'B'], 'default-value="0" lower-bound="0" upper-bound="1"'), ['A', 'C', 'D']);
+        expect(graded(doc, 'qti-simple-choice')).toEqual(['A:correct', 'C:incorrect', 'D:partial']);
+      });
+
+      test('a correct response value is correct, though another correct value maps higher', async () => {
+        const doc = await finish(choiceItem({ A: 2, B: 1, C: 1 }), ['B', 'C']);
+        expect(graded(doc, 'qti-simple-choice')).toEqual(['B:correct', 'C:partial']);
+      });
+    });
+
+    describe('text entry: anything can be typed, so the default value is always in reach', () => {
+      test('a value worth less than the key value is partially correct, one hitting no entry incorrect', async () => {
+        expect(graded(await finish(textEntryItem, 'hydrogn'), textEntry)).toEqual(['RESPONSE:partial']);
+        expect(graded(await finish(textEntryItem, 'helium'), textEntry)).toEqual(['RESPONSE:incorrect']);
+      });
+
+      test('a case-sensitive entry in the wrong case misses it, so is incorrect', async () => {
+        expect(graded(await finish(textEntryItem, 'h'), textEntry)).toEqual(['RESPONSE:incorrect']);
+      });
+
+      test('a positive default below the key value is the bottom: a value at it is incorrect', async () => {
+        const item = textItem({ hydrogen: 1, hydrogn: 0.5 }, 'default-value="0.25"');
+        expect(graded(await finish(item, 'helium'), textEntry)).toEqual(['RESPONSE:incorrect']);
+        expect(graded(await finish(item, 'hydrogn'), textEntry)).toEqual(['RESPONSE:partial']);
+      });
+
+      test('an entry below a positive default is the bottom, and the default above it partial', async () => {
+        const item = textItem({ hydrogen: 1, oxygen: 0 }, 'default-value="0.5"');
+        expect(graded(await finish(item, 'oxygen'), textEntry)).toEqual(['RESPONSE:incorrect']);
+        expect(graded(await finish(item, 'helium'), textEntry)).toEqual(['RESPONSE:partial']);
+      });
+
+      test('grades no unlisted value when the default value is at least the key value', async () => {
+        const item = textItem({ hydrogen: 1, hydrogn: 0.5 }, 'default-value="1"');
+        expect(graded(await finish(item, 'helium'), textEntry)).toEqual([]);
+        // A listed value is still graded: it maps below every other
+        expect(graded(await finish(item, 'hydrogn'), textEntry)).toEqual(['RESPONSE:incorrect']);
+        expect(graded(await finish(item, 'hydrogen'), textEntry)).toEqual(['RESPONSE:correct']);
+      });
+    });
+
+    describe('without a mapping: correct or incorrect, compared exactly as scoring compares', () => {
+      test('a text entry in another case is incorrect: a correct response has no case setting', async () => {
+        const item = textItem(null);
+        expect(graded(await finish(item, 'hydrogen'), textEntry)).toEqual(['RESPONSE:correct']);
+        expect(graded(await finish(item, 'Hydrogen'), textEntry)).toEqual(['RESPONSE:incorrect']);
+      });
+
+      test('a wrong option is incorrect', async () => {
+        const doc = await finish(choiceItem(null), ['A', 'C']);
+        expect(graded(doc, 'qti-simple-choice')).toEqual(['A:correct', 'C:incorrect']);
+      });
+
+      test('a wrong pairing is incorrect', async () => {
+        const unmapped = triadItem.replace(/<qti-mapping[\s\S]*?<\/qti-mapping>/, '');
+        const doc = await finish(unmapped, ['hyperglycemia G1', 'tremors G2', 'glucose G3']);
+        // Without a mapping, an effect is correct only in its own gap
+        expect(graded(doc, 'qti-gap')).toEqual(['G1:incorrect', 'G2:incorrect', 'G3:incorrect']);
+      });
+
+      test('a value in the correct response is correct, the same value elsewhere incorrect', async () => {
+        const item = wrap(
+          declaration('single', 'identifier', ['B'], null),
+          `<p>Pick <qti-inline-choice-interaction response-identifier="RESPONSE">
+            <qti-inline-choice identifier="A">A</qti-inline-choice><qti-inline-choice identifier="B">B</qti-inline-choice>
+          </qti-inline-choice-interaction>.</p>`,
+        );
+        expect(graded(await finish(item, 'B'), 'qti-inline-choice-interaction')).toEqual(['RESPONSE:correct']);
+        expect(graded(await finish(item, 'A'), 'qti-inline-choice-interaction')).toEqual(['RESPONSE:incorrect']);
+      });
+    });
+
+    describe('where the key can\'t be read: no grade, never a guess', () => {
+      test('grades nothing without a correct response, even with a mapping', async () => {
+        const doc = await finish(choiceItem({ A: 1, B: -1 }, []), ['A', 'B']);
+        expect(graded(doc, 'qti-simple-choice')).toEqual([]);
+      });
+
+      test('grades only correct values when the correct values map to nothing positive', async () => {
+        const doc = await finish(choiceItem({ A: 0, B: 0, C: -1 }, ['A']), ['A', 'B', 'C']);
+        expect(graded(doc, 'qti-simple-choice')).toEqual(['A:correct']);
+      });
+
+      test('never calls a value incorrect that earns more than the correct value', async () => {
+        // A, correct but unlisted, maps to the default 0, so there is no key value; B earns 1
+        const doc = await finish(choiceItem({ B: 1 }, ['A']), ['B']);
+        expect(graded(doc, 'qti-simple-choice')).toEqual([]);
+      });
+
+      test('grades no unlisted option when the default value is at least the key value', async () => {
+        const doc = await finish(choiceItem({ A: 1, C: -1 }, ['A'], 'default-value="1"'), ['A', 'B', 'C']);
+        expect(graded(doc, 'qti-simple-choice')).toEqual(['A:correct', 'C:incorrect']);
+      });
+
+      test('grades nothing in an interaction without holders, such as an order interaction', async () => {
+        const item = wrap(
+          declaration('ordered', 'identifier', ['A', 'B'], null),
+          `<qti-order-interaction response-identifier="RESPONSE">
+            <qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice>
+          </qti-order-interaction>`,
+        );
+        const doc = await finish(item, ['B', 'A']);
+        expect(graded(doc, 'qti-simple-choice')).toEqual([]);
+        expect(graded(doc, 'qti-order-interaction')).toEqual([]);
+      });
+    });
+
+    describe('gaps and match targets: the range is the choices that may go there', () => {
+      const weighted = { 'X G1': 2, 'Z G1': 1, 'Y G2': 1, 'Z G2': 1 };
+
+      test('a weaker alternative for a gap is partially correct, a choice worth nothing there incorrect', async () => {
+        const doc = await finish(gapItem(weighted, ['X G1', 'Y G2']), ['Z G1', 'X G2']);
+        expect(graded(doc, 'qti-gap')).toEqual(['G1:partial', 'G2:incorrect']);
+      });
+
+      test('a choice that may not go in a gap leaves the range there', async () => {
+        // Only X and Z may go in G1, so Z, worth 1 of X's 2, is the least G1 can hold
+        const doc = await finish(gapItem(weighted, ['X G1', 'Y G2'], 'X Z'), ['Z G1']);
+        expect(graded(doc, 'qti-gap')).toEqual(['G1:incorrect']);
+      });
+
+      test('a match target lists each grade\'s sources in its own attribute', async () => {
+        const item = wrap(
+          declaration('multiple', 'directedPair', ['S1 T1', 'S2 T2'], { 'S1 T1': 2, 'S2 T1': 1, 'S2 T2': 1 }),
+          `<qti-match-interaction response-identifier="RESPONSE" max-associations="0">
+            <qti-simple-match-set>
+              ${['S1', 'S2', 'S3'].map((id) => `<qti-simple-associable-choice identifier="${id}" match-max="0">${id}</qti-simple-associable-choice>`).join('')}
+            </qti-simple-match-set>
+            <qti-simple-match-set>
+              ${['T1', 'T2'].map((id) => `<qti-simple-associable-choice identifier="${id}" match-max="0">${id}</qti-simple-associable-choice>`).join('')}
+            </qti-simple-match-set>
+          </qti-match-interaction>`,
+          mapScore(),
+        );
+        const doc = await finish(item, ['S1 T1', 'S2 T1', 'S3 T1', 'S3 T2']);
+        expect(graded(doc, 'qti-simple-associable-choice')).toEqual(['T1:correct=S1', 'T1:partial=S2', 'T1:incorrect=S3', 'T2:incorrect=S3']);
+      });
+    });
+
+    test('grades hottexts by identifier', async () => {
+      const item = wrap(
+        declaration('multiple', 'identifier', ['H1'], { H1: 1, H2: 0.5, H3: -1 }),
+        `<qti-hottext-interaction response-identifier="RESPONSE" max-choices="0"><p>
+          <qti-hottext identifier="H1">one</qti-hottext> <qti-hottext identifier="H2">two</qti-hottext> <qti-hottext identifier="H3">three</qti-hottext>
+        </p></qti-hottext-interaction>`,
+        mapScore(),
+      );
+      expect(graded(await finish(item, ['H1', 'H2', 'H3']), 'qti-hottext')).toEqual(['H1:correct', 'H2:partial', 'H3:incorrect']);
+    });
+
+    test('stamps no grade unless the correct response is shown', async () => {
+      const doc = await finish(textEntryItem, 'helium', { showEvaluation: 'correctness', maxTries: 1 });
+      expect(graded(doc, textEntry)).toEqual([]);
+    });
+
+    test('strips authored copies of every grade', async () => {
+      const authored = textEntryItem.replace(
+        '<qti-text-entry-interaction response-identifier="RESPONSE"/>',
+        '<qti-text-entry-interaction response-identifier="RESPONSE" data-cutie-key-partial="" data-cutie-key-mismatch=""/>',
+      );
+      const begun = await beginAttempt(authored, undefined, finished);
+      expect(begun.template).not.toContain('data-cutie-key-partial');
+      expect(begun.template).not.toContain('data-cutie-key-mismatch');
+      expect(graded(await finish(authored, 'hydrogen'), textEntry)).toEqual(['RESPONSE:correct']);
     });
   });
 });

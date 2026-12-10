@@ -568,7 +568,7 @@ export const MATCH_INTERACTION_STYLES = `
   }
 
   /* At the option box label's size, as the slot is styled like an option box */
-  :is(.cutie-match-slots, .cutie-match-key) .cutie-answer-tag--key {
+  :is(.cutie-match-slots, .cutie-match-key) .cutie-answer-tag {
     font-size: 1em;
     line-height: 1.5;
   }

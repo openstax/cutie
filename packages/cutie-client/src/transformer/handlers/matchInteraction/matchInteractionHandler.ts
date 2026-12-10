@@ -5,7 +5,7 @@ import {
 } from '../../../errors/validationDisplay.js';
 import { announce } from '../../../utils/liveRegion.js';
 import type { ElementHandler, InteractionState, TransformContext } from '../../types.js';
-import { creditsIdentifier, keyAnswerOf, parseDirectedPair, readCorrectResponse } from '../evaluation/index.js';
+import { gradeOf, keyAnswerOf, parseDirectedPair, readCorrectResponse } from '../evaluation/index.js';
 import { getDefaultValue } from '../responseUtils.js';
 import { type MatchChoice, readMatchSet, warnDuplicateIdentifiers } from './choices.js';
 import { createColumns } from './columnsPresentation.js';
@@ -235,9 +235,9 @@ export class MatchInteractionHandler implements ElementHandler {
 }
 
 /**
- * The answer key at each target: core's stamps on the QTI targets, the
- * sources it credits there (see isCredited) and those it shows as missing
- * (see keyAnswerOf), and without them the correct response's pairs. Null
+ * The answer key at each target: core's stamps on the QTI targets, how it
+ * grades each source there (see gradeOf) and those it shows as missing
+ * (see keyAnswerOf), and without the latter the correct response's pairs. Null
  * when no pair of the correct response could be read.
  */
 function readMatchKey(correctResponse: string[], targets: MatchChoice[]): MatchKey | null {
@@ -249,7 +249,7 @@ function readMatchKey(correctResponse: string[], targets: MatchChoice[]): MatchK
   const elementOf = (target: string) => targets.find(({ choice }) => choice.id === target)?.element;
 
   return {
-    credits: (source, target) => creditsIdentifier(source, correctAt(target), elementOf(target)),
+    grade: (source, target) => gradeOf(elementOf(target), source),
     shownAt: (target, holding) =>
       keyAnswerOf(elementOf(target)) ?? correctAt(target).filter((source) => !holding.includes(source)),
   };

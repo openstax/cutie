@@ -2,7 +2,7 @@ import { byIdentifier } from '../../utils/dom.js';
 import { splitDirectedPair } from '../../utils/typeParser.js';
 import { associationCountViolations } from '../interactionHelpers/constraints.js';
 import { answerTargets } from '../interactionHelpers/keyAnswers.js';
-import { countPairings, usesOf } from '../interactionHelpers/pairings.js';
+import { countPairings, pairingsAt, usesOf } from '../interactionHelpers/pairings.js';
 import { childShuffleGroup } from '../interactionHelpers/shuffleGroups.js';
 import type { InteractionHooks } from './types.js';
 
@@ -20,12 +20,16 @@ export const matchInteraction: InteractionHooks = {
   // Each match set is shuffled on its own
   shuffleGroups: (interaction) => Array.from(interaction.getElementsByTagName('qti-simple-match-set'))
     .map((set, index) => childShuffleGroup(set, 'qti-simple-associable-choice', index)),
-  // A target can hold several pairs, so its stamp lists its credited sources
+  // A target can hold several pairs, so its stamps list the sources they grade
   keyHolders: (interaction, value) => {
     const { source, target } = splitDirectedPair(value);
     return { holders: byIdentifier(matchSets(interaction)?.targets ?? [], target), listing: source };
   },
-  keyedByTarget: true,
+  // Each source that may pair with the value's target
+  alternatives: (interaction, value) => {
+    const sets = matchSets(interaction);
+    return sets ? pairingsAt(sets.sources, sets.targets, value) : [];
+  },
   // A target holds up to its match-max
   keyAnswers: (interaction, ...rest) => {
     const sets = matchSets(interaction);

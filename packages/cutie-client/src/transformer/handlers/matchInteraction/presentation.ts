@@ -1,5 +1,5 @@
 import type { TransformContext } from '../../types.js';
-import type { parseDirectedPair } from '../evaluation/index.js';
+import type { KeyGrade, parseDirectedPair } from '../evaluation/index.js';
 import type { MatchChoice } from './choices.js';
 
 export type DirectedPair = NonNullable<ReturnType<typeof parseDirectedPair>>;
@@ -34,8 +34,8 @@ export interface PresentationInput {
  * presentations draw it (see readMatchKey)
  */
 export interface MatchKey {
-  /** Whether the key credits a pair the learner made */
-  credits(source: string, target: string): boolean;
+  /** How the key grades a pair the learner made (see gradeOf), null when it doesn't */
+  grade(source: string, target: string): KeyGrade | null;
   /** The sources to show at a target as missing, given those it holds */
   shownAt(target: string, holding: readonly string[]): string[];
 }
