@@ -577,6 +577,30 @@ describe('gapMatchInteraction', () => {
       expect(document.activeElement).toBe(gap('G1'));
     });
 
+    it('drops a click selection when its gap is dragged elsewhere', () => {
+      const drop = (target: HTMLElement, data: string) => {
+        const event = new Event('drop', { bubbles: true, cancelable: true }) as DragEvent;
+        Object.defineProperty(event, 'dataTransfer', { value: { getData: () => data } });
+        target.dispatchEvent(event);
+      };
+      // Pick up C1 from G1, then drag G1 to the word bank
+      gap('G1').click();
+      expect(gap('G1').classList.contains('cutie-gap--selected')).toBe(true);
+      drop(container.querySelector<HTMLElement>('.cutie-gap-match-choices')!, 'gap:G1');
+      expect(gap('G1').classList.contains('cutie-gap--filled')).toBe(false);
+      expect(gap('G1').classList.contains('cutie-gap--selected')).toBe(false);
+      // The emptied gap is no longer a tab stop
+      expect(gap('G1').hasAttribute('tabindex')).toBe(false);
+
+      // Pick up C1 again from G1, then drag G1 to G2
+      drop(gap('G1'), 'choice:C1');
+      gap('G1').click();
+      drop(gap('G2'), 'gap:G1');
+      expect(gap('G2').getAttribute('data-choice-identifier')).toBe('C1');
+      expect(gap('G1').classList.contains('cutie-gap--selected')).toBe(false);
+      expect(gap('G1').hasAttribute('tabindex')).toBe(false);
+    });
+
     it('leaves no gap focusable while disabled, and restores the tab stops when enabled again', () => {
       itemState.setInteractionState('disabled');
       expect(container.querySelectorAll('.cutie-gap[tabindex]').length).toBe(0);
@@ -1244,6 +1268,9 @@ describe('gapMatchInteraction evaluation', () => {
     expect(gap.hasAttribute('aria-label')).toBe(false);
     expect(description()).toEqual(['Choice 1.', 'Press Enter to pick up, or Backspace to remove.']);
     itemState.setInteractionState('readonly');
+    expect(description()).toEqual(['Choice 1.']);
+    // Nor while a submission is pending
+    itemState.setInteractionState('disabled');
     expect(description()).toEqual(['Choice 1.']);
     itemState.setInteractionState('enabled');
     expect(description()).toEqual(['Choice 1.', 'Press Enter to pick up, or Backspace to remove.']);

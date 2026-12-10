@@ -35,7 +35,7 @@ export class GapMatchController {
   private gapMembers = new Map<string, MatchGroupMember>(); // gap-id -> its match-group (choice ids it accepts)
   private documentClickHandler: (e: MouseEvent) => void;
   private maxAssociations: number;
-  /** How to move a filled gap's choice, describing it while answering */
+  /** How to move a filled gap's choice, describing it while enabled */
   private instruction: HTMLElement;
 
   constructor(
@@ -151,6 +151,8 @@ export class GapMatchController {
           const gapId = data.slice(4);
           this.removeChoiceFromGap(gapId);
         }
+        // A drag replaces any click selection, which may be the dropped choice
+        this.clearSelection();
       }));
 
       // Click on word bank area (not on a choice) to return a selected choice
@@ -227,7 +229,12 @@ export class GapMatchController {
    * so a click can't strand focus on it, and is aria-disabled. While read only
    * every gap stays a tab stop, aria-disabled, so placements and correct
    * answers can be reviewed; while disabled (a submission pending) none is
-   * focusable.
+   * focusable. A filled gap is described with how to move its choice only
+   * while enabled.
+   *
+   * Removing a focused gap's tabindex drops focus to the page. Keyboard paths
+   * move focus first (see the gap's Backspace and Escape); a drag or a state
+   * change while a gap has focus doesn't, as with match's slots.
    */
   private syncGap(gapId: string): void {
     const element = this.gapElements.get(gapId);
@@ -239,6 +246,9 @@ export class GapMatchController {
       element.removeAttribute('tabindex');
     }
     element.setAttribute('aria-disabled', String(!actionable));
+
+    if (this.enabled && this.gapAssignments.has(gapId)) addAriaDescribedBy(element, this.instruction.id);
+    else removeAriaDescribedBy(element, this.instruction.id);
   }
 
   private syncGaps(): void {
@@ -505,6 +515,8 @@ export class GapMatchController {
           }
         }
       }
+      // A drag replaces any click selection, which may be the dragged choice
+      this.clearSelection();
     }));
   }
 
@@ -703,7 +715,6 @@ export class GapMatchController {
       gapElement.setAttribute('draggable', 'true');
 
       const content = this.choiceContents.get(choiceId) ?? '';
-      this.describeGap(gapId);
 
       // Update gap content: the choice, and a period read but not drawn, so
       // as a description it doesn't run into the next
@@ -739,7 +750,6 @@ export class GapMatchController {
       gapElement.removeAttribute('data-choice-identifier');
       gapElement.setAttribute('draggable', 'false');
 
-      this.describeGap(gapId);
 
       // Update gap content
       gapElement.querySelector('.cutie-gap-content')?.replaceChildren();
@@ -828,14 +838,6 @@ export class GapMatchController {
     this.syncGaps();
   }
 
-  /** Describe a filled gap with how to move its choice, unless the response is read only */
-  private describeGap(gapId: string): void {
-    const gapElement = this.gapElements.get(gapId);
-    if (!gapElement) return;
-    if (this.gapAssignments.has(gapId) && !this.readOnly) addAriaDescribedBy(gapElement, this.instruction.id);
-    else removeAriaDescribedBy(gapElement, this.instruction.id);
-  }
-
   /**
    * Make the interaction read-only while the response is final (call after
    * setEnabled(false)): the gaps become tab stops again, aria-disabled and
@@ -846,7 +848,6 @@ export class GapMatchController {
   setReadOnly(readOnly: boolean): void {
     this.readOnly = readOnly;
     this.container.classList.toggle('cutie-gap-match-interaction--readonly', readOnly);
-    for (const gapId of this.gapElements.keys()) this.describeGap(gapId);
     this.syncGaps();
 
     if (!readOnly) {
