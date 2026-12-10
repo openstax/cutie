@@ -1,12 +1,12 @@
 {
   "name": "@openstax/cutie-example",
   "description": "Example application demonstrating QTI v3 assessment items",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "dependencies": {
-    "@openstax/cutie-client": "2.2.7",
-    "@openstax/cutie-core": "2.2.4",
-    "@openstax/cutie-editor": "2.1.4",
-    "@openstax/cutie-samples": "1.1.5",
+    "@openstax/cutie-client": "2.2.8",
+    "@openstax/cutie-core": "2.2.5",
+    "@openstax/cutie-editor": "2.1.5",
+    "@openstax/cutie-samples": "1.1.6",
     "marked": "^18.1.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

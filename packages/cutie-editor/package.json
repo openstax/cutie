@@ -1,9 +1,9 @@
 {
   "name": "@openstax/cutie-editor",
   "description": "Framework-agnostic WYSIWYG editor for QTI v3 assessment items",
-  "version": "2.1.4",
+  "version": "2.1.5",
   "dependencies": {
-    "@openstax/cutie-core": "2.2.4",
+    "@openstax/cutie-core": "2.2.5",
     "slate": "^0.123.0",
     "slate-dom": "^0.123.0",
     "slate-history": "^0.115.0",
