@@ -4019,3 +4019,57 @@ describe('all-or-nothing across interactions', () => {
     ).toBe(0);
   });
 });
+
+describe('outcomes between submissions', () => {
+  // Each submission adds its response to FEEDBACK
+  const itemXml = (adaptive: boolean) => `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+                     identifier="feedback-append" adaptive="${adaptive}">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>
+  <qti-outcome-declaration identifier="FEEDBACK" cardinality="multiple" base-type="identifier"/>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
+    <qti-default-value><qti-value>0</qti-value></qti-default-value>
+  </qti-outcome-declaration>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
+      <qti-simple-choice identifier="A">A</qti-simple-choice>
+      <qti-simple-choice identifier="B">B</qti-simple-choice>
+    </qti-choice-interaction>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="FEEDBACK">
+      <qti-multiple>
+        <qti-variable identifier="FEEDBACK"/>
+        <qti-variable identifier="RESPONSE"/>
+      </qti-multiple>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>`;
+
+  const submitTwice = (adaptive: boolean) => {
+    const itemDoc = parser.parseFromString(itemXml(adaptive), 'text/xml');
+    const initial: AttemptState = {
+      variables: { SCORE: 0, FEEDBACK: null },
+      completionStatus: 'not_attempted',
+      options: resolveDeliveryOptions(),
+      triesAllowed: 1,
+      triesUsed: 0,
+      triesRemaining: 1,
+      score: null,
+    };
+    const first = processResponse(itemDoc, { RESPONSE: 'A' }, initial);
+    return processResponse(itemDoc, { RESPONSE: 'B' }, first);
+  };
+
+  test('a non-adaptive item starts each submission from its outcome defaults', () => {
+    const feedback = submitTwice(false).variables.FEEDBACK as unknown[];
+    expect(feedback).not.toContain('A');
+    expect(feedback).toContain('B');
+  });
+
+  test('an adaptive item keeps its outcomes from the last submission', () => {
+    const feedback = submitTwice(true).variables.FEEDBACK as unknown[];
+    expect(feedback).toContain('A');
+    expect(feedback).toContain('B');
+  });
+});

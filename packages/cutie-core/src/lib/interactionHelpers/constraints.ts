@@ -1,4 +1,5 @@
 import { splitDirectedPair, toStringList } from '../../utils/typeParser.js';
+import { matchesXmlSchemaPattern } from '../../utils/xmlSchemaPattern.js';
 import { type Target, usesOf } from './pairings.js';
 
 /**
@@ -99,6 +100,6 @@ function targetNoun(element: Element): string {
 /** The interaction's pattern-mask, when it has one that a text value doesn't match */
 export function patternMaskViolations(interaction: Element, value: string): ConstraintViolation[] {
   const patternMask = interaction.getAttribute('pattern-mask');
-  if (!patternMask || new RegExp(patternMask).test(value)) return [];
+  if (!patternMask || matchesXmlSchemaPattern(patternMask, value)) return [];
   return [{ constraint: 'pattern-mask', message: `Value does not match pattern "${patternMask}"` }];
 }

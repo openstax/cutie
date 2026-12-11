@@ -34,7 +34,7 @@ const INLINE_CHOICE_XML = itemXml(
 
 const TEXT_ENTRY_XML = itemXml(
   '<qti-response-declaration identifier="R1" cardinality="single" base-type="string"/>',
-  '<p>Answer: <qti-text-entry-interaction response-identifier="R1" pattern-mask="^[0-9]+$"/></p>',
+  '<p>Answer: <qti-text-entry-interaction response-identifier="R1" pattern-mask="[0-9]+"/></p>',
 );
 
 const EXTENDED_TEXT_XML = itemXml(

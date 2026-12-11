@@ -94,22 +94,6 @@ Change it together with the client, which also treats a missing
 `max-associations` as no limit (see `docs/outstanding-client-issues.md`), and
 check the samples and example items for ones that rely on no limit.
 
-## pattern-mask matches anywhere in the value
-
-**Issue:** `patternMaskViolations`
-(`packages/cutie-core/src/lib/interactionHelpers/constraints.ts`) tests
-`new RegExp(patternMask)` against the value, which passes when the pattern
-matches any part of it. QTI 3 defines `pattern-mask` (TextEntryInteraction,
-ExtendedTextInteraction) in the regular expression language of XML Schema
-Part 2, Appendix F, where a pattern must match the whole value. The client
-checks the same way (`textEntryInteraction.ts`).
-
-**Impact:** a `pattern-mask` of `[0-9]+` accepts "abc1".
-
-**Suggested fix:** anchor the pattern (`^(?:...)$`) in both core and the client.
-XML Schema regular expressions also differ from JavaScript's in other ways (character class
-subtraction, `\i` and `\c`), which anchoring doesn't cover.
-
 ## Order interaction choices aren't shuffled
 
 **Issue:** `qti-order-interaction` has no `shuffleGroups` hook
