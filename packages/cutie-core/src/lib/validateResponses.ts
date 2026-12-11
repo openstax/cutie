@@ -8,8 +8,15 @@ interface ValidationError {
 }
 
 /**
- * Error thrown when submitted responses violate interaction constraints.
- * Contains structured error details for each violated constraint.
+ * Thrown when a submission breaks its interactions' constraints. It's a
+ * server-side backstop: cutie-client enforces these constraints before submit,
+ * so this only fires for a submission the client should have prevented (a
+ * client bug, a host-built response, or a tampered request). It's thrown before
+ * any processing, so the attempt state is unchanged.
+ *
+ * `errors` (responseIdentifier, constraint, message) are diagnostics for
+ * logging, not an API for hosts to interpret or show to learners; the
+ * `constraint` labels aren't a stable contract.
  */
 export class ResponseValidationError extends Error {
   errors: ValidationError[];
