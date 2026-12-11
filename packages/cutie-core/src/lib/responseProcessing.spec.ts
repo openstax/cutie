@@ -1328,6 +1328,54 @@ describe('Standard Response Processing Templates', () => {
       newState = processResponse(itemDoc, { RESPONSE: 'York' }, currentState);
       expect(newState.variables.SCORE).toBe(1.0);
     });
+
+    describe('counts each distinct value once', () => {
+      const scoreFor = (cardinality: string, baseType: string, entries: string, response: unknown) => {
+        const itemDoc = parser.parseFromString(`<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="map-response-distinct">
+  <qti-response-declaration identifier="RESPONSE" cardinality="${cardinality}" base-type="${baseType}">
+    <qti-mapping default-value="0">${entries}</qti-mapping>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
+    <qti-default-value><qti-value>0</qti-value></qti-default-value>
+  </qti-outcome-declaration>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response.xml"/>
+</qti-assessment-item>`, 'text/xml');
+        const currentState: AttemptState = {
+          variables: { SCORE: 0 },
+          completionStatus: 'not_attempted',
+          options: resolveDeliveryOptions(),
+          triesAllowed: 1,
+          triesUsed: 0,
+          triesRemaining: 1,
+          score: null,
+        };
+        return processResponse(itemDoc, { RESPONSE: response }, currentState).variables.SCORE;
+      };
+      const entriesABC = `
+        <qti-map-entry map-key="A" mapped-value="0"/>
+        <qti-map-entry map-key="B" mapped-value="1"/>
+        <qti-map-entry map-key="C" mapped-value="0.5"/>`;
+
+      test('maps a repeated value once', () => {
+        expect(scoreFor('multiple', 'identifier', entriesABC, ['B', 'B', 'B'])).toBe(1);
+      });
+
+      test('maps {B,B,C} to 1.5, the spec example', () => {
+        expect(scoreFor('multiple', 'identifier', entriesABC, ['B', 'B', 'C'])).toBe(1.5);
+      });
+
+      test('counts ordered values once too', () => {
+        expect(scoreFor('ordered', 'identifier', entriesABC, ['C', 'B', 'C', 'B'])).toBe(1.5);
+      });
+
+      test('keeps values that differ by case apart under case-sensitive entries', () => {
+        const entries = `
+          <qti-map-entry map-key="Dog" mapped-value="1" case-sensitive="true"/>
+          <qti-map-entry map-key="dog" mapped-value="0.5" case-sensitive="true"/>`;
+        expect(scoreFor('multiple', 'string', entries, ['Dog', 'dog', 'Dog'])).toBe(1.5);
+      });
+    });
   });
 
   describe('MAP RESPONSE POINT Template', () => {

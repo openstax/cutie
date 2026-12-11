@@ -1,5 +1,5 @@
 import { splitDirectedPair } from '../../utils/typeParser.js';
-import { usesOf } from './pairings.js';
+import { type Target, usesOf } from './pairings.js';
 
 /**
  * Picks of the answer to show where a learner's credited values leave
@@ -25,12 +25,6 @@ export function answerOptions(
   const missing = needed.length - response.filter(credits).length;
   const shown = needed.filter((value) => !response.includes(value)).slice(0, Math.max(0, missing));
   return new Map([[interaction, shown]]);
-}
-
-export interface Target {
-  element: Element;
-  /** How many choices it holds at most */
-  holds: number;
 }
 
 /**

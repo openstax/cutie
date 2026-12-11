@@ -23,6 +23,15 @@ describe('evaluateResponse', () => {
     expect(evaluateResponse(itemDoc, 'RESPONSE', { RESPONSE: ['A'] })).toBe('partial');
   });
 
+  test('maps a repeated value once, so it cannot reach the maximum alone', () => {
+    const itemDoc = itemWith(`
+      <qti-mapping default-value="0">
+        <qti-map-entry map-key="A" mapped-value="1"/>
+        <qti-map-entry map-key="B" mapped-value="1"/>
+      </qti-mapping>`);
+    expect(evaluateResponse(itemDoc, 'RESPONSE', { RESPONSE: ['A', 'A', 'A'] })).toBe('partial');
+  });
+
   test('falls back to the correct response when the mapping has no known maximum', () => {
     const itemDoc = itemWith(`
       <qti-mapping default-value="0.5">

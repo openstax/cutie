@@ -142,3 +142,36 @@ same way) mark it correct.
 
 **Suggested fix:** apply the case-insensitive default only to `string`
 responses, in `findMapEntry`, so scoring and grading change together.
+
+## match-min isn't checked on submission
+
+**Issue:** `pairingUseViolations`
+(`packages/cutie-core/src/lib/interactionHelpers/constraints.ts`) checks each
+choice's `match-max` on submission, but nothing checks its `match-min`. QTI 3
+gives `match-min` (GapText, GapImg, SimpleAssociableChoice) as "the minimum
+number of gaps this choice must be associated with to form a valid response",
+so a response that leaves a choice under it is invalid.
+
+**Impact:** a gap match or match item that requires a choice to be used is
+accepted, and scored, without it. It can't raise a score. The client shows a
+hint but doesn't block submission either.
+
+**Suggested fix:** count each choice's uses against its `match-min` alongside
+`match-max`. That starts rejecting submissions the client allows today, so
+change it together with the client.
+
+## Submitted pairs aren't checked against match-group or the interaction's choices
+
+**Issue:** `validate` for gap match and match
+(`packages/cutie-core/src/lib/interactions/gapMatch.ts`, `match.ts`) checks how
+many pairs a response holds and how often each choice and target is used, but
+not whether a pair is one the interaction allows. A pair that a choice's or
+target's `match-group` forbids, or that names no choice or target in the
+interaction, is accepted.
+
+**Impact:** only a crafted submission can hold such a pair, since the client
+offers only the pairings the item allows. It earns something only when the
+mapping credits that pair.
+
+**Suggested fix:** reject pairs outside `pairingsAt`
+(`interactionHelpers/pairings.ts`) in the same `validate` hooks.

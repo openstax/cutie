@@ -330,7 +330,7 @@ describe('markKeyGrades', () => {
     });
 
     test('lists only correct pairs without a mapping', async () => {
-      expect(marked(await finish(matchItem(false), ['S2 T1', 'S2 T2']), 'qti-simple-associable-choice')).toEqual(['T2=S2']);
+      expect(marked(await finish(matchItem(false, '0'), ['S1 T1', 'S2 T1']), 'qti-simple-associable-choice')).toEqual(['T1=S1']);
     });
 
     test('marks no source', async () => {

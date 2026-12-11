@@ -199,6 +199,9 @@ function applyMappingBounds(
 
 /**
  * Map a response variable through its qti-mapping (the qti-map-response operator).
+ * A container sums the mapped values of its distinct values: "If a container
+ * contains multiple instances of the same value then that value is counted
+ * once only" (QTI 3 Information Model, mapResponse).
  * Returns 0 when the response is null or the declaration has no mapping.
  */
 export function mapResponse(
@@ -218,7 +221,7 @@ export function mapResponse(
   }
 
   const score = Array.isArray(responseValue)
-    ? responseValue.reduce<number>((sum, value) => sum + getMappedValue(value, mapping), 0)
+    ? [...new Set<unknown>(responseValue)].reduce<number>((sum, value) => sum + getMappedValue(value, mapping), 0)
     : getMappedValue(responseValue, mapping);
 
   return applyMappingBounds(score, mapping);
