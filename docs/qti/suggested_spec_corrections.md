@@ -244,22 +244,6 @@ which cutie doesn't support, so no supported interaction produces one today.
 **Suggested fix:** Read and write `qti-field-value` entries (with each field's
 base type) for record cardinality in both places.
 
-## 15. `qti-exit-response` crashes submission
-
-**File:** `packages/cutie-core/src/lib/responseProcessing.ts:232`
-
-**Spec:** QTI 3 Information Model, ResponseRuleGroup §6.39.5: "The exit
-response rule terminates response processing immediately (for this
-invocation)." It ends processing; it isn't an error.
-
-**Cutie:** It throws `ExitResponseError`, and nothing in cutie-core catches
-it, so `submitResponse` fails with "Exit response". Template processing handles
-the matching rule correctly: `qti-exit-template` throws `ExitTemplateError`,
-which `initializeState.ts:217` catches.
-
-**Suggested fix:** Catch `ExitResponseError` where response processing runs
-its rules, the same way template processing catches `ExitTemplateError`.
-
 ## 17. `qti-map-response` of a NULL response returns 0
 
 **File:** `packages/cutie-core/src/lib/responseDeclarations.ts` (`mapResponse`,

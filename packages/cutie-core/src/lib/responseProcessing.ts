@@ -109,9 +109,17 @@ export function processResponse(
       // Use standard template
       executeResponseTemplate(template, itemDoc, variables);
     } else {
-      // Execute inline response processing rules
-      for (const child of getChildElements(responseProcessing)) {
-        executeResponseRule(child, itemDoc, variables);
+      // Execute inline response processing rules. qti-exit-response ends
+      // processing for this invocation; values set before it are kept
+      // (QTI 3 Information Model §6.39.5)
+      try {
+        for (const child of getChildElements(responseProcessing)) {
+          executeResponseRule(child, itemDoc, variables);
+        }
+      } catch (error) {
+        if (!(error instanceof ExitResponseError)) {
+          throw error;
+        }
       }
     }
   }

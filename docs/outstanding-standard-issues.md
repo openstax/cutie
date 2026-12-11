@@ -126,3 +126,58 @@ same way) mark it correct.
 
 **Suggested fix:** apply the case-insensitive default only to `string`
 responses, in `findMapEntry`, so scoring and grading change together.
+
+## Exit rules stop processing by throwing
+
+**Issue:** `qti-exit-response` and `qti-exit-template` end processing by
+throwing `ExitResponseError` (`packages/cutie-core/src/lib/responseProcessing.ts`)
+and `ExitTemplateError` (`initializeState.ts`). Each top-level rule loop has to
+catch its own exception and rethrow anything else. The exit is a normal end of
+processing (Information Model §6.39.5), but it travels the same way as a
+failure, and no rule executor's signature shows that it can end the run.
+
+**Impact:** any new place that runs rules has to remember the catch, or exits
+crash processing. That's how `qti-exit-response` went uncaught until it was
+fixed. Rules that are still missing, such as `qti-response-processing-fragment`
+(whose exit also ends the whole run), and test-level outcome processing would
+each need a third copy of the try/catch.
+
+**Suggested fix:** make every rule executor return a result. All results share
+a base shape that carries the control signal, and a rule that also produces a
+value extends that shape rather than returning a separate value:
+
+```ts
+interface RuleResult {
+  flow: 'continue' | 'exit';
+}
+
+// A branch also reports whether its condition matched
+interface BranchResult extends RuleResult {
+  matched: boolean;
+}
+
+function runRules<C>(
+  rules: Iterable<Element>,
+  context: C,
+  execute: (rule: Element, context: C) => RuleResult,
+): RuleResult {
+  for (const rule of rules) {
+    const result = execute(rule, context);
+    if (result.flow === 'exit') return result;
+  }
+  return { flow: 'continue' };
+}
+```
+
+- The top-level rule list, `qti-response-else`, the rules inside a matched
+  `qti-response-if` or `qti-response-else-if`, and the template equivalents all
+  go through `runRules`. Exit handling then lives in one place, and both
+  exception classes go away.
+- `evaluateResponseIf` and `evaluateTemplateIf` return a `BranchResult`. The
+  enclosing condition stops trying branches once one has matched, and passes
+  `flow` up unchanged.
+- New rule results (for example, a fragment or a rule that also records
+  something) extend `RuleResult` so `runRules` can still read their `flow`.
+- TypeScript doesn't flag an ignored return value, so a caller can still drop
+  `flow`. Every caller that runs nested rules should go through `runRules`
+  rather than looping by hand.
