@@ -1,4 +1,4 @@
-/* spell-checker: ignore mrow MATHML mathcolor */
+/* spell-checker: ignore mrow MATHML mathcolor xlink */
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
 import { beginAttempt, renderPreview, submitResponse } from '../index.js';
@@ -1224,6 +1224,15 @@ describe('renderTemplate', () => {
       expect(template).toContain('<m:mi>A</m:mi>');
     });
 
+    test('leaves an mi naming an empty string or empty container math variable as authored', async () => {
+      for (const value of ['', []]) {
+        const template = await render(mathItem(mathVariable('A'), '<m:math><m:mi>A</m:mi></m:math>'), { A: value });
+
+        expect(template).toContain('<m:mi>A</m:mi>');
+        expect(template).not.toContain('<m:mn');
+      }
+    });
+
     test('carries the attributes of an mi to its mn', async () => {
       const template = await render(
         mathItem(mathVariable('A'), '<m:math><m:mi mathcolor="red" class="coefficient">A</m:mi></m:math>'),
@@ -1231,6 +1240,32 @@ describe('renderTemplate', () => {
       );
 
       expect(template).toContain('<m:mn mathcolor="red" class="coefficient">5</m:mn>');
+    });
+
+    test('keeps the prefix declaration of an mi that declares its own prefix', async () => {
+      const template = await render(
+        mathItem(mathVariable('A'), `<m:math><mm:mi xmlns:mm="${MATHML}">A</mm:mi></m:math>`),
+        { A: 5 }
+      );
+      const errors: string[] = [];
+      const parsed = new DOMParser({
+        errorHandler: { warning: (e) => errors.push(e), error: (e) => errors.push(e), fatalError: (e) => errors.push(e) },
+      }).parseFromString(template, 'text/xml');
+
+      expect(errors).toEqual([]);
+      expect(template).toContain(`<mm:mn xmlns:mm="${MATHML}">5</mm:mn>`);
+      expect(parsed.getElementsByTagNameNS(MATHML, 'mn')).toHaveLength(1);
+    });
+
+    test('keeps namespaced attributes of an mi in their namespace', async () => {
+      const xlink = 'http://www.w3.org/1999/xlink';
+      const template = await render(
+        mathItem(mathVariable('A'), `<m:math xmlns:xlink="${xlink}"><m:mi xlink:href="#a">A</m:mi></m:math>`),
+        { A: 5 }
+      );
+      const number = parser.parseFromString(template, 'text/xml').getElementsByTagNameNS(MATHML, 'mn')[0];
+
+      expect(number?.getAttributeNS(xlink, 'href')).toBe('#a');
     });
 
     describe('variables that are not template variables', () => {

@@ -456,7 +456,9 @@ function mathVariableValues(
     const value = variables[identifier];
     // NULL leaves the authored identifier; QTI 3 gives no rule, and an empty mn
     // would break the expression silently (unlike substituteVariables, which prints '')
-    if (value === undefined || value === null) continue;
+    const isNull = value === null || value === undefined || value === ''
+      || (Array.isArray(value) && value.length === 0);
+    if (isNull) continue;
     result[identifier] = value;
   }
   return result;
@@ -480,8 +482,9 @@ function substituteMathVariables(
 
       const qualifiedName = element.prefix ? `${element.prefix}:${numberName}` : numberName;
       const number = root.ownerDocument.createElementNS(MATHML_NAMESPACE, qualifiedName);
+      // Attributes carry over as authored, including a ci's type, which may not be a valid cn type
       for (const attribute of Array.from(element.attributes)) {
-        number.setAttribute(attribute.name, attribute.value);
+        number.setAttributeNS(attribute.namespaceURI, attribute.name, attribute.value);
       }
       number.appendChild(root.ownerDocument.createTextNode(String(values[name])));
       element.parentNode?.replaceChild(number, element);
