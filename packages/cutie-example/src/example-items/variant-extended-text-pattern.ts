@@ -32,7 +32,7 @@ adaptive="false" time-dependent="false" xml:lang="en">
 
     <qti-extended-text-interaction response-identifier="RESPONSE"
       min-strings="1"
-      pattern-mask="^\\d+$"
+      pattern-mask="\\d+"
       data-patternmask-message="Enter a whole number."
       placeholder-text="Type a number..."
       class="qti-height-lines-3">

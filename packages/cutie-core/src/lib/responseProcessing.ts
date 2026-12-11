@@ -8,6 +8,7 @@ import {
   type SubEvaluate,
 } from './expressionEvaluator/index.js';
 import { getExternalScoredInfo } from './externalScoring.js';
+import { resetOutcomeVariables } from './initializeState.js';
 import {
   compareResponseValues,
   getCorrectResponse,
@@ -83,6 +84,11 @@ export function processResponse(
 ): AttemptState {
   // Create a copy of the current state's variables
   const variables: Record<string, unknown> = { ...currentState.variables };
+
+  // A non-adaptive item works its outcomes out from scratch on each
+  // submission; an adaptive item keeps them from one submission to the next
+  // (QTI 3 Information Model §2.2.2.3)
+  if (!isAdaptive(itemDoc)) resetOutcomeVariables(itemDoc, variables, currentState.defaultValues);
 
   // The built-in numAttempts counts submissions within a try, including this
   // one, so response processing sees it (a fresh try restarts it)

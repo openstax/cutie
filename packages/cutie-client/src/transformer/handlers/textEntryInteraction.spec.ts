@@ -377,7 +377,7 @@ describe('textEntryInteraction', () => {
 
     it('renders indicator when pattern-mask is present', () => {
       const doc = createQtiDocument(`
-        <qti-text-entry-interaction response-identifier="R1" pattern-mask="^\\d+$">
+        <qti-text-entry-interaction response-identifier="R1" pattern-mask="\\d+">
         </qti-text-entry-interaction>
       `);
 
@@ -392,7 +392,7 @@ describe('textEntryInteraction', () => {
 
     it('keeps the input and indicator together in one wrapper', () => {
       const doc = createQtiDocument(`
-        <qti-text-entry-interaction response-identifier="R1" pattern-mask="^\\d+$">
+        <qti-text-entry-interaction response-identifier="R1" pattern-mask="\\d+">
         </qti-text-entry-interaction>
       `);
 
@@ -420,7 +420,7 @@ describe('textEntryInteraction', () => {
 
     it('uses custom data-patternmask-message as indicator title', () => {
       const doc = createQtiDocument(`
-        <qti-text-entry-interaction response-identifier="R1" pattern-mask="^\\d+$" data-patternmask-message="Enter a number">
+        <qti-text-entry-interaction response-identifier="R1" pattern-mask="\\d+" data-patternmask-message="Enter a number">
         </qti-text-entry-interaction>
       `);
 
@@ -434,7 +434,7 @@ describe('textEntryInteraction', () => {
 
     it('uses default "Required format" title when no custom message', () => {
       const doc = createQtiDocument(`
-        <qti-text-entry-interaction response-identifier="R1" pattern-mask="^\\d+$">
+        <qti-text-entry-interaction response-identifier="R1" pattern-mask="\\d+">
         </qti-text-entry-interaction>
       `);
 
@@ -464,7 +464,7 @@ describe('textEntryInteraction', () => {
 
     it('returns valid:true when response matches pattern', () => {
       const doc = createQtiDocument(`
-        <qti-text-entry-interaction response-identifier="R1" pattern-mask="^\\d+$">
+        <qti-text-entry-interaction response-identifier="R1" pattern-mask="\\d+">
         </qti-text-entry-interaction>
       `);
 
@@ -482,7 +482,7 @@ describe('textEntryInteraction', () => {
 
     it('returns valid:false when response does not match pattern', () => {
       const doc = createQtiDocument(`
-        <qti-text-entry-interaction response-identifier="R1" pattern-mask="^\\d+$">
+        <qti-text-entry-interaction response-identifier="R1" pattern-mask="\\d+">
         </qti-text-entry-interaction>
       `);
 
@@ -498,9 +498,43 @@ describe('textEntryInteraction', () => {
       expect(result.invalidCount).toBe(1);
     });
 
+    it('returns valid:false when pattern matches only part of the response', () => {
+      const doc = createQtiDocument(`
+        <qti-text-entry-interaction response-identifier="R1" pattern-mask="[0-9]+">
+        </qti-text-entry-interaction>
+      `);
+
+      const fragment = transformInteraction(doc, itemState);
+      const container = document.createElement('div');
+      container.appendChild(fragment);
+
+      const input = container.querySelector('input')!;
+      input.value = 'abc1';
+
+      expect(itemState.collectAll().valid).toBe(false);
+    });
+
+    it('checks the pattern against the trimmed response it submits', () => {
+      const doc = createQtiDocument(`
+        <qti-text-entry-interaction response-identifier="R1" pattern-mask="[0-9]+">
+        </qti-text-entry-interaction>
+      `);
+
+      const fragment = transformInteraction(doc, itemState);
+      const container = document.createElement('div');
+      container.appendChild(fragment);
+
+      const input = container.querySelector('input')!;
+      input.value = ' 42 ';
+
+      const result = itemState.collectAll();
+      expect(result.valid).toBe(true);
+      expect(result.responses).toEqual({ R1: '42' });
+    });
+
     it('validates empty string against pattern', () => {
       const doc = createQtiDocument(`
-        <qti-text-entry-interaction response-identifier="R1" pattern-mask="^\\d+$">
+        <qti-text-entry-interaction response-identifier="R1" pattern-mask="\\d+">
         </qti-text-entry-interaction>
       `);
 
@@ -515,7 +549,7 @@ describe('textEntryInteraction', () => {
 
     it('validates empty string as valid if pattern allows it', () => {
       const doc = createQtiDocument(`
-        <qti-text-entry-interaction response-identifier="R1" pattern-mask="^\\d*$">
+        <qti-text-entry-interaction response-identifier="R1" pattern-mask="\\d*">
         </qti-text-entry-interaction>
       `);
 
@@ -530,7 +564,7 @@ describe('textEntryInteraction', () => {
 
     it('sets aria-invalid on input when invalid', () => {
       const doc = createQtiDocument(`
-        <qti-text-entry-interaction response-identifier="R1" pattern-mask="^\\d+$">
+        <qti-text-entry-interaction response-identifier="R1" pattern-mask="\\d+">
         </qti-text-entry-interaction>
       `);
 
@@ -547,7 +581,7 @@ describe('textEntryInteraction', () => {
 
     it('clears error state when input becomes valid', () => {
       const doc = createQtiDocument(`
-        <qti-text-entry-interaction response-identifier="R1" pattern-mask="^\\d+$">
+        <qti-text-entry-interaction response-identifier="R1" pattern-mask="\\d+">
         </qti-text-entry-interaction>
       `);
 
@@ -571,7 +605,7 @@ describe('textEntryInteraction', () => {
 
     it('shows error state on indicator when invalid', () => {
       const doc = createQtiDocument(`
-        <qti-text-entry-interaction response-identifier="R1" pattern-mask="^\\d+$">
+        <qti-text-entry-interaction response-identifier="R1" pattern-mask="\\d+">
         </qti-text-entry-interaction>
       `);
 
@@ -589,7 +623,7 @@ describe('textEntryInteraction', () => {
 
     it('clears error state on input once the value becomes valid', () => {
       const doc = createQtiDocument(`
-        <qti-text-entry-interaction response-identifier="R1" pattern-mask="^\\d+$">
+        <qti-text-entry-interaction response-identifier="R1" pattern-mask="\\d+">
         </qti-text-entry-interaction>
       `);
 
@@ -614,7 +648,7 @@ describe('textEntryInteraction', () => {
 
     it('does not surface an error on input before the first submit', () => {
       const doc = createQtiDocument(`
-        <qti-text-entry-interaction response-identifier="R1" pattern-mask="^\\d+$">
+        <qti-text-entry-interaction response-identifier="R1" pattern-mask="\\d+">
         </qti-text-entry-interaction>
       `);
 
