@@ -498,6 +498,22 @@ describe('textEntryInteraction', () => {
       expect(result.invalidCount).toBe(1);
     });
 
+    it('returns valid:false when pattern matches only part of the response', () => {
+      const doc = createQtiDocument(`
+        <qti-text-entry-interaction response-identifier="R1" pattern-mask="[0-9]+">
+        </qti-text-entry-interaction>
+      `);
+
+      const fragment = transformInteraction(doc, itemState);
+      const container = document.createElement('div');
+      container.appendChild(fragment);
+
+      const input = container.querySelector('input')!;
+      input.value = 'abc1';
+
+      expect(itemState.collectAll().valid).toBe(false);
+    });
+
     it('validates empty string against pattern', () => {
       const doc = createQtiDocument(`
         <qti-text-entry-interaction response-identifier="R1" pattern-mask="^\\d+$">

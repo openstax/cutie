@@ -5,6 +5,7 @@ import {
   wrapInlineRequired,
 } from '../../errors/validationDisplay.js';
 import { announce } from '../../utils/liveRegion.js';
+import { matchesPatternMask } from '../../utils/patternMask.js';
 import { registry } from '../registry.js';
 import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext } from '../types.js';
 import { parseInputWidth } from '../vocabUtils.js';
@@ -151,7 +152,7 @@ class TextEntryInteractionHandler implements ElementHandler {
       const validate = (): boolean => {
         if (!hasConstraint) return true;
 
-        const isValid = new RegExp(patternMask).test(input.value);
+        const isValid = matchesPatternMask(patternMask, input.value);
         if (isValid) {
           input.removeAttribute('aria-invalid');
         } else {
@@ -165,12 +166,12 @@ class TextEntryInteractionHandler implements ElementHandler {
         const value = input.value.trim();
 
         if (options?.silent) {
-          const valid = !hasConstraint || new RegExp(patternMask).test(input.value);
+          const valid = !hasConstraint || matchesPatternMask(patternMask, input.value);
           return { value: value === '' ? null : value, valid };
         }
 
         if (hasConstraint) {
-          const isValid = new RegExp(patternMask).test(input.value);
+          const isValid = matchesPatternMask(patternMask, input.value);
 
           if (!isValid) {
             input.setAttribute('aria-invalid', 'true');

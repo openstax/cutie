@@ -53,9 +53,14 @@ function countViolations(
   return violations;
 }
 
-/** The interaction's pattern-mask, when it has one that a text value doesn't match */
+/**
+ * The interaction's pattern-mask, when it has one that a text value doesn't
+ * match. QTI 3 takes the pattern from XML Schema regular expressions, which
+ * match the whole value (XML Schema Part 2, Appendix F), so the pattern is
+ * anchored at both ends.
+ */
 export function patternMaskViolations(interaction: Element, value: string): ConstraintViolation[] {
   const patternMask = interaction.getAttribute('pattern-mask');
-  if (!patternMask || new RegExp(patternMask).test(value)) return [];
+  if (!patternMask || new RegExp(`^(?:${patternMask})$`).test(value)) return [];
   return [{ constraint: 'pattern-mask', message: `Value does not match pattern "${patternMask}"` }];
 }

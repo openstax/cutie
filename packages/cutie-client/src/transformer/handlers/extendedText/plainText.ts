@@ -1,5 +1,6 @@
 import { createMissingAttributeError } from '../../../errors/errorDisplay.js';
 import { addAriaDescribedBy } from '../../../utils/aria.js';
+import { matchesPatternMask } from '../../../utils/patternMask.js';
 import { registry } from '../../registry.js';
 import type { ElementHandler, TransformContext } from '../../types.js';
 import { createCorrectAnswerSummary, readCorrectResponse } from '../evaluation/index.js';
@@ -193,7 +194,7 @@ class ExtendedTextInteractionHandler implements ElementHandler {
         }
 
         // Pattern-mask check: non-empty but wrong format
-        if (constraints.patternMask && !new RegExp(constraints.patternMask).test(textarea.value)) {
+        if (constraints.patternMask && !matchesPatternMask(constraints.patternMask, textarea.value)) {
           return { text: constraintResult?.patternText ?? null };
         }
 
