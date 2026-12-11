@@ -1,4 +1,4 @@
-<!-- spell-checker: ignore hottext aeiou -->
+<!-- spell-checker: ignore hottext -->
 # Outstanding standard issues
 
 Known gaps in how cutie applies the QTI standard that haven't been fixed yet,
@@ -93,23 +93,6 @@ on submission, where a conformant delivery system accepts one.
 Change it together with the client, which also treats a missing
 `max-associations` as no limit (see `docs/outstanding-client-issues.md`), and
 check the samples and example items for ones that rely on no limit.
-
-## Patterns use JavaScript regular expression syntax
-
-**Issue:** `pattern-mask` and `qti-pattern-match`'s `pattern` are run as
-JavaScript regular expressions, anchored to match the whole value
-(`matchesXmlSchemaPattern` in core, `matchesPatternMask` in the client). QTI 3
-defines both in the regular expression language of XML Schema Part 2,
-Appendix F, which differs from JavaScript's in other ways: character class
-subtraction (`[a-z-[aeiou]]`), the `\i` and `\c` escapes, and `^` and `$`,
-which are literal characters in XML Schema rather than anchors.
-
-**Impact:** a pattern that uses XML Schema-only syntax is read differently, or
-throws. A pattern with a literal `^` or `$` is read as anchors; authored
-patterns commonly anchor with them, which anchoring makes harmless.
-
-**Suggested fix:** translate XML Schema patterns to JavaScript ones in the
-shared helpers, if items that need it turn up.
 
 ## Order interaction choices aren't shuffled
 

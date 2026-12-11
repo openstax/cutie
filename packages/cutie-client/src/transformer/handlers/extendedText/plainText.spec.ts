@@ -654,7 +654,7 @@ second line</qti-value>
 
     it('clears error when pattern-mask violation is resolved', () => {
       const doc = createQtiDocument(`
-        <qti-extended-text-interaction response-identifier="R1" pattern-mask="^\\d+$">
+        <qti-extended-text-interaction response-identifier="R1" pattern-mask="\\d+">
         </qti-extended-text-interaction>
       `);
 
@@ -739,7 +739,7 @@ second line</qti-value>
     it('resets constraint text to initial message when error clears', () => {
       const doc = createQtiDocument(`
         <qti-extended-text-interaction response-identifier="R1"
-          min-strings="1" pattern-mask="^\\d+$"
+          min-strings="1" pattern-mask="\\d+"
           data-patternmask-message="Numbers only">
         </qti-extended-text-interaction>
       `);
@@ -1201,7 +1201,7 @@ second line</qti-value>
   describe('pattern-mask rendering', () => {
     it('creates constraint message when pattern-mask is present (no min-strings)', () => {
       const doc = createQtiDocument(`
-        <qti-extended-text-interaction response-identifier="R1" pattern-mask="^\\d+$">
+        <qti-extended-text-interaction response-identifier="R1" pattern-mask="\\d+">
         </qti-extended-text-interaction>
       `);
 
@@ -1217,7 +1217,7 @@ second line</qti-value>
     it('uses custom data-patternmask-message text', () => {
       const doc = createQtiDocument(`
         <qti-extended-text-interaction response-identifier="R1"
-          pattern-mask="^\\d+$"
+          pattern-mask="\\d+"
           data-patternmask-message="Enter only digits">
         </qti-extended-text-interaction>
       `);
@@ -1232,7 +1232,7 @@ second line</qti-value>
 
     it('sets aria-describedby on textarea linking to constraint', () => {
       const doc = createQtiDocument(`
-        <qti-extended-text-interaction response-identifier="R1" pattern-mask="^\\d+$">
+        <qti-extended-text-interaction response-identifier="R1" pattern-mask="\\d+">
         </qti-extended-text-interaction>
       `);
 
@@ -1249,7 +1249,7 @@ second line</qti-value>
   describe('pattern-mask validation', () => {
     it('returns valid:true when value matches pattern', () => {
       const doc = createQtiDocument(`
-        <qti-extended-text-interaction response-identifier="R1" pattern-mask="^\\d+$">
+        <qti-extended-text-interaction response-identifier="R1" pattern-mask="\\d+">
         </qti-extended-text-interaction>
       `);
 
@@ -1267,7 +1267,7 @@ second line</qti-value>
 
     it('returns valid:false when value does not match pattern', () => {
       const doc = createQtiDocument(`
-        <qti-extended-text-interaction response-identifier="R1" pattern-mask="^\\d+$">
+        <qti-extended-text-interaction response-identifier="R1" pattern-mask="\\d+">
         </qti-extended-text-interaction>
       `);
 
@@ -1284,7 +1284,7 @@ second line</qti-value>
 
     it('sets aria-invalid on textarea when pattern does not match', () => {
       const doc = createQtiDocument(`
-        <qti-extended-text-interaction response-identifier="R1" pattern-mask="^\\d+$">
+        <qti-extended-text-interaction response-identifier="R1" pattern-mask="\\d+">
         </qti-extended-text-interaction>
       `);
 
@@ -1301,7 +1301,7 @@ second line</qti-value>
 
     it('clears error on re-validation when pattern matches', () => {
       const doc = createQtiDocument(`
-        <qti-extended-text-interaction response-identifier="R1" pattern-mask="^\\d+$">
+        <qti-extended-text-interaction response-identifier="R1" pattern-mask="\\d+">
         </qti-extended-text-interaction>
       `);
 
@@ -1503,7 +1503,7 @@ second line</qti-value>
     it('shows min-strings error when input is empty', () => {
       const doc = createQtiDocument(`
         <qti-extended-text-interaction response-identifier="R1"
-          min-strings="1" pattern-mask="^\\d+$">
+          min-strings="1" pattern-mask="\\d+">
         </qti-extended-text-interaction>
       `);
 
@@ -1521,7 +1521,7 @@ second line</qti-value>
     it('shows pattern-mask error when non-empty but wrong format', () => {
       const doc = createQtiDocument(`
         <qti-extended-text-interaction response-identifier="R1"
-          min-strings="1" pattern-mask="^\\d+$"
+          min-strings="1" pattern-mask="\\d+"
           data-patternmask-message="Numbers only">
         </qti-extended-text-interaction>
       `);
@@ -1543,7 +1543,7 @@ second line</qti-value>
     it('swaps constraint text dynamically between errors', () => {
       const doc = createQtiDocument(`
         <qti-extended-text-interaction response-identifier="R1"
-          min-strings="1" pattern-mask="^\\d+$"
+          min-strings="1" pattern-mask="\\d+"
           data-patternmask-message="Numbers only">
         </qti-extended-text-interaction>
       `);

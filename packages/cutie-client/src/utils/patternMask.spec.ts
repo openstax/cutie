@@ -1,3 +1,4 @@
+/* spell-checker: ignore aeiou xyza */
 import { describe, expect, it } from 'vitest';
 import { matchesPatternMask } from './patternMask.js';
 
@@ -16,8 +17,13 @@ describe('matchesPatternMask', () => {
     expect(matchesPatternMask('yes|no', 'yesterday')).toBe(false);
   });
 
-  it('accepts patterns that are already anchored', () => {
-    expect(matchesPatternMask('^\\d{3}$', '123')).toBe(true);
-    expect(matchesPatternMask('^\\d{3}$', '1234')).toBe(false);
+  it('treats ^ and $ as ordinary characters', () => {
+    expect(matchesPatternMask('^\\d{3}$', '123')).toBe(false);
+    expect(matchesPatternMask('^\\d{3}$', '^123$')).toBe(true);
+  });
+
+  it('supports XML Schema character class subtraction', () => {
+    expect(matchesPatternMask('[a-z-[aeiou]]+', 'xyz')).toBe(true);
+    expect(matchesPatternMask('[a-z-[aeiou]]+', 'xyza')).toBe(false);
   });
 });
