@@ -137,6 +137,8 @@ export function evaluateMember(
   const [value, container] = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
 
   if (!Array.isArray(container)) {
+    // Only a NULL that isn't a container gives NULL here; an empty container or
+    // a NULL value still gives false for now (suggested_spec_corrections.md §4)
     if (isNullValue(container)) {
       return null;
     }
@@ -158,6 +160,8 @@ export function evaluateContains(
   const [container, value] = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
 
   if (!Array.isArray(container)) {
+    // Only a NULL that isn't a container gives NULL here; an empty container or
+    // a NULL value still gives false for now (suggested_spec_corrections.md §4)
     if (isNullValue(container)) {
       return null;
     }
@@ -182,7 +186,7 @@ export function evaluateIndex(
   const n = resolveIntOrIdentifier(element.getAttribute('n') || '1', variables);
   const [container] = evaluateOperands(element, itemDoc, variables, subEvaluate, 1);
 
-  if (n === null || container === null) {
+  if (n === null || isNullValue(container)) {
     return null;
   }
 

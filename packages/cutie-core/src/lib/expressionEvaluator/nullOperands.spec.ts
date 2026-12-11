@@ -50,6 +50,10 @@ describe('operators that give NULL for a NULL operand', () => {
       expect(evaluate(`<qti-random>${N}</qti-random>`, nullValue)).toBeNull();
     });
 
+    test('<qti-index> of a NULL container', () => {
+      expect(evaluate(`<qti-index n="1">${N}</qti-index>`, nullValue)).toBeNull();
+    });
+
     test('<qti-container-size> of NULL is 0', () => {
       expect(evaluate(`<qti-container-size>${N}</qti-container-size>`, nullValue)).toBe(0);
     });
@@ -70,6 +74,18 @@ describe('operators that give NULL for a NULL operand', () => {
     expect(() => evaluate(`<qti-lt>${X}</qti-lt>`, null)).toThrow('<qti-lt> requires exactly 2 operands');
     expect(() => evaluate(`<qti-not>${T}${T}</qti-not>`, null)).toThrow('<qti-not> requires exactly 1 operand');
   });
+});
+
+describe('qti-sum and qti-product leave NULL operands out', () => {
+  // A deviation: the spec gives NULL (suggested_spec_corrections.md §4)
+  test.each(nullValues)('NULL as %s', (_label, nullValue) => {
+    expect(evaluate(`<qti-sum>${N}${X}${X}</qti-sum>`, nullValue)).toBe(2);
+    expect(evaluate(`<qti-product>${N}${X}</qti-product>`, nullValue)).toBe(1);
+  });
+});
+
+test('<qti-index> of an empty record is NULL', () => {
+  expect(evaluate(`<qti-index n="1">${N}</qti-index>`, {})).toBeNull();
 });
 
 describe('three-valued qti-and / qti-or', () => {

@@ -8,7 +8,8 @@ import { evaluateOperands, requireNumbers } from './operands.js';
 import type { SubEvaluate } from './types.js';
 
 /**
- * Evaluate qti-sum element
+ * Evaluate qti-sum element. NULL operands are left out (a deviation: the spec
+ * gives NULL; see suggested_spec_corrections.md §4).
  */
 export function evaluateSum(
   element: Element,
@@ -20,7 +21,7 @@ export function evaluateSum(
 
   for (const child of getChildElements(element)) {
     const value = subEvaluate(child, itemDoc, variables);
-    if (value !== null && value !== undefined) {
+    if (!isNullValue(value)) {
       if (typeof value === 'boolean') {
         // Convert boolean to number (common QTI pattern for counting matches)
         sum += value ? 1 : 0;
@@ -36,7 +37,7 @@ export function evaluateSum(
 }
 
 /**
- * Evaluate qti-product element
+ * Evaluate qti-product element. NULL operands are left out, as in qti-sum.
  */
 export function evaluateProduct(
   element: Element,
@@ -48,7 +49,7 @@ export function evaluateProduct(
 
   for (const child of getChildElements(element)) {
     const value = subEvaluate(child, itemDoc, variables);
-    if (value !== null && value !== undefined) {
+    if (!isNullValue(value)) {
       if (typeof value !== 'number') {
         throw new Error(`Expected number value in <qti-product>, got ${typeof value}`);
       }
