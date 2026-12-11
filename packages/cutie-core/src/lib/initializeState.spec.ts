@@ -2044,7 +2044,7 @@ describe('initializeState', () => {
           <qti-template-declaration identifier="RESULT" cardinality="single" base-type="boolean"/>
           <qti-template-processing>
             <qti-set-template-value identifier="RESULT">
-              <qti-pattern-match pattern="^[0-9]{3}-[0-9]{4}$">
+              <qti-pattern-match pattern="[0-9]{3}-[0-9]{4}">
                 <qti-base-value base-type="string">123-4567</qti-base-value>
               </qti-pattern-match>
             </qti-set-template-value>

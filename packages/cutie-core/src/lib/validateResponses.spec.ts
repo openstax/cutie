@@ -224,12 +224,12 @@ describe('validateHottextInteractions', () => {
 
 describe('validateTextEntryInteractions', () => {
   it('passes when value matches pattern-mask', () => {
-    const doc = parseItem(makeTextEntryItem('pattern-mask="^\\d{3}$"'));
+    const doc = parseItem(makeTextEntryItem('pattern-mask="\\d{3}"'));
     expect(() => validateSubmission({ RESPONSE: '123' }, doc)).not.toThrow();
   });
 
   it('fails when value does not match pattern-mask', () => {
-    const doc = parseItem(makeTextEntryItem('pattern-mask="^\\d{3}$"'));
+    const doc = parseItem(makeTextEntryItem('pattern-mask="\\d{3}"'));
     expect(() => validateSubmission({ RESPONSE: 'abc' }, doc)).toThrow(ResponseValidationError);
 
     try {
@@ -242,7 +242,7 @@ describe('validateTextEntryInteractions', () => {
   });
 
   it('fails when null response does not match pattern-mask', () => {
-    const doc = parseItem(makeTextEntryItem('pattern-mask="^\\d{3}$"'));
+    const doc = parseItem(makeTextEntryItem('pattern-mask="\\d{3}"'));
     expect(() => validateSubmission({ RESPONSE: null }, doc)).toThrow(ResponseValidationError);
   });
 
@@ -304,12 +304,12 @@ describe('validateExtendedTextInteractions', () => {
   });
 
   it('passes when value matches pattern-mask', () => {
-    const doc = parseItem(makeExtendedTextItem('pattern-mask="^\\d{3}$"'));
+    const doc = parseItem(makeExtendedTextItem('pattern-mask="\\d{3}"'));
     expect(() => validateSubmission({ RESPONSE: '123' }, doc)).not.toThrow();
   });
 
   it('fails when value does not match pattern-mask', () => {
-    const doc = parseItem(makeExtendedTextItem('pattern-mask="^\\d{3}$"'));
+    const doc = parseItem(makeExtendedTextItem('pattern-mask="\\d{3}"'));
     expect(() => validateSubmission({ RESPONSE: 'abc' }, doc)).toThrow(ResponseValidationError);
 
     try {
@@ -322,7 +322,7 @@ describe('validateExtendedTextInteractions', () => {
   });
 
   it('fails when null response does not match pattern-mask', () => {
-    const doc = parseItem(makeExtendedTextItem('pattern-mask="^\\d{3}$"'));
+    const doc = parseItem(makeExtendedTextItem('pattern-mask="\\d{3}"'));
     expect(() => validateSubmission({ RESPONSE: null }, doc)).toThrow(ResponseValidationError);
   });
 
@@ -332,7 +332,7 @@ describe('validateExtendedTextInteractions', () => {
   });
 
   it('reports both min-strings and pattern-mask errors independently', () => {
-    const doc = parseItem(makeExtendedTextItem('min-strings="1" pattern-mask="^\\d+$"'));
+    const doc = parseItem(makeExtendedTextItem('min-strings="1" pattern-mask="\\d+"'));
     try {
       validateSubmission({ RESPONSE: '' }, doc);
     } catch (e) {
@@ -491,7 +491,7 @@ describe('validateExtendedTextInteractions', () => {
     });
 
     it('skips pattern-mask validation for xhtml format', () => {
-      const doc = parseItem(makeExtendedTextItem('format="xhtml" pattern-mask="^\\d+$"'));
+      const doc = parseItem(makeExtendedTextItem('format="xhtml" pattern-mask="\\d+"'));
       // This would fail pattern-mask for plain text, but xhtml skips it
       expect(() =>
         validateSubmission({ RESPONSE: '<p>not digits</p>' }, doc)
@@ -500,7 +500,7 @@ describe('validateExtendedTextInteractions', () => {
 
     it('reports only min-strings error (not pattern-mask) for empty xhtml', () => {
       const doc = parseItem(
-        makeExtendedTextItem('format="xhtml" min-strings="1" pattern-mask="^\\d+$"')
+        makeExtendedTextItem('format="xhtml" min-strings="1" pattern-mask="\\d+"')
       );
       try {
         validateSubmission({ RESPONSE: '<p></p>' }, doc);
