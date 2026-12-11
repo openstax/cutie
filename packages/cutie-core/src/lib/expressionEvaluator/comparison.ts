@@ -4,7 +4,9 @@
 
 import { getChildElements } from '../../utils/dom.js';
 import { deepEqual, deepEqualUnordered } from '../../utils/equality.js';
+import { isNullValue } from '../../utils/nullValue.js';
 import { compareMathExpressions, type MathComparisonMode } from './math.js';
+import { evaluateOperands, requireNumbers } from './operands.js';
 import type { SubEvaluate } from './types.js';
 
 /**
@@ -65,19 +67,10 @@ export function evaluateLessThan(
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): boolean {
-  const children = Array.from(getChildElements(element));
-  if (children.length !== 2) {
-    throw new Error('<qti-lt> requires exactly 2 operands');
-  }
-
-  const a = subEvaluate(children[0], itemDoc, variables);
-  const b = subEvaluate(children[1], itemDoc, variables);
-
-  if (typeof a !== 'number' || typeof b !== 'number') {
-    throw new Error(`Expected number values in <qti-lt>, got ${typeof a} and ${typeof b}`);
-  }
-
+): boolean | null {
+  const operands = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
+  if (operands.some(isNullValue)) return null;
+  const [a, b] = requireNumbers(element, operands);
   return a < b;
 }
 
@@ -89,19 +82,10 @@ export function evaluateGreaterThan(
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): boolean {
-  const children = Array.from(getChildElements(element));
-  if (children.length !== 2) {
-    throw new Error('<qti-gt> requires exactly 2 operands');
-  }
-
-  const a = subEvaluate(children[0], itemDoc, variables);
-  const b = subEvaluate(children[1], itemDoc, variables);
-
-  if (typeof a !== 'number' || typeof b !== 'number') {
-    throw new Error(`Expected number values in <qti-gt>, got ${typeof a} and ${typeof b}`);
-  }
-
+): boolean | null {
+  const operands = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
+  if (operands.some(isNullValue)) return null;
+  const [a, b] = requireNumbers(element, operands);
   return a > b;
 }
 
@@ -113,19 +97,10 @@ export function evaluateLessThanOrEqual(
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): boolean {
-  const children = Array.from(getChildElements(element));
-  if (children.length !== 2) {
-    throw new Error('<qti-lte> requires exactly 2 operands');
-  }
-
-  const a = subEvaluate(children[0], itemDoc, variables);
-  const b = subEvaluate(children[1], itemDoc, variables);
-
-  if (typeof a !== 'number' || typeof b !== 'number') {
-    throw new Error(`Expected number values in <qti-lte>, got ${typeof a} and ${typeof b}`);
-  }
-
+): boolean | null {
+  const operands = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
+  if (operands.some(isNullValue)) return null;
+  const [a, b] = requireNumbers(element, operands);
   return a <= b;
 }
 
@@ -137,19 +112,10 @@ export function evaluateGreaterThanOrEqual(
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): boolean {
-  const children = Array.from(getChildElements(element));
-  if (children.length !== 2) {
-    throw new Error('<qti-gte> requires exactly 2 operands');
-  }
-
-  const a = subEvaluate(children[0], itemDoc, variables);
-  const b = subEvaluate(children[1], itemDoc, variables);
-
-  if (typeof a !== 'number' || typeof b !== 'number') {
-    throw new Error(`Expected number values in <qti-gte>, got ${typeof a} and ${typeof b}`);
-  }
-
+): boolean | null {
+  const operands = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
+  if (operands.some(isNullValue)) return null;
+  const [a, b] = requireNumbers(element, operands);
   return a >= b;
 }
 
@@ -162,13 +128,7 @@ export function evaluateEqual(
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
 ): boolean {
-  const children = Array.from(getChildElements(element));
-  if (children.length !== 2) {
-    throw new Error('<qti-equal> requires exactly 2 operands');
-  }
-
-  const a = subEvaluate(children[0], itemDoc, variables);
-  const b = subEvaluate(children[1], itemDoc, variables);
+  const [a, b] = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
 
   // For numeric values, use numeric comparison
   if (typeof a === 'number' && typeof b === 'number') {

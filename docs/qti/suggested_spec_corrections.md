@@ -62,31 +62,33 @@ up by one on each submission, and starts over with each try.)
 **Suggested fix:** Load template and response defaults in `initializeState`,
 and seed `completionStatus`.
 
-## 4. NULL propagation: operators throw instead of returning NULL
+## 4. NULL propagation: some operators skip NULL or return false
 
 **Files:** `packages/cutie-core/src/lib/expressionEvaluator/*.ts`
 
 **Spec:** Most operators return NULL when any sub-expression is NULL (for
-example `qti-sum`, `qti-lt`, `qti-gt`, `qti-and`, `qti-or`, `qti-not`,
-`qti-match`, `qti-equal`). A condition that evaluates to NULL counts as false
-in `qti-response-if` and `qti-template-if`.
+example `qti-sum`, `qti-product`, `qti-match`, `qti-equal`, `qti-member`,
+`qti-substring`). `qti-is-null` treats empty strings and empty containers as
+NULL (QTI 3 Information Model §2.2.2, §2.11.3.34).
 
-**Cutie:** Operators handle NULL in three different ways:
+**Cutie:** Operators that used to throw on NULL now return NULL
+(`qti-container-size` returns 0), `qti-and` / `qti-or` / `qti-not` are three-valued, and NULL
+conditions count as false. These still differ:
 
-- **Throw:** `qti-lt`, `qti-gt`, `qti-lte`, `qti-gte`, `qti-subtract`, `qti-and`,
-  `qti-or` and `qti-not` type-check their operands and throw on NULL. So an
-  unanswered response inside `qti-lt` breaks processing completely.
 - **Skip:** `qti-sum` and `qti-product` leave NULL operands out and return a
   number, where the spec says the result is NULL.
 - **Return false:** `qti-match` and `qti-equal` return `false` for a NULL
-  operand, not NULL.
+  operand, not NULL. So do `qti-member` and `qti-contains` when the single
+  value is NULL or the container is empty.
+- **Stringify:** `qti-substring`, `qti-string-match` and `qti-pattern-match`
+  compare against the text `"null"`.
+- `qti-is-null` returns `false` for `''` and `[]`, and `qti-delete` with a NULL
+  operand returns `[]`.
 
-The `if` / `else-if` evaluators also throw on a NULL condition
-(`responseProcessing.ts:299`, and the same code at `initializeState.ts:320`)
-instead of treating it as false.
-
-**Suggested fix:** Return NULL from operators when any operand is NULL.
-Treat NULL conditions as false in the condition evaluators.
+**Suggested fix:** Return NULL from these operators when any operand is NULL,
+and use `isNullValue` (`utils/nullValue.ts`) in `qti-is-null`. Strict
+`qti-sum` needs numeric outcomes without a default to start at 0
+(§2.2.2.3), or items such as the spec's Monty Hall example lose their score.
 
 ### 4a. `qti-multiple` / `qti-ordered` keep NULL values
 
@@ -314,6 +316,9 @@ response processing (`qti-is-null` → 0, or an intermediate `<responseId>_SCORE
 outcome as unmapped responses use). Keep returning 0 from `mapResponse`, which
 matches the templates.
 
+`mapResponse` also maps an empty string response (a blank text entry) as a
+value rather than treating it as NULL (§2.2.2).
+
 ## 18. Template markup puts `data-cutie-*` attributes on `qti-item-body`
 
 **Files:** `packages/cutie-core/src/lib/renderTemplate.ts` (`markItemVerdict`,
@@ -342,3 +347,30 @@ sanitized template, such as another QTI renderer or a schema validator.
 **Suggested fix:** If schema validity of the template becomes a goal, carry
 the markup on an element the schema allows `data-*` on, such as a `div` core
 inserts as the item body's first child.
+
+## 19. `qti-any-n` takes one container instead of N booleans
+
+**File:** `packages/cutie-core/src/lib/expressionEvaluator/utility.ts` (`evaluateAnyN`)
+
+**Spec:** QTI 3 Information Model §2.11.3.1: `qti-any-n` has any number of
+single boolean sub-expressions, and is true when between `min` and `max` of
+them are true. If enough are NULL that the result could go either way, it is
+NULL.
+
+**Cutie:** It reads one container sub-expression and counts its true members.
+A NULL sub-expression throws `Expected array value in <qti-any-n>`.
+
+**Suggested fix:** Count the sub-expressions themselves, with the spec's NULL
+rule.
+
+## 20. Division by zero throws
+
+**File:** `packages/cutie-core/src/lib/expressionEvaluator/arithmetic.ts`
+(`evaluateDivide`, `evaluateIntegerDivide`, `evaluateIntegerModulus`)
+
+**Spec:** QTI 3 Information Model §2.11.3.19, §2.11.3.24, §2.11.3.25: dividing
+by zero (or taking a modulus by zero) gives NULL.
+
+**Cutie:** Throws `Division by zero`, which fails the submission.
+
+**Suggested fix:** Return NULL.

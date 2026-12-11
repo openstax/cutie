@@ -3,6 +3,7 @@ import { getChildElements, getFirstChildElement } from '../utils/dom.js';
 import { parseValue } from '../utils/typeParser.js';
 import { resolveDeliveryOptions } from './deliveryOptions.js';
 import {
+  conditionHolds,
   evaluateExpression as evaluateExpressionShared,
   type SubEvaluate,
 } from './expressionEvaluator/index.js';
@@ -317,11 +318,7 @@ function evaluateTemplateIf(
   for (const child of getChildElements(element)) {
     if (!conditionEvaluated) {
       // This is the condition expression
-      const value = evaluateExpression(child, itemDoc, variables);
-      if (typeof value !== 'boolean') {
-        throw new Error(`Expected boolean value in <${element.localName}> condition, got ${typeof value}`);
-      }
-      conditionResult = value;
+      conditionResult = conditionHolds(evaluateExpression(child, itemDoc, variables), element.localName);
       conditionEvaluated = true;
     } else {
       // These are the rules to execute if condition is true
@@ -357,11 +354,8 @@ function executeTemplateConstraint(rule: Element, itemDoc: Document, variables: 
   if (!child) {
     throw new Error('Expected child element in <qti-template-constraint>');
   }
-  const result = evaluateExpression(child, itemDoc, variables);
-  if (typeof result !== 'boolean') {
-    throw new Error(`Expected boolean value in <qti-template-constraint>, got ${typeof result}`);
-  }
-  if (!result) {
+  // A NULL constraint counts as false, so it is retried like a false one
+  if (!conditionHolds(evaluateExpression(child, itemDoc, variables), rule.localName)) {
     throw new ConstraintViolationError();
   }
 }

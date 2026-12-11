@@ -3,19 +3,23 @@
  */
 
 import { getChildElements } from '../../utils/dom.js';
+import { isNullValue } from '../../utils/nullValue.js';
 import type { SubEvaluate } from './types.js';
 
 /**
- * Evaluate qti-integer-to-float element
+ * Evaluate qti-integer-to-float element: NULL if the sub-expression is NULL
  */
 export function evaluateIntegerToFloat(
   element: Element,
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): number {
+): number | null {
   for (const child of getChildElements(element)) {
     const value = subEvaluate(child, itemDoc, variables);
+    if (isNullValue(value)) {
+      return null;
+    }
     if (typeof value !== 'number') {
       throw new Error(`Expected number value in <qti-integer-to-float>, got ${typeof value}`);
     }
@@ -66,7 +70,8 @@ export function evaluateIsNull(
 
 /**
  * Evaluate qti-random element
- * Selects a random value from a container (multiple or ordered)
+ * Selects a random value from a container (multiple or ordered), or NULL if
+ * the container is NULL
  */
 export function evaluateRandom(
   element: Element,
@@ -76,11 +81,11 @@ export function evaluateRandom(
 ): unknown {
   for (const child of getChildElements(element)) {
     const container = subEvaluate(child, itemDoc, variables);
+    if (isNullValue(container)) {
+      return null;
+    }
     if (!Array.isArray(container)) {
       throw new Error(`Expected array value in <qti-random>, got ${typeof container}`);
-    }
-    if (container.length === 0) {
-      return null;
     }
     const randomIndex = Math.floor(Math.random() * container.length);
     return container[randomIndex];

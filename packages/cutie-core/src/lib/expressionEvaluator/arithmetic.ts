@@ -3,6 +3,8 @@
  */
 
 import { getChildElements } from '../../utils/dom.js';
+import { isNullValue } from '../../utils/nullValue.js';
+import { evaluateOperands, requireNumbers } from './operands.js';
 import type { SubEvaluate } from './types.js';
 
 /**
@@ -72,11 +74,10 @@ function collectNumericOperands(
 
   for (const child of getChildElements(element)) {
     const value = subEvaluate(child, itemDoc, variables);
-    const values = Array.isArray(value) ? value : [value];
-    if (values.length === 0) {
+    if (isNullValue(value)) {
       return null;
     }
-    for (const v of values) {
+    for (const v of Array.isArray(value) ? value : [value]) {
       if (typeof v !== 'number') {
         return null;
       }
@@ -121,19 +122,10 @@ export function evaluateSubtract(
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): number {
-  const children = Array.from(getChildElements(element));
-  if (children.length !== 2) {
-    throw new Error('<qti-subtract> requires exactly 2 operands');
-  }
-
-  const a = subEvaluate(children[0], itemDoc, variables);
-  const b = subEvaluate(children[1], itemDoc, variables);
-
-  if (typeof a !== 'number' || typeof b !== 'number') {
-    throw new Error(`Expected number values in <qti-subtract>, got ${typeof a} and ${typeof b}`);
-  }
-
+): number | null {
+  const operands = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
+  if (operands.some(isNullValue)) return null;
+  const [a, b] = requireNumbers(element, operands);
   return a - b;
 }
 
@@ -145,18 +137,10 @@ export function evaluateDivide(
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): number {
-  const children = Array.from(getChildElements(element));
-  if (children.length !== 2) {
-    throw new Error('<qti-divide> requires exactly 2 operands');
-  }
-
-  const a = subEvaluate(children[0], itemDoc, variables);
-  const b = subEvaluate(children[1], itemDoc, variables);
-
-  if (typeof a !== 'number' || typeof b !== 'number') {
-    throw new Error(`Expected number values in <qti-divide>, got ${typeof a} and ${typeof b}`);
-  }
+): number | null {
+  const operands = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
+  if (operands.some(isNullValue)) return null;
+  const [a, b] = requireNumbers(element, operands);
 
   if (b === 0) {
     throw new Error('Division by zero in <qti-divide>');
@@ -173,18 +157,10 @@ export function evaluateIntegerDivide(
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): number {
-  const children = Array.from(getChildElements(element));
-  if (children.length !== 2) {
-    throw new Error('<qti-integer-divide> requires exactly 2 operands');
-  }
-
-  const a = subEvaluate(children[0], itemDoc, variables);
-  const b = subEvaluate(children[1], itemDoc, variables);
-
-  if (typeof a !== 'number' || typeof b !== 'number') {
-    throw new Error(`Expected number values in <qti-integer-divide>, got ${typeof a} and ${typeof b}`);
-  }
+): number | null {
+  const operands = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
+  if (operands.some(isNullValue)) return null;
+  const [a, b] = requireNumbers(element, operands);
 
   if (b === 0) {
     throw new Error('Division by zero in <qti-integer-divide>');
@@ -201,18 +177,10 @@ export function evaluateIntegerModulus(
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): number {
-  const children = Array.from(getChildElements(element));
-  if (children.length !== 2) {
-    throw new Error('<qti-integer-modulus> requires exactly 2 operands');
-  }
-
-  const a = subEvaluate(children[0], itemDoc, variables);
-  const b = subEvaluate(children[1], itemDoc, variables);
-
-  if (typeof a !== 'number' || typeof b !== 'number') {
-    throw new Error(`Expected number values in <qti-integer-modulus>, got ${typeof a} and ${typeof b}`);
-  }
+): number | null {
+  const operands = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
+  if (operands.some(isNullValue)) return null;
+  const [a, b] = requireNumbers(element, operands);
 
   if (b === 0) {
     throw new Error('Division by zero in <qti-integer-modulus>');
@@ -229,17 +197,10 @@ export function evaluateTruncate(
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): number {
-  const children = Array.from(getChildElements(element));
-  if (children.length !== 1) {
-    throw new Error('<qti-truncate> requires exactly 1 operand');
-  }
-
-  const value = subEvaluate(children[0], itemDoc, variables);
-  if (typeof value !== 'number') {
-    throw new Error(`Expected number value in <qti-truncate>, got ${typeof value}`);
-  }
-
+): number | null {
+  const operands = evaluateOperands(element, itemDoc, variables, subEvaluate, 1);
+  if (operands.some(isNullValue)) return null;
+  const [value] = requireNumbers(element, operands);
   return Math.trunc(value);
 }
 
@@ -251,17 +212,10 @@ export function evaluateRound(
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): number {
-  const children = Array.from(getChildElements(element));
-  if (children.length !== 1) {
-    throw new Error('<qti-round> requires exactly 1 operand');
-  }
-
-  const value = subEvaluate(children[0], itemDoc, variables);
-  if (typeof value !== 'number') {
-    throw new Error(`Expected number value in <qti-round>, got ${typeof value}`);
-  }
-
+): number | null {
+  const operands = evaluateOperands(element, itemDoc, variables, subEvaluate, 1);
+  if (operands.some(isNullValue)) return null;
+  const [value] = requireNumbers(element, operands);
   return Math.round(value);
 }
 
@@ -273,18 +227,9 @@ export function evaluatePower(
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): number {
-  const children = Array.from(getChildElements(element));
-  if (children.length !== 2) {
-    throw new Error('<qti-power> requires exactly 2 operands');
-  }
-
-  const base = subEvaluate(children[0], itemDoc, variables);
-  const exponent = subEvaluate(children[1], itemDoc, variables);
-
-  if (typeof base !== 'number' || typeof exponent !== 'number') {
-    throw new Error(`Expected number values in <qti-power>, got ${typeof base} and ${typeof exponent}`);
-  }
-
+): number | null {
+  const operands = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
+  if (operands.some(isNullValue)) return null;
+  const [base, exponent] = requireNumbers(element, operands);
   return Math.pow(base, exponent);
 }

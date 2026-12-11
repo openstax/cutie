@@ -3,6 +3,7 @@ import { getChildElements, getFirstChildElement } from '../utils/dom.js';
 import { normalizePair } from '../utils/typeParser.js';
 import { isAdaptive } from './adaptive.js';
 import {
+  conditionHolds,
   evaluateExpression as evaluateExpressionShared,
   type SubEvaluate,
 } from './expressionEvaluator/index.js';
@@ -295,11 +296,7 @@ function evaluateResponseIf(
   for (const child of getChildElements(element)) {
     if (!conditionEvaluated) {
       // This is the condition expression
-      const value = evaluateExpression(child, itemDoc, variables);
-      if (typeof value !== 'boolean') {
-        throw new Error(`Expected boolean value in <${element.localName}> condition, got ${typeof value}`);
-      }
-      conditionResult = value;
+      conditionResult = conditionHolds(evaluateExpression(child, itemDoc, variables), element.localName);
       conditionEvaluated = true;
     } else {
       // These are the rules to execute if condition is true
