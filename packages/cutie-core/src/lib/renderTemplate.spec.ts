@@ -1,6 +1,7 @@
-/* spell-checker: ignore mrow COEFF */
+/* spell-checker: ignore mrow MATHML mathcolor */
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
+import { beginAttempt, renderPreview, submitResponse } from '../index.js';
 import { resolveDeliveryOptions } from './deliveryOptions.js';
 import { renderTemplate } from './renderTemplate.js';
 
@@ -1122,34 +1123,24 @@ describe('renderTemplate', () => {
   });
 
   describe('7. Math variable substitution in MathML', () => {
-    test('substitutes template variables within MathML mi elements', async () => {
-      const itemXml = `<?xml version="1.0" encoding="UTF-8"?>
+    const MATHML = 'http://www.w3.org/1998/Math/MathML';
+
+    const mathItem = (declarations: string, math: string) => `<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
-                     xmlns:m="http://www.w3.org/1998/Math/MathML"
+                     xmlns:m="${MATHML}"
                      identifier="test">
-  <qti-template-declaration identifier="A" cardinality="single" base-type="integer" math-variable="true"/>
-  <qti-template-declaration identifier="B" cardinality="single" base-type="integer" math-variable="true"/>
+  ${declarations}
   <qti-item-body>
-    <p>Solve for x:
-      <m:math display="block">
-        <m:mrow>
-          <m:mi>A</m:mi>
-          <m:mo>+</m:mo>
-          <m:mi>x</m:mi>
-          <m:mo>=</m:mo>
-          <m:mi>B</m:mi>
-        </m:mrow>
-      </m:math>
-    </p>
+    ${math}
   </qti-item-body>
 </qti-assessment-item>`;
 
-      const itemDoc = parser.parseFromString(itemXml, 'text/xml');
-      const template = await renderTemplate(itemDoc, {
-        variables: {
-          A: 5,
-          B: 12,
-        },
+    const mathVariable = (identifier: string, value = 'true') =>
+      `<qti-template-declaration identifier="${identifier}" cardinality="single" base-type="integer" math-variable="${value}"/>`;
+
+    const render = (itemXml: string, variables: Record<string, unknown>) =>
+      renderTemplate(parser.parseFromString(itemXml, 'text/xml'), {
+        variables,
         completionStatus: 'not_attempted',
         options: resolveDeliveryOptions(),
         triesAllowed: 1,
@@ -1158,76 +1149,131 @@ describe('renderTemplate', () => {
         score: null,
       });
 
-      // The variables should be substituted into MathML
-      expect(template).toContain('<m:mi>5</m:mi>');
-      expect(template).toContain('<m:mi>12</m:mi>');
+    test('replaces an mi naming a math variable with an mn holding its value', async () => {
+      const template = await render(
+        mathItem(
+          mathVariable('A') + mathVariable('B'),
+          '<m:math><m:mrow><m:mi>A</m:mi><m:mo>+</m:mo><m:mi>x</m:mi><m:mo>=</m:mo><m:mi>B</m:mi></m:mrow></m:math>'
+        ),
+        { A: 5, B: 12 }
+      );
+
+      expect(template).toContain('<m:mn>5</m:mn>');
+      expect(template).toContain('<m:mn>12</m:mn>');
+      expect(template).toContain('<m:mi>x</m:mi>');
+      expect(template).toContain('<m:mo>+</m:mo>');
       expect(template).not.toContain('<m:mi>A</m:mi>');
       expect(template).not.toContain('<m:mi>B</m:mi>');
     });
 
-    test('substitutes template variables in MathML mn (number) elements', async () => {
-      const itemXml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
-                     xmlns:m="http://www.w3.org/1998/Math/MathML"
-                     identifier="test">
-  <qti-template-declaration identifier="COEFF" cardinality="single" base-type="float" math-variable="true"/>
-  <qti-item-body>
-    <m:math>
-      <m:mn>COEFF</m:mn>
-    </m:math>
-  </qti-item-body>
-</qti-assessment-item>`;
+    test('replaces a ci naming a math variable with a cn holding its value', async () => {
+      const template = await render(
+        mathItem(mathVariable('A'), '<m:math><m:apply><m:plus/><m:ci>A</m:ci><m:ci>x</m:ci></m:apply></m:math>'),
+        { A: 5 }
+      );
 
-      const itemDoc = parser.parseFromString(itemXml, 'text/xml');
-      const template = await renderTemplate(itemDoc, {
-        variables: {
-          COEFF: 3.14,
-        },
-        completionStatus: 'not_attempted',
-        options: resolveDeliveryOptions(),
-        triesAllowed: 1,
-        triesUsed: 0,
-        triesRemaining: 1,
-        score: null,
-      });
-
-      expect(template).toContain('<m:mn>3.14</m:mn>');
-      expect(template).not.toContain('<m:mn>COEFF</m:mn>');
+      expect(template).toContain('<m:cn>5</m:cn>');
+      expect(template).toContain('<m:ci>x</m:ci>');
+      expect(template).not.toContain('<m:ci>A</m:ci>');
     });
 
-    test('leaves non-variable MathML content unchanged', async () => {
-      const itemXml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
-                     xmlns:m="http://www.w3.org/1998/Math/MathML"
-                     identifier="test">
-  <qti-template-declaration identifier="VAR" cardinality="single" base-type="integer" math-variable="true"/>
+    test('substitutes into MathML in the default namespace', async () => {
+      const template = await render(
+        mathItem(mathVariable('A'), `<math xmlns="${MATHML}"><mi>A</mi><mo>+</mo><apply><ci>A</ci></apply></math>`),
+        { A: 5 }
+      );
+
+      expect(template).toContain('<mn>5</mn>');
+      expect(template).toContain('<cn>5</cn>');
+      expect(template).not.toContain('<mi>A</mi>');
+      expect(template).not.toContain('<ci>A</ci>');
+      expect(template).not.toContain(':mn');
+      expect(template.match(new RegExp(`xmlns="${MATHML}"`, 'g'))).toHaveLength(1);
+    });
+
+    test('leaves an mn naming a math variable unchanged', async () => {
+      const template = await render(mathItem(mathVariable('A'), '<m:math><m:mn>A</m:mn></m:math>'), { A: 5 });
+
+      expect(template).toContain('<m:mn>A</m:mn>');
+      expect(template).not.toContain('5');
+    });
+
+    test('does not substitute a template variable that is not a math variable', async () => {
+      const template = await render(
+        mathItem(
+          mathVariable('F', 'false') +
+            '<qti-template-declaration identifier="U" cardinality="single" base-type="integer"/>',
+          '<m:math><m:mi>F</m:mi><m:mi>U</m:mi></m:math>'
+        ),
+        { F: 5, U: 6 }
+      );
+
+      expect(template).toContain('<m:mi>F</m:mi>');
+      expect(template).toContain('<m:mi>U</m:mi>');
+    });
+
+    test('accepts math-variable="1"', async () => {
+      const template = await render(mathItem(mathVariable('A', '1'), '<m:math><m:mi>A</m:mi></m:math>'), { A: 5 });
+
+      expect(template).toContain('<m:mn>5</m:mn>');
+    });
+
+    test('leaves an mi naming a NULL math variable as authored', async () => {
+      const template = await render(mathItem(mathVariable('A'), '<m:math><m:mi>A</m:mi></m:math>'), { A: null });
+
+      expect(template).toContain('<m:mi>A</m:mi>');
+    });
+
+    test('carries the attributes of an mi to its mn', async () => {
+      const template = await render(
+        mathItem(mathVariable('A'), '<m:math><m:mi mathcolor="red" class="coefficient">A</m:mi></m:math>'),
+        { A: 5 }
+      );
+
+      expect(template).toContain('<m:mn mathcolor="red" class="coefficient">5</m:mn>');
+    });
+
+    describe('variables that are not template variables', () => {
+      const itemXml = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:m="${MATHML}"
+  identifier="test" title="test" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+    <qti-correct-response><qti-value>ChoiceA</qti-value></qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
+    <qti-default-value><qti-value>0</qti-value></qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="SECRET" cardinality="single" base-type="string">
+    <qti-default-value><qti-value>hidden-outcome</qti-value></qti-default-value>
+  </qti-outcome-declaration>
   <qti-item-body>
-    <m:math>
-      <m:mrow>
-        <m:mi>VAR</m:mi>
-        <m:mo>+</m:mo>
-        <m:mi>x</m:mi>
-      </m:mrow>
-    </m:math>
+    <m:math><m:mi>SCORE</m:mi><m:mi>SECRET</m:mi><m:mi>RESPONSE</m:mi></m:math>
+    <qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
+      <qti-simple-choice identifier="ChoiceA">A</qti-simple-choice>
+      <qti-simple-choice identifier="ChoiceB">B</qti-simple-choice>
+    </qti-choice-interaction>
   </qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
 </qti-assessment-item>`;
 
-      const itemDoc = parser.parseFromString(itemXml, 'text/xml');
-      const template = await renderTemplate(itemDoc, {
-        variables: {
-          VAR: 7,
-        },
-        completionStatus: 'not_attempted',
-        options: resolveDeliveryOptions(),
-        triesAllowed: 1,
-        triesUsed: 0,
-        triesRemaining: 1,
-        score: null,
+      const expectNamesKept = (template: string) => {
+        expect(template).toContain('<m:mi>SCORE</m:mi>');
+        expect(template).toContain('<m:mi>SECRET</m:mi>');
+        expect(template).toContain('<m:mi>RESPONSE</m:mi>');
+        expect(template).not.toContain('<m:mn>');
+        expect(template).not.toContain('hidden-outcome');
+      };
+
+      test('does not substitute outcome or response variables into an attempt', async () => {
+        const attempt = await beginAttempt(itemXml);
+        const submitted = await submitResponse({ RESPONSE: 'ChoiceA' }, attempt.state, itemXml);
+
+        expect(submitted.state.variables.SCORE).toBe(1);
+        expectNamesKept(submitted.template);
       });
 
-      expect(template).toContain('<m:mi>7</m:mi>');
-      expect(template).toContain('<m:mi>x</m:mi>'); // x should remain unchanged
-      expect(template).toContain('<m:mo>+</m:mo>'); // operators unchanged
+      test('does not substitute outcome defaults into a preview', async () => {
+        expectNamesKept(await renderPreview(itemXml));
+      });
     });
   });
 
