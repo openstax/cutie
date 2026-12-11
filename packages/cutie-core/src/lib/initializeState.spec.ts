@@ -2059,6 +2059,37 @@ describe('initializeState', () => {
     });
   });
 
+  describe('qti-pattern-match', () => {
+    const patternMatch = (pattern: string, value: string) => {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+        <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+          identifier="pattern-match-whole" title="Pattern Match Whole Value">
+          <qti-template-declaration identifier="RESULT" cardinality="single" base-type="boolean"/>
+          <qti-template-processing>
+            <qti-set-template-value identifier="RESULT">
+              <qti-pattern-match pattern="${pattern}">
+                <qti-base-value base-type="string">${value}</qti-base-value>
+              </qti-pattern-match>
+            </qti-set-template-value>
+          </qti-template-processing>
+          <qti-item-body><p>Test</p></qti-item-body>
+        </qti-assessment-item>`;
+      return initializeState(parser.parseFromString(xml, 'text/xml')).variables.RESULT;
+    };
+
+    test('matches a value the pattern covers whole', () => {
+      expect(patternMatch('[0-9]+', '123')).toBe(true);
+    });
+
+    test('does not match a value the pattern matches only in part', () => {
+      expect(patternMatch('[0-9]+', 'abc1')).toBe(false);
+    });
+
+    test('anchors every alternative', () => {
+      expect(patternMatch('yes|no', 'yesterday')).toBe(false);
+    });
+  });
+
   describe('Type Conversion Operators', () => {
     test('evaluates qti-integer-to-float operator', () => {
       const xml = `<?xml version="1.0" encoding="UTF-8"?>

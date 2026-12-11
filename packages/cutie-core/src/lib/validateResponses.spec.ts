@@ -246,6 +246,18 @@ describe('validateTextEntryInteractions', () => {
     expect(() => validateSubmission({ RESPONSE: null }, doc)).toThrow(ResponseValidationError);
   });
 
+  it('fails when pattern-mask matches only part of the value', () => {
+    const doc = parseItem(makeTextEntryItem('pattern-mask="[0-9]+"'));
+    expect(() => validateSubmission({ RESPONSE: 'abc1' }, doc)).toThrow(ResponseValidationError);
+    expect(() => validateSubmission({ RESPONSE: '123' }, doc)).not.toThrow();
+  });
+
+  it('matches each alternative of pattern-mask against the whole value', () => {
+    const doc = parseItem(makeTextEntryItem('pattern-mask="yes|no"'));
+    expect(() => validateSubmission({ RESPONSE: 'no' }, doc)).not.toThrow();
+    expect(() => validateSubmission({ RESPONSE: 'yesterday' }, doc)).toThrow(ResponseValidationError);
+  });
+
   it('passes when no pattern-mask is set', () => {
     const doc = parseItem(makeTextEntryItem(''));
     expect(() => validateSubmission({ RESPONSE: 'anything' }, doc)).not.toThrow();
@@ -284,6 +296,11 @@ describe('validateExtendedTextInteractions', () => {
   it('passes when no min-strings is set', () => {
     const doc = parseItem(makeExtendedTextItem(''));
     expect(() => validateSubmission({ RESPONSE: '' }, doc)).not.toThrow();
+  });
+
+  it('fails when pattern-mask matches only part of the value', () => {
+    const doc = parseItem(makeExtendedTextItem('pattern-mask="[0-9]+"'));
+    expect(() => validateSubmission({ RESPONSE: 'abc1' }, doc)).toThrow(ResponseValidationError);
   });
 
   it('passes when value matches pattern-mask', () => {

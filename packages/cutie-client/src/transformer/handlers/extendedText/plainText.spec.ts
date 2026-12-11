@@ -619,6 +619,39 @@ second line</qti-value>
       expect(textarea.getAttribute('aria-invalid')).toBe('true');
     });
 
+    it('flags a value that pattern-mask matches only in part', () => {
+      const doc = createQtiDocument(`
+        <qti-extended-text-interaction response-identifier="R1" pattern-mask="[0-9]+">
+        </qti-extended-text-interaction>
+      `);
+
+      const fragment = transformInteraction(doc, itemState);
+      const container = document.createElement('div');
+      container.appendChild(fragment);
+
+      const textarea = container.querySelector('textarea')!;
+      textarea.value = 'abc1';
+
+      itemState.collectAll();
+      expect(textarea.getAttribute('aria-invalid')).toBe('true');
+    });
+
+    it('checks the pattern against the trimmed response it submits', () => {
+      const doc = createQtiDocument(`
+        <qti-extended-text-interaction response-identifier="R1" pattern-mask="[0-9]+">
+        </qti-extended-text-interaction>
+      `);
+
+      const fragment = transformInteraction(doc, itemState);
+      const container = document.createElement('div');
+      container.appendChild(fragment);
+
+      const textarea = container.querySelector('textarea')!;
+      textarea.value = '42\n';
+
+      expect(itemState.collectAll().valid).toBe(true);
+    });
+
     it('clears error when pattern-mask violation is resolved', () => {
       const doc = createQtiDocument(`
         <qti-extended-text-interaction response-identifier="R1" pattern-mask="^\\d+$">
