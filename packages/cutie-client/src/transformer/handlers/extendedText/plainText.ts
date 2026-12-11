@@ -194,7 +194,7 @@ class ExtendedTextInteractionHandler implements ElementHandler {
         }
 
         // Pattern-mask check: non-empty but wrong format
-        if (constraints.patternMask && !matchesPatternMask(constraints.patternMask, textarea.value)) {
+        if (constraints.patternMask && !matchesPatternMask(constraints.patternMask, value)) {
           return { text: constraintResult?.patternText ?? null };
         }
 

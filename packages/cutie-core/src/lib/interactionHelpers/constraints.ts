@@ -3,6 +3,8 @@
  * declares (see validateSubmission).
  */
 
+import { matchesXmlSchemaPattern } from '../../utils/xmlSchemaPattern.js';
+
 /** A constraint a submitted response breaks, named by the attribute that declares it */
 export interface ConstraintViolation {
   constraint: string;
@@ -53,14 +55,9 @@ function countViolations(
   return violations;
 }
 
-/**
- * The interaction's pattern-mask, when it has one that a text value doesn't
- * match. QTI 3 takes the pattern from XML Schema regular expressions, which
- * match the whole value (XML Schema Part 2, Appendix F), so the pattern is
- * anchored at both ends.
- */
+/** The interaction's pattern-mask, when it has one that a text value doesn't match */
 export function patternMaskViolations(interaction: Element, value: string): ConstraintViolation[] {
   const patternMask = interaction.getAttribute('pattern-mask');
-  if (!patternMask || new RegExp(`^(?:${patternMask})$`).test(value)) return [];
+  if (!patternMask || matchesXmlSchemaPattern(patternMask, value)) return [];
   return [{ constraint: 'pattern-mask', message: `Value does not match pattern "${patternMask}"` }];
 }

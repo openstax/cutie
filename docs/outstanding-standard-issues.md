@@ -1,4 +1,4 @@
-<!-- spell-checker: ignore hottext -->
+<!-- spell-checker: ignore hottext aeiou -->
 # Outstanding standard issues
 
 Known gaps in how cutie applies the QTI standard that haven't been fixed yet,
@@ -94,24 +94,22 @@ Change it together with the client, which also treats a missing
 `max-associations` as no limit (see `docs/outstanding-client-issues.md`), and
 check the samples and example items for ones that rely on no limit.
 
-## qti-pattern-match matches anywhere in the value
+## Patterns use JavaScript regular expression syntax
 
-**Issue:** `evaluatePatternMatch`
-(`packages/cutie-core/src/lib/expressionEvaluator/string.ts`) tests
-`new RegExp(pattern)` against the value, which passes when the pattern matches
-any part of it. QTI 3 defines PatternMatch's `pattern` in the regular
-expression language of XML Schema Part 2, Appendix F, where a pattern must
-match the whole value. `pattern-mask` is anchored (`patternMaskViolations` in
-core, `matchesPatternMask` in the client); this expression isn't yet.
+**Issue:** `pattern-mask` and `qti-pattern-match`'s `pattern` are run as
+JavaScript regular expressions, anchored to match the whole value
+(`matchesXmlSchemaPattern` in core, `matchesPatternMask` in the client). QTI 3
+defines both in the regular expression language of XML Schema Part 2,
+Appendix F, which differs from JavaScript's in other ways: character class
+subtraction (`[a-z-[aeiou]]`), the `\i` and `\c` escapes, and `^` and `$`,
+which are literal characters in XML Schema rather than anchors.
 
-**Impact:** response processing that uses `qti-pattern-match` with `[0-9]+`
-treats "abc1" as a match.
+**Impact:** a pattern that uses XML Schema-only syntax is read differently, or
+throws. A pattern with a literal `^` or `$` is read as anchors; authored
+patterns commonly anchor with them, which anchoring makes harmless.
 
-**Suggested fix:** anchor the pattern (`^(?:...)$`), as `pattern-mask` does.
-XML Schema regular expressions also differ from JavaScript's in other ways
-(character class subtraction, `\i` and `\c`, and `^` and `$`, which are
-literal characters in XML Schema), which anchoring doesn't cover, for both
-`pattern` and `pattern-mask`.
+**Suggested fix:** translate XML Schema patterns to JavaScript ones in the
+shared helpers, if items that need it turn up.
 
 ## Order interaction choices aren't shuffled
 

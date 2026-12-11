@@ -148,11 +148,15 @@ class TextEntryInteractionHandler implements ElementHandler {
 
     // Register response accessor with itemState if available
     if (context.itemState) {
+      // The value is submitted trimmed, so pattern-mask checks it trimmed
+      const matchesPattern = (): boolean =>
+        patternMask === null || matchesPatternMask(patternMask, input.value.trim());
+
       // Check the pattern-mask constraint and decorate the input's error state.
       const validate = (): boolean => {
         if (!hasConstraint) return true;
 
-        const isValid = matchesPatternMask(patternMask, input.value);
+        const isValid = matchesPattern();
         if (isValid) {
           input.removeAttribute('aria-invalid');
         } else {
@@ -166,12 +170,12 @@ class TextEntryInteractionHandler implements ElementHandler {
         const value = input.value.trim();
 
         if (options?.silent) {
-          const valid = !hasConstraint || matchesPatternMask(patternMask, input.value);
+          const valid = matchesPattern();
           return { value: value === '' ? null : value, valid };
         }
 
         if (hasConstraint) {
-          const isValid = matchesPatternMask(patternMask, input.value);
+          const isValid = matchesPattern();
 
           if (!isValid) {
             input.setAttribute('aria-invalid', 'true');
