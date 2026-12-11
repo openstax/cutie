@@ -1,4 +1,4 @@
-<!-- spell-checker: ignore gcd inlines unprefixed HINTREQUEST SOLREQUEST -->
+<!-- spell-checker: ignore gcd inlines HINTREQUEST SOLREQUEST -->
 # Suggested QTI Spec Corrections
 
 - spec: https://www.imsglobal.org/spec/qti/v3p0/impl
@@ -108,31 +108,11 @@ formatting is applied.
 
 **Suggested fix:** Implement at least `format`, `index`, and `delimiter`.
 
-## 7. MathML variable substitution is too broad and misses unprefixed MathML
-
-**File:** `packages/cutie-core/src/lib/renderTemplate.ts` (`substituteMathVariables`)
-
-**Spec:** QTI 3 Information Model, TemplateDeclaration `math-variable`: "If
-mathVariable is set in a template variable's declaration then all instances of
-'mi' and 'ci' that match the name of the template variable must be replaced by
-'mn' and 'cn' respectively with the template variable's value as their content."
-Only template variables are substituted, and only those that set `math-variable`.
-
-**Cutie:**
-- Substitutes **any** variable whose name matches the element's text,
-  including outcome and response variables, whether or not `math-variable` is
-  set. Since outcomes are otherwise hidden from the client, this could leak
-  values.
-- Matches `mn` as well as `mi`, and ignores `ci`.
-- Replaces the element's text but keeps the element, so an `mi` stays an `mi`
-  instead of becoming an `mn` (and a `ci` would stay a `ci` instead of a `cn`).
-- Only finds elements with the `m:` prefix. MathML that uses a default
-  namespace (`<math xmlns="...">` with bare `<mi>`) is skipped.
-
-**Suggested fix:** Substitute only template variables whose declaration sets
-`math-variable="true"`. Replace each matching `mi` with an `mn` and each `ci`
-with a `cn`, holding the value, and leave `mn` alone. Match MathML elements by
-namespace instead of by prefix.
+`substituteVariables` also prints response variables, which PrintedVariable
+disallows (Information Model §7.30.6: "The values of response variables cannot
+be printed directly"). This is a conformance gap only, as the client already
+has the response, so restrict printing to outcome and template declarations
+when this is done.
 
 ## 9. `map_response` / `qti-map-response` details
 
