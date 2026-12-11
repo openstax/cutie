@@ -3,6 +3,7 @@
  */
 
 import { getChildElements } from '../../utils/dom.js';
+import { matchesXmlSchemaPattern } from '../../utils/xmlSchemaPattern.js';
 import type { SubEvaluate } from './types.js';
 
 /**
@@ -69,8 +70,7 @@ export function evaluatePatternMatch(
 
   for (const child of getChildElements(element)) {
     const value = String(subEvaluate(child, itemDoc, variables));
-    const regex = new RegExp(pattern);
-    return regex.test(value);
+    return matchesXmlSchemaPattern(pattern, value);
   }
 
   return false;

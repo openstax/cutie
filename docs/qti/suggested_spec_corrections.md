@@ -12,35 +12,6 @@ of cutie-core 2.2.1.
 
 ---
 
-## 2. Outcome variables are not reset between submissions
-
-**File:** `packages/cutie-core/src/lib/responseProcessing.ts:84`
-
-**Spec:** For **non-adaptive** items (`adaptive="false"`), outcome variables
-are reset to their defaults before each response processing run. Adaptive
-items (`adaptive="true"`) keep their outcomes across submissions. That's how
-adaptive items such as the spec's Monty Hall example track their state from
-one turn to the next.
-
-**Cutie:** `processResponse` always starts from `{ ...currentState.variables }`,
-with no reset. Most resubmissions are covered elsewhere:
-
-- A non-adaptive item is set to `completed` after any submission
-  (`responseProcessing.ts:118`), so it can't put itself back into an
-  unfinished state.
-- With `maxTries`, starting the next try resets outcomes with
-  `resetOutcomeVariables` (`tries.ts`, `beginNextTry`).
-
-**When this matters:** A completed attempt can be submitted again while it
-awaits manual scoring (`index.ts:125`, `pendingManualScoring`). That
-submission runs response processing on the previous submission's outcomes, so
-outcomes that should be worked out again from scratch, such as `FEEDBACK`, can
-build up.
-
-**Suggested fix:** When `adaptive` isn't `true`, reset outcomes before running
-the rules, reusing `resetOutcomeVariables` (`initializeState.ts:112`).
-Adaptive items must keep the current behavior.
-
 ## 3. Missing default values and built-in variables
 
 **File:** `packages/cutie-core/src/lib/initializeState.ts:190` (`initialVariables`)
