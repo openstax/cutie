@@ -11,6 +11,8 @@ export interface Target {
   element: Element;
   /** How many choices it holds at most */
   holds: number;
+  /** What the interaction calls it in messages, such as "Gap" */
+  noun: string;
 }
 
 /**

@@ -50,5 +50,5 @@ function matchSets(interaction: Element): { sources: Element[]; targets: Element
 
 /** The second set's choices as targets, each holding up to its match-max */
 function targets(choices: Element[]): Target[] {
-  return choices.map((target) => ({ element: target, holds: usesOf(target) }));
+  return choices.map((target) => ({ element: target, holds: usesOf(target), noun: 'Target' }));
 }

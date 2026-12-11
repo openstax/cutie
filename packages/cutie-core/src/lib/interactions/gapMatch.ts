@@ -47,5 +47,5 @@ function gaps(interaction: Element): Element[] {
  * it" (QTI 3 Information Model, GapMatchInteraction)
  */
 function targets(interaction: Element): Target[] {
-  return gaps(interaction).map((gap) => ({ element: gap, holds: 1 }));
+  return gaps(interaction).map((gap) => ({ element: gap, holds: 1, noun: 'Gap' }));
 }

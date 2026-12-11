@@ -122,7 +122,10 @@ default is right for `string` responses, but not for `identifier`, `pair` or
 **Impact:** only an interaction with two identifiers that differ by case alone
 is affected. With choices `a` and `A` and a map entry `A` worth 1, picking `a`
 scores 1, and the per-control grades (`keyGrade.ts`, which looks values up the
-same way) mark it correct.
+same way) mark it correct. A crafted submission can also use case variants to
+score above the maximum: `mapResponse` counts `A` and `a` as different values
+but maps both to `A`'s entry, so `['A', 'a']` scores 2, and likewise
+`['S0 T0', 's0 t0']` for pairs.
 
 **Suggested fix:** apply the case-insensitive default only to `string`
 responses, in `findMapEntry`, so scoring and grading change together.
@@ -154,8 +157,11 @@ target's `match-group` forbids, or that names no choice or target in the
 interaction, is accepted.
 
 **Impact:** only a crafted submission can hold such a pair, since the client
-offers only the pairings the item allows. It earns something only when the
-mapping credits that pair.
+offers only the pairings the item allows. It earns something when the mapping
+credits it, including through the case-insensitive map lookup (see "Map
+entries match identifiers case-insensitively"). A case variant such as
+`s0 t0` names no choice or target, so the use limits skip it, yet it maps to
+the `S0 T0` entry, and `['S0 T0', 's0 t0']` scores above the maximum.
 
 **Suggested fix:** reject pairs outside `pairingsAt`
 (`interactionHelpers/pairings.ts`) in the same `validate` hooks.

@@ -83,18 +83,14 @@ export function pairingUseViolations(sources: Element[], targets: Target[], resp
       violations.push({ constraint: 'match-max', message: `Choice ${identifier} is used ${used} times, at most ${allowed}` });
     }
   }
-  for (const { element, holds } of targets) {
+  for (const { element, holds, noun } of targets) {
     const identifier = element.getAttribute('identifier') ?? '';
     const held = targetUses.get(identifier) ?? 0;
     if (held > holds) {
-      violations.push({ constraint: 'match-max', message: `${targetNoun(element)} ${identifier} holds ${held} choices, at most ${holds}` });
+      violations.push({ constraint: 'match-max', message: `${noun} ${identifier} holds ${held} choices, at most ${holds}` });
     }
   }
   return violations;
-}
-
-function targetNoun(element: Element): string {
-  return element.tagName === 'qti-gap' ? 'Gap' : 'Target';
 }
 
 /** The interaction's pattern-mask, when it has one that a text value doesn't match */
