@@ -745,3 +745,51 @@ describe('validateMatchInteractions match-max', () => {
     expect(violatedConstraints(matchItem('0', '0'), ['S1 T1', 'S1 T2', 'S2 T1', 'S2 T2'])).toEqual([]);
   });
 });
+
+/**
+ * Empty strings and empty containers are NULL (QTI 3 Information Model
+ * §2.2.2), so a blank answer is validated as no answer
+ */
+describe('blank responses count as unanswered', () => {
+  function violations(doc: Document, response: unknown): ResponseValidationError['errors'] {
+    try {
+      validateSubmission({ RESPONSE: response as null }, doc);
+    } catch (e) {
+      return (e as ResponseValidationError).errors;
+    }
+    return [];
+  }
+
+  it('rejects an empty string for a required single choice, the same as null', () => {
+    const doc = parseItem(makeItem('min-choices="1" max-choices="1"'));
+    const blank = violations(doc, '');
+    expect(blank).toEqual(violations(doc, null));
+    expect(blank).toEqual([
+      { responseIdentifier: 'RESPONSE', constraint: 'min-choices', message: 'Expected at least 1 choice(s), got 0' },
+    ]);
+  });
+
+  it('counts only the real choices of a multiple response', () => {
+    const doc = parseItem(makeItem('min-choices="3" max-choices="2"'));
+    expect(violations(doc, ['A', '', 'B'])).toEqual([
+      { responseIdentifier: 'RESPONSE', constraint: 'min-choices', message: 'Expected at least 3 choice(s), got 2' },
+    ]);
+  });
+
+  it('counts only the real associations of a gap match response', () => {
+    const doc = parseItem(makeGapMatchItem('max-associations="1"'));
+    expect(violations(doc, ['G1 GAP1', ''])).toEqual([]);
+  });
+
+  it('checks a blank text entry against its pattern-mask the same as null', () => {
+    const doc = parseItem(makeTextEntryItem('pattern-mask="\\d{3}"'));
+    expect(violations(doc, '')).toEqual(violations(doc, null));
+    expect(violations(doc, '')).toHaveLength(1);
+  });
+
+  it('checks a blank extended text against its constraints the same as null', () => {
+    const doc = parseItem(makeExtendedTextItem('min-strings="1" data-min-characters="5"'));
+    expect(violations(doc, '')).toEqual(violations(doc, null));
+    expect(violations(doc, '')).toHaveLength(2);
+  });
+});

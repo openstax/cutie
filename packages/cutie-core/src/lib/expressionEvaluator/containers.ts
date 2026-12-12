@@ -6,41 +6,50 @@ import { getChildElements } from '../../utils/dom.js';
 import { deepEqual } from '../../utils/equality.js';
 import { isNullValue } from '../../utils/nullValue.js';
 import { resolveIntOrIdentifier } from './base.js';
-import { evaluateOperands, operandElements } from './operands.js';
+import { evaluateOperands } from './operands.js';
 import type { SubEvaluate } from './types.js';
 
 /**
- * Evaluate qti-multiple element (unordered container)
+ * The values of an operator's sub-expressions, in order, as one sequence:
+ * container sub-expressions are flattened, and NULL sub-expressions are left
+ * out. NULL members of container sub-expressions are left out too, since a
+ * container holds none.
+ */
+function containerMembers(
+  element: Element,
+  itemDoc: Document,
+  variables: Record<string, unknown>,
+  subEvaluate: SubEvaluate
+): unknown[] {
+  return evaluateOperands(element, itemDoc, variables, subEvaluate)
+    .flatMap((value) => (Array.isArray(value) ? value : [value]))
+    .filter((value) => !isNullValue(value));
+}
+
+/**
+ * Evaluate qti-multiple element (unordered container): NULL sub-expressions
+ * are left out, and the result is NULL if nothing is left
  */
 export function evaluateMultiple(
   element: Element,
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): unknown[] {
-  const values: unknown[] = [];
-
-  for (const child of getChildElements(element)) {
-    const value = subEvaluate(child, itemDoc, variables);
-    if (Array.isArray(value)) {
-      values.push(...value);
-    } else {
-      values.push(value);
-    }
-  }
-
-  return values;
+): unknown[] | null {
+  const values = containerMembers(element, itemDoc, variables, subEvaluate);
+  return values.length > 0 ? values : null;
 }
 
 /**
- * Evaluate qti-ordered element (ordered container)
+ * Evaluate qti-ordered element (ordered container): NULL sub-expressions are
+ * left out, as for qti-multiple
  */
 export function evaluateOrdered(
   element: Element,
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): unknown[] {
+): unknown[] | null {
   return evaluateMultiple(element, itemDoc, variables, subEvaluate);
 }
 
@@ -67,7 +76,9 @@ export function evaluateContainerSize(
 }
 
 /**
- * Evaluate qti-repeat element
+ * Evaluate qti-repeat element: an ordered container of its sub-expressions'
+ * values, in order, number-repeats times. NULL sub-expressions are left out,
+ * and the result is NULL if nothing is left.
  */
 export function evaluateRepeat(
   element: Element,
@@ -77,25 +88,21 @@ export function evaluateRepeat(
 ): unknown[] | null {
   const numberRepeats = resolveIntOrIdentifier(element.getAttribute('number-repeats') || '1', variables);
 
-  const children = operandElements(element, 1);
-
   // Per QTI spec: fewer than 1 repeat gives NULL
   if (numberRepeats === null || numberRepeats < 1) {
     return null;
   }
 
-  const result: unknown[] = [];
-
-  const value = subEvaluate(children[0], itemDoc, variables);
-  for (let j = 0; j < numberRepeats; j++) {
-    result.push(value);
+  const values = containerMembers(element, itemDoc, variables, subEvaluate);
+  if (values.length === 0) {
+    return null;
   }
 
-  return result;
+  return Array.from({ length: numberRepeats }, () => values).flat();
 }
 
 /**
- * Evaluate qti-delete element
+ * Evaluate qti-delete element: NULL if either sub-expression is NULL
  *
  * Per QTI spec: The first sub-expression must have single cardinality (value to delete)
  * and the second must be a multiple or ordered container. The result is a new container
@@ -106,27 +113,20 @@ export function evaluateDelete(
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): unknown[] {
-  const values: unknown[] = [];
+): unknown[] | null {
+  const operands = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
+  if (operands.some(isNullValue)) return null;
+  const [valueToDelete, container] = operands;
 
-  for (const child of getChildElements(element)) {
-    values.push(subEvaluate(child, itemDoc, variables));
+  if (!Array.isArray(container)) {
+    throw new Error(`Expected array value in <qti-delete>, got ${typeof container}`);
   }
 
-  if (values.length >= 2) {
-    const valueToDelete = values[0];
-    const container = values[1] as unknown[];
-
-    if (Array.isArray(container)) {
-      return container.filter(item => !deepEqual(item, valueToDelete));
-    }
-  }
-
-  return [];
+  return container.filter(item => !deepEqual(item, valueToDelete));
 }
 
 /**
- * Evaluate qti-member element
+ * Evaluate qti-member element: NULL if either sub-expression is NULL
  */
 export function evaluateMember(
   element: Element,
@@ -134,14 +134,11 @@ export function evaluateMember(
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
 ): boolean | null {
-  const [value, container] = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
+  const operands = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
+  if (operands.some(isNullValue)) return null;
+  const [value, container] = operands;
 
   if (!Array.isArray(container)) {
-    // Only a NULL that isn't a container gives NULL here; an empty container or
-    // a NULL value still gives false for now (suggested_spec_corrections.md §4)
-    if (isNullValue(container)) {
-      return null;
-    }
     throw new Error(`Expected array value in <qti-member>, got ${typeof container}`);
   }
 
@@ -149,7 +146,7 @@ export function evaluateMember(
 }
 
 /**
- * Evaluate qti-contains element
+ * Evaluate qti-contains element: NULL if either sub-expression is NULL
  */
 export function evaluateContains(
   element: Element,
@@ -157,14 +154,11 @@ export function evaluateContains(
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
 ): boolean | null {
-  const [container, value] = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
+  const operands = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
+  if (operands.some(isNullValue)) return null;
+  const [container, value] = operands;
 
   if (!Array.isArray(container)) {
-    // Only a NULL that isn't a container gives NULL here; an empty container or
-    // a NULL value still gives false for now (suggested_spec_corrections.md §4)
-    if (isNullValue(container)) {
-      return null;
-    }
     throw new Error(`Expected array value in <qti-contains>, got ${typeof container}`);
   }
 

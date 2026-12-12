@@ -2,11 +2,10 @@
  * Comparison operators
  */
 
-import { getChildElements } from '../../utils/dom.js';
 import { deepEqual, deepEqualUnordered } from '../../utils/equality.js';
 import { isNullValue } from '../../utils/nullValue.js';
 import { compareMathExpressions, type MathComparisonMode } from './math.js';
-import { evaluateOperands, requireNumbers } from './operands.js';
+import { evaluateOperands, operandElements, requireNumbers } from './operands.js';
 import type { SubEvaluate } from './types.js';
 
 /**
@@ -120,15 +119,17 @@ export function evaluateGreaterThanOrEqual(
 }
 
 /**
- * Evaluate qti-equal element
+ * Evaluate qti-equal element: NULL if either sub-expression is NULL
  */
 export function evaluateEqual(
   element: Element,
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): boolean {
-  const [a, b] = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
+): boolean | null {
+  const operands = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
+  if (operands.some(isNullValue)) return null;
+  const [a, b] = operands;
 
   // For numeric values, use numeric comparison
   if (typeof a === 'number' && typeof b === 'number') {
@@ -145,7 +146,7 @@ export function evaluateEqual(
 }
 
 /**
- * Evaluate qti-match element
+ * Evaluate qti-match element: NULL if either sub-expression is NULL
  *
  * This uses the enhanced version from responseProcessing that detects qti-multiple
  * containers and uses the appropriate equality function (ordered vs unordered).
@@ -159,45 +160,33 @@ export function evaluateMatch(
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): boolean {
-  const values: unknown[] = [];
-  const childElements: Element[] = [];
+): boolean | null {
+  const childElements = operandElements(element, 2);
+  const values = childElements.map((child) => subEvaluate(child, itemDoc, variables));
+  if (values.some(isNullValue)) return null;
 
-  for (const child of getChildElements(element)) {
-    childElements.push(child);
-    values.push(subEvaluate(child, itemDoc, variables));
+  // Check if either value comes from a qti-multiple container (unordered)
+  const isFirstMultiple = childElements[0].localName === 'qti-multiple';
+  const isSecondMultiple = childElements[1].localName === 'qti-multiple';
+
+  // If either is explicitly multiple (unordered), use unordered comparison
+  if (isFirstMultiple || isSecondMultiple) {
+    return deepEqualUnordered(values[0], values[1]);
   }
 
-  if (values.length >= 2) {
-    // Check if either value comes from a qti-multiple container (unordered)
-    const isFirstMultiple = childElements[0]?.localName === 'qti-multiple';
-    const isSecondMultiple = childElements[1]?.localName === 'qti-multiple';
+  // Check if this is a formula response that needs math comparison
+  const responseId = findResponseIdentifier(childElements);
+  if (responseId) {
+    const formulaMode = getFormulaMode(itemDoc, responseId);
+    if (formulaMode) {
+      return compareMathExpressions(String(values[0]), String(values[1]), formulaMode);
+    }
 
-    // If either is explicitly multiple (unordered), use unordered comparison
-    if (isFirstMultiple || isSecondMultiple) {
+    // Multiple cardinality responses are unordered sets per QTI spec
+    if (getResponseCardinality(itemDoc, responseId) === 'multiple') {
       return deepEqualUnordered(values[0], values[1]);
     }
-
-    // Check if this is a formula response that needs math comparison
-    const responseId = findResponseIdentifier(childElements);
-    if (responseId) {
-      const formulaMode = getFormulaMode(itemDoc, responseId);
-      if (formulaMode) {
-        return compareMathExpressions(
-          String(values[0] ?? ''),
-          String(values[1] ?? ''),
-          formulaMode
-        );
-      }
-
-      // Multiple cardinality responses are unordered sets per QTI spec
-      if (getResponseCardinality(itemDoc, responseId) === 'multiple') {
-        return deepEqualUnordered(values[0], values[1]);
-      }
-    }
-
-    return deepEqual(values[0], values[1]);
   }
 
-  return false;
+  return deepEqual(values[0], values[1]);
 }

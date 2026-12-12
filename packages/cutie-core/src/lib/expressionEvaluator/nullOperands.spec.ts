@@ -12,12 +12,16 @@ const subEvaluate: SubEvaluate = (element, itemDoc, variables) =>
  * C to a one-member container
  */
 function evaluate(expressionXml: string, nullValue: unknown): unknown {
+  return evaluateWith(expressionXml, { N: nullValue, X: 1, C: ['a'], T: true, F: false });
+}
+
+function evaluateWith(expressionXml: string, variables: Record<string, unknown>): unknown {
   const doc = new DOMParser().parseFromString(
     `<qti-assessment-item xmlns="${QTI_NS}">${expressionXml}</qti-assessment-item>`,
     'text/xml'
   );
   const element = doc.documentElement.getElementsByTagName('*')[0];
-  return subEvaluate(element, doc, { N: nullValue, X: 1, C: ['a'], T: true, F: false });
+  return subEvaluate(element, doc, variables);
 }
 
 const N = '<qti-variable identifier="N"/>';
@@ -33,8 +37,9 @@ describe('operators that give NULL for a NULL operand', () => {
   const binary = [
     'qti-subtract', 'qti-divide', 'qti-integer-divide', 'qti-integer-modulus', 'qti-power',
     'qti-lt', 'qti-gt', 'qti-lte', 'qti-gte',
+    'qti-match', 'qti-equal', 'qti-substring', 'qti-string-match',
   ];
-  const unary = ['qti-truncate', 'qti-round', 'qti-integer-to-float', 'qti-not'];
+  const unary = ['qti-truncate', 'qti-round', 'qti-integer-to-float', 'qti-not', 'qti-repeat'];
 
   describe.each(nullValues)('NULL as %s', (_label, nullValue) => {
     test.each(binary)('<%s> with a NULL first or second operand', (name) => {
@@ -57,12 +62,27 @@ describe('operators that give NULL for a NULL operand', () => {
     test('<qti-container-size> of NULL is 0', () => {
       expect(evaluate(`<qti-container-size>${N}</qti-container-size>`, nullValue)).toBe(0);
     });
+
+    test('<qti-member>, <qti-contains> and <qti-delete> with a NULL value or container', () => {
+      expect(evaluate(`<qti-member>${X}${N}</qti-member>`, nullValue)).toBeNull();
+      expect(evaluate(`<qti-member>${N}${C}</qti-member>`, nullValue)).toBeNull();
+      expect(evaluate(`<qti-contains>${N}${C}</qti-contains>`, nullValue)).toBeNull();
+      expect(evaluate(`<qti-contains>${C}${N}</qti-contains>`, nullValue)).toBeNull();
+      expect(evaluate(`<qti-delete>${X}${N}</qti-delete>`, nullValue)).toBeNull();
+      expect(evaluate(`<qti-delete>${N}${C}</qti-delete>`, nullValue)).toBeNull();
+    });
+
+    test('<qti-pattern-match>', () => {
+      expect(evaluate(`<qti-pattern-match pattern="a">${N}</qti-pattern-match>`, nullValue)).toBeNull();
+    });
+
+    test('<qti-is-null> is true', () => {
+      expect(evaluate(`<qti-is-null>${N}</qti-is-null>`, nullValue)).toBe(true);
+    });
   });
 
-  // An empty container keeps its result of false for now
-  test.each(nullValues.slice(0, 2))('<qti-member> and <qti-contains> with a NULL (%s) container', (_label, nullValue) => {
-    expect(evaluate(`<qti-member>${X}${N}</qti-member>`, nullValue)).toBeNull();
-    expect(evaluate(`<qti-contains>${N}${X}</qti-contains>`, nullValue)).toBeNull();
+  test('<qti-is-null> of a value is false', () => {
+    expect(evaluate(`<qti-is-null>${X}</qti-is-null>`, null)).toBe(false);
   });
 
   test('operands that are neither NULL nor numbers still fail', () => {
@@ -73,6 +93,48 @@ describe('operators that give NULL for a NULL operand', () => {
   test('a wrong number of operands still fails', () => {
     expect(() => evaluate(`<qti-lt>${X}</qti-lt>`, null)).toThrow('<qti-lt> requires exactly 2 operands');
     expect(() => evaluate(`<qti-not>${T}${T}</qti-not>`, null)).toThrow('<qti-not> requires exactly 1 operand');
+  });
+});
+
+describe('qti-multiple and qti-ordered leave NULL out', () => {
+  describe.each(['qti-multiple', 'qti-ordered'])('<%s>', (name) => {
+    test.each(nullValues)('a NULL (%s) sub-expression is left out', (_label, nullValue) => {
+      expect(evaluate(`<${name}>${N}${X}</${name}>`, nullValue)).toEqual([1]);
+    });
+
+    test.each(nullValues)('all-NULL (%s) sub-expressions give NULL', (_label, nullValue) => {
+      expect(evaluate(`<${name}>${N}${N}</${name}>`, nullValue)).toBeNull();
+    });
+
+    test('no sub-expressions give NULL', () => {
+      expect(evaluate(`<${name}></${name}>`, null)).toBeNull();
+    });
+  });
+
+  test('NULL members of a saved container are dropped when it is extended', () => {
+    const appended = evaluateWith(
+      '<qti-multiple><qti-variable identifier="FEEDBACK"/><qti-base-value base-type="identifier">Y</qti-base-value></qti-multiple>',
+      { FEEDBACK: [null, 'X'] }
+    );
+    expect(appended).toEqual(['X', 'Y']);
+  });
+});
+
+describe('qti-repeat', () => {
+  const A = '<qti-base-value base-type="identifier">A</qti-base-value>';
+  const B = '<qti-base-value base-type="identifier">B</qti-base-value>';
+
+  test('leaves NULL sub-expressions out', () => {
+    expect(evaluate(`<qti-repeat number-repeats="2">${A}${N}</qti-repeat>`, null)).toEqual(['A', 'A']);
+  });
+
+  test('repeats the members of an ordered sub-expression in order', () => {
+    expect(evaluate(`<qti-repeat number-repeats="2"><qti-ordered>${A}${B}</qti-ordered></qti-repeat>`, null))
+      .toEqual(['A', 'B', 'A', 'B']);
+  });
+
+  test.each(nullValues)('all-NULL (%s) sub-expressions give NULL', (_label, nullValue) => {
+    expect(evaluate(`<qti-repeat number-repeats="2">${N}${N}</qti-repeat>`, nullValue)).toBeNull();
   });
 });
 

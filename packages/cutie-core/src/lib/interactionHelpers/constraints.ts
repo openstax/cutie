@@ -23,11 +23,9 @@ export function associationCountViolations(interaction: Element, response: unkno
   return countViolations(interaction, responseCount(response), 'min-associations', 'max-associations', 'association');
 }
 
-/** How many values a response holds: none for null, one for a single value */
+/** How many values a response holds, leaving out NULL ones (see toStringList) */
 function responseCount(response: unknown): number {
-  if (response == null) return 0;
-  if (Array.isArray(response)) return response.length;
-  return 1;
+  return toStringList(response).length;
 }
 
 /**
