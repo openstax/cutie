@@ -438,7 +438,8 @@ describe('initializeState', () => {
       });
     });
 
-    test('declares empty multiple cardinality variable', () => {
+    // QTI 3 §2.11.3.8: a qti-multiple with no sub-expressions is NULL
+    test('declares empty multiple cardinality variable as NULL', () => {
       const xml = `<?xml version="1.0" encoding="UTF-8"?>
         <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
           identifier="empty-multiple" title="Empty Multiple">
@@ -454,7 +455,7 @@ describe('initializeState', () => {
       const itemDoc = parser.parseFromString(xml, 'text/xml');
       const state = initializeState(itemDoc);
 
-      expect(state.variables.EMPTY_MULTI).toEqual([]);
+      expect(state.variables.EMPTY_MULTI).toBeNull();
     });
   });
 
@@ -2302,7 +2303,8 @@ describe('initializeState', () => {
   });
 
   describe('Special Cases', () => {
-    test('handles null values in containers', () => {
+    // QTI 3 §2.11.3.8: NULL sub-expressions of qti-multiple are ignored
+    test('leaves null values out of containers', () => {
       const xml = `<?xml version="1.0" encoding="UTF-8"?>
         <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
           identifier="null-in-container" title="Null in Container">
@@ -2322,10 +2324,11 @@ describe('initializeState', () => {
       const itemDoc = parser.parseFromString(xml, 'text/xml');
       const state = initializeState(itemDoc);
 
-      expect(state.variables.LIST).toEqual([1, null, 3]);
+      expect(state.variables.LIST).toEqual([1, 3]);
     });
 
-    test('handles empty ordered container', () => {
+    // QTI 3 §2.11.3.9: a qti-ordered with no sub-expressions is NULL
+    test('gives NULL for an empty ordered container', () => {
       const xml = `<?xml version="1.0" encoding="UTF-8"?>
         <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
           identifier="empty-ordered" title="Empty Ordered">
@@ -2341,7 +2344,7 @@ describe('initializeState', () => {
       const itemDoc = parser.parseFromString(xml, 'text/xml');
       const state = initializeState(itemDoc);
 
-      expect(state.variables.LIST).toEqual([]);
+      expect(state.variables.LIST).toBeNull();
     });
 
     test('handles template variable with math-variable attribute', () => {

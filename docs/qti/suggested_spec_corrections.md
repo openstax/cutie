@@ -33,58 +33,21 @@ up by one on each submission, and starts over with each try.)
 **Suggested fix:** Load template and response defaults in `initializeState`,
 and seed `completionStatus`.
 
-## 4. NULL propagation: some operators skip NULL or return false
+## 4. NULL propagation: `qti-sum` and `qti-product` skip NULL
 
-**Files:** `packages/cutie-core/src/lib/expressionEvaluator/*.ts`
+**File:** `packages/cutie-core/src/lib/expressionEvaluator/arithmetic.ts`
 
-**Spec:** Most operators return NULL when any sub-expression is NULL (for
-example `qti-sum`, `qti-product`, `qti-match`, `qti-equal`, `qti-member`,
-`qti-substring`). `qti-is-null` treats empty strings and empty containers as
-NULL (QTI 3 Information Model §2.2.2, §2.11.3.34).
+**Spec:** `qti-sum` and `qti-product` return NULL when any sub-expression is
+NULL, and empty strings and empty containers are NULL (QTI 3 Information
+Model §2.2.2, §2.11.3.16, §2.11.3.40).
 
-**Cutie:** Operators that used to throw on NULL now return NULL
-(`qti-container-size` returns 0), `qti-and` / `qti-or` / `qti-not` are three-valued, and NULL
-conditions count as false. These still differ:
+**Cutie:** `qti-sum` and `qti-product` leave NULL operands (including `''`
+and empty containers) out and return a number.
 
-- **Skip:** `qti-sum` and `qti-product` leave NULL operands (including `''`
-  and empty containers) out and return a number, where the spec says the
-  result is NULL.
-- **Return false:** `qti-match` and `qti-equal` return `false` for a NULL
-  operand, not NULL. So do `qti-member` and `qti-contains` when the single
-  value is NULL or the container is empty.
-- **Stringify:** `qti-substring`, `qti-string-match` and `qti-pattern-match`
-  compare against the text `"null"`.
-- `qti-is-null` returns `false` for `''` and `[]`.
-- `qti-delete` returns `[]` for a NULL container, and the container unchanged
-  for a NULL value, where the spec says the result is NULL.
-
-**Suggested fix:** Return NULL from these operators when any operand is NULL:
-`qti-match`, `qti-equal`, `qti-member` and `qti-contains` (including a NULL
-value or an empty container), the string operators, and `qti-delete`. Use
-`isNullValue` (`utils/nullValue.ts`) in `qti-is-null`. Strict
-`qti-sum` needs numeric outcomes without a default to start at 0
-(§2.2.2.3), or items such as the spec's Monty Hall example lose their score.
-
-### 4a. `qti-multiple` / `qti-ordered` keep NULL values
-
-**File:** `packages/cutie-core/src/lib/expressionEvaluator/containers.ts` (`evaluateMultiple`, which `evaluateOrdered` also uses)
-
-**Spec:** Sub-expressions that are NULL are left out of the container. If
-there are no sub-expressions, or they're all NULL, the result is NULL.
-
-**Cutie:** NULL sub-expressions are added to the container as `null`, so an
-all-NULL container comes back as `[null]`. An empty container comes back as
-`[]`. Both should be NULL.
-
-**Example:** The common "append to feedback" pattern
-`FEEDBACK = multiple(FEEDBACK, INCORRECT)`, with `FEEDBACK` starting out NULL,
-gives `[null, 'INCORRECT']` instead of `['INCORRECT']`. Feedback visibility
-still works because it only checks what the container includes. But
-`qti-container-size`, `qti-match` against a literal container, and
-`qti-is-null` all give the wrong answer.
-
-**Suggested fix:** Leave out NULL values in `evaluateMultiple`, and return NULL
-when the result is empty.
+**Suggested fix:** Return NULL from `qti-sum` and `qti-product` when any
+operand is NULL (`isNullValue`, `utils/nullValue.ts`). Strict `qti-sum` needs
+numeric outcomes without a default to start at 0 (§2.2.2.3), or items such as
+the spec's Monty Hall example lose their score.
 
 ## 5. `qti-equal` ignores `tolerance-mode`
 

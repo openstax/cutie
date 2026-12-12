@@ -53,7 +53,8 @@ export function evaluateAnyN(
 }
 
 /**
- * Evaluate qti-is-null element
+ * Evaluate qti-is-null element: true for NULL, including an empty string or
+ * an empty container
  */
 export function evaluateIsNull(
   element: Element,
@@ -62,8 +63,7 @@ export function evaluateIsNull(
   subEvaluate: SubEvaluate
 ): boolean {
   for (const child of getChildElements(element)) {
-    const value = subEvaluate(child, itemDoc, variables);
-    return value === null || value === undefined;
+    return isNullValue(subEvaluate(child, itemDoc, variables));
   }
   return true;
 }
