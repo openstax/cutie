@@ -24,9 +24,9 @@ of cutie-core 2.2.1.
   `numAttempts` goes up by one on each submission.
 - The built-in outcome `completionStatus` starts as `not_attempted`.
 
-**Cutie:** Outcomes start at their default, or at 0 if numeric with none
-(QTI 3 Information Model §2.2.2.3). Template and response defaults are
-ignored. `duration` isn't maintained, so rules that read it get NULL.
+**Cutie:** Outcomes start at their default, or at 0 if single-cardinality
+numeric with none (QTI 3 Information Model §2.2.2.3). Template and response
+defaults are ignored. `duration` isn't maintained, so rules that read it get NULL.
 `completionStatus` exists only on `AttemptState`, not as a variable, until
 response processing sets it. (`numAttempts` is maintained: it starts at 0, goes
 up by one on each submission, and starts over with each try.)
