@@ -1,6 +1,6 @@
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, it } from 'vitest';
-import { readCountLimit } from './selection.js';
+import { readCountLimit } from './countLimits.js';
 
 function interaction(attrs: string): Element {
   return new DOMParser().parseFromString(`<qti-choice-interaction ${attrs}/>`, 'text/xml').documentElement as unknown as Element;

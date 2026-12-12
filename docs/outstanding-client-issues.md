@@ -1,3 +1,4 @@
+<!-- spell-checker: ignore hottext -->
 # Outstanding client issues
 
 Known problems in `@openstax/cutie-client` that haven't been fixed yet.
@@ -126,3 +127,37 @@ affected.
 
 **Possible direction:** in the click and drag move paths, leave the source gap
 out of the count, as `MatchAssociations` does.
+
+## Invalid count attributes are handled two ways
+
+**Issue:** choice and hottext show `createInvalidAttributeError` for a
+`max-choices` or `min-choices` that isn't a number
+(`choiceInteraction.ts`, `hottextInteraction.ts`). Match and gap match read
+`max-associations`, `min-associations` and `match-max` with the shared
+`parseCount` (`handlers/countAttributes.ts`), which quietly falls back to the
+QTI 3 default, as cutie-core's `readCountLimit` does.
+
+**Impact:** the same authoring mistake breaks a choice or hottext interaction
+but goes unnoticed on match and gap match. The client's choice and hottext also
+disagree with what core accepts on submission.
+
+**Possible direction:** pick one policy for invalid counts and move choice and
+hottext onto `parseCount`, or have `parseCount` report the error for every
+interaction.
+
+## Editor count fields save negative and decimal values
+
+**Issue:** the editor's number `PropertyField`s (`cutie-editor`
+`components/properties/PropertyField.tsx`), such as Max Associations on match
+and gap match, accept any number, including negatives and decimals, and save it
+as the attribute. QTI 3 types these counts as `xs:nonNegativeInteger`. This is
+an editor problem; it's logged here because there is no editor issues file yet.
+
+**Impact:** an author can save schema-invalid XML. cutie-core and the client
+read such a value as the attribute's default, so the item behaves differently
+from what the field shows.
+
+**Possible direction:** have `PropertyField` reject input that isn't a
+non-negative integer for count fields, for example with a `nonNegativeInteger`
+mode that ignores or flags other input.
+

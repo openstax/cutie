@@ -1,8 +1,8 @@
 /* spell-checker: ignore hottext hottexts */
 import { byIdentifier, identifiersOf } from '../../utils/dom.js';
 import { choiceCountViolations } from '../interactionHelpers/constraints.js';
+import { readCountLimit } from '../interactionHelpers/countLimits.js';
 import { answerOptions } from '../interactionHelpers/keyAnswers.js';
-import { readCountLimit } from '../interactionHelpers/selection.js';
 import type { InteractionHooks } from './types.js';
 
 function hottexts(interaction: Element): Element[] {
@@ -17,7 +17,10 @@ function maxChoices(interaction: Element): number {
 /** qti-hottext-interaction */
 export const hottextInteraction: InteractionHooks = {
   guessableOptions: (interaction) => hottexts(interaction).length,
-  validate: (interaction, response) => choiceCountViolations(interaction, response, maxChoices(interaction)),
+  validate: (interaction, response) => choiceCountViolations(response, {
+    min: readCountLimit(interaction, 'min-choices', 0),
+    max: maxChoices(interaction),
+  }),
   maxChoices,
   selectable: (interaction) => identifiersOf(hottexts(interaction)),
   keyHolders: (interaction, value) => ({ holders: byIdentifier(hottexts(interaction), value) }),

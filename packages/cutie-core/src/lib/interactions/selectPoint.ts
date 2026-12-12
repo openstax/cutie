@@ -1,4 +1,4 @@
-import { readCountLimit } from '../interactionHelpers/selection.js';
+import { readCountLimit } from '../interactionHelpers/countLimits.js';
 import type { InteractionHooks } from './types.js';
 
 /** qti-select-point-interaction */
