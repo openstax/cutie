@@ -128,7 +128,7 @@ All interactions must be answered correctly to receive a score of 1 (otherwise 0
 The correctness check for each interaction depends on whether a `qti-mapping` is present:
 
 - **Without mapping:** `qti-match` compares the response variable to its correct value. This is case-sensitive for strings.
-- **With mapping:** `qti-equal(qti-map-response, maxValue)` checks that the mapped score equals the maximum possible value. This leverages the mapping's case-insensitive matching.
+- **With mapping:** `qti-gte(qti-map-response, fullCredit)` checks that the response maps to at least its full-credit value: what its correct response maps to, or the most its interaction lets it reach when there's no correct response (cutie-core's `getResponseFullCredit`, the value delivery judges responses by). This leverages the mapping's case-insensitive matching.
 
 **Template shortcut** (single interaction named `RESPONSE`, no mapping, no feedback):
 
@@ -159,16 +159,16 @@ The correctness check for each interaction depends on whether a `qti-mapping` is
 </qti-response-processing>
 ```
 
-**Single interaction with mapping** (e.g., text entry where max mapped value is 1):
+**Single interaction with mapping** (e.g., text entry whose correct response maps to 1):
 
 ```xml
 <qti-response-processing>
   <qti-response-condition>
     <qti-response-if>
-      <qti-equal>
+      <qti-gte>
         <qti-map-response identifier="RESPONSE"/>
         <qti-base-value base-type="float">1</qti-base-value>
-      </qti-equal>
+      </qti-gte>
       <qti-set-outcome-value identifier="SCORE">
         <qti-base-value base-type="float">1</qti-base-value>
       </qti-set-outcome-value>
@@ -194,11 +194,11 @@ The correctness check for each interaction depends on whether a `qti-mapping` is
           <qti-variable identifier="RESPONSE_1"/>
           <qti-correct identifier="RESPONSE_1"/>
         </qti-match>
-        <!-- Mapped interaction: qti-equal(qti-map-response, max) -->
-        <qti-equal>
+        <!-- Mapped interaction: qti-gte(qti-map-response, full credit) -->
+        <qti-gte>
           <qti-map-response identifier="RESPONSE_2"/>
           <qti-base-value base-type="float">1</qti-base-value>
-        </qti-equal>
+        </qti-gte>
       </qti-and>
       <qti-set-outcome-value identifier="SCORE">
         <qti-base-value base-type="float">1</qti-base-value>
@@ -280,14 +280,14 @@ The editor generates feedback identifiers based on interaction configurations an
 |---------|-------------|--------------|---------|
 | `{responseId}_correct` | Correct answer | All | `RESPONSE_correct` |
 | `{responseId}_incorrect` | Incorrect answer | All | `RESPONSE_incorrect` |
-| `{responseId}_partial` | Partial credit | Text entry (with mapping) | `RESPONSE_partial` |
+| `{responseId}_partial` | Partial credit | Choice and text entry (with mapping) | `RESPONSE_partial` |
 | `{responseId}_choice_{choiceId}` | Specific choice selected | Choice | `RESPONSE_choice_A` |
 
 #### Conditional Generation
 
 Feedback identifiers are only generated when they make sense:
 - `_correct` / `_incorrect` only appear if the interaction has a correct response configured (via `qti-correct-response` in the response declaration)
-- `_partial` only appears for text entry interactions that have a `qti-mapping`
+- `_partial` only appears for choice and text entry interactions that have a `qti-mapping`
 - `_choice_{id}` identifiers only appear for choice interactions
 
 #### Feedback Accumulation Pattern
@@ -303,69 +303,21 @@ Every feedback setter uses the accumulation pattern so multiple feedback identif
 </qti-set-outcome-value>
 ```
 
-#### Text Entry Feedback (unmapped)
+#### Correct / Partial / Incorrect Feedback
 
-Two-way correct/incorrect using `qti-match`:
-
-```xml
-<qti-response-condition>
-  <qti-response-if>
-    <qti-match>
-      <qti-variable identifier="RESPONSE"/>
-      <qti-correct identifier="RESPONSE"/>
-    </qti-match>
-    <qti-set-outcome-value identifier="FEEDBACK">
-      <qti-multiple>
-        <qti-variable identifier="FEEDBACK"/>
-        <qti-base-value base-type="identifier">RESPONSE_correct</qti-base-value>
-      </qti-multiple>
-    </qti-set-outcome-value>
-  </qti-response-if>
-  <qti-response-else>
-    <qti-set-outcome-value identifier="FEEDBACK">
-      <qti-multiple>
-        <qti-variable identifier="FEEDBACK"/>
-        <qti-base-value base-type="identifier">RESPONSE_incorrect</qti-base-value>
-      </qti-multiple>
-    </qti-set-outcome-value>
-  </qti-response-else>
-</qti-response-condition>
-```
-
-#### Text Entry Feedback (mapped, two-way)
-
-When mapped but no `_partial` feedback element is used, correct is checked via `qti-equal(qti-map-response, maxValue)`:
+Every interaction's `_correct`, `_partial` and `_incorrect` feedback, in either mode, uses the same check as allCorrect scoring: `qti-match` for an unmapped response, `qti-gte(qti-map-response, fullCredit)` for a mapped one. `_partial` is only set for a mapped response, when it maps to more than 0:
 
 ```xml
 <qti-response-condition>
+  <!-- Correct: maps to at least its full-credit value (qti-match when unmapped) -->
   <qti-response-if>
-    <qti-equal>
+    <qti-gte>
       <qti-map-response identifier="RESPONSE"/>
       <qti-base-value base-type="float">1</qti-base-value>
-    </qti-equal>
+    </qti-gte>
     <!-- set RESPONSE_correct -->
   </qti-response-if>
-  <qti-response-else>
-    <!-- set RESPONSE_incorrect -->
-  </qti-response-else>
-</qti-response-condition>
-```
-
-#### Text Entry Feedback (mapped, three-way with partial)
-
-When mapped and a `_partial` feedback element exists, a three-way condition is generated:
-
-```xml
-<qti-response-condition>
-  <!-- Correct: mapped score equals max -->
-  <qti-response-if>
-    <qti-equal>
-      <qti-map-response identifier="RESPONSE"/>
-      <qti-base-value base-type="float">1</qti-base-value>
-    </qti-equal>
-    <!-- set RESPONSE_correct -->
-  </qti-response-if>
-  <!-- Partial: mapped score > 0 but less than max -->
+  <!-- Partial: mapped, with a _partial feedback element -->
   <qti-response-else-if>
     <qti-gt>
       <qti-map-response identifier="RESPONSE"/>
@@ -373,26 +325,7 @@ When mapped and a `_partial` feedback element exists, a three-way condition is g
     </qti-gt>
     <!-- set RESPONSE_partial -->
   </qti-response-else-if>
-  <!-- Incorrect: mapped score = 0 -->
-  <qti-response-else>
-    <!-- set RESPONSE_incorrect -->
-  </qti-response-else>
-</qti-response-condition>
-```
-
-#### Choice Feedback (correct/incorrect)
-
-Uses `qti-match` for correct/incorrect, same as unmapped text entry:
-
-```xml
-<qti-response-condition>
-  <qti-response-if>
-    <qti-match>
-      <qti-variable identifier="RESPONSE"/>
-      <qti-correct identifier="RESPONSE"/>
-    </qti-match>
-    <!-- set RESPONSE_correct -->
-  </qti-response-if>
+  <!-- Incorrect -->
   <qti-response-else>
     <!-- set RESPONSE_incorrect -->
   </qti-response-else>
@@ -431,27 +364,6 @@ Uses `qti-member` to check if a choice is in the response set:
 </qti-response-condition>
 ```
 
-#### sumScores Default Feedback
-
-In sumScores mode, feedback for mapped responses uses `qti-gt(qti-map-response, 0)`:
-
-```xml
-<qti-response-condition>
-  <qti-response-if>
-    <qti-gt>
-      <qti-map-response identifier="RESPONSE"/>
-      <qti-base-value base-type="float">0</qti-base-value>
-    </qti-gt>
-    <!-- set RESPONSE_correct -->
-  </qti-response-if>
-  <qti-response-else>
-    <!-- set RESPONSE_incorrect -->
-  </qti-response-else>
-</qti-response-condition>
-```
-
-Unmapped responses in sumScores mode use `qti-match` (same as allCorrect).
-
 #### What Triggers Custom Mode for Feedback
 
 Any of these cause the entire response processing to be preserved as custom:
@@ -470,7 +382,7 @@ The classifier (`responseProcessingClassifier.ts`) detects the mode by inspectin
    - Unknown → `custom`
 
 2. **Inline pattern** (no template):
-   - First condition checks correctness via `qti-match` or `qti-equal(qti-map-response)`, optionally wrapped in `qti-and` → `allCorrect`
+   - First condition checks correctness via `qti-match` or `qti-gte(qti-map-response)`, optionally wrapped in `qti-and` → `allCorrect`
    - Top-level `qti-set-outcome-value` for SCORE with `qti-sum` → `sumScores`
    - Anything else → `custom`
 

@@ -12,7 +12,7 @@ import { inlineChoiceSerializers } from '../interactions/inlineChoice/index.js';
 import { matchSerializers } from '../interactions/match/index.js';
 import { textEntrySerializers } from '../interactions/textEntry/index.js';
 import { elementNeedsSpacers } from '../plugins/withQtiInteractions.js';
-import type { DocumentMetadata, ElementConfig, ResponseProcessingConfig, ResponseProcessingMode, SerializationResult, SlateElement, SlateText, TextAlign, ValidationError } from '../types.js';
+import type { DocumentMetadata, ResponseProcessingConfig, ResponseProcessingMode, SerializationResult, SlateElement, SlateText, TextAlign, ValidationError } from '../types.js';
 import { applyMaximumScore } from '../utils/maximumScore.js';
 import { isPlainParagraph } from '../utils/paragraph.js';
 import { type GeneratedResponseProcessing, generateResponseProcessingXml } from '../utils/responseProcessingGenerator.js';
@@ -34,8 +34,6 @@ interface InternalSerializationResult extends Omit<SerializationResult, 'calcula
   feedbackIdentifiersUsed: Set<string>;
   /** Modal feedback elements to be inserted outside qti-item-body */
   modalFeedbackElements: Element[];
-  /** Map of response identifier to its interaction's ElementConfig */
-  responseConfigs: Map<string, ElementConfig>;
 }
 
 /**
@@ -96,7 +94,6 @@ export function serializeSlateToXml(nodes: Descendant[]): InternalSerializationR
     outcomeDeclarations: new Map(),
     feedbackIdentifiersUsed: new Set(),
     modalFeedbackElements: [],
-    responseConfigs: new Map(),
   };
 
   // Extract document metadata if present (always at position [0])
@@ -136,7 +133,6 @@ export function serializeSlateToXml(nodes: Descendant[]): InternalSerializationR
     loadedOutcomeDeclarations,
     feedbackIdentifiersUsed: context.feedbackIdentifiersUsed,
     modalFeedbackElements: context.modalFeedbackElements,
-    responseConfigs: context.responseConfigs,
   };
 }
 
@@ -152,8 +148,6 @@ export interface SerializationContext {
   feedbackIdentifiersUsed: Set<string>;
   /** Container for modal feedback elements (serialized outside item-body) */
   modalFeedbackElements: Element[];
-  /** Map of response identifier to its interaction's ElementConfig */
-  responseConfigs: Map<string, ElementConfig>;
 }
 
 // Single contact point per interaction: spread all serializer objects
@@ -866,7 +860,6 @@ function updateResponseProcessing(
   responseDeclarations: Map<string, XmlNode>,
   outcomeDeclarations: Map<string, XmlNode>,
   feedbackIdentifiersUsed: Set<string>,
-  responseConfigs: Map<string, ElementConfig>,
   doc: Document
 ): GeneratedResponseProcessing | undefined {
   // Remove existing response processing
@@ -883,8 +876,7 @@ function updateResponseProcessing(
       responseDeclarations,
       outcomeDeclarations,
       doc,
-      feedbackIdentifiersUsed,
-      responseConfigs
+      feedbackIdentifiersUsed
     );
 
     if (generated.responseProcessing) {
@@ -1020,7 +1012,6 @@ export function serializeSlateToQti(
     itemBodyResult.responseDeclarations,
     itemBodyResult.outcomeDeclarations,
     itemBodyResult.feedbackIdentifiersUsed,
-    itemBodyResult.responseConfigs,
     doc
   );
 

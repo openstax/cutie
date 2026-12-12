@@ -114,15 +114,15 @@ describe('responseProcessingClassifier', () => {
       expect(result.mode).toBe('custom');
     });
 
-    it('should recognize single interaction allCorrect with qti-equal(qti-map-response)', () => {
+    it('should recognize single interaction allCorrect with qti-gte(qti-map-response)', () => {
       const doc = createQtiDoc(`
         <qti-response-processing>
           <qti-response-condition>
             <qti-response-if>
-              <qti-equal>
+              <qti-gte>
                 <qti-map-response identifier="RESPONSE"/>
                 <qti-base-value base-type="float">1</qti-base-value>
-              </qti-equal>
+              </qti-gte>
               <qti-set-outcome-value identifier="SCORE">
                 <qti-base-value base-type="float">1</qti-base-value>
               </qti-set-outcome-value>
@@ -140,7 +140,7 @@ describe('responseProcessingClassifier', () => {
       expect(result.mode).toBe('allCorrect');
     });
 
-    it('should recognize multiple interaction allCorrect with mixed qti-match and qti-equal', () => {
+    it('should recognize multiple interaction allCorrect with mixed qti-match and qti-gte', () => {
       const doc = createQtiDoc(`
         <qti-response-processing>
           <qti-response-condition>
@@ -150,10 +150,10 @@ describe('responseProcessingClassifier', () => {
                   <qti-variable identifier="X"/>
                   <qti-correct identifier="X"/>
                 </qti-match>
-                <qti-equal>
+                <qti-gte>
                   <qti-map-response identifier="A"/>
                   <qti-base-value base-type="float">1</qti-base-value>
-                </qti-equal>
+                </qti-gte>
               </qti-and>
               <qti-set-outcome-value identifier="SCORE">
                 <qti-base-value base-type="float">1</qti-base-value>
@@ -506,7 +506,7 @@ describe('responseProcessingClassifier', () => {
       expect(result.mode).toBe('sumScores');
     });
 
-    it('should recognize sumScores + mapped response feedback (qti-gt > qti-map-response)', () => {
+    it('should recognize sumScores + mapped response feedback (qti-gte with its full credit)', () => {
       const doc = createQtiDoc(`
         <qti-response-processing>
           <qti-set-outcome-value identifier="SCORE">
@@ -517,10 +517,10 @@ describe('responseProcessingClassifier', () => {
 
           <qti-response-condition>
             <qti-response-if>
-              <qti-gt>
+              <qti-gte>
                 <qti-map-response identifier="RESPONSE"/>
-                <qti-base-value base-type="float">0</qti-base-value>
-              </qti-gt>
+                <qti-base-value base-type="float">1</qti-base-value>
+              </qti-gte>
               <qti-set-outcome-value identifier="FEEDBACK">
                 <qti-multiple>
                   <qti-variable identifier="FEEDBACK"/>
@@ -1171,12 +1171,12 @@ describe('responseProcessingClassifier', () => {
     const matchCorrect = (identifier: string) =>
       `<qti-match><qti-variable identifier="${identifier}"/><qti-correct identifier="${identifier}"/></qti-match>`;
     const mapA = '<qti-map-response identifier="A"/>';
-    const equalA = `<qti-equal>${mapA}<qti-base-value base-type="float">2</qti-base-value></qti-equal>`;
+    const atLeastA = `<qti-gte>${mapA}<qti-base-value base-type="float">2</qti-base-value></qti-gte>`;
     const classifyRules = (responseProcessing: string) => classify(textEntryItem(responseProcessing)).mode;
 
     it('should recognize rules that score every interaction once', () => {
       expect(classifyRules(bScore + sumOf(mapA, '<qti-variable identifier="B_SCORE"/>'))).toBe('sumScores');
-      expect(classifyRules(allCorrectOf(equalA, matchCorrect('B')))).toBe('allCorrect');
+      expect(classifyRules(allCorrectOf(atLeastA, matchCorrect('B')))).toBe('allCorrect');
     });
 
     it.each([
@@ -1184,8 +1184,8 @@ describe('responseProcessingClassifier', () => {
       ['a sum scoring a response twice', bScore + sumOf(mapA, mapA, '<qti-variable identifier="B_SCORE"/>')],
       ['a mapped response scored by an intermediate condition', bScore.replace(/"B"/g, '"A"').replace(/B_SCORE/g, 'A_SCORE') +
         bScore + sumOf('<qti-variable identifier="A_SCORE"/>', '<qti-variable identifier="B_SCORE"/>')],
-      ['all-or-nothing leaving an interaction out', allCorrectOf(equalA)],
-      ['all-or-nothing checking a response twice', allCorrectOf(equalA, equalA, matchCorrect('B'))],
+      ['all-or-nothing leaving an interaction out', allCorrectOf(atLeastA)],
+      ['all-or-nothing checking a response twice', allCorrectOf(atLeastA, atLeastA, matchCorrect('B'))],
       ['all-or-nothing matching a mapped response', allCorrectOf(matchCorrect('A'), matchCorrect('B'))],
     ])('should classify %s as custom', (_name, responseProcessing) => {
       expect(classifyRules(responseProcessing)).toBe('custom');
@@ -1289,8 +1289,8 @@ describe('responseProcessingClassifier', () => {
       ['all-or-nothing scoring other than 1', scoreX(setScore('2'), elseScore('0'))],
       ['all-or-nothing with an else-if', scoreX(setScore('1'),
         `<qti-response-else-if><qti-match><qti-variable identifier="Y"/><qti-correct identifier="Y"/></qti-match>${setScore('0.5')}</qti-response-else-if>${elseScore('0')}`)],
-      ['all-or-nothing checking a mapped response for less than its maximum',
-        `<qti-response-condition><qti-response-if><qti-equal><qti-map-response identifier="A"/><qti-base-value base-type="float">0.5</qti-base-value></qti-equal>${setScore('1')}</qti-response-if>${elseScore('0')}</qti-response-condition>`],
+      ['all-or-nothing checking a mapped response for less than its full credit',
+        `<qti-response-condition><qti-response-if><qti-gte><qti-map-response identifier="A"/><qti-base-value base-type="float">0.5</qti-base-value></qti-gte>${setScore('1')}</qti-response-if>${elseScore('0')}</qti-response-condition>`],
       ['a top-level qti-exit-response', scoreX(setScore('1'), elseScore('0')) + '<qti-exit-response/>'],
       ['a rule after the sum', sumA + '<qti-lookup-outcome-value identifier="GRADE"><qti-variable identifier="SCORE"/></qti-lookup-outcome-value>'],
       ['a sum with a different floor', '<qti-set-outcome-value identifier="SCORE"><qti-max><qti-base-value base-type="float">1</qti-base-value><qti-sum><qti-map-response identifier="A"/></qti-sum></qti-max></qti-set-outcome-value>'],
