@@ -1,5 +1,6 @@
 /* spell-checker: ignore inlines MATHML */
 import { AttemptState, FeedbackIdentity, ProcessingOptions } from '../types.js';
+import { isNullValue } from '../utils/nullValue.js';
 import { createValueContainer } from '../utils/valueContainer.js';
 import {
   finishContent,
@@ -456,9 +457,7 @@ function mathVariableValues(
     const value = variables[identifier];
     // NULL leaves the authored identifier; QTI 3 gives no rule, and an empty mn
     // would break the expression silently (unlike substituteVariables, which prints '')
-    const isNull = value === null || value === undefined || value === ''
-      || (Array.isArray(value) && value.length === 0);
-    if (isNull) continue;
+    if (isNullValue(value)) continue;
     result[identifier] = value;
   }
   return result;
