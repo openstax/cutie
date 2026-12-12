@@ -142,6 +142,8 @@ import './htmlPassthrough';
 
 3. **Done!** The handler will automatically be used when transforming items.
 
+Make every generated id and radio or checkbox name with `context.ids` (for example `context.ids.id('choice', responseIdentifier, choiceId)`), never by hand, so they stay unique when several items share a page.
+
 ### Why This Design?
 
 **Extensibility**: Add new interactions one at a time without modifying core code

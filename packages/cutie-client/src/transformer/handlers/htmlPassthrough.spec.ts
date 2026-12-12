@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseQtiXml } from '../../parser/xmlParser.js';
 import { createTransformContext, transformChildren } from '../elementTransformer.js';
+import { createIdScope } from '../idScope.js';
 
 const MATHML_NS = 'http://www.w3.org/1998/Math/MathML';
 const XHTML_NS = 'http://www.w3.org/1999/xhtml';
@@ -13,7 +14,7 @@ function render(bodyXml: string, rootAttributes = ''): HTMLElement {
   </qti-assessment-item>`;
   const { itemBody } = parseQtiXml(xml);
   const container = document.createElement('div');
-  container.appendChild(transformChildren(itemBody, createTransformContext()));
+  container.appendChild(transformChildren(itemBody, createTransformContext({ ids: createIdScope('t') })));
   return container;
 }
 

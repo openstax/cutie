@@ -1,3 +1,4 @@
+import type { IdScope } from '../../idScope.js';
 import type { TransformContext } from '../../types.js';
 import { parseMatchGroup } from '../matchGroup.js';
 import type { AssociableChoice } from './associations.js';
@@ -89,5 +90,5 @@ export function renderChoiceContent(choice: MatchChoice, context: TransformConte
  * The id of the element labeling a choice: a target column's header, or a
  * table's row or column header.
  */
-export const choiceLabelId = (responseIdentifier: string, choiceId: string): string =>
-  `cutie-match-label-${responseIdentifier}-${choiceId}`;
+export const choiceLabelId = (ids: IdScope, responseIdentifier: string, choiceId: string): string =>
+  ids.id('match-label', responseIdentifier, choiceId);

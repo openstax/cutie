@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createIdScope } from '../../idScope.js';
 import { registry } from '../../registry.js';
 import type { StyleManager, TransformContext } from '../../types.js';
 
@@ -47,7 +48,7 @@ describe('ModalFeedbackHandler', () => {
 
     it('should transform qti-modal-feedback to dialog element with correct class', () => {
       const element = document.createElement('qti-modal-feedback');
-      const context: TransformContext = { styleManager: mockStyleManager };
+      const context: TransformContext = { ids: createIdScope('t'), styleManager: mockStyleManager };
 
       const fragment = transform(element, context);
       const dialog = fragment.querySelector('dialog');
@@ -59,7 +60,7 @@ describe('ModalFeedbackHandler', () => {
     it('should preserve identifier as data-identifier attribute', () => {
       const element = document.createElement('qti-modal-feedback');
       element.setAttribute('identifier', 'feedback-correct');
-      const context: TransformContext = { styleManager: mockStyleManager };
+      const context: TransformContext = { ids: createIdScope('t'), styleManager: mockStyleManager };
 
       const fragment = transform(element, context);
       const dialog = fragment.querySelector('dialog');
@@ -69,7 +70,7 @@ describe('ModalFeedbackHandler', () => {
 
     it('should not set data-identifier when identifier is not present', () => {
       const element = document.createElement('qti-modal-feedback');
-      const context: TransformContext = { styleManager: mockStyleManager };
+      const context: TransformContext = { ids: createIdScope('t'), styleManager: mockStyleManager };
 
       const fragment = transform(element, context);
       const dialog = fragment.querySelector('dialog');
@@ -80,7 +81,7 @@ describe('ModalFeedbackHandler', () => {
     it('should preserve data-feedback-type attribute', () => {
       const element = document.createElement('qti-modal-feedback');
       element.setAttribute('data-feedback-type', 'correct');
-      const context: TransformContext = { styleManager: mockStyleManager };
+      const context: TransformContext = { ids: createIdScope('t'), styleManager: mockStyleManager };
 
       const fragment = transform(element, context);
       const dialog = fragment.querySelector('dialog');
@@ -91,7 +92,7 @@ describe('ModalFeedbackHandler', () => {
     it('should create icon header for valid feedback types', () => {
       const element = document.createElement('qti-modal-feedback');
       element.setAttribute('data-feedback-type', 'correct');
-      const context: TransformContext = { styleManager: mockStyleManager };
+      const context: TransformContext = { ids: createIdScope('t'), styleManager: mockStyleManager };
 
       const fragment = transform(element, context);
       const header = fragment.querySelector('.cutie-modal-feedback__header');
@@ -101,7 +102,7 @@ describe('ModalFeedbackHandler', () => {
 
     it('should create close button in a form with method=dialog', () => {
       const element = document.createElement('qti-modal-feedback');
-      const context: TransformContext = { styleManager: mockStyleManager };
+      const context: TransformContext = { ids: createIdScope('t'), styleManager: mockStyleManager };
 
       const fragment = transform(element, context);
       const form = fragment.querySelector('.cutie-modal-feedback__form') as HTMLFormElement;
@@ -123,6 +124,7 @@ describe('ModalFeedbackHandler', () => {
 
       const transformChildren = vi.fn().mockReturnValue(childFragment);
       const context: TransformContext = {
+        ids: createIdScope('t'),
         styleManager: mockStyleManager,
         transformChildren,
       };
@@ -137,7 +139,7 @@ describe('ModalFeedbackHandler', () => {
 
     it('should register styles with styleManager only once', () => {
       const element = document.createElement('qti-modal-feedback');
-      const context: TransformContext = { styleManager: mockStyleManager };
+      const context: TransformContext = { ids: createIdScope('t'), styleManager: mockStyleManager };
 
       transform(element, context);
 
@@ -153,7 +155,7 @@ describe('ModalFeedbackHandler', () => {
 
     it('should work without styleManager', () => {
       const element = document.createElement('qti-modal-feedback');
-      const context: TransformContext = {};
+      const context: TransformContext = { ids: createIdScope('t') };
 
       const fragment = transform(element, context);
       const dialog = fragment.querySelector('dialog');
@@ -164,7 +166,7 @@ describe('ModalFeedbackHandler', () => {
     it('should register onMount callback that calls showModal()', () => {
       const element = document.createElement('qti-modal-feedback');
       const onMount = vi.fn();
-      const context: TransformContext = { styleManager: mockStyleManager, onMount };
+      const context: TransformContext = { ids: createIdScope('t'), styleManager: mockStyleManager, onMount };
 
       const fragment = transform(element, context);
       const dialog = fragment.querySelector('dialog') as HTMLDialogElement;
@@ -189,7 +191,7 @@ describe('ModalFeedbackHandler', () => {
 
     it('should not open dialog directly (no dialog.open = true)', () => {
       const element = document.createElement('qti-modal-feedback');
-      const context: TransformContext = { styleManager: mockStyleManager };
+      const context: TransformContext = { ids: createIdScope('t'), styleManager: mockStyleManager };
 
       const fragment = transform(element, context);
       const dialog = fragment.querySelector('dialog') as HTMLDialogElement;
@@ -199,7 +201,7 @@ describe('ModalFeedbackHandler', () => {
 
     it('should work gracefully when onMount is not provided', () => {
       const element = document.createElement('qti-modal-feedback');
-      const context: TransformContext = { styleManager: mockStyleManager };
+      const context: TransformContext = { ids: createIdScope('t'), styleManager: mockStyleManager };
 
       // Should not throw
       const fragment = transform(element, context);
@@ -217,7 +219,7 @@ describe('ModalFeedbackHandler', () => {
       ])('should set aria-label to "%s" for feedback type "%s"', (type, expectedLabel) => {
         const element = document.createElement('qti-modal-feedback');
         element.setAttribute('data-feedback-type', type);
-        const context: TransformContext = { styleManager: mockStyleManager };
+        const context: TransformContext = { ids: createIdScope('t'), styleManager: mockStyleManager };
 
         const fragment = transform(element, context);
         const dialog = fragment.querySelector('dialog');
@@ -227,7 +229,7 @@ describe('ModalFeedbackHandler', () => {
 
       it('should default aria-label to "Feedback" when no feedback type is present', () => {
         const element = document.createElement('qti-modal-feedback');
-        const context: TransformContext = { styleManager: mockStyleManager };
+        const context: TransformContext = { ids: createIdScope('t'), styleManager: mockStyleManager };
 
         const fragment = transform(element, context);
         const dialog = fragment.querySelector('dialog');
@@ -242,6 +244,7 @@ describe('ModalFeedbackHandler', () => {
         const onMount = vi.fn();
         const container = document.createElement('div');
         const context: TransformContext = {
+          ids: createIdScope('t'),
           styleManager: mockStyleManager, onMount, containerElement: container,
         };
 
@@ -266,6 +269,7 @@ describe('ModalFeedbackHandler', () => {
         const container = document.createElement('div');
         document.body.appendChild(container);
         const context: TransformContext = {
+          ids: createIdScope('t'),
           styleManager: mockStyleManager, onMount, containerElement: container,
         };
 
@@ -296,6 +300,7 @@ describe('ModalFeedbackHandler', () => {
         container.setAttribute('tabindex', '0');
         document.body.appendChild(container);
         const context: TransformContext = {
+          ids: createIdScope('t'),
           styleManager: mockStyleManager, onMount, containerElement: container,
         };
 

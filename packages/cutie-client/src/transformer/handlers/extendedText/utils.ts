@@ -41,7 +41,7 @@ export function processPrompt(
   const promptElement = element.querySelector('qti-prompt');
   if (!promptElement || !context.transformChildren) return null;
 
-  const promptId = `prompt-${responseIdentifier}`;
+  const promptId = context.ids.id('prompt', responseIdentifier);
   const promptContainer = document.createElement('div');
   promptContainer.className = 'cutie-prompt';
   promptContainer.id = promptId;
@@ -117,7 +117,7 @@ export interface ConstraintResult {
  */
 export function createConstraintElements(
   constraints: ParsedConstraints,
-  responseIdentifier: string,
+  id: string,
   styleManager?: StyleManager,
 ): ConstraintResult | null {
   const { minStrings, patternMask, patternMessage, minCharacters, maxCharacters } = constraints;
@@ -132,7 +132,7 @@ export function createConstraintElements(
   const initialText = (minCharactersText ?? minStringsText ?? patternText ?? maxCharactersText)!;
 
   const constraint = createConstraintMessage(
-    `constraint-${responseIdentifier}`,
+    id,
     initialText,
     styleManager,
   );
@@ -251,7 +251,7 @@ const CHARACTER_COUNTER_STYLES = `
 export function createCharacterCounter(
   targetLength: number,
   direction: 'up' | 'down',
-  responseIdentifier: string,
+  id: string,
   styleManager?: StyleManager,
   isHardLimit = false,
   preview = false,
@@ -262,7 +262,7 @@ export function createCharacterCounter(
 
   const wrapper = document.createElement('div');
   wrapper.className = 'cutie-character-counter';
-  wrapper.id = `counter-${responseIdentifier}`;
+  wrapper.id = id;
   wrapper.setAttribute('aria-live', 'polite');
   wrapper.setAttribute('aria-atomic', 'true');
 

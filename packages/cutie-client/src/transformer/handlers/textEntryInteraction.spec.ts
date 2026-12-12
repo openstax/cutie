@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ItemStateImpl } from '../../state/itemState.js';
+import { createIdScope } from '../idScope.js';
 import { registry } from '../registry.js';
 import type { TransformContext } from '../types.js';
 
@@ -25,6 +26,7 @@ function transformInteraction(
   const interaction = doc.querySelector('qti-text-entry-interaction')!;
 
   const context: TransformContext = {
+    ids: createIdScope('t'),
     itemState,
     transformChildren: (el: Element) => {
       const frag = document.createDocumentFragment();
@@ -801,7 +803,7 @@ describe('textEntryInteraction evaluation', () => {
     );
     const input = container.querySelector('input')!;
     const box = boxOf(container);
-    expect(input.getAttribute('aria-describedby')).toBe('constraint-R1');
+    expect(input.getAttribute('aria-describedby')).toBe('t:constraint:R1');
     expect(box.hidden).toBe(true);
     itemState.setInteractionState('readonly');
     expect(input.hidden).toBe(true);
@@ -811,7 +813,7 @@ describe('textEntryInteraction evaluation', () => {
     expect(box.tabIndex).toBe(0);
     expect(box.getAttribute('role')).toBe('textbox');
     expect(box.getAttribute('aria-readonly')).toBe('true');
-    expect(box.getAttribute('aria-describedby')).toBe('constraint-R1');
+    expect(box.getAttribute('aria-describedby')).toBe('t:constraint:R1');
     expect(input.getAttribute('data-cutie-value-box')).toBe(box.id);
     expect(container.querySelector<HTMLElement>('.cutie-required-indicator')!.hidden).toBe(false);
     itemState.setInteractionState('disabled');
@@ -829,7 +831,7 @@ describe('textEntryInteraction evaluation', () => {
     itemState.setInteractionState('readonly');
     const box = boxOf(container);
     const mark = markOf(container);
-    expect(box.getAttribute('aria-describedby')).toBe(`constraint-R1 ${mark.id}`);
+    expect(box.getAttribute('aria-describedby')).toBe(`t:constraint:R1 ${mark.id}`);
     // The required indicator sits right after the box holding the value and the mark
     const indicator = container.querySelector('.cutie-required-indicator')!;
     expect(mark.compareDocumentPosition(indicator) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

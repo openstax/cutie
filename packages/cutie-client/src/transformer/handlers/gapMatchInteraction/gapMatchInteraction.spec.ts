@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ItemStateImpl } from '../../../state/itemState.js';
 import { announce } from '../../../utils/liveRegion.js';
+import { createIdScope } from '../../idScope.js';
 import { registry } from '../../registry.js';
 import type { TransformContext } from '../../types.js';
 
@@ -32,6 +33,7 @@ function transformInteraction(
   const interaction = doc.querySelector('qti-gap-match-interaction')!;
 
   const context: TransformContext = {
+    ids: createIdScope('t'),
     itemState,
     transformNode: (el: Element): DocumentFragment => {
       const frag = document.createDocumentFragment();

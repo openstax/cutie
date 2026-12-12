@@ -13,7 +13,7 @@ import { initializeRovingTabindex, updateRovingTabindex } from '../../utils/rovi
 import { registry } from '../registry.js';
 import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext } from '../types.js';
 import { applyChoiceLayout, CHOICE_GAP_EM } from './choiceLayout.js';
-import { answerMarkId, keyAnswerOf, markAnswer, optionAnswerFacts, readCorrectResponse } from './evaluation/index.js';
+import { answerMarkIds, keyAnswerOf, markAnswer, optionAnswerFacts, readCorrectResponse } from './evaluation/index.js';
 import { getDefaultValue } from './responseUtils.js';
 
 /**
@@ -145,25 +145,25 @@ function createChoice(
   const choiceClasses = choiceElement.getAttribute('class');
   box.className = choiceClasses ? `cutie-simple-choice ${choiceClasses}` : 'cutie-simple-choice';
 
-  const id = `cutie-choice-${options.responseIdentifier}-${choiceIdentifier}`;
+  const ids = options.context.ids;
   const input = document.createElement('input');
   input.type = options.type;
   input.name = options.name;
   input.value = choiceIdentifier;
-  input.id = id;
+  input.id = ids.id('choice', options.responseIdentifier, choiceIdentifier);
 
   // The choice label ("A.", "1)"), as text in an element of its own, so it is
   // part of the input's name as it was inside the old label
   const prefix = document.createElement('span');
   prefix.className = 'cutie-simple-choice-prefix';
-  prefix.id = `${id}-prefix`;
+  prefix.id = ids.id('choice', options.responseIdentifier, choiceIdentifier, 'prefix');
   prefix.textContent = options.label;
 
   const content = document.createElement('div');
   content.className = 'cutie-simple-choice-content';
   const text = document.createElement('div');
   text.className = 'cutie-simple-choice-text';
-  text.id = `${id}-text`;
+  text.id = ids.id('choice', options.responseIdentifier, choiceIdentifier, 'text');
   if (options.context.transformChildren) {
     text.appendChild(options.context.transformChildren(choiceElement));
   }
@@ -227,7 +227,7 @@ class ChoiceInteractionHandler implements ElementHandler {
     // Determine if this is single-select (radio) or multi-select (checkbox)
     const isSingleSelect = maxChoices === 1;
     const inputType = isSingleSelect ? 'radio' : 'checkbox';
-    const inputName = `choice-${responseIdentifier}`;
+    const inputName = context.ids.id('choice-name', responseIdentifier);
 
     // Create container for the interaction
     const container = document.createElement('div');
@@ -321,7 +321,7 @@ class ChoiceInteractionHandler implements ElementHandler {
     const hintText = buildConstraintText(minChoices, maxChoices, isSingleSelect);
     if (hintText) {
       constraint = createConstraintMessage(
-        `constraint-${responseIdentifier}`,
+        context.ids.id('constraint', responseIdentifier),
         hintText,
         context.styleManager,
       );
@@ -367,7 +367,7 @@ class ChoiceInteractionHandler implements ElementHandler {
           describes: input,
           facts: optionAnswerFacts(input.value, input.checked, correctResponse, choiceHolders.get(input.value), keyAnswer),
           placement: 'block',
-          id: answerMarkId(responseIdentifier, index),
+          ids: answerMarkIds(context.ids, responseIdentifier, index),
         });
         if (mark) content.prepend(mark);
       });
@@ -399,7 +399,7 @@ class ChoiceInteractionHandler implements ElementHandler {
     let unavailable: (input: HTMLInputElement) => boolean = () => false;
     const reason = document.createElement('span');
     if (!isSingleSelect && maxChoices > 0) {
-      reason.id = `cutie-choice-max-reason-${responseIdentifier}`;
+      reason.id = context.ids.id('choice-max-reason', responseIdentifier);
       reason.hidden = true;
       reason.textContent = maxSelectionsMessage ?? 'The maximum number of choices has been selected.';
       container.appendChild(reason);

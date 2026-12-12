@@ -1,6 +1,7 @@
 /* spell-checker: ignore textbox */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ItemStateImpl } from '../../state/itemState.js';
+import { createIdScope } from '../idScope.js';
 import { registry } from '../registry.js';
 import type { TransformContext } from '../types.js';
 
@@ -26,6 +27,7 @@ function transformInteraction(
   const interaction = doc.querySelector('qti-inline-choice-interaction')!;
 
   const context: TransformContext = {
+    ids: createIdScope('t'),
     itemState,
     transformChildren: (el: Element) => {
       const frag = document.createDocumentFragment();
@@ -660,7 +662,7 @@ describe('inlineChoiceInteraction evaluation', () => {
     const indicator = container.querySelector<HTMLElement>('.cutie-required-indicator')!;
     itemState.setInteractionState('readonly');
     expect(indicator.hidden).toBe(false);
-    expect(select.getAttribute('aria-describedby')).toBe('constraint-R1');
+    expect(select.getAttribute('aria-describedby')).toBe('t:constraint:R1');
     expect(select.getAttribute('aria-required')).toBe('true');
     expect(markOf(container).compareDocumentPosition(indicator) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The select itself stays natively disabled: it has no read-only state
@@ -694,7 +696,7 @@ describe('inlineChoiceInteraction evaluation', () => {
     // Its state and its description: the hint, then the mark
     const mark = markOf(container);
     expect(box.dataset.cutieAnswer).toBe('yours');
-    expect(box.getAttribute('aria-describedby')).toBe(`constraint-R1 ${mark.id}`);
+    expect(box.getAttribute('aria-describedby')).toBe(`t:constraint:R1 ${mark.id}`);
     // Never part of a context label
     expect(box.hasAttribute('data-cutie-not-label')).toBe(true);
 

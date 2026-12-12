@@ -20,7 +20,6 @@
  * - WCAG 3.3.2 Labels or Instructions: https://www.w3.org/WAI/WCAG21/Understanding/labels-or-instructions.html
  */
 
-import { defaultGenerateId } from './ids.js';
 import { labelByTableHeaders } from './tableHeaders.js';
 
 const INTERACTION_SELECTOR =
@@ -108,7 +107,14 @@ function valueBoxOf(el: Element): HTMLElement | null {
   const id = el.getAttribute(VALUE_BOX_ATTRIBUTE);
   if (!id) return null;
   // Wherever it sits under the labelling root (the fragment or document being labelled)
-  const root = el.getRootNode() as Document | DocumentFragment | Element;
+  return findById(el.getRootNode() as Document | DocumentFragment | Element, id);
+}
+
+/**
+ * The element with this id under root. Never through a selector: generated
+ * ids hold characters a selector would need escaped.
+ */
+function findById(root: Document | DocumentFragment | Element, id: string): HTMLElement | null {
   const found = 'getElementById' in root
     ? root.getElementById(id)
     : Array.from(root.querySelectorAll('[id]')).find((node) => node.id === id);
@@ -517,7 +523,7 @@ function unwrapSpan(span: HTMLElement): void {
  */
 export function labelInlineInteractions(
   fragment: DocumentFragment,
-  generateId: () => string = defaultGenerateId
+  generateId: () => string
 ): boolean {
   // Find all block-level elements that contain interactions
   const allInteractions = fragment.querySelectorAll(INTERACTION_SELECTOR);
@@ -608,10 +614,8 @@ export function labelInlineInteractions(
       : fragment;
     for (const spanId of generatedSpanIds) {
       if (!referencedSpanIds.has(spanId)) {
-        const escapedId = typeof CSS !== 'undefined' && CSS.escape
-          ? CSS.escape(spanId) : spanId;
-        const span = queryRoot.querySelector(`#${escapedId}`);
-        if (span) unwrapSpan(span as HTMLElement);
+        const span = findById(queryRoot, spanId);
+        if (span) unwrapSpan(span);
       }
     }
 

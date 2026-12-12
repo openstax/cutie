@@ -1,3 +1,5 @@
+import type { IdScope } from './idScope.js';
+
 /**
  * Result returned by a response accessor, including the value and validation state
  */
@@ -110,6 +112,13 @@ export interface ItemState {
  * Context passed through transformation pipeline
  */
 export interface TransformContext {
+  /**
+   * The mount's id scope. Every id and name a handler generates comes from
+   * it, never built by hand, so they stay unique when several items share
+   * the page.
+   */
+  ids: IdScope;
+
   /**
    * Function to recursively transform child elements
    * Injected to avoid circular dependencies

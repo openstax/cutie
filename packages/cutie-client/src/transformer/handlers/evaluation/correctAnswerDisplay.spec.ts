@@ -136,7 +136,7 @@ describe('markAnswer', () => {
   const mark = (facts: Parameters<typeof answerMarkOf>[0], placement: 'block' | 'cell' | 'inText' = 'block') => {
     const host = document.createElement('div');
     const input = document.createElement('input');
-    const element = markAnswer({ host, describes: input, facts, placement, id: 'm' });
+    const element = markAnswer({ host, describes: input, facts, placement, ids: { mark: 'm', grade: 'm-grade' } });
     return { host, input, element };
   };
 
@@ -196,15 +196,15 @@ describe('markAnswer', () => {
   it('describes a focusable host by default, and never a select', () => {
     const focusable = document.createElement('span');
     focusable.tabIndex = 0;
-    markAnswer({ host: focusable, facts: { yours: true, grade: 'correct' }, placement: 'inText', id: 'h' });
+    markAnswer({ host: focusable, facts: { yours: true, grade: 'correct' }, placement: 'inText', ids: { mark: 'h', grade: 'h-grade' } });
     expect(focusable.getAttribute('aria-describedby')).toBe('h');
 
     const select = document.createElement('select');
-    markAnswer({ host: select, facts: { yours: true, grade: 'correct' }, placement: 'inText', id: 's' });
+    markAnswer({ host: select, facts: { yours: true, grade: 'correct' }, placement: 'inText', ids: { mark: 's', grade: 's-grade' } });
     expect(select.hasAttribute('aria-describedby')).toBe(false);
 
     const plain = document.createElement('span');
-    markAnswer({ host: plain, facts: { yours: true, grade: 'correct' }, placement: 'inText', id: 'p' });
+    markAnswer({ host: plain, facts: { yours: true, grade: 'correct' }, placement: 'inText', ids: { mark: 'p', grade: 'p-grade' } });
     expect(plain.hasAttribute('aria-describedby')).toBe(false);
   });
 
@@ -231,7 +231,7 @@ describe('markAnswer', () => {
 
   it('labels the key values, then draws each as an element of its own, joined by "or" or "and"', () => {
     const values = (joiner?: 'or' | 'and', list = ['A', 'B', 'C'], valueShape?: 'field' | 'box' | 'slot') =>
-      markAnswer({ facts: { yours: false, missed: true }, placement: 'cell', id: 'v', correctValues: list, joiner, valueShape })!;
+      markAnswer({ facts: { yours: false, missed: true }, placement: 'cell', ids: { mark: 'v', grade: 'v-grade' }, correctValues: list, joiner, valueShape })!;
     const or = values();
     expect(spokenText(or)).toBe('Correct answer: A, B or C.');
     expect(Array.from(or.querySelectorAll('.cutie-answer-value')).map((value) => value.textContent)).toEqual(['A', 'B', 'C']);
@@ -270,7 +270,7 @@ describe('markAnswer', () => {
 describe('markInlineAnswer', () => {
   const inline = (options: Partial<Parameters<typeof markInlineAnswer>[2]>) => {
     const input = document.createElement('input');
-    const element = markInlineAnswer(input, 'e', {
+    const element = markInlineAnswer(input, { mark: 'e', grade: 'e-grade' }, {
       answered: true, grade: 'incorrect', correctValues: ['York'], ...options,
     })!;
     return { input, element };
@@ -330,7 +330,7 @@ describe('markInlineAnswer', () => {
     box.tabIndex = 0;
     box.textContent = value;
     p.append(before, box, after);
-    const element = markInlineAnswer(box, 'e', {
+    const element = markInlineAnswer(box, { mark: 'e', grade: 'e-grade' }, {
       answered: value !== '', grade: value === '' ? null : 'incorrect', correctValues: ['York'], ...options,
     });
     return { p, box, element };
@@ -387,7 +387,7 @@ describe('markInlineAnswer', () => {
     const p = document.createElement('p');
     const span = document.createElement('span');
     p.append(span, ' more');
-    const element = markAnswer({ host: span, facts: { yours: false, missed: true }, placement: 'inText', id: 't' })!;
+    const element = markAnswer({ host: span, facts: { yours: false, missed: true }, placement: 'inText', ids: { mark: 't', grade: 't-grade' } })!;
     placeInText(span, element);
     expect(span.nextElementSibling!.classList.contains('cutie-answer-lead')).toBe(true);
     expect(span.nextElementSibling!.nextElementSibling).toBe(element);

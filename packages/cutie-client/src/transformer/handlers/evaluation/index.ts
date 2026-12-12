@@ -6,7 +6,7 @@
 export {
   type AnswerFacts,
   type AnswerMark,
-  answerMarkId,
+  answerMarkIds,
   answerMarkOf,
   cloneLabel,
   combineInText,
@@ -21,6 +21,8 @@ export {
   markAnswer,
   type MarkAnswerOptions,
   markInlineAnswer,
+  type MarkIds,
+  markIds,
   optionAnswerFacts,
   type MarkPlacement,
   parseDirectedPair,

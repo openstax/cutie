@@ -12,6 +12,7 @@ import { parseInputWidth } from '../vocabUtils.js';
 import {
   combineInText,
   gradeOf,
+  markIds,
   markInlineAnswer,
   readCorrectResponse,
 } from './evaluation/index.js';
@@ -69,7 +70,7 @@ class InlineChoiceInteractionHandler implements ElementHandler {
     // Create select element
     const select = document.createElement('select');
     select.className = 'cutie-inline-choice-interaction';
-    select.id = `select-${responseIdentifier}`;
+    select.id = context.ids.id('select', responseIdentifier);
     select.dataset.responseIdentifier = responseIdentifier;
 
     const inputWidth = parseInputWidth(element);
@@ -114,7 +115,7 @@ class InlineChoiceInteractionHandler implements ElementHandler {
 
     // Once the response is final, the select gives way to a read-only value
     // box (see createInlineValueBox)
-    const valueBox = createInlineValueBox(select, 'combobox', context.styleManager);
+    const valueBox = createInlineValueBox(select, context.ids.id('select', responseIdentifier, 'value'), 'combobox', context.styleManager);
     valueBox.classList.add('cutie-inline-choice-value');
     // Chrome doesn't expose aria-readonly on a combobox: it's also aria-disabled
     // (still focusable, its value still exposed)
@@ -136,7 +137,7 @@ class InlineChoiceInteractionHandler implements ElementHandler {
     if (isConstrained) {
       select.setAttribute('aria-required', 'true');
 
-      const constraintId = `constraint-${responseIdentifier}`;
+      const constraintId = context.ids.id('constraint', responseIdentifier);
       indicator = createInlineRequiredIndicator(
         constraintId,
         requiredMessage,
@@ -150,7 +151,7 @@ class InlineChoiceInteractionHandler implements ElementHandler {
     // box (see markInlineAnswer, combineInText), by the choices' displayed text
     const correctResponse = readCorrectResponse(element, responseIdentifier, context.styleManager);
     const answerMark = correctResponse
-      ? markInlineAnswer(valueBox, `correct-answer-${responseIdentifier}`, {
+      ? markInlineAnswer(valueBox, markIds(context.ids, 'correct-answer', responseIdentifier), {
         answered: select.value !== '',
         grade: gradeOf(element),
         correctValues: correctResponse

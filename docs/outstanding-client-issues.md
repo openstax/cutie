@@ -51,23 +51,22 @@ responding.
   interaction already uses `aria-disabled` with a reason for cells the association rules exclude,
   while the interaction is enabled.
 
-## Generated names and ids aren't unique across mounted items
+## Authored ids aren't unique across mounted items
 
-**Issue:** handlers build radio group names and element ids from the response identifier and
-choice identifiers alone, such as `choice-${responseIdentifier}` for a single-choice
-interaction's radios and `cutie-choice-${responseIdentifier}-${choiceId}` for each choice's input and the text that names it (`choiceInteraction.ts`), `match-${responseIdentifier}-${sourceId}` for a
-tabular match row (`tabularPresentation.ts`), and ids like `cutie-match-label-…` and
-`evaluation-…` referenced by `aria-labelledby` and `aria-describedby`. Nearly every item uses
-`RESPONSE`, so two items mounted in the same document produce the same names and ids.
+**Issue:** ids written in the item XML, and the attributes that point at them, are copied into
+the rendered item as they are (`htmlPassthrough.ts`, and a tab container's sections). The QTI
+v3 info model only requires a body element's `id` to be unique within the item, so two mounted
+items, or two copies of one item, can put the same id in the document. Generated ids and names
+are scoped to their mount (`transformer/idScope.ts`); authored ones aren't.
 
-**Impact:** radios with the same name and form owner are one native radio group, so choosing an
-option in one item unchecks the other item's option without its handler knowing; the displayed
-and collected responses disagree. Duplicate ids make assistive technology announce another
-item's labels and descriptions. The client currently works only with one item per document.
+**Impact:** an authored `aria-labelledby`, `aria-describedby`, `label@for` or `td@headers` can
+resolve to an element in another item, so assistive technology announces the wrong text. The
+same goes for in-page links (`a@href="#…"`), image maps (`usemap`) and SVG or MathML references
+(`url(#…)`, `xlink:href`).
 
-**Possible direction:** give each mount a unique prefix, created by `mountItem` and carried on
-`TransformContext`, and build every generated name and id from it, rather than fixing one
-interaction at a time. Add a spec that mounts two items with the same identifiers side by side.
+**Possible direction:** namespace authored ids with the mount's `IdScope`, and rewrite every
+attribute that refers to one: the ARIA IDREF attributes, `for`, `headers`, `href="#…"`,
+`usemap`, and SVG `url(#…)` and `xlink:href`.
 
 ## Tables don't declare cutie-content containers
 

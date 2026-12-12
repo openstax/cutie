@@ -10,6 +10,7 @@ import {
   combineInText,
   gradeOf,
   keyAnswerOf,
+  markIds,
   markInlineAnswer,
   parseDirectedPair,
   readCorrectResponse,
@@ -86,7 +87,7 @@ export class GapMatchInteractionHandler implements ElementHandler {
     );
 
     // Transform prompt if present
-    const promptId = `prompt-${responseIdentifier}`;
+    const promptId = context.ids.id('prompt', responseIdentifier);
     if (promptElement && context.transformChildren) {
       const promptDiv = document.createElement('div');
       promptDiv.className = 'cutie-prompt';
@@ -171,7 +172,7 @@ export class GapMatchInteractionHandler implements ElementHandler {
           const label = document.createElement('div');
           label.className = 'cutie-gap-match-bank-label';
           // A labeled bank has a gap: its label comes from one
-          label.id = `${responseIdentifier}-${wordBank.gapIds[0]}-bank-label`;
+          label.id = context.ids.id('gap-bank-label', responseIdentifier, wordBank.gapIds[0]);
           label.textContent = wordBank.label;
           section.appendChild(label);
           bank = createBank({ labelledBy: label.id });
@@ -264,7 +265,7 @@ export class GapMatchInteractionHandler implements ElementHandler {
     const constraintText = buildGapMatchConstraintText(minAssociations, maxAssociations);
     if (constraintText) {
       constraint = createConstraintMessage(
-        `constraint-${responseIdentifier}`,
+        context.ids.id('constraint', responseIdentifier),
         constraintText,
         context.styleManager,
       );
@@ -334,7 +335,7 @@ export class GapMatchInteractionHandler implements ElementHandler {
         const source = Array.from(element.getElementsByTagName('qti-gap'))
           .find((gap) => gap.getAttribute('identifier') === gapId);
         const keyAnswer = keyAnswerOf(source);
-        const mark = markInlineAnswer(gapElement as HTMLElement, `correct-answer-${responseIdentifier}-${gapId}`, {
+        const mark = markInlineAnswer(gapElement as HTMLElement, markIds(context.ids, 'correct-answer', responseIdentifier, gapId), {
           answered: placed !== null,
           grade: gradeOf(source),
           correctValues: (keyAnswer ?? correctChoiceIds)

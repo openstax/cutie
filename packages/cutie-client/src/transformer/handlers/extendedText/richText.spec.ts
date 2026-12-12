@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ItemStateImpl } from '../../../state/itemState.js';
+import { createIdScope } from '../../idScope.js';
 import { registry } from '../../registry.js';
 import type { StyleManager, TransformContext } from '../../types.js';
 
@@ -79,6 +80,7 @@ function transformInteraction(
   const interaction = doc.querySelector('qti-extended-text-interaction')!;
 
   const context: TransformContext = {
+    ids: createIdScope('t'),
     itemState,
     styleManager,
     transformChildren: (el: Element) => {
@@ -159,6 +161,7 @@ describe('richTextInteraction', () => {
       const interaction = doc.querySelector('qti-extended-text-interaction')!;
       const handler = registry.getAll().find((r) => r.name === 'rich-text-interaction');
       const context: TransformContext = {
+        ids: createIdScope('t'),
         itemState,
         transformChildren: (el: Element) => {
           const frag = document.createDocumentFragment();
@@ -191,7 +194,7 @@ describe('richTextInteraction', () => {
 
       const promptDiv = container.querySelector('.cutie-prompt')!;
       expect(promptDiv).not.toBeNull();
-      expect(promptDiv.id).toBe('prompt-R1');
+      expect(promptDiv.id).toBe('t:prompt:R1');
       expect(promptDiv.textContent).toContain('Write a rich text answer');
     });
 
@@ -207,7 +210,7 @@ describe('richTextInteraction', () => {
       container.appendChild(fragment);
       await waitForQuill();
 
-      expect(mockQuillInstance.root.getAttribute('aria-labelledby')).toBe('prompt-R1');
+      expect(mockQuillInstance.root.getAttribute('aria-labelledby')).toBe('t:prompt:R1');
     });
 
     it('sets aria-label fallback when no prompt is present', async () => {

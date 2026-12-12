@@ -12,7 +12,6 @@
  * - WCAG 1.3.1 Info and Relationships: https://www.w3.org/WAI/WCAG21/Understanding/info-and-relationships.html
  */
 
-import { defaultGenerateId } from './ids.js';
 import { labelByTableHeaders } from './tableHeaders.js';
 
 const GROUP_SELECTOR = '.cutie-choice-interaction fieldset.cutie-simple-choice-group';
@@ -32,7 +31,7 @@ function isNamed(group: Element): boolean {
  */
 export function labelChoiceInteractions(
   fragment: DocumentFragment,
-  generateId: () => string = defaultGenerateId
+  generateId: () => string
 ): void {
   for (const group of fragment.querySelectorAll(GROUP_SELECTOR)) {
     if (!isNamed(group)) labelByTableHeaders(group, generateId);

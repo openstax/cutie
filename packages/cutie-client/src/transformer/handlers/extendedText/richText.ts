@@ -126,7 +126,7 @@ class RichTextInteractionHandler implements ElementHandler {
     let counter: CharacterCounter | null = null;
     if (counterTarget !== null && effectiveDirection !== null) {
       counter = createCharacterCounter(
-        counterTarget, effectiveDirection, responseIdentifier, context.styleManager, isHardLimit,
+        counterTarget, effectiveDirection, context.ids.id('counter', responseIdentifier), context.styleManager, isHardLimit,
         isPreview(element),
       );
     }
@@ -135,7 +135,7 @@ class RichTextInteractionHandler implements ElementHandler {
 
     const constraintResult = createConstraintElements(
       { minStrings: constraints.minStrings, patternMask: null, patternMessage: null, minCharacters, maxCharacters },
-      responseIdentifier,
+      context.ids.id('constraint', responseIdentifier),
       context.styleManager,
     );
 
@@ -155,7 +155,7 @@ class RichTextInteractionHandler implements ElementHandler {
     let correctAnswerSummary: HTMLElement | null = null;
     if (correctResponse) {
       correctAnswerSummary = createCorrectAnswerSummary({
-        id: `correct-answer-${responseIdentifier}`,
+        id: context.ids.id('correct-answer', responseIdentifier),
         correctAnswer: sanitizedFragment(correctResponse.join('')),
       });
       if (correctAnswerSummary) container.appendChild(correctAnswerSummary);

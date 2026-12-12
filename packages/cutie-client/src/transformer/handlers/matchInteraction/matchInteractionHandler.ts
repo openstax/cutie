@@ -120,7 +120,7 @@ export class MatchInteractionHandler implements ElementHandler {
     }
 
     // Transform prompt if present
-    const promptId = `prompt-${responseIdentifier}`;
+    const promptId = context.ids.id('prompt', responseIdentifier);
     if (promptElement && context.transformChildren) {
       const promptDiv = document.createElement('div');
       promptDiv.className = 'cutie-prompt';
@@ -161,7 +161,7 @@ export class MatchInteractionHandler implements ElementHandler {
     const constraintText = joinSentences(constraintSentences);
     if (constraintText) {
       constraint = createConstraintMessage(
-        `constraint-${responseIdentifier}`,
+        context.ids.id('constraint', responseIdentifier),
         constraintText,
         context.styleManager,
       );

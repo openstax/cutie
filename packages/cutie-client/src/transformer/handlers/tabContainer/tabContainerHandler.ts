@@ -8,8 +8,6 @@ const TAB_CONTAINER_CLASS = 'cutie-tab-container';
 const TAB_CONTAINER_SELECTOR = `[class~="${TAB_CONTAINER_CLASS}"]`;
 const SECTION_TEXT_ATTRIBUTES = ['lang', 'dir'];
 
-let idCounter = 0;
-
 interface TabSection {
   section: Element;
   heading: Element;
@@ -110,7 +108,7 @@ export class TabContainerHandler implements ElementHandler {
     }
 
     const sections: RenderedSection[] = (splitSections(element) ?? []).map((section) => {
-      const id = `cutie-tab-${++idCounter}`;
+      const id = context.ids.next('tab');
 
       // Keeps the authored heading level, so the accordion's outline matches.
       // In tabs mode the heading sits apart from its panel, so it takes the
@@ -141,7 +139,7 @@ export class TabContainerHandler implements ElementHandler {
       const panel = document.createElement('div');
       panel.className = 'cutie-tabpanel';
       copyAttributes(section.section, panel);
-      if (!panel.id) panel.id = `${id}-panel`;
+      if (!panel.id) panel.id = context.ids.next('tab-panel');
       panel.setAttribute('aria-labelledby', id);
       button.setAttribute('aria-controls', panel.id);
       // Transforms the authored nodes in place, so handlers inside a panel can
