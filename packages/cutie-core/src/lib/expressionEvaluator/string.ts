@@ -8,7 +8,9 @@ import { evaluateOperands } from './operands.js';
 import type { SubEvaluate } from './types.js';
 
 /**
- * Evaluate qti-substring element: NULL if either sub-expression is NULL
+ * Evaluate qti-substring element: true when the first expression is a
+ * substring of the second (QTI 3 Information Model §2.11.3.46). NULL if either
+ * sub-expression is NULL.
  */
 export function evaluateSubstring(
   element: Element,
@@ -20,7 +22,7 @@ export function evaluateSubstring(
   if (operands.some(isNullValue)) return null;
 
   const caseSensitive = element.getAttribute('case-sensitive') !== 'false';
-  const [text, substring] = operands.map((value) => (caseSensitive ? String(value) : String(value).toLowerCase()));
+  const [substring, text] = operands.map((value) => (caseSensitive ? String(value) : String(value).toLowerCase()));
   return text.includes(substring);
 }
 
