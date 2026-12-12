@@ -857,7 +857,6 @@ function updateResponseProcessing(
   assessmentItem: Element,
   config: ResponseProcessingConfig | undefined,
   responseIdentifiers: string[],
-  responseDeclarations: Map<string, XmlNode>,
   outcomeDeclarations: Map<string, XmlNode>,
   feedbackIdentifiersUsed: Set<string>,
   doc: Document
@@ -873,7 +872,6 @@ function updateResponseProcessing(
     const generated = generateResponseProcessingXml(
       config,
       responseIdentifiers,
-      responseDeclarations,
       outcomeDeclarations,
       doc,
       feedbackIdentifiersUsed
@@ -1009,7 +1007,6 @@ export function serializeSlateToQti(
     assessmentItem,
     itemBodyResult.responseProcessingConfig,
     itemBodyResult.responseIdentifiers,
-    itemBodyResult.responseDeclarations,
     itemBodyResult.outcomeDeclarations,
     itemBodyResult.feedbackIdentifiersUsed,
     doc

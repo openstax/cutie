@@ -1,6 +1,9 @@
 import type { Descendant, Element } from 'slate';
 import { getElementFeedbackIdentifiers } from '../plugins/withQtiInteractions.js';
+import type { XmlNode } from '../serialization/xmlNode.js';
 import type { FeedbackIdentifier, FeedbackIdentifierSource, SlateElement } from '../types.js';
+import { hasMapping } from './mappingDeclaration.js';
+import { hasCorrectResponse } from './responseDeclaration.js';
 
 // Re-export types for convenience
 export type { FeedbackIdentifier, FeedbackIdentifierSource };
@@ -26,6 +29,35 @@ const ITEM_COMPLETED_OPTION = {
  */
 export function isItemFeedbackIdentifier(identifier: string): boolean {
   return identifier === ITEM_COMPLETED_FEEDBACK_ID;
+}
+
+/**
+ * The feedback identifiers for a response's verdict, which response processing
+ * sets from its correctness check (see createResponseFeedbackCondition):
+ * {responseId}_correct and _incorrect when the response has a correct
+ * response, and _partial too when it is mapped (partial credit).
+ *
+ * @param wording - How the interaction describes a correct and an incorrect response
+ */
+export function responseOutcomeFeedbackIdentifiers(
+  responseId: string,
+  responseDeclaration: XmlNode | undefined,
+  wording: { correct: string; incorrect: string }
+): FeedbackIdentifier[] {
+  if (!responseDeclaration || !hasCorrectResponse(responseDeclaration)) return [];
+
+  const identifiers: FeedbackIdentifier[] = [
+    { id: `${responseId}_correct`, label: `${responseId} is correct`, description: wording.correct },
+    { id: `${responseId}_incorrect`, label: `${responseId} is incorrect`, description: wording.incorrect },
+  ];
+  if (hasMapping(responseDeclaration)) {
+    identifiers.push({
+      id: `${responseId}_partial`,
+      label: `${responseId} is partially correct`,
+      description: 'Shown when response has some but not full credit',
+    });
+  }
+  return identifiers;
 }
 
 /**

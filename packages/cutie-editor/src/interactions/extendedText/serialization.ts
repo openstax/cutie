@@ -76,8 +76,6 @@ function serializeExtendedTextInteraction(
     if (element.responseDeclaration) {
       context.responseDeclarations.set(responseId, element.responseDeclaration);
     }
-
-    // Register interaction config for response processing generation
   } else {
     context.errors.push({
       type: 'missing-identifier',

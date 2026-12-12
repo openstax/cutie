@@ -2,7 +2,7 @@ import { canMappingBeNegative, getResponseFullCredit, inferExpressionMaxScore, i
 import { xmlNodeToDom } from '../serialization/xmlNode.js';
 import type { ResponseProcessingConfig, XmlNode } from '../types.js';
 import { ITEM_COMPLETED_FEEDBACK_ID, parseFeedbackIdentifier } from './feedbackIdentifiers.js';
-import { isMappedResponse } from './mappingDeclaration.js';
+import { getResponseDeclaration, isMappedResponse } from './mappingDeclaration.js';
 import { effectiveMaximumScore } from './maximumScore.js';
 
 /**
@@ -42,7 +42,6 @@ export interface GeneratedResponseProcessing {
  *
  * @param config - The response processing configuration
  * @param responseIdentifiers - List of response identifiers in the item
- * @param responseDeclarations - Map of response identifier to XmlNode declarations
  * @param outcomeDeclarations - Map to populate with intermediate score outcome declarations
  * @param doc - The item document, with its response declarations and item body
  *   up to date (the maximum score is inferred from them)
@@ -52,7 +51,6 @@ export interface GeneratedResponseProcessing {
 export function generateResponseProcessingXml(
   config: ResponseProcessingConfig,
   responseIdentifiers: string[],
-  responseDeclarations: Map<string, XmlNode>,
   outcomeDeclarations: Map<string, XmlNode>,
   doc: Document,
   feedbackIdentifiersUsed?: Set<string>
@@ -73,11 +71,11 @@ export function generateResponseProcessingXml(
   switch (config.mode) {
     case 'allCorrect':
       return {
-        responseProcessing: generateAllCorrectXml(responseIdentifiers, responseDeclarations, doc, feedbackIdentifiersUsed),
+        responseProcessing: generateAllCorrectXml(responseIdentifiers, doc, feedbackIdentifiersUsed),
         declaredMaximumScore: { value: responseIdentifiers.length > 0 ? 1 : null },
       };
     case 'sumScores':
-      return generateSumScoresXml(config, responseIdentifiers, responseDeclarations, outcomeDeclarations, doc, feedbackIdentifiersUsed);
+      return generateSumScoresXml(config, responseIdentifiers, outcomeDeclarations, doc, feedbackIdentifiersUsed);
     case 'manual':
       // SCORE is set by a person, not by response processing
       return { responseProcessing: null };
@@ -104,7 +102,6 @@ function generateCustomXml(config: ResponseProcessingConfig, doc: Document): Ele
  */
 function generateAllCorrectXml(
   responseIdentifiers: string[],
-  responseDeclarations: Map<string, XmlNode>,
   doc: Document,
   feedbackIdentifiersUsed?: Set<string>
 ): Element {
@@ -153,7 +150,6 @@ function generateAllCorrectXml(
   if (hasFeedback) {
     const feedbackConditions = generateFeedbackProcessingXml(
       responseIdentifiers,
-      responseDeclarations,
       feedbackIdentifiersUsed,
       doc
     );
@@ -209,7 +205,6 @@ function createOutcomeDeclaration(identifier: string): XmlNode {
 function generateSumScoresXml(
   config: ResponseProcessingConfig,
   responseIdentifiers: string[],
-  responseDeclarations: Map<string, XmlNode>,
   outcomeDeclarations: Map<string, XmlNode>,
   doc: Document,
   feedbackIdentifiersUsed?: Set<string>
@@ -260,7 +255,6 @@ function generateSumScoresXml(
   if (hasFeedback) {
     const feedbackConditions = generateFeedbackProcessingXml(
       responseIdentifiers,
-      responseDeclarations,
       feedbackIdentifiersUsed,
       doc
     );
@@ -410,6 +404,7 @@ function createFloatBaseValue(value: number, doc: Document): Element {
  * qti-match(variable, correct).
  */
 function createCorrectnessCheck(id: string, doc: Document): Element {
+  // The literal is the authored correct response's mapped value: an item whose template processing changes the correct response (qti-set-correct-response) needs custom response processing
   if (isMappedResponse(doc, id)) {
     const fullCredit = getResponseFullCredit(doc, id);
     if (fullCredit !== null) {
@@ -515,14 +510,12 @@ function createScoreConditionForUnmapped(identifier: string, doc: Document): Ele
  * the (non-adaptive) item.
  *
  * @param responseIdentifiers - List of response identifiers in the item
- * @param responseDeclarations - Map of response identifier to XmlNode declarations
  * @param feedbackIdentifiersUsed - Set of feedback identifiers used by feedback elements
  * @param doc - The XML document to create elements in
  * @returns Array of response rules for feedback processing
  */
 function generateFeedbackProcessingXml(
   responseIdentifiers: string[],
-  responseDeclarations: Map<string, XmlNode>,
   feedbackIdentifiersUsed: Set<string>,
   doc: Document
 ): Element[] {
@@ -545,7 +538,7 @@ function generateFeedbackProcessingXml(
     const feedbackIds = feedbackByResponse.get(responseId);
     if (!feedbackIds || feedbackIds.size === 0) continue;
 
-    const cardinality = responseDeclarations.get(responseId)?.attributes?.cardinality || 'single';
+    const cardinality = getResponseDeclaration(doc, responseId)?.attributes.cardinality || 'single';
 
     const responseCondition = createResponseFeedbackCondition(responseId, feedbackIds, doc);
     if (responseCondition) {

@@ -1,6 +1,6 @@
 import type { Element } from 'slate';
 import type { ElementConfig, FeedbackIdentifier, QtiInlineChoiceInteraction } from '../../types.js';
-import { hasCorrectResponse } from '../../utils/responseDeclaration.js';
+import { responseOutcomeFeedbackIdentifiers } from '../../utils/feedbackIdentifiers.js';
 
 export const inlineChoiceInteractionConfig: ElementConfig = {
   type: 'qti-inline-choice-interaction',
@@ -15,22 +15,10 @@ export const inlineChoiceInteractionConfig: ElementConfig = {
   getFeedbackIdentifiers: (element: Element) => {
     const el = element as QtiInlineChoiceInteraction;
     const responseId = el.attributes['response-identifier'] || 'RESPONSE';
-    const identifiers: FeedbackIdentifier[] = [];
-
-    // Only add correct/incorrect if the interaction has a correct response configured
-    if (el.responseDeclaration && hasCorrectResponse(el.responseDeclaration)) {
-      identifiers.push({
-        id: `${responseId}_correct`,
-        label: `${responseId} is correct`,
-        description: 'Shown when correct choice is selected',
-      });
-
-      identifiers.push({
-        id: `${responseId}_incorrect`,
-        label: `${responseId} is incorrect`,
-        description: 'Shown when incorrect choice is selected',
-      });
-    }
+    const identifiers: FeedbackIdentifier[] = responseOutcomeFeedbackIdentifiers(responseId, el.responseDeclaration, {
+      correct: 'Shown when correct choice is selected',
+      incorrect: 'Shown when incorrect choice is selected',
+    });
 
     // Add per-choice identifiers
     for (const choice of el.choices) {

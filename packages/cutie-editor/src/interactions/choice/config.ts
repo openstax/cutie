@@ -5,9 +5,8 @@ import type {
   QtiChoiceInteraction,
   QtiSimpleChoice,
 } from '../../types.js';
-import { hasMapping } from '../../utils/mappingDeclaration.js';
+import { responseOutcomeFeedbackIdentifiers } from '../../utils/feedbackIdentifiers.js';
 import { ensurePromptFirst } from '../../utils/normalization.js';
-import { hasCorrectResponse } from '../../utils/responseDeclaration.js';
 
 export const choiceInteractionConfig: ElementConfig = {
   type: 'qti-choice-interaction',
@@ -24,31 +23,10 @@ export const choiceInteractionConfig: ElementConfig = {
   getFeedbackIdentifiers: (element: Element) => {
     const el = element as QtiChoiceInteraction;
     const responseId = el.attributes['response-identifier'] || 'RESPONSE';
-    const identifiers: FeedbackIdentifier[] = [];
-
-    // Only add correct/incorrect if the interaction has a correct response configured
-    if (el.responseDeclaration && hasCorrectResponse(el.responseDeclaration)) {
-      identifiers.push({
-        id: `${responseId}_correct`,
-        label: `${responseId} is correct`,
-        description: 'Shown when all selected choices are correct',
-      });
-
-      identifiers.push({
-        id: `${responseId}_incorrect`,
-        label: `${responseId} is incorrect`,
-        description: 'Shown when at least one choice is wrong',
-      });
-
-      // Add partial credit feedback when mapping is present
-      if (hasMapping(el.responseDeclaration)) {
-        identifiers.push({
-          id: `${responseId}_partial`,
-          label: `${responseId} is partially correct`,
-          description: 'Shown when response has some but not full credit',
-        });
-      }
-    }
+    const identifiers: FeedbackIdentifier[] = responseOutcomeFeedbackIdentifiers(responseId, el.responseDeclaration, {
+      correct: 'Shown when all selected choices are correct',
+      incorrect: 'Shown when at least one choice is wrong',
+    });
 
     // Add per-choice identifiers
     for (const child of el.children) {

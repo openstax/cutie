@@ -8,8 +8,8 @@ import type {
   QtiGapMatchInteraction,
   SlateElement,
 } from '../../types.js';
+import { responseOutcomeFeedbackIdentifiers } from '../../utils/feedbackIdentifiers.js';
 import { ensurePromptFirst } from '../../utils/normalization.js';
-import { hasCorrectResponse } from '../../utils/responseDeclaration.js';
 
 /**
  * Recursively find all qti-gap elements within the gap-match-content
@@ -97,22 +97,10 @@ export const gapMatchInteractionConfig: ElementConfig = {
   getFeedbackIdentifiers: (element: Element) => {
     const el = element as QtiGapMatchInteraction;
     const responseId = el.attributes['response-identifier'] || 'RESPONSE';
-    const identifiers: FeedbackIdentifier[] = [];
-
-    // Only add correct/incorrect if the interaction has a correct response configured
-    if (el.responseDeclaration && hasCorrectResponse(el.responseDeclaration)) {
-      identifiers.push({
-        id: `${responseId}_correct`,
-        label: `${responseId} is correct`,
-        description: 'Shown when all gaps are filled correctly',
-      });
-
-      identifiers.push({
-        id: `${responseId}_incorrect`,
-        label: `${responseId} is incorrect`,
-        description: 'Shown when at least one gap is wrong',
-      });
-    }
+    const identifiers: FeedbackIdentifier[] = responseOutcomeFeedbackIdentifiers(responseId, el.responseDeclaration, {
+      correct: 'Shown when all gaps are filled correctly',
+      incorrect: 'Shown when at least one gap is wrong',
+    });
 
     // Find gap-match-content and extract gaps for per-gap identifiers
     const contentChild = el.children.find(

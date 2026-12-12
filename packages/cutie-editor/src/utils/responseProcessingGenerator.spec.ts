@@ -1,6 +1,6 @@
 import { beginAttempt, submitResponse } from '@openstax/cutie-core';
 import { describe, expect, it } from 'vitest';
-import { domToXmlNode, xmlNodeToDom } from '../serialization/xmlNode.js';
+import { xmlNodeToDom } from '../serialization/xmlNode.js';
 import { parseXmlToSlate } from '../serialization/xmlToSlate.js';
 import type { DocumentMetadata, ResponseProcessingConfig, XmlNode } from '../types.js';
 import { ITEM_COMPLETED_FEEDBACK_ID } from './feedbackIdentifiers.js';
@@ -54,7 +54,6 @@ function generate(mode: 'allCorrect' | 'sumScores', feedbackIdentifiersUsed: str
   const { responseProcessing } = generateResponseProcessingXml(
     { mode },
     ['RESPONSE'],
-    new Map([['RESPONSE', responseDeclaration]]),
     new Map(),
     doc,
     new Set(feedbackIdentifiersUsed)
@@ -94,7 +93,7 @@ describe('responseProcessingGenerator', () => {
         attributes: { template: 'https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response_point.xml' },
         children: [],
       };
-      const { responseProcessing } = generateResponseProcessingXml({ mode: 'custom', customXml }, [], new Map(), new Map(), doc);
+      const { responseProcessing } = generateResponseProcessingXml({ mode: 'custom', customXml }, [], new Map(), doc);
 
       expect(responseProcessing?.getAttribute('template')).toMatch(/map_response_point/);
     });
@@ -133,7 +132,6 @@ describe('responseProcessingGenerator', () => {
       const generated = generateResponseProcessingXml(
         config,
         declarations.map((declaration) => declaration.attributes.identifier),
-        new Map(declarations.map((declaration) => [declaration.attributes.identifier, declaration])),
         new Map(),
         doc
       );
@@ -209,7 +207,7 @@ describe('responseProcessingGenerator', () => {
     it('should leave the maximum unknown without interactions', () => {
       const doc = document.implementation.createDocument(QTI_NAMESPACE, 'qti-assessment-item', null);
       for (const mode of ['sumScores', 'allCorrect'] as const) {
-        const generated = generateResponseProcessingXml({ mode, maximumScore: 3 }, [], new Map(), new Map(), doc);
+        const generated = generateResponseProcessingXml({ mode, maximumScore: 3 }, [], new Map(), doc);
         expect(generated.declaredMaximumScore).toEqual({ value: null });
       }
     });
@@ -252,7 +250,6 @@ describe('responseProcessingGenerator', () => {
       const generated = generateResponseProcessingXml(
         { mode: 'sumScores', scoreOffset: 1 },
         [],
-        new Map(),
         new Map(),
         doc,
         new Set([ITEM_COMPLETED_FEEDBACK_ID])
@@ -337,11 +334,9 @@ describe('responseProcessingGenerator', () => {
     `<qti-feedback-block outcome-identifier="FEEDBACK" identifier="${identifier}" show-hide="show"><p>Feedback</p></qti-feedback-block>`).join('')}
           </qti-item-body>
         </qti-assessment-item>`, 'application/xml');
-      const declarationElement = doc.querySelector('qti-response-declaration')!;
       const { responseProcessing } = generateResponseProcessingXml(
         { mode },
         ['RESPONSE'],
-        new Map([['RESPONSE', domToXmlNode(declarationElement)]]),
         new Map(),
         doc,
         new Set(feedbackIdentifiers)

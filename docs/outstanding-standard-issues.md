@@ -19,9 +19,32 @@ and associate examples), so it gets no scaled score and its verdict comes from
 each response's full-credit value (`getResponseFullCredit`, the correct
 response's mapped value) rather than from the score.
 
+Until then, the editor's generated correctness check for such a response with
+no correct response never passes (it falls back to `qti-match` against a
+missing correct response), so its best answer gets `_partial` feedback where
+the item has it.
+
 **Suggested fix:** infer the best placement under the interaction's gap,
-`match-max` and `max-associations` limits. Never bound it by the correct
-response's mapped value, which is a reference for full credit, not a maximum.
+`match-max` and `max-associations` limits through a per-interaction hook
+alongside `maxChoices` and `selectable` (`lib/interactions/<x>.ts`), not in
+`deriveMaxScore.ts`. Never bound it by the correct response's mapped value,
+which is a reference for full credit, not a maximum.
+
+## The editor's full-credit check ignores a correct response set by template processing
+
+**Issue:** the editor writes a mapped response's full-credit value into its
+generated check as a literal (`qti-gte(qti-map-response, n)`), taken from the
+authored `qti-correct-response`. Core judges each response against the
+attempt's own correct response, which `qti-set-correct-response` in template
+processing can change.
+
+**Impact:** in an item whose template processing sets a mapped response's
+correct response, the editor's generated score and feedback can disagree with
+core's verdict for that attempt. Such items need custom response processing.
+
+**Suggested fix:** have the classifier keep an item whose template processing
+sets a correct response in custom mode, so the editor never writes the literal
+for it.
 
 ## Gap match shuffle misplaces `fixed` choices in mixed text and image banks
 

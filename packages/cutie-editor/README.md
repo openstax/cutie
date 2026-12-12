@@ -280,14 +280,14 @@ The editor generates feedback identifiers based on interaction configurations an
 |---------|-------------|--------------|---------|
 | `{responseId}_correct` | Correct answer | All | `RESPONSE_correct` |
 | `{responseId}_incorrect` | Incorrect answer | All | `RESPONSE_incorrect` |
-| `{responseId}_partial` | Partial credit | Choice and text entry (with mapping) | `RESPONSE_partial` |
+| `{responseId}_partial` | Partial credit | All (with mapping) | `RESPONSE_partial` |
 | `{responseId}_choice_{choiceId}` | Specific choice selected | Choice | `RESPONSE_choice_A` |
 
 #### Conditional Generation
 
 Feedback identifiers are only generated when they make sense:
 - `_correct` / `_incorrect` only appear if the interaction has a correct response configured (via `qti-correct-response` in the response declaration)
-- `_partial` only appears for choice and text entry interactions that have a `qti-mapping`
+- `_partial` only appears, alongside `_correct` / `_incorrect`, for a response that has a `qti-mapping`
 - `_choice_{id}` identifiers only appear for choice interactions
 
 #### Feedback Accumulation Pattern
