@@ -59,8 +59,10 @@ describe('submitResponse - external scoring', () => {
       externalScoredItem,
     );
 
+    // SCORE starts at 0 (QTI 3 Information Model §2.2.2.3) until it is scored
     expect(result.state.pendingManualScoring).toEqual({ maxScore: 5 });
-    expect(result.state.score).toBeNull();
+    expect(result.state.variables.SCORE).toBe(0);
+    expect(result.state.score).toMatchObject({ raw: 0, max: 5 });
     expect(result.state.comments).toBeUndefined();
   });
 

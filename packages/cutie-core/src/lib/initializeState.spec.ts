@@ -2758,6 +2758,7 @@ describe('initializeState', () => {
 describe('initializeState template constraint retries', () => {
   // X is 1 or 2 at random; a run that picks 1 sets OUT's default, then fails
   // the constraint, so only runs that pick 2 succeed and OUT keeps no default
+  // (a numeric outcome without one starts at 0)
   const itemXml = `<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="retry" title="Retry">
   <qti-outcome-declaration identifier="OUT" cardinality="single" base-type="integer"/>
@@ -2782,7 +2783,7 @@ describe('initializeState template constraint retries', () => {
     for (let run = 0; run < 20; run++) {
       const state = initializeState(itemDoc);
       expect(state.variables.X).toBe(2);
-      expect(state.variables.OUT).toBeUndefined();
+      expect(state.variables.OUT).toBe(0);
       expect(state.defaultValues).toBeUndefined();
     }
   });

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 // Test fixtures only: example app items that exercise NULL handling
 import * as hottextHighlightFindings from '../../cutie-example/src/example-items/hottext-highlight-findings.js';
 import * as adaptiveMontyHall from '../../cutie-example/src/example-items/spec-adaptive-monty-hall.js';
-import { type AttemptResult, beginAttempt, submitResponse } from './index.js';
+import { type AttemptResult, beginAttempt, setScore, submitResponse } from './index.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -212,5 +212,168 @@ describe('NULL conditions in response processing', () => {
 
     expect(result.state.variables.RESPONSE).toBe('');
     expect(result.state.variables.BRANCH).toBe('else');
+  });
+});
+
+/**
+ * QTI 3 Information Model §2.2.2.3: an outcome with no default value starts
+ * as NULL, unless it is numeric, in which case it starts at 0.
+ */
+describe('numeric outcomes without a default start at 0', () => {
+  // Each submission adds 1 to COUNT, and a correct one adds 1 to SCORE
+  const item = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+  identifier="zero-start" title="Zero start" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+    <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float">
+    <qti-default-value><qti-value>1</qti-value></qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="COUNT" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="LABEL" cardinality="single" base-type="identifier"/>
+  <qti-outcome-declaration identifier="COUNTS" cardinality="multiple" base-type="integer"/>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
+      <qti-simple-choice identifier="A">A</qti-simple-choice>
+      <qti-simple-choice identifier="B">B</qti-simple-choice>
+    </qti-choice-interaction>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="COUNT">
+      <qti-sum><qti-variable identifier="COUNT"/><qti-base-value base-type="integer">1</qti-base-value></qti-sum>
+    </qti-set-outcome-value>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-sum><qti-variable identifier="SCORE"/><qti-base-value base-type="float">1</qti-base-value></qti-sum>
+        </qti-set-outcome-value>
+      </qti-response-if>
+    </qti-response-condition>
+  </qti-response-processing>
+</qti-assessment-item>`;
+
+  test('from the start of the attempt; other outcomes stay NULL', async () => {
+    const { state } = await beginAttempt(item);
+
+    expect(state.variables.SCORE).toBe(0);
+    expect(state.variables.COUNT).toBe(0);
+    expect(state.variables.LABEL).toBeUndefined();
+    expect(state.variables.COUNTS).toBeUndefined();
+    expect(state.score).toMatchObject({ raw: 0, max: 1 });
+  });
+
+  test('so qti-sum of one and a number is that number', async () => {
+    const result = await submitResponse({ RESPONSE: 'A' }, (await beginAttempt(item)).state, item);
+
+    expect(result.state.variables.COUNT).toBe(1);
+    expect(result.state.variables.SCORE).toBe(1);
+    expect(result.state.score).toMatchObject({ raw: 1, max: 1 });
+  });
+
+  test('again for a fresh try', async () => {
+    const begun = await beginAttempt(item, undefined, { maxTries: 2 });
+
+    const retry = await submitResponse({ RESPONSE: 'B' }, begun.state, item);
+    expect(retry.state.retryVerdict).toBe('incorrect');
+    expect(retry.state.variables.COUNT).toBe(0);
+    expect(retry.state.variables.SCORE).toBe(0);
+
+    const result = await submitResponse({ RESPONSE: 'A' }, retry.state, item);
+    expect(result.state.variables.COUNT).toBe(1);
+    expect(result.state.variables.SCORE).toBe(1);
+  });
+
+  test('when human scored, with the score pending until it is set; and again for each submission', async () => {
+    // Resubmitting while the score is pending edits the same try, so COUNT
+    // starts over only because a non-adaptive item's outcomes reset on each submission
+    const essay = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+  identifier="essay" title="Essay" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"
+    external-scored="human" normal-maximum="5"/>
+  <qti-outcome-declaration identifier="COUNT" cardinality="single" base-type="integer"/>
+  <qti-item-body><qti-extended-text-interaction response-identifier="RESPONSE"/></qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="COUNT">
+      <qti-sum><qti-variable identifier="COUNT"/><qti-base-value base-type="integer">1</qti-base-value></qti-sum>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>`;
+    const begun = await beginAttempt(essay);
+    expect(begun.state.variables.SCORE).toBe(0);
+
+    const first = await submitResponse({ RESPONSE: 'An answer' }, begun.state, essay);
+    expect(first.state.variables.SCORE).toBe(0);
+    expect(first.state.variables.COUNT).toBe(1);
+    expect(first.state.pendingManualScoring).toEqual({ maxScore: 5 });
+
+    const result = await submitResponse({ RESPONSE: 'A better answer' }, first.state, essay);
+    expect(result.state.variables.COUNT).toBe(1);
+    expect(result.state.pendingManualScoring).toEqual({ maxScore: 5 });
+
+    const scored = await setScore(4, '', result.state, essay);
+    expect(scored.state.variables.SCORE).toBe(4);
+    expect(scored.state.pendingManualScoring).toBeUndefined();
+  });
+});
+
+describe('a summed score with a blank response keeps its partial credit', () => {
+  // The shape of the response processing the editor generates for summed
+  // scores: an unmapped response scores through R1_SCORE (set on every
+  // submission), and a mapped one through qti-map-response, which is 0 for a
+  // NULL response
+  const item = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+  identifier="summed" title="Summed" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="R1" cardinality="single" base-type="identifier">
+    <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="R2" cardinality="multiple" base-type="identifier">
+    <qti-correct-response><qti-value>C</qti-value></qti-correct-response>
+    <qti-mapping default-value="0"><qti-map-entry map-key="C" mapped-value="2"/></qti-mapping>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
+    <qti-default-value><qti-value>0</qti-value></qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="R1_SCORE" cardinality="single" base-type="float">
+    <qti-default-value><qti-value>0</qti-value></qti-default-value>
+  </qti-outcome-declaration>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="R1" max-choices="1">
+      <qti-simple-choice identifier="A">A</qti-simple-choice>
+      <qti-simple-choice identifier="B">B</qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-choice-interaction response-identifier="R2" max-choices="0">
+      <qti-simple-choice identifier="C">C</qti-simple-choice>
+      <qti-simple-choice identifier="D">D</qti-simple-choice>
+    </qti-choice-interaction>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-match><qti-variable identifier="R1"/><qti-correct identifier="R1"/></qti-match>
+        <qti-set-outcome-value identifier="R1_SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value>
+      </qti-response-if>
+      <qti-response-else>
+        <qti-set-outcome-value identifier="R1_SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value>
+      </qti-response-else>
+    </qti-response-condition>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-sum><qti-variable identifier="R1_SCORE"/><qti-map-response identifier="R2"/></qti-sum>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>`;
+
+  test.each([
+    [{ R1: 'A' }, 1],
+    [{ R2: ['C'] }, 2],
+    [{}, 0],
+  ])('%o scores %d', async (submission, expected) => {
+    const result = await submitResponse(submission, (await beginAttempt(item)).state, item);
+    expect(result.state.variables.SCORE).toBe(expected);
   });
 });
