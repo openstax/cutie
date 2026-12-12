@@ -5,6 +5,7 @@ import {
 } from '../../../errors/validationDisplay.js';
 import { announce } from '../../../utils/liveRegion.js';
 import type { ElementHandler, InteractionState, TransformContext } from '../../types.js';
+import { parseCount } from '../countAttributes.js';
 import { gradeOf, keyAnswerOf, parseDirectedPair, readCorrectResponse } from '../evaluation/index.js';
 import { getDefaultValue } from '../responseUtils.js';
 import { type MatchChoice, readMatchSet, warnDuplicateIdentifiers } from './choices.js';
@@ -95,8 +96,8 @@ export class MatchInteractionHandler implements ElementHandler {
     }
 
     // Get optional attributes
-    const maxAssociations = parseInt(element.getAttribute('max-associations') ?? '0', 10);
-    const minAssociations = parseInt(element.getAttribute('min-associations') ?? '0', 10) || 0;
+    const maxAssociations = parseCount(element, 'max-associations', 1);
+    const minAssociations = parseCount(element, 'min-associations', 0);
 
     // Create main container
     const container = document.createElement('div');

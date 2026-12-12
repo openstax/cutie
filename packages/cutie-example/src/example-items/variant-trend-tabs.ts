@@ -574,7 +574,7 @@ adaptive="false" time-dependent="false" xml:lang="en">
         </div>
       </div>
       <div class="qti-layout-col5">
-        <qti-gap-match-interaction response-identifier="R8" shuffle="true" min-associations="3">
+        <qti-gap-match-interaction response-identifier="R8" shuffle="true" min-associations="3" max-associations="0">
           <qti-prompt>Complete the sentence by dragging an option into each blank.</qti-prompt>
           <qti-gap-text identifier="AIRFLOW" match-max="1">airflow</qti-gap-text>
           <qti-gap-text identifier="HUMIDITY" match-max="1">humidity</qti-gap-text>
@@ -621,7 +621,7 @@ adaptive="false" time-dependent="false" xml:lang="en">
         </div>
       </div>
       <div class="qti-layout-col5">
-        <qti-gap-match-interaction response-identifier="R9" shuffle="true" min-associations="2">
+        <qti-gap-match-interaction response-identifier="R9" shuffle="true" min-associations="2" max-associations="0">
           <qti-prompt>Complete the sentence by dragging an option into each blank.</qti-prompt>
           <qti-gap-text identifier="LEGGY" match-max="1">long, weak stems</qti-gap-text>
           <qti-gap-text identifier="ROOT_ROT" match-max="1">root rot</qti-gap-text>

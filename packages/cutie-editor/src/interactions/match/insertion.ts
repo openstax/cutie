@@ -107,7 +107,8 @@ export function insertMatchInteraction(
     type: 'qti-match-interaction',
     attributes: {
       'response-identifier': responseId,
-      'max-associations': config.maxAssociations?.toString(),
+      // No limit unless asked: QTI 3 defaults max-associations to 1
+      'max-associations': (config.maxAssociations ?? 0).toString(),
     },
     children: [
       {

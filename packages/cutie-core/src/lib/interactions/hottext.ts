@@ -2,18 +2,23 @@
 import { byIdentifier, identifiersOf } from '../../utils/dom.js';
 import { choiceCountViolations } from '../interactionHelpers/constraints.js';
 import { answerOptions } from '../interactionHelpers/keyAnswers.js';
-import { readMaxChoices } from '../interactionHelpers/selection.js';
+import { readCountLimit } from '../interactionHelpers/selection.js';
 import type { InteractionHooks } from './types.js';
 
 function hottexts(interaction: Element): Element[] {
   return Array.from(interaction.getElementsByTagName('qti-hottext'));
 }
 
+/** max-choices, QTI 3 default 1 */
+function maxChoices(interaction: Element): number {
+  return readCountLimit(interaction, 'max-choices', 1);
+}
+
 /** qti-hottext-interaction */
 export const hottextInteraction: InteractionHooks = {
   guessableOptions: (interaction) => hottexts(interaction).length,
-  validate: choiceCountViolations,
-  maxChoices: (interaction) => readMaxChoices(interaction, 1),
+  validate: (interaction, response) => choiceCountViolations(interaction, response, maxChoices(interaction)),
+  maxChoices,
   selectable: (interaction) => identifiersOf(hottexts(interaction)),
   keyHolders: (interaction, value) => ({ holders: byIdentifier(hottexts(interaction), value) }),
   alternatives: (interaction) => identifiersOf(hottexts(interaction)),

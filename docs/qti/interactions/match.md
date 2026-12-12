@@ -15,7 +15,7 @@ Note: QTI 3 types `match-group` as an IdentifierList and describes it only as "a
 |---|---|---|---|
 | response-identifier | advanced | :white_check_mark: | |
 | shuffle | advanced | :white_check_mark: | per match-set, server-side |
-| max-associations | advanced | :warning: | a missing max-associations is treated as 0 (no limit); the spec's default is 1 (see docs/outstanding-client-issues.md) |
+| max-associations | advanced | :white_check_mark: | client + server validation; 1 when unset, 0 = no limit |
 | min-associations | advanced | :white_check_mark: | client-side constraint messages |
 
 ## simple-associable-choice attributes (qti-simple-associable-choice)

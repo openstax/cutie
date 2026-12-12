@@ -1,5 +1,6 @@
 import type { IdScope } from '../../idScope.js';
 import type { TransformContext } from '../../types.js';
+import { parseCount } from '../countAttributes.js';
 import { parseMatchGroup } from '../matchGroup.js';
 import type { AssociableChoice } from './associations.js';
 
@@ -30,11 +31,6 @@ const getChoiceText = (choice: Element): string => {
   };
   choice.childNodes.forEach(walk);
   return parts.join('').replace(/\s+/g, ' ').trim();
-};
-
-const parseCount = (choice: Element, attribute: string, fallback: number): number => {
-  const parsed = parseInt(choice.getAttribute(attribute) ?? String(fallback), 10);
-  return isNaN(parsed) ? fallback : parsed;
 };
 
 /**

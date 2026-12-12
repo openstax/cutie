@@ -35,7 +35,7 @@ function gapItem({ correct, mapping, choices = ['A', 'B', 'C'], gaps = ['X', 'Y'
     <qti-default-value><qti-value>0</qti-value></qti-default-value>
   </qti-outcome-declaration>
   <qti-item-body>
-    <qti-gap-match-interaction response-identifier="RESPONSE">
+    <qti-gap-match-interaction response-identifier="RESPONSE" max-associations="0">
       ${choices.map((id) => `<qti-gap-text identifier="${id}" match-max="${matchMax}">${id}</qti-gap-text>`).join('')}
       <p>${gaps.map((id) => `<qti-gap identifier="${id}"/>`).join(' ')}</p>
     </qti-gap-match-interaction>

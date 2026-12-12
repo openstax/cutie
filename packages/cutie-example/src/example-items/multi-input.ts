@@ -1,4 +1,7 @@
 // Source: https://github.com/1EdTech/qti-examples/blob/master/qtiv3-examples/packaging/items/multi-input.xml
+// Cutie: the upstream item leaves out max-associations, so RESPONSE4 takes one
+// pair (QTI 3 default) and its 3-pair key fails validation; allow-listed in the
+// example-key spec
 
 export const name = "Multi-Input - Legend";
 

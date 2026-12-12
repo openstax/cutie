@@ -235,6 +235,15 @@ export function GapMatchPropertiesPanel({
         required
       />
 
+      <PropertyField
+        label="Max Associations"
+        type="number"
+        value={attrs['max-associations'] || ''}
+        onChange={(val) => handleAttributeChange('max-associations', val)}
+        placeholder="1 (default)"
+        min="0"
+      />
+
       <ShuffleRadioGroup
         attributes={attrs}
         onChange={(newAttrs) => onUpdate(path, newAttrs, responseDecl)}

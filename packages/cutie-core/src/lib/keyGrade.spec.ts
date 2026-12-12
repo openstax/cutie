@@ -49,7 +49,7 @@ const triadItem = wrap(
       <qti-map-entry map-key="tremors G3" mapped-value="1"/>
     </qti-mapping>
   </qti-response-declaration>`,
-  `<qti-gap-match-interaction response-identifier="RESPONSE">
+  `<qti-gap-match-interaction response-identifier="RESPONSE" max-associations="0">
     <qti-gap-text identifier="hypoglycemia" match-max="1">hypoglycemia</qti-gap-text>
     <qti-gap-text identifier="hyperglycemia" match-max="1">hyperglycemia</qti-gap-text>
     <qti-gap-text identifier="glucose" match-max="1">glucose</qti-gap-text>
@@ -237,7 +237,7 @@ describe('markKeyGrades', () => {
     const choices = `<qti-choice-interaction response-identifier="RESPONSE" max-choices="0">
       ${['A', 'B', 'C', 'D'].map((id) => `<qti-simple-choice identifier="${id}">${id}</qti-simple-choice>`).join('')}
     </qti-choice-interaction>`;
-    const gaps = `<qti-gap-match-interaction response-identifier="RESPONSE">
+    const gaps = `<qti-gap-match-interaction response-identifier="RESPONSE" max-associations="0">
       ${['X', 'Y', 'Z'].map((id) => `<qti-gap-text identifier="${id}" match-max="1">${id}</qti-gap-text>`).join('')}
       <p><qti-gap identifier="G1"/> and <qti-gap identifier="G2"/></p>
     </qti-gap-match-interaction>`;
@@ -416,7 +416,7 @@ describe('markKeyGrades', () => {
     );
     const gapItem = (entries: Record<string, number>, correct: string[], g1MatchGroup = '') => wrap(
       declaration('multiple', 'directedPair', correct, entries),
-      `<qti-gap-match-interaction response-identifier="RESPONSE">
+      `<qti-gap-match-interaction response-identifier="RESPONSE" max-associations="0">
         ${['X', 'Y', 'Z'].map((id) => `<qti-gap-text identifier="${id}" match-max="0">${id}</qti-gap-text>`).join('')}
         <p><qti-gap identifier="G1"${g1MatchGroup ? ` match-group="${g1MatchGroup}"` : ''}/> and <qti-gap identifier="G2"/></p>
       </qti-gap-match-interaction>`,

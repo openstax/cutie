@@ -21,6 +21,8 @@ more reliable to score than free-text entry.
 - Set \`match-max="1"\` on every \`qti-gap-text\`, so each word is used at most once.
 - Set \`min-associations\` to the number of gaps, so every blank must be filled \
 before submitting.
+- Set \`max-associations="0"\`, so every gap may be filled (each gap holds one \
+choice). Left out, it defaults to 1 pair.
 - Distractor words that don't belong in any blank are optional. Include them \
 depending on how difficult the question should be.
 - Don't add per-gap feedback.
@@ -59,7 +61,7 @@ adaptive="false" time-dependent="false" xml:lang="en">
   <qti-outcome-declaration identifier="FEEDBACK" cardinality="multiple" base-type="identifier"/>
 
   <qti-item-body>
-    <qti-gap-match-interaction response-identifier="RESPONSE" shuffle="true" min-associations="3">
+    <qti-gap-match-interaction response-identifier="RESPONSE" shuffle="true" min-associations="3" max-associations="0">
       <qti-prompt>Drag the correct term into each blank to complete the description of photosynthesis.</qti-prompt>
       <qti-gap-text identifier="carbonDioxide" match-max="1">carbon dioxide</qti-gap-text>
       <qti-gap-text identifier="water" match-max="1">water</qti-gap-text>

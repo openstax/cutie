@@ -2,22 +2,6 @@
 
 Known problems in `@openstax/cutie-client` that haven't been fixed yet.
 
-## Match interaction defaults max-associations to no limit
-
-**Issue:** `qti-match-interaction` without a `max-associations` attribute is rendered with no
-limit on the number of associations. The QTI v3 default is 1: the information model says
-"Default = "1"", and the ASI XSD declares `max-associations` with `default="1"`. Only an explicit
-`max-associations="0"` means no limit.
-
-**Impact:** an item that leaves out `max-associations` accepts more associations in cutie than
-in a conformant delivery system. Items written against cutie may depend on the wrong default and
-break elsewhere.
-
-**Possible direction:** default `max-associations` to 1 in `matchInteractionHandler.ts`, and fall
-back to that default for a value that isn't a number (it currently gives `NaN`). Before changing
-it, check the existing samples and example items for match interactions without the attribute and
-add an explicit value where they rely on no limit.
-
 ## Interactions natively disable their controls while a submission is pending
 
 **Issue:** in the `'disabled'` interaction state (a submission is in flight), interactions set
@@ -125,3 +109,20 @@ a gap or slot. Keyboard users can (WCAG 2.1.1 is met).
 
 **Possible direction:** needs a design call, for both interactions. One option: activating the
 picked-up choice's own option in its bank (or the bank) returns it.
+
+## A gap-match choice can't move to an empty gap once max-associations is reached
+
+**Issue:** moving a placed choice to an empty gap, by picking it up and clicking
+the gap or by dragging it, checks `canPlaceInGap` before it empties the gap the
+choice came from (`gapMatchInteraction/controller.ts`). Once the response holds
+`max-associations` pairs, the empty gap is refused, though the move wouldn't add
+a pair. The match controller counts the pairs a move removes
+(`MatchAssociations`), so match doesn't have this problem.
+
+**Impact:** with `max-associations="1"`, which is also the QTI 3 default, a
+learner who placed a choice in the wrong gap must remove it before placing it
+again. The samples and example items set `max-associations="0"`, so they aren't
+affected.
+
+**Possible direction:** in the click and drag move paths, leave the source gap
+out of the count, as `MatchAssociations` does.

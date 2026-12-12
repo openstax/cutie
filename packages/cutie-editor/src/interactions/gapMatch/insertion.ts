@@ -144,6 +144,8 @@ export function insertGapMatchInteraction(
     type: 'qti-gap-match-interaction',
     attributes: {
       'response-identifier': responseId,
+      // Every gap may be filled: QTI 3 defaults max-associations to 1
+      'max-associations': '0',
     },
     children: [
       {

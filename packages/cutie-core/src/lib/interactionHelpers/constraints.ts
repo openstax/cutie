@@ -1,6 +1,7 @@
 import { splitDirectedPair, toStringList } from '../../utils/typeParser.js';
 import { matchesXmlSchemaPattern } from '../../utils/xmlSchemaPattern.js';
 import { type Target, usesOf } from './pairings.js';
+import { readCountLimit } from './selection.js';
 
 /**
  * Checks of a submitted response against the constraints its interaction
@@ -13,14 +14,27 @@ export interface ConstraintViolation {
   message: string;
 }
 
-/** The interaction's min-choices and max-choices that a response breaks */
-export function choiceCountViolations(interaction: Element, response: unknown): ConstraintViolation[] {
-  return countViolations(interaction, responseCount(response), 'min-choices', 'max-choices', 'choice');
+/**
+ * The interaction's min-choices and max-choices that a response breaks. The
+ * caller resolves max-choices, since its default depends on the interaction.
+ */
+export function choiceCountViolations(interaction: Element, response: unknown, maxChoices: number): ConstraintViolation[] {
+  return countViolations(interaction, responseCount(response), 'min-choices', 'max-choices', maxChoices, 'choice');
 }
 
-/** The interaction's min-associations and max-associations that a response breaks */
-export function associationCountViolations(interaction: Element, response: unknown): ConstraintViolation[] {
-  return countViolations(interaction, responseCount(response), 'min-associations', 'max-associations', 'association');
+/**
+ * The interaction's min-associations and max-associations that a response
+ * breaks. The caller resolves max-associations, since its default depends on
+ * the interaction.
+ */
+export function associationCountViolations(
+  interaction: Element,
+  response: unknown,
+  maxAssociations: number
+): ConstraintViolation[] {
+  return countViolations(
+    interaction, responseCount(response), 'min-associations', 'max-associations', maxAssociations, 'association'
+  );
 }
 
 /** How many values a response holds, leaving out NULL ones (see toStringList) */
@@ -29,26 +43,26 @@ function responseCount(response: unknown): number {
 }
 
 /**
- * The limits on how many values a response holds, read from the
- * interaction's min and max attributes (such as min-choices and max-choices),
- * that a count breaks. A limit that isn't a positive integer is no limit.
+ * The limits on how many values a response holds that a count breaks: the
+ * resolved max (0 for no limit), and the min read from the interaction's min
+ * attribute (such as min-choices), which defaults to 0 for every interaction.
  */
 function countViolations(
   interaction: Element,
   count: number,
   minAttribute: string,
   maxAttribute: string,
+  max: number,
   noun: string
 ): ConstraintViolation[] {
   const violations: ConstraintViolation[] = [];
 
-  const min = parseInt(interaction.getAttribute(minAttribute) ?? '', 10);
-  if (!isNaN(min) && min > 0 && count < min) {
+  const min = readCountLimit(interaction, minAttribute, 0);
+  if (min > 0 && count < min) {
     violations.push({ constraint: minAttribute, message: `Expected at least ${min} ${noun}(s), got ${count}` });
   }
 
-  const max = parseInt(interaction.getAttribute(maxAttribute) ?? '', 10);
-  if (!isNaN(max) && max > 0 && count > max) {
+  if (max > 0 && count > max) {
     violations.push({ constraint: maxAttribute, message: `Expected at most ${max} ${noun}(s), got ${count}` });
   }
 

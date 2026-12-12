@@ -3,6 +3,7 @@ import { splitDirectedPair } from '../../utils/typeParser.js';
 import { associationCountViolations, pairingUseViolations } from '../interactionHelpers/constraints.js';
 import { answerTargets } from '../interactionHelpers/keyAnswers.js';
 import { countPairings, pairingsAt, type Target } from '../interactionHelpers/pairings.js';
+import { readCountLimit } from '../interactionHelpers/selection.js';
 import { reorderChildChoices } from '../interactionHelpers/shuffleGroups.js';
 import type { InteractionHooks } from './types.js';
 
@@ -11,7 +12,7 @@ export const gapMatchInteraction: InteractionHooks = {
   // Every word or image that may go in every gap
   guessableOptions: (interaction) => countPairings(gapChoices(interaction), gaps(interaction)),
   validate: (interaction, response) => [
-    ...associationCountViolations(interaction, response),
+    ...associationCountViolations(interaction, response, maxAssociations(interaction)),
     ...pairingUseViolations(gapChoices(interaction), targets(interaction), response),
   ],
   // Only the choices are shuffled, not the gaps
@@ -48,4 +49,9 @@ function gaps(interaction: Element): Element[] {
  */
 function targets(interaction: Element): Target[] {
   return gaps(interaction).map((gap) => ({ element: gap, holds: 1, noun: 'Gap' }));
+}
+
+/** max-associations, QTI 3 default 1 */
+function maxAssociations(interaction: Element): number {
+  return readCountLimit(interaction, 'max-associations', 1);
 }
