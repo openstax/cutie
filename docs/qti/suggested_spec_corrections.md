@@ -24,30 +24,15 @@ of cutie-core 2.2.1.
   `numAttempts` goes up by one on each submission.
 - The built-in outcome `completionStatus` starts as `not_attempted`.
 
-**Cutie:** Only outcome defaults are loaded. Template and response defaults
-are ignored. `duration` isn't maintained, so rules that read it get NULL.
+**Cutie:** Outcomes start at their default, or at 0 if numeric with none
+(QTI 3 Information Model §2.2.2.3). Template and response defaults are
+ignored. `duration` isn't maintained, so rules that read it get NULL.
 `completionStatus` exists only on `AttemptState`, not as a variable, until
 response processing sets it. (`numAttempts` is maintained: it starts at 0, goes
 up by one on each submission, and starts over with each try.)
 
 **Suggested fix:** Load template and response defaults in `initializeState`,
 and seed `completionStatus`.
-
-## 4. NULL propagation: `qti-sum` and `qti-product` skip NULL
-
-**File:** `packages/cutie-core/src/lib/expressionEvaluator/arithmetic.ts`
-
-**Spec:** `qti-sum` and `qti-product` return NULL when any sub-expression is
-NULL, and empty strings and empty containers are NULL (QTI 3 Information
-Model §2.2.2, §2.11.3.16, §2.11.3.40).
-
-**Cutie:** `qti-sum` and `qti-product` leave NULL operands (including `''`
-and empty containers) out and return a number.
-
-**Suggested fix:** Return NULL from `qti-sum` and `qti-product` when any
-operand is NULL (`isNullValue`, `utils/nullValue.ts`). Strict `qti-sum` needs
-numeric outcomes without a default to start at 0 (§2.2.2.3), or items such as
-the spec's Monty Hall example lose their score.
 
 ## 5. `qti-equal` ignores `tolerance-mode`
 

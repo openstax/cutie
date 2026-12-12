@@ -138,11 +138,21 @@ describe('qti-repeat', () => {
   });
 });
 
-describe('qti-sum and qti-product leave NULL operands out', () => {
-  // A deviation: the spec gives NULL (suggested_spec_corrections.md §4)
-  test.each(nullValues)('NULL as %s', (_label, nullValue) => {
-    expect(evaluate(`<qti-sum>${N}${X}${X}</qti-sum>`, nullValue)).toBe(2);
-    expect(evaluate(`<qti-product>${N}${X}</qti-product>`, nullValue)).toBe(1);
+describe('qti-sum and qti-product', () => {
+  test.each(nullValues)('give NULL for a NULL operand (%s), in any position', (_label, nullValue) => {
+    expect(evaluate(`<qti-sum>${N}${X}${X}</qti-sum>`, nullValue)).toBeNull();
+    expect(evaluate(`<qti-sum>${X}${N}</qti-sum>`, nullValue)).toBeNull();
+    expect(evaluate(`<qti-product>${N}${X}</qti-product>`, nullValue)).toBeNull();
+    expect(evaluate(`<qti-product>${X}${N}</qti-product>`, nullValue)).toBeNull();
+  });
+
+  test('without NULL operands', () => {
+    expect(evaluate(`<qti-sum>${X}${X}</qti-sum>`, null)).toBe(2);
+    expect(evaluate(`<qti-product>${X}${X}</qti-product>`, null)).toBe(1);
+  });
+
+  test('qti-sum counts booleans as 1 and 0', () => {
+    expect(evaluate(`<qti-sum>${T}${F}${X}</qti-sum>`, null)).toBe(2);
   });
 });
 

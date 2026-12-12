@@ -8,28 +8,28 @@ import { evaluateOperands, requireNumbers } from './operands.js';
 import type { SubEvaluate } from './types.js';
 
 /**
- * Evaluate qti-sum element. NULL operands are left out (a deviation: the spec
- * gives NULL; see suggested_spec_corrections.md §4).
+ * Evaluate qti-sum element. NULL if any operand is NULL (QTI 3 Information
+ * Model §2.11.3.40). Booleans count as 1 or 0, an extension for counting matches.
  */
 export function evaluateSum(
   element: Element,
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): number {
+): number | null {
   let sum = 0;
 
   for (const child of getChildElements(element)) {
     const value = subEvaluate(child, itemDoc, variables);
-    if (!isNullValue(value)) {
-      if (typeof value === 'boolean') {
-        // Convert boolean to number (common QTI pattern for counting matches)
-        sum += value ? 1 : 0;
-      } else if (typeof value === 'number') {
-        sum += value;
-      } else {
-        throw new Error(`Expected number value in <qti-sum>, got ${typeof value}`);
-      }
+    if (isNullValue(value)) {
+      return null;
+    }
+    if (typeof value === 'boolean') {
+      sum += value ? 1 : 0;
+    } else if (typeof value === 'number') {
+      sum += value;
+    } else {
+      throw new Error(`Expected number value in <qti-sum>, got ${typeof value}`);
     }
   }
 
@@ -37,24 +37,26 @@ export function evaluateSum(
 }
 
 /**
- * Evaluate qti-product element. NULL operands are left out, as in qti-sum.
+ * Evaluate qti-product element. NULL if any operand is NULL (QTI 3
+ * Information Model §2.11.3.16).
  */
 export function evaluateProduct(
   element: Element,
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): number {
+): number | null {
   let product = 1;
 
   for (const child of getChildElements(element)) {
     const value = subEvaluate(child, itemDoc, variables);
-    if (!isNullValue(value)) {
-      if (typeof value !== 'number') {
-        throw new Error(`Expected number value in <qti-product>, got ${typeof value}`);
-      }
-      product *= value;
+    if (isNullValue(value)) {
+      return null;
     }
+    if (typeof value !== 'number') {
+      throw new Error(`Expected number value in <qti-product>, got ${typeof value}`);
+    }
+    product *= value;
   }
 
   return product;
