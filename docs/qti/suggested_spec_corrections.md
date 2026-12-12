@@ -120,34 +120,6 @@ be printed directly"). This is a conformance gap only, as the client already
 has the response, so restrict printing to outcome and template declarations
 when this is done.
 
-## 9. `map_response` / `qti-map-response` details
-
-**File:** `packages/cutie-core/src/lib/responseDeclarations.ts:187` (`mapResponse`),
-`:151` (`getMappedValue`), `:128` (`case-sensitive`)
-
-**Spec:**
-- For multiple cardinality, each distinct value is mapped once. Duplicates
-  aren't counted twice.
-- `case-sensitive` on `qti-map-entry` defaults to `false` (`MapEntryDType` in
-  the QTI 3 XSD), as cutie treats it.
-
-**Cutie:** Adds up every array element, duplicates included. Matches
-case-insensitively unless `case-sensitive="true"`. (Keys for `pair` responses
-already match without regard to order.)
-
-**Suggested fix:** Remove duplicates before mapping.
-
-**Interaction with the inferred maximum score:** `inferResponseMaxScore`
-(`lib/deriveMaxScore.ts`) counts each value once, as the spec does, so a
-submission that repeats a value can score above the inferred maximum. For
-example, a choice response mapping `A` and `B` to 1 (maximum 2) scores 3 for
-`['A', 'A', 'A']`.
-
-Related, though not a duplicate value: `match-max` isn't checked on
-submission. A gap match item that relies on `match-max="1"` to stop the same
-option filling two gaps gets credit for both when a submission puts it in both,
-since `"A G1"` and `"A G2"` are different pairs, each mapped once.
-
 ## 10. Template variables are deleted when constraint retries run out
 
 **File:** `packages/cutie-core/src/lib/initializeState.ts:36`

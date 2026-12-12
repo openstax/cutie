@@ -6,6 +6,15 @@ import { splitDirectedPair } from '../../utils/typeParser.js';
  * a choice may be used.
  */
 
+/** A place choices are paired with, such as a gap or a match target */
+export interface Target {
+  element: Element;
+  /** How many choices it holds at most */
+  holds: number;
+  /** What the interaction calls it in messages, such as "Gap" */
+  noun: string;
+}
+
 /**
  * The pairings a learner may make between two sets: every source and target
  * that each allow the other. A `match-group` lists the identifiers its element

@@ -1,11 +1,13 @@
+import { splitDirectedPair, toStringList } from '../../utils/typeParser.js';
+import { matchesXmlSchemaPattern } from '../../utils/xmlSchemaPattern.js';
+import { type Target, usesOf } from './pairings.js';
+
 /**
  * Checks of a submitted response against the constraints its interaction
  * declares (see validateSubmission).
  */
 
-import { matchesXmlSchemaPattern } from '../../utils/xmlSchemaPattern.js';
-
-/** A constraint a submitted response breaks, named by the attribute that declares it */
+/** A constraint a submitted response breaks, named by the attribute or rule that declares it */
 export interface ConstraintViolation {
   constraint: string;
   message: string;
@@ -52,6 +54,42 @@ function countViolations(
     violations.push({ constraint: maxAttribute, message: `Expected at most ${max} ${noun}(s), got ${count}` });
   }
 
+  return violations;
+}
+
+/**
+ * The uses that a response of directedPairs "source target" makes past what
+ * each source and target allows: a source's match-max ("If match-max is 0
+ * there is no restriction", QTI 3 Information Model, SimpleAssociableChoice,
+ * GapText and GapImg `match-max`) and what a target holds, such as a gap's one
+ * choice. Each is reported as match-max. Duplicate pairs count every time;
+ * identifiers that are neither a source nor a target are skipped.
+ */
+export function pairingUseViolations(sources: Element[], targets: Target[], response: unknown): ConstraintViolation[] {
+  const sourceUses = new Map<string, number>();
+  const targetUses = new Map<string, number>();
+  for (const value of toStringList(response)) {
+    const { source, target } = splitDirectedPair(value);
+    sourceUses.set(source, (sourceUses.get(source) ?? 0) + 1);
+    targetUses.set(target, (targetUses.get(target) ?? 0) + 1);
+  }
+
+  const violations: ConstraintViolation[] = [];
+  for (const source of sources) {
+    const identifier = source.getAttribute('identifier') ?? '';
+    const used = sourceUses.get(identifier) ?? 0;
+    const allowed = usesOf(source);
+    if (used > allowed) {
+      violations.push({ constraint: 'match-max', message: `Choice ${identifier} is used ${used} times, at most ${allowed}` });
+    }
+  }
+  for (const { element, holds, noun } of targets) {
+    const identifier = element.getAttribute('identifier') ?? '';
+    const held = targetUses.get(identifier) ?? 0;
+    if (held > holds) {
+      violations.push({ constraint: 'match-max', message: `${noun} ${identifier} holds ${held} choices, at most ${holds}` });
+    }
+  }
   return violations;
 }
 

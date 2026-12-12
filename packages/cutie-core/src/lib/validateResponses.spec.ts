@@ -647,3 +647,101 @@ describe('validateMatchInteractions', () => {
     expect(() => validateSubmission({ RESPONSE: [] }, doc)).not.toThrow();
   });
 });
+
+/** The constraints a submission breaks, none when it is valid */
+function violatedConstraints(xml: string, response: unknown): string[] {
+  try {
+    validateSubmission({ RESPONSE: response }, parseItem(xml));
+    return [];
+  } catch (e) {
+    if (!(e instanceof ResponseValidationError)) throw e;
+    return e.errors.map((error) => error.constraint);
+  }
+}
+
+describe('validateGapMatchInteractions match-max and gap capacity', () => {
+  const gapItem = (choiceTag: string, matchMax: string) => `
+    <qti-assessment-item xmlns="${NS}">
+      <qti-item-body>
+        <qti-gap-match-interaction response-identifier="RESPONSE">
+          <${choiceTag} identifier="A" ${matchMax}>A</${choiceTag}>
+          <${choiceTag} identifier="B" ${matchMax}>B</${choiceTag}>
+          <p>x <qti-gap identifier="G1"/> y <qti-gap identifier="G2"/></p>
+        </qti-gap-match-interaction>
+      </qti-item-body>
+    </qti-assessment-item>
+  `;
+
+  for (const choiceTag of ['qti-gap-text', 'qti-gap-img']) {
+    describe(choiceTag, () => {
+      it('accepts each choice in its own gap', () => {
+        expect(violatedConstraints(gapItem(choiceTag, 'match-max="1"'), ['A G1', 'B G2'])).toEqual([]);
+      });
+
+      it('rejects one choice in two gaps when its match-max is 1', () => {
+        expect(violatedConstraints(gapItem(choiceTag, 'match-max="1"'), ['A G1', 'A G2'])).toEqual(['match-max']);
+      });
+
+      it('accepts one choice in two gaps when its match-max is 0 or 2', () => {
+        expect(violatedConstraints(gapItem(choiceTag, 'match-max="0"'), ['A G1', 'A G2'])).toEqual([]);
+        expect(violatedConstraints(gapItem(choiceTag, 'match-max="2"'), ['A G1', 'A G2'])).toEqual([]);
+      });
+
+      it('rejects two choices in one gap', () => {
+        expect(violatedConstraints(gapItem(choiceTag, 'match-max="0"'), ['A G1', 'B G1'])).toEqual(['match-max']);
+      });
+
+      it('rejects a duplicated pair under match-max 1', () => {
+        expect(violatedConstraints(gapItem(choiceTag, 'match-max="1"'), ['A G1', 'A G1'])).toEqual(['match-max', 'match-max']);
+      });
+
+      it('allows one use when match-max is missing', () => {
+        expect(violatedConstraints(gapItem(choiceTag, ''), ['A G1'])).toEqual([]);
+        expect(violatedConstraints(gapItem(choiceTag, ''), ['A G1', 'A G2'])).toEqual(['match-max']);
+      });
+    });
+  }
+
+  it('names the choice and the gap in its messages', () => {
+    try {
+      validateSubmission({ RESPONSE: ['A G1', 'A G1'] }, parseItem(gapItem('qti-gap-text', 'match-max="1"')));
+      expect.unreachable();
+    } catch (e) {
+      expect((e as ResponseValidationError).errors.map((error) => error.message)).toEqual([
+        'Choice A is used 2 times, at most 1',
+        'Gap G1 holds 2 choices, at most 1',
+      ]);
+    }
+  });
+});
+
+describe('validateMatchInteractions match-max', () => {
+  const matchItem = (sourceMax: string, targetMax: string) => `
+    <qti-assessment-item xmlns="${NS}">
+      <qti-item-body>
+        <qti-match-interaction response-identifier="RESPONSE">
+          <qti-simple-match-set>
+            <qti-simple-associable-choice identifier="S1" match-max="${sourceMax}">S1</qti-simple-associable-choice>
+            <qti-simple-associable-choice identifier="S2" match-max="${sourceMax}">S2</qti-simple-associable-choice>
+          </qti-simple-match-set>
+          <qti-simple-match-set>
+            <qti-simple-associable-choice identifier="T1" match-max="${targetMax}">T1</qti-simple-associable-choice>
+            <qti-simple-associable-choice identifier="T2" match-max="${targetMax}">T2</qti-simple-associable-choice>
+          </qti-simple-match-set>
+        </qti-match-interaction>
+      </qti-item-body>
+    </qti-assessment-item>
+  `;
+
+  it('rejects a source past its match-max', () => {
+    expect(violatedConstraints(matchItem('1', '0'), ['S1 T1', 'S1 T2'])).toEqual(['match-max']);
+  });
+
+  it('rejects a target past its match-max', () => {
+    expect(violatedConstraints(matchItem('0', '1'), ['S1 T1', 'S2 T1'])).toEqual(['match-max']);
+  });
+
+  it('accepts unlimited uses when match-max is 0', () => {
+    expect(violatedConstraints(matchItem('0', '0'), ['S1 T1', 'S1 T2', 'S2 T1', 'S2 T2'])).toEqual([]);
+  });
+});

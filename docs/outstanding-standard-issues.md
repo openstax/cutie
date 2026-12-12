@@ -122,10 +122,49 @@ default is right for `string` responses, but not for `identifier`, `pair` or
 **Impact:** only an interaction with two identifiers that differ by case alone
 is affected. With choices `a` and `A` and a map entry `A` worth 1, picking `a`
 scores 1, and the per-control grades (`keyGrade.ts`, which looks values up the
-same way) mark it correct.
+same way) mark it correct. A crafted submission can also use case variants to
+score above the maximum: `mapResponse` counts `A` and `a` as different values
+but maps both to `A`'s entry, so `['A', 'a']` scores 2, and likewise
+`['S0 T0', 's0 t0']` for pairs.
 
 **Suggested fix:** apply the case-insensitive default only to `string`
 responses, in `findMapEntry`, so scoring and grading change together.
+
+## match-min isn't checked on submission
+
+**Issue:** `pairingUseViolations`
+(`packages/cutie-core/src/lib/interactionHelpers/constraints.ts`) checks each
+choice's `match-max` on submission, but nothing checks its `match-min`. QTI 3
+gives `match-min` (GapText, GapImg, SimpleAssociableChoice) as "the minimum
+number of gaps this choice must be associated with to form a valid response",
+so a response that leaves a choice under it is invalid.
+
+**Impact:** a gap match or match item that requires a choice to be used is
+accepted, and scored, without it. It can't raise a score. The client shows a
+hint but doesn't block submission either.
+
+**Suggested fix:** count each choice's uses against its `match-min` alongside
+`match-max`. That starts rejecting submissions the client allows today, so
+change it together with the client.
+
+## Submitted pairs aren't checked against match-group or the interaction's choices
+
+**Issue:** `validate` for gap match and match
+(`packages/cutie-core/src/lib/interactions/gapMatch.ts`, `match.ts`) checks how
+many pairs a response holds and how often each choice and target is used, but
+not whether a pair is one the interaction allows. A pair that a choice's or
+target's `match-group` forbids, or that names no choice or target in the
+interaction, is accepted.
+
+**Impact:** only a crafted submission can hold such a pair, since the client
+offers only the pairings the item allows. It earns something when the mapping
+credits it, including through the case-insensitive map lookup (see "Map
+entries match identifiers case-insensitively"). A case variant such as
+`s0 t0` names no choice or target, so the use limits skip it, yet it maps to
+the `S0 T0` entry, and `['S0 T0', 's0 t0']` scores above the maximum.
+
+**Suggested fix:** reject pairs outside `pairingsAt`
+(`interactionHelpers/pairings.ts`) in the same `validate` hooks.
 
 ## Exit rules stop processing by throwing
 

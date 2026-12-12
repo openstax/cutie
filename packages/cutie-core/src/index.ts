@@ -100,8 +100,8 @@ export async function resumeAttempt(
  * @param processing - Optional processing options (e.g., asset resolver)
  * @returns Promise resolving to updated state and sanitized template XML
  * @throws When the attempt is complete (terminal), unless its response awaits
- *   manual scoring; and a ResponseValidationError when the submission breaks
- *   the item's response constraints
+ *   manual scoring; and a ResponseValidationError, a backstop to the client's
+ *   own checks, when the submission breaks the item's response constraints
  *
  * @example
  * ```typescript
