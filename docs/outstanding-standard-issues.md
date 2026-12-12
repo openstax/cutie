@@ -220,3 +220,24 @@ function runRules<C>(
 - TypeScript doesn't flag an ignored return value, so a caller can still drop
   `flow`. Every caller that runs nested rules should go through `runRules`
   rather than looping by hand.
+
+## Preview copies modal feedback attributes without their namespace
+
+**Issue:** for previews, `modalFeedbackToBlocks`
+(`packages/cutie-core/src/lib/renderTemplate.ts`) turns each
+`qti-modal-feedback` into a `qti-feedback-block` and copies its attributes with
+`setAttribute(attribute.name, attribute.value)`. That drops each attribute's
+namespace, so a namespaced attribute such as `xml:lang`, or an `xmlns:` prefix
+declared on the element, comes out as a plain attribute that happens to have a
+colon in its name. Math-variable substitution in the same file had the same
+pattern, and in one case it produced a duplicate `xmlns:` declaration that the
+client couldn't parse. It now copies with `setAttributeNS`.
+
+**Impact:** none seen. No example or sample item puts a namespaced attribute on
+`qti-modal-feedback`. If one did, the preview could carry the wrong language or
+fail to parse.
+
+**Suggested fix:** copy with
+`setAttributeNS(attribute.namespaceURI, attribute.name, attribute.value)`, as
+`substituteMathVariables` does, and add a preview test with an `xml:lang` and
+a prefix declaration on the modal feedback.
