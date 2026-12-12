@@ -248,3 +248,20 @@ by zero (or taking a modulus by zero) gives NULL.
 **Cutie:** Throws `Division by zero`, which fails the submission.
 
 **Suggested fix:** Return NULL.
+
+## 21. `qti-contains` tests membership, not containment
+
+**File:** `packages/cutie-core/src/lib/expressionEvaluator/containers.ts`
+(`evaluateContains`)
+
+**Spec:** QTI 3 Information Model §2.11.3.17: both sub-expressions are
+containers of the same cardinality. For multiple, the result is true if the
+first contains every member of the second, counting repeats ([A,B,B,C]
+contains [B,B], [A,B,C] doesn't). For ordered, the second must be a strict
+sub-sequence of the first ([A,B,C] contains [B,C] but not [C,A]).
+
+**Cutie:** Compares each member of the first container with the whole second
+operand, so it's true only when the second operand equals one member.
+
+**Suggested fix:** Test containment counting repeats for multiple, and sub-sequence
+containment for ordered.

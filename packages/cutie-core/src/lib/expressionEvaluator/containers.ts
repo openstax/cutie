@@ -6,13 +6,29 @@ import { getChildElements } from '../../utils/dom.js';
 import { deepEqual } from '../../utils/equality.js';
 import { isNullValue } from '../../utils/nullValue.js';
 import { resolveIntOrIdentifier } from './base.js';
-import { evaluateOperands, operandElements } from './operands.js';
+import { evaluateOperands } from './operands.js';
 import type { SubEvaluate } from './types.js';
 
 /**
+ * The values of an operator's sub-expressions, in order, as one sequence:
+ * container sub-expressions are flattened, and NULL sub-expressions are left
+ * out. NULL members of container sub-expressions are left out too, since a
+ * container holds none.
+ */
+function containerMembers(
+  element: Element,
+  itemDoc: Document,
+  variables: Record<string, unknown>,
+  subEvaluate: SubEvaluate
+): unknown[] {
+  return evaluateOperands(element, itemDoc, variables, subEvaluate)
+    .flatMap((value) => (Array.isArray(value) ? value : [value]))
+    .filter((value) => !isNullValue(value));
+}
+
+/**
  * Evaluate qti-multiple element (unordered container): NULL sub-expressions
- * are left out, and the result is NULL if nothing is left. NULL members of
- * container sub-expressions are left out too, since a container holds none.
+ * are left out, and the result is NULL if nothing is left
  */
 export function evaluateMultiple(
   element: Element,
@@ -20,10 +36,7 @@ export function evaluateMultiple(
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
 ): unknown[] | null {
-  const values = evaluateOperands(element, itemDoc, variables, subEvaluate)
-    .flatMap((value) => (Array.isArray(value) ? value : [value]))
-    .filter((value) => !isNullValue(value));
-
+  const values = containerMembers(element, itemDoc, variables, subEvaluate);
   return values.length > 0 ? values : null;
 }
 
@@ -63,8 +76,9 @@ export function evaluateContainerSize(
 }
 
 /**
- * Evaluate qti-repeat element: a NULL sub-expression is left out, so the
- * result is NULL
+ * Evaluate qti-repeat element: an ordered container of its sub-expressions'
+ * values, in order, number-repeats times. NULL sub-expressions are left out,
+ * and the result is NULL if nothing is left.
  */
 export function evaluateRepeat(
   element: Element,
@@ -74,24 +88,17 @@ export function evaluateRepeat(
 ): unknown[] | null {
   const numberRepeats = resolveIntOrIdentifier(element.getAttribute('number-repeats') || '1', variables);
 
-  const children = operandElements(element, 1);
-
   // Per QTI spec: fewer than 1 repeat gives NULL
   if (numberRepeats === null || numberRepeats < 1) {
     return null;
   }
 
-  const value = subEvaluate(children[0], itemDoc, variables);
-  if (isNullValue(value)) {
+  const values = containerMembers(element, itemDoc, variables, subEvaluate);
+  if (values.length === 0) {
     return null;
   }
 
-  const result: unknown[] = [];
-  for (let j = 0; j < numberRepeats; j++) {
-    result.push(value);
-  }
-
-  return result;
+  return Array.from({ length: numberRepeats }, () => values).flat();
 }
 
 /**

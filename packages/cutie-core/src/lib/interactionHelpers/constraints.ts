@@ -1,5 +1,4 @@
-import { isNullValue } from '../../utils/nullValue.js';
-import { splitDirectedPair } from '../../utils/typeParser.js';
+import { splitDirectedPair, toStringList } from '../../utils/typeParser.js';
 import { matchesXmlSchemaPattern } from '../../utils/xmlSchemaPattern.js';
 import { type Target, usesOf } from './pairings.js';
 
@@ -24,19 +23,9 @@ export function associationCountViolations(interaction: Element, response: unkno
   return countViolations(interaction, responseCount(response), 'min-associations', 'max-associations', 'association');
 }
 
-/** How many values a response holds (see answeredValues) */
+/** How many values a response holds, leaving out NULL ones (see toStringList) */
 function responseCount(response: unknown): number {
-  return answeredValues(response).length;
-}
-
-/**
- * The values a response holds, leaving out NULL ones: a NULL response holds
- * none, a single value holds itself, and a container holds its non-NULL
- * members. Empty strings and empty containers are NULL (QTI 3 Information
- * Model §2.2.2), so a blank answer counts as no answer.
- */
-function answeredValues(response: unknown): unknown[] {
-  return (Array.isArray(response) ? response : [response]).filter((value) => !isNullValue(value));
+  return toStringList(response).length;
 }
 
 /**
@@ -77,8 +66,8 @@ function countViolations(
 export function pairingUseViolations(sources: Element[], targets: Target[], response: unknown): ConstraintViolation[] {
   const sourceUses = new Map<string, number>();
   const targetUses = new Map<string, number>();
-  for (const value of answeredValues(response)) {
-    const { source, target } = splitDirectedPair(String(value));
+  for (const value of toStringList(response)) {
+    const { source, target } = splitDirectedPair(value);
     sourceUses.set(source, (sourceUses.get(source) ?? 0) + 1);
     targetUses.set(target, (targetUses.get(target) ?? 0) + 1);
   }

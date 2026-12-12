@@ -120,6 +120,24 @@ describe('qti-multiple and qti-ordered leave NULL out', () => {
   });
 });
 
+describe('qti-repeat', () => {
+  const A = '<qti-base-value base-type="identifier">A</qti-base-value>';
+  const B = '<qti-base-value base-type="identifier">B</qti-base-value>';
+
+  test('leaves NULL sub-expressions out', () => {
+    expect(evaluate(`<qti-repeat number-repeats="2">${A}${N}</qti-repeat>`, null)).toEqual(['A', 'A']);
+  });
+
+  test('repeats the members of an ordered sub-expression in order', () => {
+    expect(evaluate(`<qti-repeat number-repeats="2"><qti-ordered>${A}${B}</qti-ordered></qti-repeat>`, null))
+      .toEqual(['A', 'B', 'A', 'B']);
+  });
+
+  test.each(nullValues)('all-NULL (%s) sub-expressions give NULL', (_label, nullValue) => {
+    expect(evaluate(`<qti-repeat number-repeats="2">${N}${N}</qti-repeat>`, nullValue)).toBeNull();
+  });
+});
+
 describe('qti-sum and qti-product leave NULL operands out', () => {
   // A deviation: the spec gives NULL (suggested_spec_corrections.md §4)
   test.each(nullValues)('NULL as %s', (_label, nullValue) => {

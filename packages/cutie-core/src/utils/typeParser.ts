@@ -1,3 +1,5 @@
+import { isNullValue } from './nullValue.js';
+
 /**
  * Put a pair in canonical form. A pair is unordered ("A B" is the same pair as
  * "B A"), so its identifiers are sorted, letting every comparison treat equal
@@ -18,11 +20,12 @@ export function splitDirectedPair(text: string): { source: string; target: strin
 
 /**
  * A variable's value as the list of its values, as strings: one for a single
- * value, none for null.
+ * value, none for NULL, and a container's members, leaving out NULL ones.
+ * Empty strings and empty containers are NULL (QTI 3 Information Model
+ * §2.2.2), so a blank answer holds no values.
  */
 export function toStringList(value: unknown): string[] {
-  if (value === null || value === undefined) return [];
-  return (Array.isArray(value) ? value : [value]).map(String);
+  return (Array.isArray(value) ? value : [value]).filter((member) => !isNullValue(member)).map(String);
 }
 
 /**
