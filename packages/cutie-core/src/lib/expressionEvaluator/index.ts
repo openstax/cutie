@@ -54,6 +54,8 @@ import {
 // Export types
 export type { SubEvaluate } from './types.js';
 
+export { conditionHolds } from './logical.js';
+
 /**
  * Evaluate a QTI expression element
  *

@@ -1,4 +1,5 @@
 import { AttemptState } from '../types.js';
+import { isNullValue } from '../utils/nullValue.js';
 import { createValueContainer } from '../utils/valueContainer.js';
 
 /**
@@ -21,8 +22,8 @@ export function instantiateTemplate(itemDoc: Document, state: AttemptState): Doc
 
 /**
  * Replaces a response declaration's qti-correct-response with one holding the
- * given value. A NULL value (null, or an empty container) means there is no
- * correct response, so the declaration is left without one.
+ * given value. A NULL value (see isNullValue) means there is no correct
+ * response, so the declaration is left without one.
  */
 function replaceCorrectResponse(itemDoc: Document, identifier: string, value: unknown): void {
   const declaration = Array.from(itemDoc.getElementsByTagName('qti-response-declaration')).find(
@@ -35,8 +36,7 @@ function replaceCorrectResponse(itemDoc: Document, identifier: string, value: un
   );
   if (existing) declaration.removeChild(existing);
 
-  const isNull = value === null || value === undefined || (Array.isArray(value) && value.length === 0);
-  if (!isNull) {
+  if (!isNullValue(value)) {
     // QTI orders qti-correct-response before any qti-mapping or qti-area-mapping
     const mapping = Array.from(declaration.childNodes).find(
       (node) => node.nodeType === 1 && ['qti-mapping', 'qti-area-mapping'].includes((node as Element).tagName)

@@ -2784,3 +2784,44 @@ describe('initializeState template constraint retries', () => {
     }
   });
 });
+
+describe('initializeState NULL template conditions', () => {
+  function stateFor(rules: string) {
+    const itemXml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="null-condition" title="NULL condition">
+  <qti-template-declaration identifier="N" cardinality="single" base-type="integer"/>
+  <qti-template-declaration identifier="X" cardinality="single" base-type="identifier"/>
+  <qti-template-processing>${rules}</qti-template-processing>
+  <qti-item-body><p>Item</p></qti-item-body>
+</qti-assessment-item>`;
+    return initializeState(new DOMParser().parseFromString(itemXml, 'text/xml'));
+  }
+
+  // N has no value, so it is NULL, and so is qti-lt of it
+  const nullCondition = '<qti-lt><qti-variable identifier="N"/><qti-base-value base-type="integer">1</qti-base-value></qti-lt>';
+
+  test('a NULL qti-template-if condition falls through to qti-template-else', () => {
+    const state = stateFor(`
+      <qti-template-condition>
+        <qti-template-if>
+          ${nullCondition}
+          <qti-set-template-value identifier="X"><qti-base-value base-type="identifier">if</qti-base-value></qti-set-template-value>
+        </qti-template-if>
+        <qti-template-else>
+          <qti-set-template-value identifier="X"><qti-base-value base-type="identifier">else</qti-base-value></qti-set-template-value>
+        </qti-template-else>
+      </qti-template-condition>`);
+
+    expect(state.variables.X).toBe('else');
+  });
+
+  test('a NULL qti-template-constraint is retried like a false one until retries run out', () => {
+    const state = stateFor(`
+      <qti-set-template-value identifier="X"><qti-base-value base-type="identifier">set</qti-base-value></qti-set-template-value>
+      <qti-template-constraint>${nullCondition}</qti-template-constraint>`);
+
+    // Every run fails, so template variables end up cleared (see
+    // docs/qti/suggested_spec_corrections.md §10)
+    expect(state.variables.X).toBeUndefined();
+  });
+});

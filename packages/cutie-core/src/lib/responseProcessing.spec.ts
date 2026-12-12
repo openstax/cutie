@@ -4073,3 +4073,80 @@ describe('outcomes between submissions', () => {
     expect(feedback).toContain('B');
   });
 });
+
+describe('qti-exit-response', () => {
+  const run = (rules: string, priorVariables: Record<string, unknown> = { SCORE: 0 }) => {
+    const itemXml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="exit-response">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+    <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
+    <qti-default-value><qti-value>0</qti-value></qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="AFTER" cardinality="single" base-type="boolean"/>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
+      <qti-simple-choice identifier="A">A</qti-simple-choice>
+      <qti-simple-choice identifier="B">B</qti-simple-choice>
+    </qti-choice-interaction>
+  </qti-item-body>
+  <qti-response-processing>
+    ${rules}
+    <qti-set-outcome-value identifier="AFTER">
+      <qti-base-value base-type="boolean">true</qti-base-value>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>`;
+    const itemDoc = parser.parseFromString(itemXml, 'text/xml');
+    const currentState: AttemptState = {
+      variables: priorVariables,
+      completionStatus: 'not_attempted',
+      options: resolveDeliveryOptions(),
+      triesAllowed: 1,
+      triesUsed: 0,
+      triesRemaining: 1,
+      score: null,
+    };
+    return processResponse(itemDoc, { RESPONSE: 'A' }, currentState);
+  };
+
+  const setScore = `<qti-set-outcome-value identifier="SCORE">
+      <qti-base-value base-type="float">1</qti-base-value>
+    </qti-set-outcome-value>`;
+
+  test('keeps outcomes set before the exit', () => {
+    const state = run(`${setScore}<qti-exit-response/>`);
+    expect(state.variables.SCORE).toBe(1);
+    expect(state.completionStatus).toBe('completed');
+  });
+
+  test('outcomes are reset before the rules run, so an early exit leaves the defaults', () => {
+    const state = run('<qti-exit-response/>', { SCORE: 5, AFTER: true });
+    expect(state.variables.SCORE).toBe(0);
+    expect(state.variables.AFTER).toBeUndefined();
+  });
+
+  test('skips rules after the exit', () => {
+    const state = run(`${setScore}<qti-exit-response/>`);
+    expect(state.variables.AFTER).toBeUndefined();
+  });
+
+  test('an exit inside qti-response-if stops all remaining processing', () => {
+    const state = run(`${setScore}
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-match>
+          <qti-variable identifier="RESPONSE"/>
+          <qti-correct identifier="RESPONSE"/>
+        </qti-match>
+        <qti-exit-response/>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-base-value base-type="float">2</qti-base-value>
+        </qti-set-outcome-value>
+      </qti-response-if>
+    </qti-response-condition>`);
+    expect(state.variables.SCORE).toBe(1);
+    expect(state.variables.AFTER).toBeUndefined();
+  });
+});

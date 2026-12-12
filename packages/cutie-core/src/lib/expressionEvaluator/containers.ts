@@ -4,7 +4,9 @@
 
 import { getChildElements } from '../../utils/dom.js';
 import { deepEqual } from '../../utils/equality.js';
+import { isNullValue } from '../../utils/nullValue.js';
 import { resolveIntOrIdentifier } from './base.js';
+import { evaluateOperands, operandElements } from './operands.js';
 import type { SubEvaluate } from './types.js';
 
 /**
@@ -43,7 +45,7 @@ export function evaluateOrdered(
 }
 
 /**
- * Evaluate qti-container-size element
+ * Evaluate qti-container-size element: 0 if the sub-expression is NULL
  */
 export function evaluateContainerSize(
   element: Element,
@@ -53,6 +55,9 @@ export function evaluateContainerSize(
 ): number {
   for (const child of getChildElements(element)) {
     const container = subEvaluate(child, itemDoc, variables);
+    if (isNullValue(container)) {
+      return 0;
+    }
     if (!Array.isArray(container)) {
       throw new Error(`Expected array value in <qti-container-size>, got ${typeof container}`);
     }
@@ -72,10 +77,7 @@ export function evaluateRepeat(
 ): unknown[] | null {
   const numberRepeats = resolveIntOrIdentifier(element.getAttribute('number-repeats') || '1', variables);
 
-  const children = Array.from(getChildElements(element));
-  if (children.length !== 1) {
-    throw new Error('<qti-repeat> requires exactly 1 child element');
-  }
+  const children = operandElements(element, 1);
 
   // Per QTI spec: fewer than 1 repeat gives NULL
   if (numberRepeats === null || numberRepeats < 1) {
@@ -131,16 +133,15 @@ export function evaluateMember(
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): boolean {
-  const children = Array.from(getChildElements(element));
-  if (children.length !== 2) {
-    throw new Error('<qti-member> requires exactly 2 operands');
-  }
-
-  const value = subEvaluate(children[0], itemDoc, variables);
-  const container = subEvaluate(children[1], itemDoc, variables);
+): boolean | null {
+  const [value, container] = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
 
   if (!Array.isArray(container)) {
+    // Only a NULL that isn't a container gives NULL here; an empty container or
+    // a NULL value still gives false for now (suggested_spec_corrections.md §4)
+    if (isNullValue(container)) {
+      return null;
+    }
     throw new Error(`Expected array value in <qti-member>, got ${typeof container}`);
   }
 
@@ -155,16 +156,15 @@ export function evaluateContains(
   itemDoc: Document,
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
-): boolean {
-  const children = Array.from(getChildElements(element));
-  if (children.length !== 2) {
-    throw new Error('<qti-contains> requires exactly 2 operands');
-  }
-
-  const container = subEvaluate(children[0], itemDoc, variables);
-  const value = subEvaluate(children[1], itemDoc, variables);
+): boolean | null {
+  const [container, value] = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
 
   if (!Array.isArray(container)) {
+    // Only a NULL that isn't a container gives NULL here; an empty container or
+    // a NULL value still gives false for now (suggested_spec_corrections.md §4)
+    if (isNullValue(container)) {
+      return null;
+    }
     throw new Error(`Expected array value in <qti-contains>, got ${typeof container}`);
   }
 
@@ -184,15 +184,9 @@ export function evaluateIndex(
   subEvaluate: SubEvaluate
 ): unknown {
   const n = resolveIntOrIdentifier(element.getAttribute('n') || '1', variables);
-  const children = Array.from(getChildElements(element));
+  const [container] = evaluateOperands(element, itemDoc, variables, subEvaluate, 1);
 
-  if (children.length !== 1) {
-    throw new Error('<qti-index> requires exactly 1 child element');
-  }
-
-  const container = subEvaluate(children[0], itemDoc, variables);
-
-  if (n === null || container === null) {
+  if (n === null || isNullValue(container)) {
     return null;
   }
 

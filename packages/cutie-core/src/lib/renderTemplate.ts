@@ -1,4 +1,4 @@
-/* spell-checker: ignore inlines */
+/* spell-checker: ignore inlines MATHML */
 import { AttemptState, FeedbackIdentity, ProcessingOptions } from '../types.js';
 import { createValueContainer } from '../utils/valueContainer.js';
 import {
@@ -45,7 +45,8 @@ export async function renderTemplate(
  * Builds the sanitized template document for an attempt state.
  *
  * This function:
- * 1. Substitutes template and outcome variable values into the item body
+ * 1. Substitutes variable values into the item body: printed variables, and
+ *    math-variable template variables into MathML
  * 2. Applies conditional visibility rules based on current state, replacing
  *    each template block or inline shown with its content
  * 3. Shows/hides feedback elements based on outcome variables, and removes
@@ -101,7 +102,7 @@ export function buildTemplateDocument(itemDoc: Document, state: AttemptState): D
   }
 
   // Step 5: Substitute math variables in MathML expressions
-  substituteMathVariables(root, state.variables);
+  substituteMathVariables(root, mathVariableValues(itemDoc, state.variables));
 
   // Step 6: Sanitize response declarations (after body is filtered)
   sanitizeResponseDeclarations(root, state.variables);
@@ -158,7 +159,7 @@ export function buildPreviewDocument(itemDoc: Document, state: AttemptState, all
     processFeedbackVisibility(root, state.variables);
   }
 
-  substituteMathVariables(root, state.variables);
+  substituteMathVariables(root, mathVariableValues(itemDoc, state.variables));
   sanitizeResponseDeclarations(root, state.variables);
   addCorrectResponses(root, itemDoc);
   markPreview(root);
@@ -435,32 +436,59 @@ function unwrapTemplateContent(root: Element): void {
   }
 }
 
+const MATHML_NAMESPACE = 'http://www.w3.org/1998/Math/MathML';
+
 /**
- * Substitutes template variables into MathML expressions.
- * Looks for <m:mi> and <m:mn> elements whose text content matches a variable identifier,
- * and replaces the content with the variable's value.
+ * The values of the template variables declared with math-variable="true",
+ * the only variables whose values are substituted into MathML. Variables
+ * that are NULL are left out.
+ */
+function mathVariableValues(
+  itemDoc: Document,
+  variables: Record<string, unknown>
+): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const declaration of Array.from(itemDoc.getElementsByTagName('qti-template-declaration'))) {
+    const identifier = declaration.getAttribute('identifier');
+    const mathVariable = declaration.getAttribute('math-variable');
+    if (!identifier || (mathVariable !== 'true' && mathVariable !== '1')) continue;
+
+    const value = variables[identifier];
+    // NULL leaves the authored identifier; QTI 3 gives no rule, and an empty mn
+    // would break the expression silently (unlike substituteVariables, which prints '')
+    const isNull = value === null || value === undefined || value === ''
+      || (Array.isArray(value) && value.length === 0);
+    if (isNull) continue;
+    result[identifier] = value;
+  }
+  return result;
+}
+
+/**
+ * Substitutes values into MathML expressions: replaces each MathML mi or ci
+ * whose name is a key of values with an mn or cn, respectively, holding the
+ * value, keeping its prefix and attributes.
  */
 function substituteMathVariables(
   root: Element,
-  variables: Record<string, unknown>
+  values: Record<string, unknown>
 ): void {
-  // Get all MathML identifier (mi) and number (mn) elements
-  // MathML uses the namespace http://www.w3.org/1998/Math/MathML
-  const mathElements = [
-    ...Array.from(root.getElementsByTagName('m:mi')),
-    ...Array.from(root.getElementsByTagName('m:mn')),
-  ];
+  const replacements = { mi: 'mn', ci: 'cn' } as const;
 
-  for (const mathElement of mathElements) {
-    const textContent = mathElement.textContent?.trim();
-    if (!textContent) continue;
+  for (const [identifierName, numberName] of Object.entries(replacements)) {
+    for (const element of Array.from(root.getElementsByTagNameNS(MATHML_NAMESPACE, identifierName))) {
+      const name = element.textContent?.trim();
+      if (!name || !Object.prototype.hasOwnProperty.call(values, name)) continue;
 
-    // Check if this text content matches a variable identifier
-    const value = variables[textContent];
-    if (value === undefined || value === null) continue;
-
-    // Replace the text content with the variable value
-    mathElement.textContent = String(value);
+      const qualifiedName = element.prefix ? `${element.prefix}:${numberName}` : numberName;
+      const number = root.ownerDocument.createElementNS(MATHML_NAMESPACE, qualifiedName);
+      // Attributes carry over as authored, including a ci's type, which may not be a valid cn type
+      for (const attribute of Array.from(element.attributes)) {
+        number.setAttributeNS(attribute.namespaceURI, attribute.name, attribute.value);
+      }
+      number.appendChild(root.ownerDocument.createTextNode(String(values[name])));
+      element.parentNode?.replaceChild(number, element);
+    }
   }
 }
 
