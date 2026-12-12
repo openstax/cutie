@@ -12,7 +12,6 @@ import { parseInputWidth } from '../vocabUtils.js';
 import {
   combineInText,
   gradeOf,
-  markIds,
   markInlineAnswer,
   readCorrectResponse,
 } from './evaluation/index.js';
@@ -140,7 +139,7 @@ class TextEntryInteractionHandler implements ElementHandler {
     // compares text), or else the correct value
     const correctResponse = readCorrectResponse(element, responseIdentifier, context.styleManager);
     const answerMark = correctResponse
-      ? markInlineAnswer(valueBox, markIds(context.ids, 'correct-answer', responseIdentifier), {
+      ? markInlineAnswer(valueBox, context.ids, ['correct-answer', responseIdentifier], {
         answered: input.value.trim() !== '',
         grade: gradeOf(element),
         correctValues: correctResponse,

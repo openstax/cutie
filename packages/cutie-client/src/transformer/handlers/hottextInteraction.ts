@@ -19,7 +19,7 @@ import type { IdScope } from '../idScope.js';
 import { registry } from '../registry.js';
 import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext } from '../types.js';
 import {
-  answerMarkIds,
+  answerMarkParts,
   keyAnswerOf,
   markAnswer,
   optionAnswerFacts,
@@ -93,7 +93,8 @@ function drawAnswerMarks(
       host: button,
       facts: optionAnswerFacts(identifier, isSelected(button), correctResponse, holders.get(identifier), keyAnswer),
       placement: 'inText',
-      ids: answerMarkIds(ids, responseIdentifier, index),
+      ids,
+      idParts: answerMarkParts(responseIdentifier, index),
     });
     if (mark) placeInText(button, mark);
   });

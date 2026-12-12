@@ -13,8 +13,11 @@
 export interface IdScope {
   /**
    * The id for these parts, unique to this mount: the same parts give the
-   * same id. Part order: first a literal kind unique to the call site, then
-   * the identifier parts, then any literal suffixes.
+   * same id. Part order: first a literal kind naming the element's role
+   * (`prompt`, `constraint`, `choice`), then the identifier parts, then any
+   * literal suffixes. Elements share a kind only when their identifier parts
+   * tell them apart: in practice the response identifier, which belongs to
+   * one interaction.
    */
   id(...parts: string[]): string;
 

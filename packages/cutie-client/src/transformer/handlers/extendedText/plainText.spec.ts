@@ -1606,7 +1606,7 @@ describe('extendedTextInteraction evaluation', () => {
        <qti-correct-response><qti-value>world</qti-value></qti-correct-response>`,
     );
     const textarea = container.querySelector('textarea')!;
-    expect(container.querySelector('#constraint-R1')).toBeNull();
+    expect(container.querySelector('.cutie-constraint-text')).toBeNull();
 
     const summary = container.querySelector('.cutie-correct-answer-summary')!;
     expect(summary.querySelector('.cutie-correct-answer')!.textContent!.replace('\u2060', '')).toBe('Correct answer: world.');

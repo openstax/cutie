@@ -10,7 +10,6 @@ import {
   combineInText,
   gradeOf,
   keyAnswerOf,
-  markIds,
   markInlineAnswer,
   parseDirectedPair,
   readCorrectResponse,
@@ -335,7 +334,7 @@ export class GapMatchInteractionHandler implements ElementHandler {
         const source = Array.from(element.getElementsByTagName('qti-gap'))
           .find((gap) => gap.getAttribute('identifier') === gapId);
         const keyAnswer = keyAnswerOf(source);
-        const mark = markInlineAnswer(gapElement as HTMLElement, markIds(context.ids, 'correct-answer', responseIdentifier, gapId), {
+        const mark = markInlineAnswer(gapElement as HTMLElement, context.ids, ['correct-answer', responseIdentifier, gapId], {
           answered: placed !== null,
           grade: gradeOf(source),
           correctValues: (keyAnswer ?? correctChoiceIds)

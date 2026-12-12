@@ -2,7 +2,7 @@
 import { addAriaDescribedBy } from '../../../utils/aria.js';
 import type { IdScope } from '../../idScope.js';
 import type { TransformContext } from '../../types.js';
-import { answerMarkIds, cloneLabel, markAnswer } from '../evaluation/index.js';
+import { answerMarkParts, cloneLabel, markAnswer } from '../evaluation/index.js';
 import { choiceLabelId, type MatchChoice, renderChoiceContent } from './choices.js';
 import { MatchController } from './controller.js';
 import type { MatchKey, MatchPresentation, PresentationInput } from './presentation.js';
@@ -239,7 +239,8 @@ function drawKey(
         facts: { yours: true, grade: key.grade(sourceId, targetId) },
         placement: 'cell',
         // "Correct answer", as on an option box, which a slot looks like
-        ids: answerMarkIds(ids, responseIdentifier, index++),
+        ids,
+        idParts: answerMarkParts(responseIdentifier, index++),
       });
       if (mark) {
         // The slot and its mark in one box, so the mark sits inside the
@@ -262,7 +263,8 @@ function drawKey(
       const mark = markAnswer({
         facts: { yours: false, missed: true },
         placement: 'cell',
-        ids: answerMarkIds(ids, responseIdentifier, index++),
+        ids,
+        idParts: answerMarkParts(responseIdentifier, index++),
         correctValues: [labelOf(sourceId)],
         valueShape: 'slot',
       });

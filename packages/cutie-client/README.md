@@ -142,7 +142,7 @@ import './htmlPassthrough';
 
 3. **Done!** The handler will automatically be used when transforming items.
 
-Make every generated id and radio or checkbox name with `context.ids` (for example `context.ids.id('choice', responseIdentifier, choiceId)`), never by hand, so they stay unique when several items share a page.
+Make every generated id and radio or checkbox name with `context.ids` (for example `context.ids.id('choice', responseIdentifier, choiceId)`), never by hand, so they stay unique when several items share a page. `IdScope.id` in `src/transformer/idScope.ts` gives the order of the parts.
 
 ### Why This Design?
 

@@ -12,7 +12,6 @@ import { parseInputWidth } from '../vocabUtils.js';
 import {
   combineInText,
   gradeOf,
-  markIds,
   markInlineAnswer,
   readCorrectResponse,
 } from './evaluation/index.js';
@@ -151,7 +150,7 @@ class InlineChoiceInteractionHandler implements ElementHandler {
     // box (see markInlineAnswer, combineInText), by the choices' displayed text
     const correctResponse = readCorrectResponse(element, responseIdentifier, context.styleManager);
     const answerMark = correctResponse
-      ? markInlineAnswer(valueBox, markIds(context.ids, 'correct-answer', responseIdentifier), {
+      ? markInlineAnswer(valueBox, context.ids, ['correct-answer', responseIdentifier], {
         answered: select.value !== '',
         grade: gradeOf(element),
         correctValues: correctResponse

@@ -13,7 +13,7 @@ import { initializeRovingTabindex, updateRovingTabindex } from '../../utils/rovi
 import { registry } from '../registry.js';
 import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext } from '../types.js';
 import { applyChoiceLayout, CHOICE_GAP_EM } from './choiceLayout.js';
-import { answerMarkIds, keyAnswerOf, markAnswer, optionAnswerFacts, readCorrectResponse } from './evaluation/index.js';
+import { answerMarkParts, keyAnswerOf, markAnswer, optionAnswerFacts, readCorrectResponse } from './evaluation/index.js';
 import { getDefaultValue } from './responseUtils.js';
 
 /**
@@ -367,7 +367,8 @@ class ChoiceInteractionHandler implements ElementHandler {
           describes: input,
           facts: optionAnswerFacts(input.value, input.checked, correctResponse, choiceHolders.get(input.value), keyAnswer),
           placement: 'block',
-          ids: answerMarkIds(context.ids, responseIdentifier, index),
+          ids: context.ids,
+          idParts: answerMarkParts(responseIdentifier, index),
         });
         if (mark) content.prepend(mark);
       });

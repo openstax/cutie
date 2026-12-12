@@ -1,6 +1,6 @@
 import type { IdScope } from '../../idScope.js';
 import type { TransformContext } from '../../types.js';
-import { answerMarkIds, markAnswer, parseDirectedPair } from '../evaluation/index.js';
+import { answerMarkParts, markAnswer, parseDirectedPair } from '../evaluation/index.js';
 import { choiceLabelId, renderChoiceContent } from './choices.js';
 import type { MatchKey, MatchPresentation, PresentationInput } from './presentation.js';
 import { TabularMatchController } from './tabularController.js';
@@ -175,7 +175,8 @@ function drawKey(table: HTMLTableElement, key: MatchKey, responseIdentifier: str
         ? { yours: true, grade: key.grade(source, target) }
         : { yours: false, missed: key.shownAt(target, holdingAt(target)).includes(source) },
       placement: 'cell',
-      ids: answerMarkIds(ids, responseIdentifier, `cell-${index}`),
+      ids,
+      idParts: answerMarkParts(responseIdentifier, `cell-${index}`),
     });
     if (mark) td.appendChild(mark);
   });
