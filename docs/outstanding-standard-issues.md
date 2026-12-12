@@ -76,24 +76,6 @@ follows document order would show the choices in the wrong place.
 **Suggested fix:** remember the node after the last choice (or the first choice's
 previous sibling) before removing the choices, and insert in front of it.
 
-## Response validation ignores the default max-choices and max-associations
-
-**Issue:** `countViolations`
-(`packages/cutie-core/src/lib/interactionHelpers/constraints.ts`) treats a
-missing `max-choices` or `max-associations` as no limit. QTI 3 gives both a
-default of 1: `max-choices` on ChoiceInteraction and HottextInteraction, and
-`max-associations` on MatchInteraction and GapMatchInteraction. Only an explicit
-0 means no limit. The same interactions' `maxChoices` hooks already apply the
-`max-choices` default when inferring a maximum score.
-
-**Impact:** an item that leaves the attribute out accepts any number of values
-on submission, where a conformant delivery system accepts one.
-
-**Suggested fix:** apply each interaction's default in its `validate` hook.
-Change it together with the client, which also treats a missing
-`max-associations` as no limit (see `docs/outstanding-client-issues.md`), and
-check the samples and example items for ones that rely on no limit.
-
 ## Order interaction choices aren't shuffled
 
 **Issue:** `qti-order-interaction` has no `shuffleGroups` hook
@@ -241,3 +223,18 @@ fail to parse.
 `setAttributeNS(attribute.namespaceURI, attribute.name, attribute.value)`, as
 `substituteMathVariables` does, and add a preview test with an `xml:lang` and
 a prefix declaration on the modal feedback.
+
+## Hotspot max-choices and min-choices aren't checked on submission
+
+**Issue:** `qti-hotspot-interaction` has no `validate` or `maxChoices` hook
+(`packages/cutie-core/src/lib/interactions/hotspot.ts`). QTI 3 gives its
+`max-choices` a default of 1 (Information Model, HotspotInteraction), and
+`min-choices` defaults to 0, as for choice and hottext.
+
+**Impact:** a hotspot response of any length passes validation, and its maximum
+score isn't inferred from `max-choices`. The client doesn't render hotspot yet,
+so no learner reaches it.
+
+**Suggested fix:** give hotspot the same hooks as choice and hottext:
+`choiceCountViolations` and a `maxChoices` that reads `max-choices` with
+`readCountLimit` and a default of 1.

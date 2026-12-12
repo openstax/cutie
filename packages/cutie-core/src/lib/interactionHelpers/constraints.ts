@@ -13,14 +13,23 @@ export interface ConstraintViolation {
   message: string;
 }
 
-/** The interaction's min-choices and max-choices that a response breaks */
-export function choiceCountViolations(interaction: Element, response: unknown): ConstraintViolation[] {
-  return countViolations(interaction, responseCount(response), 'min-choices', 'max-choices', 'choice');
+/**
+ * An interaction's limits on how many values a response holds, as its module
+ * resolves them from its attributes and their QTI 3 defaults. 0 is no limit.
+ */
+export interface CountLimits {
+  min: number;
+  max: number;
 }
 
-/** The interaction's min-associations and max-associations that a response breaks */
-export function associationCountViolations(interaction: Element, response: unknown): ConstraintViolation[] {
-  return countViolations(interaction, responseCount(response), 'min-associations', 'max-associations', 'association');
+/** The min-choices and max-choices that a response breaks */
+export function choiceCountViolations(response: unknown, limits: CountLimits): ConstraintViolation[] {
+  return countViolations(responseCount(response), limits, 'min-choices', 'max-choices', 'choice');
+}
+
+/** The min-associations and max-associations that a response breaks */
+export function associationCountViolations(response: unknown, limits: CountLimits): ConstraintViolation[] {
+  return countViolations(responseCount(response), limits, 'min-associations', 'max-associations', 'association');
 }
 
 /** How many values a response holds, leaving out NULL ones (see toStringList) */
@@ -29,26 +38,23 @@ function responseCount(response: unknown): number {
 }
 
 /**
- * The limits on how many values a response holds, read from the
- * interaction's min and max attributes (such as min-choices and max-choices),
- * that a count breaks. A limit that isn't a positive integer is no limit.
+ * The limits a count breaks, each reported by the attribute that declares it
+ * (such as min-choices and max-choices)
  */
 function countViolations(
-  interaction: Element,
   count: number,
+  { min, max }: CountLimits,
   minAttribute: string,
   maxAttribute: string,
   noun: string
 ): ConstraintViolation[] {
   const violations: ConstraintViolation[] = [];
 
-  const min = parseInt(interaction.getAttribute(minAttribute) ?? '', 10);
-  if (!isNaN(min) && min > 0 && count < min) {
+  if (min > 0 && count < min) {
     violations.push({ constraint: minAttribute, message: `Expected at least ${min} ${noun}(s), got ${count}` });
   }
 
-  const max = parseInt(interaction.getAttribute(maxAttribute) ?? '', 10);
-  if (!isNaN(max) && max > 0 && count > max) {
+  if (max > 0 && count > max) {
     violations.push({ constraint: maxAttribute, message: `Expected at most ${max} ${noun}(s), got ${count}` });
   }
 

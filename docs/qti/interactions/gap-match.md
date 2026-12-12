@@ -16,7 +16,7 @@ Note: QTI 3 types `match-group` as an IdentifierList and describes it only as "a
 | response-identifier | advanced | :white_check_mark: | |
 | shuffle | advanced | :white_check_mark: | server-side in cutie-core |
 | min-associations | advanced | :white_check_mark: | client + server validation |
-| max-associations | advanced | :white_check_mark: | client + server validation |
+| max-associations | advanced | :white_check_mark: | client + server validation; 1 when unset, 0 = no limit |
 
 ## gap-text attributes (qti-gap-text)
 

@@ -249,6 +249,13 @@ describe.each(samples)('$id sample', (sample) => {
     }
   });
 
+  // max-associations defaults to 1 (QTI 3 GapMatchInteraction); 0 lets every gap be filled
+  it('lets every gap be filled', () => {
+    for (const interaction of body.querySelectorAll('qti-gap-match-interaction')) {
+      expect(interaction.getAttribute('max-associations')).toBe('0');
+    }
+  });
+
   it('requires a response in extended text', () => {
     for (const interaction of body.querySelectorAll('qti-extended-text-interaction')) {
       expect(interaction.getAttribute('min-strings')).toBe('1');

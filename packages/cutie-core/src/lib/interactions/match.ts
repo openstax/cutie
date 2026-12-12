@@ -1,6 +1,7 @@
 import { byIdentifier } from '../../utils/dom.js';
 import { splitDirectedPair } from '../../utils/typeParser.js';
-import { associationCountViolations, pairingUseViolations } from '../interactionHelpers/constraints.js';
+import { associationCountViolations, type CountLimits, pairingUseViolations } from '../interactionHelpers/constraints.js';
+import { readCountLimit } from '../interactionHelpers/countLimits.js';
 import { answerTargets } from '../interactionHelpers/keyAnswers.js';
 import { countPairings, pairingsAt, type Target, usesOf } from '../interactionHelpers/pairings.js';
 import { childShuffleGroup } from '../interactionHelpers/shuffleGroups.js';
@@ -18,7 +19,7 @@ export const matchInteraction: InteractionHooks = {
   },
   validate: (interaction, response) => {
     const sets = matchSets(interaction);
-    const associations = associationCountViolations(interaction, response);
+    const associations = associationCountViolations(response, associationLimits(interaction));
     return sets ? [...associations, ...pairingUseViolations(sets.sources, targets(sets.targets), response)] : associations;
   },
   // Each match set is shuffled on its own
@@ -51,4 +52,12 @@ function matchSets(interaction: Element): { sources: Element[]; targets: Element
 /** The second set's choices as targets, each holding up to its match-max */
 function targets(choices: Element[]): Target[] {
   return choices.map((target) => ({ element: target, holds: usesOf(target), noun: 'Target' }));
+}
+
+/** min-associations and max-associations, QTI 3 defaults 0 and 1 */
+function associationLimits(interaction: Element): CountLimits {
+  return {
+    min: readCountLimit(interaction, 'min-associations', 0),
+    max: readCountLimit(interaction, 'max-associations', 1),
+  };
 }

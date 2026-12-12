@@ -46,7 +46,7 @@ adaptive="false" time-dependent="false" xml:lang="en">
     <p>Each interaction below demonstrates a different word bank position or width.</p>
 
     <!-- 1. Default (word bank above content, qti-choices-top equivalent) -->
-    <qti-gap-match-interaction response-identifier="R1">
+    <qti-gap-match-interaction response-identifier="R1" max-associations="0">
       <qti-prompt>Default layout — word bank above the content</qti-prompt>
       <qti-gap-text identifier="W1" match-max="1">quick</qti-gap-text>
       <qti-gap-text identifier="W2" match-max="1">lazy</qti-gap-text>
@@ -54,7 +54,7 @@ adaptive="false" time-dependent="false" xml:lang="en">
     </qti-gap-match-interaction>
 
     <!-- 2. qti-choices-bottom — word bank below content -->
-    <qti-gap-match-interaction response-identifier="R2" class="qti-choices-bottom">
+    <qti-gap-match-interaction response-identifier="R2" max-associations="0" class="qti-choices-bottom">
       <qti-prompt>qti-choices-bottom — word bank below the content</qti-prompt>
       <qti-gap-text identifier="W1" match-max="1">quick</qti-gap-text>
       <qti-gap-text identifier="W2" match-max="1">lazy</qti-gap-text>
@@ -62,7 +62,7 @@ adaptive="false" time-dependent="false" xml:lang="en">
     </qti-gap-match-interaction>
 
     <!-- 3. qti-choices-left — word bank beside content on the left -->
-    <qti-gap-match-interaction response-identifier="R3" class="qti-choices-left">
+    <qti-gap-match-interaction response-identifier="R3" max-associations="0" class="qti-choices-left">
       <qti-prompt>qti-choices-left — word bank to the left of the content</qti-prompt>
       <qti-gap-text identifier="W1" match-max="1">quick</qti-gap-text>
       <qti-gap-text identifier="W2" match-max="1">lazy</qti-gap-text>
@@ -70,7 +70,7 @@ adaptive="false" time-dependent="false" xml:lang="en">
     </qti-gap-match-interaction>
 
     <!-- 4. qti-choices-right + fixed container width -->
-    <qti-gap-match-interaction response-identifier="R4" class="qti-choices-right" data-choices-container-width="200">
+    <qti-gap-match-interaction response-identifier="R4" max-associations="0" class="qti-choices-right" data-choices-container-width="200">
       <qti-prompt>qti-choices-right with data-choices-container-width="200"</qti-prompt>
       <qti-gap-text identifier="W1" match-max="1">quick</qti-gap-text>
       <qti-gap-text identifier="W2" match-max="1">lazy</qti-gap-text>

@@ -25,6 +25,8 @@ effect options. Each effect option should be a finding from the scenario.
 most once. Without it, one correct effect placed in both effect gaps would earn \
 both points.
 - Set \`min-associations="3"\`, so every blank must be filled before submitting.
+- Set \`max-associations="0"\`, so every gap may be filled (each gap holds one \
+choice). Left out, it defaults to 1 pair.
 - Don't add per-gap feedback.
 - ${workedSolution}
 - Score with a \`qti-mapping\` on the response with \`default-value="0"\`: map \
@@ -78,7 +80,7 @@ adaptive="false" time-dependent="false" xml:lang="en">
 
   <qti-item-body>
     <p>A client with type 1 diabetes received insulin lispro before lunch but ate only a few bites. One hour later, the client is trembling and diaphoretic. The client's capillary blood glucose is 52 mg/dL, blood pressure is 126/78 mm Hg, respiratory rate is 16/min, and mucous membranes are moist.</p>
-    <qti-gap-match-interaction response-identifier="RESPONSE" shuffle="true" min-associations="3">
+    <qti-gap-match-interaction response-identifier="RESPONSE" shuffle="true" min-associations="3" max-associations="0">
       <qti-prompt>Complete the sentence by dragging an option into each blank.</qti-prompt>
       <qti-gap-text identifier="hypoglycemia" match-max="1" match-group="G1">hypoglycemia</qti-gap-text>
       <qti-gap-text identifier="hyperglycemia" match-max="1" match-group="G1">hyperglycemia</qti-gap-text>

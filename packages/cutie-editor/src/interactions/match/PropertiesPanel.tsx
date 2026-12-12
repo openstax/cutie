@@ -256,6 +256,8 @@ export function MatchPropertiesPanel({
         type="number"
         value={attrs['max-associations'] || ''}
         onChange={(val) => handleAttributeChange('max-associations', val)}
+        placeholder="1 (default)"
+        description="0 means no limit. Leave empty for the QTI default of 1."
         min="0"
       />
 

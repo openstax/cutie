@@ -1,22 +1,7 @@
+<!-- spell-checker: ignore hottext -->
 # Outstanding client issues
 
 Known problems in `@openstax/cutie-client` that haven't been fixed yet.
-
-## Match interaction defaults max-associations to no limit
-
-**Issue:** `qti-match-interaction` without a `max-associations` attribute is rendered with no
-limit on the number of associations. The QTI v3 default is 1: the information model says
-"Default = "1"", and the ASI XSD declares `max-associations` with `default="1"`. Only an explicit
-`max-associations="0"` means no limit.
-
-**Impact:** an item that leaves out `max-associations` accepts more associations in cutie than
-in a conformant delivery system. Items written against cutie may depend on the wrong default and
-break elsewhere.
-
-**Possible direction:** default `max-associations` to 1 in `matchInteractionHandler.ts`, and fall
-back to that default for a value that isn't a number (it currently gives `NaN`). Before changing
-it, check the existing samples and example items for match interactions without the attribute and
-add an explicit value where they rely on no limit.
 
 ## Interactions natively disable their controls while a submission is pending
 
@@ -125,3 +110,54 @@ a gap or slot. Keyboard users can (WCAG 2.1.1 is met).
 
 **Possible direction:** needs a design call, for both interactions. One option: activating the
 picked-up choice's own option in its bank (or the bank) returns it.
+
+## A gap-match choice can't move to an empty gap once max-associations is reached
+
+**Issue:** moving a placed choice to an empty gap, by picking it up and clicking
+the gap or by dragging it, checks `canPlaceInGap` before it empties the gap the
+choice came from (`gapMatchInteraction/controller.ts`). Once the response holds
+`max-associations` pairs, the empty gap is refused, though the move wouldn't add
+a pair. The match controller counts the pairs a move removes
+(`MatchAssociations`), so match doesn't have this problem.
+
+**Impact:** with `max-associations="1"`, which is also the QTI 3 default, a
+learner who placed a choice in the wrong gap must remove it before placing it
+again. The samples and example items set `max-associations="0"`, so they aren't
+affected.
+
+**Possible direction:** in the click and drag move paths, leave the source gap
+out of the count, as `MatchAssociations` does.
+
+## Invalid count attributes are handled two ways
+
+**Issue:** choice and hottext show `createInvalidAttributeError` for a
+`max-choices` or `min-choices` that isn't a number
+(`choiceInteraction.ts`, `hottextInteraction.ts`). Match and gap match read
+`max-associations`, `min-associations` and `match-max` with the shared
+`parseCount` (`handlers/countAttributes.ts`), which quietly falls back to the
+QTI 3 default, as cutie-core's `readCountLimit` does.
+
+**Impact:** the same authoring mistake breaks a choice or hottext interaction
+but goes unnoticed on match and gap match. The client's choice and hottext also
+disagree with what core accepts on submission.
+
+**Possible direction:** pick one policy for invalid counts and move choice and
+hottext onto `parseCount`, or have `parseCount` report the error for every
+interaction.
+
+## Editor count fields save negative and decimal values
+
+**Issue:** the editor's number `PropertyField`s (`cutie-editor`
+`components/properties/PropertyField.tsx`), such as Max Associations on match
+and gap match, accept any number, including negatives and decimals, and save it
+as the attribute. QTI 3 types these counts as `xs:nonNegativeInteger`. This is
+an editor problem; it's logged here because there is no editor issues file yet.
+
+**Impact:** an author can save schema-invalid XML. cutie-core and the client
+read such a value as the attribute's default, so the item behaves differently
+from what the field shows.
+
+**Possible direction:** have `PropertyField` reject input that isn't a
+non-negative integer for count fields, for example with a `nonNegativeInteger`
+mode that ignores or flags other input.
+

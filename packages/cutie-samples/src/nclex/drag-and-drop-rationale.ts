@@ -24,6 +24,8 @@ Each effect option should be a finding from the scenario.
 - Set \`shuffle="true"\` so the option bank order varies.
 - Set \`match-max="1"\` on every \`qti-gap-text\`, so each option is used at most once.
 - Set \`min-associations="2"\`, so both blanks must be filled before submitting.
+- Set \`max-associations="0"\`, so every gap may be filled (each gap holds one \
+choice). Left out, it defaults to 1 pair.
 - Don't add per-gap feedback.
 - ${workedSolution}
 - ${allOrNothingMatch} The response must contain exactly the correct pair for \
@@ -61,7 +63,7 @@ adaptive="false" time-dependent="false" xml:lang="en">
 
   <qti-item-body>
     <p>A client with acute leukemia completed a cycle of chemotherapy 10 days ago. Today's laboratory results are a platelet count of 38,000/mm³, a white blood cell count of 6,200/mm³, and a hemoglobin of 12.8 g/dL.</p>
-    <qti-gap-match-interaction response-identifier="RESPONSE" shuffle="true" min-associations="2">
+    <qti-gap-match-interaction response-identifier="RESPONSE" shuffle="true" min-associations="2" max-associations="0">
       <qti-prompt>Complete the sentence by dragging an option into each blank.</qti-prompt>
       <qti-gap-text identifier="bleeding" match-max="1" match-group="G1">bleeding</qti-gap-text>
       <qti-gap-text identifier="infection" match-max="1" match-group="G1">infection</qti-gap-text>
