@@ -185,13 +185,13 @@ adaptive="false" time-dependent="false" xml:lang="en">
       </qti-response-else>
     </qti-response-condition>
 
-    <!-- Feedback for RESPONSE2: mapped response is correct when it scores its maximum mapped value -->
+    <!-- Feedback for RESPONSE2: mapped response is correct when it maps to at least its correct response -->
     <qti-response-condition>
       <qti-response-if>
-        <qti-equal>
+        <qti-gte>
           <qti-map-response identifier="RESPONSE2"/>
           <qti-base-value base-type="float">1</qti-base-value>
-        </qti-equal>
+        </qti-gte>
         <qti-set-outcome-value identifier="FEEDBACK">
           <qti-multiple>
             <qti-variable identifier="FEEDBACK"/>
