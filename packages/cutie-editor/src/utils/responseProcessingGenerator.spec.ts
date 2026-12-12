@@ -1,3 +1,4 @@
+import { beginAttempt, submitResponse } from '@openstax/cutie-core';
 import { describe, expect, it } from 'vitest';
 import { xmlNodeToDom } from '../serialization/xmlNode.js';
 import { parseXmlToSlate } from '../serialization/xmlToSlate.js';
@@ -53,7 +54,6 @@ function generate(mode: 'allCorrect' | 'sumScores', feedbackIdentifiersUsed: str
   const { responseProcessing } = generateResponseProcessingXml(
     { mode },
     ['RESPONSE'],
-    new Map([['RESPONSE', responseDeclaration]]),
     new Map(),
     doc,
     new Set(feedbackIdentifiersUsed)
@@ -93,7 +93,7 @@ describe('responseProcessingGenerator', () => {
         attributes: { template: 'https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response_point.xml' },
         children: [],
       };
-      const { responseProcessing } = generateResponseProcessingXml({ mode: 'custom', customXml }, [], new Map(), new Map(), doc);
+      const { responseProcessing } = generateResponseProcessingXml({ mode: 'custom', customXml }, [], new Map(), doc);
 
       expect(responseProcessing?.getAttribute('template')).toMatch(/map_response_point/);
     });
@@ -132,7 +132,6 @@ describe('responseProcessingGenerator', () => {
       const generated = generateResponseProcessingXml(
         config,
         declarations.map((declaration) => declaration.attributes.identifier),
-        new Map(declarations.map((declaration) => [declaration.attributes.identifier, declaration])),
         new Map(),
         doc
       );
@@ -208,7 +207,7 @@ describe('responseProcessingGenerator', () => {
     it('should leave the maximum unknown without interactions', () => {
       const doc = document.implementation.createDocument(QTI_NAMESPACE, 'qti-assessment-item', null);
       for (const mode of ['sumScores', 'allCorrect'] as const) {
-        const generated = generateResponseProcessingXml({ mode, maximumScore: 3 }, [], new Map(), new Map(), doc);
+        const generated = generateResponseProcessingXml({ mode, maximumScore: 3 }, [], new Map(), doc);
         expect(generated.declaredMaximumScore).toEqual({ value: null });
       }
     });
@@ -252,7 +251,6 @@ describe('responseProcessingGenerator', () => {
         { mode: 'sumScores', scoreOffset: 1 },
         [],
         new Map(),
-        new Map(),
         doc,
         new Set([ITEM_COMPLETED_FEEDBACK_ID])
       );
@@ -274,6 +272,150 @@ describe('responseProcessingGenerator', () => {
     ] as const)('should round-trip %o through the classifier', (config) => {
       const { doc } = generateSumScores(config, triad);
       expect(classify(doc)).toEqual(config);
+    });
+  });
+
+  describe('mapped full credit', () => {
+    /** Three choices, each worth 1, at most maxChoices of them selected */
+    const choiceItem = (maxChoices: string, correct: string[], cardinality = 'multiple') => ({
+      declaration: `
+        <qti-response-declaration identifier="RESPONSE" cardinality="${cardinality}" base-type="identifier">
+          ${correct.length ? `<qti-correct-response>${correct.map((value) => `<qti-value>${value}</qti-value>`).join('')}</qti-correct-response>` : ''}
+          <qti-mapping default-value="0">
+            <qti-map-entry map-key="A" mapped-value="1"/>
+            <qti-map-entry map-key="B" mapped-value="1"/>
+            <qti-map-entry map-key="C" mapped-value="1"/>
+          </qti-mapping>
+        </qti-response-declaration>`,
+      interaction: `
+        <qti-choice-interaction response-identifier="RESPONSE" max-choices="${maxChoices}">
+          <qti-simple-choice identifier="A">A</qti-simple-choice>
+          <qti-simple-choice identifier="B">B</qti-simple-choice>
+          <qti-simple-choice identifier="C">C</qti-simple-choice>
+        </qti-choice-interaction>`,
+    });
+
+    /** A gap match whose positive pairs can't all be placed at once: C also earns full credit in G2 */
+    const gapMatchItem = {
+      declaration: `
+        <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair">
+          <qti-correct-response><qti-value>A G1</qti-value><qti-value>B G2</qti-value></qti-correct-response>
+          <qti-mapping default-value="0">
+            <qti-map-entry map-key="A G1" mapped-value="1"/>
+            <qti-map-entry map-key="B G2" mapped-value="1"/>
+            <qti-map-entry map-key="C G2" mapped-value="1"/>
+          </qti-mapping>
+        </qti-response-declaration>`,
+      interaction: `
+        <qti-gap-match-interaction response-identifier="RESPONSE" max-associations="0">
+          <qti-gap-text identifier="A" match-max="1">A</qti-gap-text>
+          <qti-gap-text identifier="B" match-max="1">B</qti-gap-text>
+          <qti-gap-text identifier="C" match-max="1">C</qti-gap-text>
+          <p><qti-gap identifier="G1"/> and <qti-gap identifier="G2"/></p>
+        </qti-gap-match-interaction>`,
+    };
+
+    /**
+     * An item with the given response, its response processing generated in a mode
+     */
+    function generateItem(
+      { declaration, interaction }: { declaration: string; interaction: string },
+      mode: 'allCorrect' | 'sumScores',
+      feedbackIdentifiers: string[] = []
+    ): Document {
+      const doc = new DOMParser().parseFromString(`
+        <qti-assessment-item xmlns="${QTI_NAMESPACE}" identifier="mapped" title="Mapped" adaptive="false" time-dependent="false">
+          ${declaration}
+          <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+          <qti-outcome-declaration identifier="FEEDBACK" cardinality="multiple" base-type="identifier"/>
+          <qti-item-body>
+            ${interaction}
+            ${feedbackIdentifiers.map((identifier) =>
+    `<qti-feedback-block outcome-identifier="FEEDBACK" identifier="${identifier}" show-hide="show"><p>Feedback</p></qti-feedback-block>`).join('')}
+          </qti-item-body>
+        </qti-assessment-item>`, 'application/xml');
+      const { responseProcessing } = generateResponseProcessingXml(
+        { mode },
+        ['RESPONSE'],
+        new Map(),
+        doc,
+        new Set(feedbackIdentifiers)
+      );
+      doc.documentElement.appendChild(responseProcessing!);
+      return doc;
+    }
+
+    /** Score a submission through cutie-core, as delivery does */
+    async function submit(doc: Document, response: unknown): Promise<Record<string, unknown>> {
+      const xml = new XMLSerializer().serializeToString(doc);
+      const begun = await beginAttempt(xml);
+      const { state } = await submitResponse({ RESPONSE: response }, begun.state, xml);
+      return state.variables;
+    }
+
+    /** The check in the first qti-response-if, as [operator, value] */
+    function correctnessCheck(doc: Document): [string, string | null] {
+      const check = doc.querySelector('qti-response-processing qti-response-if')!.firstElementChild!;
+      return [check.localName, check.querySelector('qti-base-value')?.textContent ?? null];
+    }
+
+    it('should give full credit under allCorrect to a full-credit answer limited by max-choices', async () => {
+      const doc = generateItem(choiceItem('2', ['A', 'B']), 'allCorrect');
+
+      expect(correctnessCheck(doc)).toEqual(['qti-gte', '2']);
+      expect((await submit(doc, ['A', 'B'])).SCORE).toBe(1);
+      expect((await submit(doc, ['B', 'C'])).SCORE).toBe(1);
+      expect((await submit(doc, ['A'])).SCORE).toBe(0);
+      expect(classify(doc).mode).toBe('allCorrect');
+    });
+
+    it('should give full credit under allCorrect to a gap match whose positive pairs cannot all be placed', async () => {
+      const doc = generateItem(gapMatchItem, 'allCorrect');
+
+      expect(correctnessCheck(doc)).toEqual(['qti-gte', '2']);
+      expect((await submit(doc, ['A G1', 'B G2'])).SCORE).toBe(1);
+      expect((await submit(doc, ['A G1', 'C G2'])).SCORE).toBe(1);
+      expect((await submit(doc, ['A G1'])).SCORE).toBe(0);
+    });
+
+    it('should check choice correct feedback against the same full-credit value', async () => {
+      const feedback = ['RESPONSE_correct', 'RESPONSE_partial', 'RESPONSE_incorrect'];
+      const doc = generateItem(choiceItem('2', ['A', 'B']), 'sumScores', feedback);
+
+      expect(correctnessCheck(doc)).toEqual(['qti-gte', '2']);
+      expect((await submit(doc, ['B', 'C'])).FEEDBACK).toEqual(['RESPONSE_correct']);
+      expect((await submit(doc, ['A'])).FEEDBACK).toEqual(['RESPONSE_partial']);
+      expect(classify(doc).mode).toBe('sumScores');
+    });
+
+    it.each(['allCorrect', 'sumScores'] as const)(
+      'should show a gap match\'s correct feedback only for full credit, and partial feedback for partial credit, in %s mode',
+      async (mode) => {
+        const doc = generateItem(gapMatchItem, mode, ['RESPONSE_correct', 'RESPONSE_partial', 'RESPONSE_incorrect']);
+
+        expect((await submit(doc, ['A G1', 'C G2'])).FEEDBACK).toEqual(['RESPONSE_correct']);
+        expect((await submit(doc, ['A G1'])).FEEDBACK).toEqual(['RESPONSE_partial']);
+        expect((await submit(doc, ['B G1'])).FEEDBACK).toEqual(['RESPONSE_incorrect']);
+        expect(classify(doc).mode).toBe(mode);
+      }
+    );
+
+    it.each([
+      ['multiple', 'qti-member'],
+      ['single', 'qti-match'],
+    ])('should check per-choice feedback for a %s response with %s', (cardinality, operator) => {
+      const doc = generateItem(choiceItem(cardinality === 'single' ? '1' : '0', ['A'], cardinality), 'sumScores', ['RESPONSE_choice_B']);
+      const condition = doc.querySelector('qti-response-processing > qti-response-condition')!;
+
+      expect(condition.querySelector('qti-response-if')!.firstElementChild!.localName).toBe(operator);
+      expect(condition.querySelector('qti-response-if qti-base-value')!.textContent).toBe('B');
+    });
+
+    it('should take the full-credit value from the correct response, else the max-choices limit', () => {
+      expect(correctnessCheck(generateItem(choiceItem('0', ['A', 'B']), 'allCorrect'))).toEqual(['qti-gte', '2']);
+      expect(correctnessCheck(generateItem(choiceItem('0', ['A']), 'allCorrect'))).toEqual(['qti-gte', '1']);
+      expect(correctnessCheck(generateItem(choiceItem('2', []), 'allCorrect'))).toEqual(['qti-gte', '2']);
+      expect(correctnessCheck(generateItem(choiceItem('0', []), 'allCorrect'))).toEqual(['qti-gte', '3']);
     });
   });
 });

@@ -4,35 +4,47 @@
 Known gaps in how cutie applies the QTI standard that haven't been fixed yet,
 outside the spec divergences tracked in `docs/qti/suggested_spec_corrections.md`.
 
-## A response's maximum mapped value is worked out in more than one way
+## A mapped match, gap match or associate response has no inferred maximum
 
-**Issue:** "the most this response's mapping can award" has three answers,
-which disagree for multiple-cardinality responses.
+**Issue:** `inferResponseMaxScore`
+(`packages/cutie-core/src/lib/deriveMaxScore.ts`) only infers the most a
+multiple-cardinality mapping can award where the interaction limits how many
+values count by `max-choices` (choice, hottext, select point). For match, gap
+match and associate interactions it returns null, though their gaps,
+`match-max` and `max-associations` bound how many pairs can count at once.
 
-- `inferResponseMaxScore` (`packages/cutie-core/src/lib/deriveMaxScore.ts`), used
-  for the item's maximum score, only counts what the interaction allows: the
-  best `max-choices` values for choice and hottext interactions, the best
-  `max-choices` areas for select point interactions, and no answer (null) for
-  other interactions.
-- `evaluateResponse` (`packages/cutie-core/src/lib/evaluateResponses.ts`), which
-  judges each response correct, partial or incorrect, uses `getMaxMappedValue`
-  (`responseDeclarations.ts`). For multiple cardinality that's the sum of every
-  positive map entry, whatever the interaction allows.
-- The editor's generated feedback conditions
-  (`packages/cutie-editor/src/utils/responseProcessingGenerator.ts`,
-  `createCorrectnessCheckForId`) use the editor's own `getMaxMappedValue`
-  (`utils/mappingDeclaration.ts`), which also sums every positive entry.
+**Impact:** an item scoring such a response with `qti-map-response`, and no
+declared `MAXSCORE`, has no known maximum score (the spec's gap match, match
+and associate examples), so it gets no scaled score and its verdict comes from
+each response's full-credit value (`getResponseFullCredit`, the correct
+response's mapped value) rather than from the score.
 
-**Impact:** a choice interaction with `max-choices="2"` and three choices worth
-1 point each has a maximum of 2, but a response worth 2 is judged "partial" and
-the generated "correct" feedback (`qti-equal(qti-map-response, 3)`) can never
-show. Gap match and match responses get a verdict from a maximum the item can't
-reach.
+Until then, the editor's generated correctness check for such a response with
+no correct response never passes (it falls back to `qti-match` against a
+missing correct response), so its best answer gets `_partial` feedback where
+the item has it.
 
-**Suggested fix:** route `evaluateResponse` and the editor's correctness checks
-through `inferResponseMaxScore`, and fall back to the correct response (as
-`evaluateResponse` already does when there's no mapping maximum) when it gives
-null.
+**Suggested fix:** infer the best placement under the interaction's gap,
+`match-max` and `max-associations` limits through a per-interaction hook
+alongside `maxChoices` and `selectable` (`lib/interactions/<x>.ts`), not in
+`deriveMaxScore.ts`. Never bound it by the correct response's mapped value,
+which is a reference for full credit, not a maximum.
+
+## The editor's full-credit check ignores a correct response set by template processing
+
+**Issue:** the editor writes a mapped response's full-credit value into its
+generated check as a literal (`qti-gte(qti-map-response, n)`), taken from the
+authored `qti-correct-response`. Core judges each response against the
+attempt's own correct response, which `qti-set-correct-response` in template
+processing can change.
+
+**Impact:** in an item whose template processing sets a mapped response's
+correct response, the editor's generated score and feedback can disagree with
+core's verdict for that attempt. Such items need custom response processing.
+
+**Suggested fix:** have the classifier keep an item whose template processing
+sets a correct response in custom mode, so the editor never writes the literal
+for it.
 
 ## Gap match shuffle misplaces `fixed` choices in mixed text and image banks
 

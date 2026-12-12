@@ -89,22 +89,22 @@ adaptive="false" time-dependent="false" xml:lang="en">
   </qti-item-body>
 
   <qti-response-processing>
-    <!-- Scoring: all-or-nothing via qti-and(qti-equal(qti-map-response, 1), ...) -->
+    <!-- Scoring: all-or-nothing via qti-and(qti-gte(qti-map-response, 1), ...) -->
     <qti-response-condition>
       <qti-response-if>
         <qti-and>
-          <qti-equal>
+          <qti-gte>
             <qti-map-response identifier="RESPONSE"/>
             <qti-base-value base-type="float">1</qti-base-value>
-          </qti-equal>
-          <qti-equal>
+          </qti-gte>
+          <qti-gte>
             <qti-map-response identifier="RESPONSE_2"/>
             <qti-base-value base-type="float">1</qti-base-value>
-          </qti-equal>
-          <qti-equal>
+          </qti-gte>
+          <qti-gte>
             <qti-map-response identifier="RESPONSE_3"/>
             <qti-base-value base-type="float">1</qti-base-value>
-          </qti-equal>
+          </qti-gte>
         </qti-and>
         <qti-set-outcome-value identifier="SCORE">
           <qti-base-value base-type="float">1</qti-base-value>
@@ -119,10 +119,10 @@ adaptive="false" time-dependent="false" xml:lang="en">
 
     <qti-response-condition>
       <qti-response-if>
-        <qti-equal>
+        <qti-gte>
           <qti-map-response identifier="RESPONSE"/>
           <qti-base-value base-type="float">1</qti-base-value>
-        </qti-equal>
+        </qti-gte>
         <qti-set-outcome-value identifier="FEEDBACK">
           <qti-multiple>
             <qti-variable identifier="FEEDBACK"/>
@@ -142,10 +142,10 @@ adaptive="false" time-dependent="false" xml:lang="en">
 
     <qti-response-condition>
       <qti-response-if>
-        <qti-equal>
+        <qti-gte>
           <qti-map-response identifier="RESPONSE_2"/>
           <qti-base-value base-type="float">1</qti-base-value>
-        </qti-equal>
+        </qti-gte>
         <qti-set-outcome-value identifier="FEEDBACK">
           <qti-multiple>
             <qti-variable identifier="FEEDBACK"/>
@@ -165,10 +165,10 @@ adaptive="false" time-dependent="false" xml:lang="en">
 
     <qti-response-condition>
       <qti-response-if>
-        <qti-equal>
+        <qti-gte>
           <qti-map-response identifier="RESPONSE_3"/>
           <qti-base-value base-type="float">1</qti-base-value>
-        </qti-equal>
+        </qti-gte>
         <qti-set-outcome-value identifier="FEEDBACK">
           <qti-multiple>
             <qti-variable identifier="FEEDBACK"/>
