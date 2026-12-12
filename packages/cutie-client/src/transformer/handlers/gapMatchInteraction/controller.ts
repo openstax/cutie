@@ -52,7 +52,7 @@ export class GapMatchController {
     this.maxAssociations = maxAssociations;
 
     this.instruction = document.createElement('span');
-    this.instruction.id = `gap-instruction-${responseIdentifier}`;
+    this.instruction.id = context.ids.id('gap-instruction', responseIdentifier);
     this.instruction.hidden = true;
     this.instruction.textContent = 'Press Enter to pick up, or Backspace to remove.';
     container.appendChild(this.instruction);
@@ -199,7 +199,7 @@ export class GapMatchController {
     // holds, the learner's answer, describes it
     const content = element.querySelector<HTMLElement>('.cutie-gap-content');
     if (content) {
-      content.id = `gap-value-${this.responseIdentifier}-${gapId}`;
+      content.id = this.context.ids.id('gap-value', this.responseIdentifier, gapId);
       addAriaDescribedBy(element, content.id);
     }
 

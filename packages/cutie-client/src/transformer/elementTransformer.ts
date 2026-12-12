@@ -1,4 +1,5 @@
 import { createUnsupportedElement } from '../errors/errorDisplay.js';
+import { createIdScope } from './idScope.js';
 import { registry } from './registry.js';
 import { DefaultStyleManager } from './styleManager.js';
 import type { StyleManager, TransformContext } from './types.js';
@@ -12,7 +13,7 @@ import './handlers/index.js';
  * transformChildren and transformNode.
  */
 export function createTransformContext(
-  baseContext: Omit<TransformContext, 'transformChildren'> = {}
+  baseContext: Omit<TransformContext, 'transformChildren'>
 ): TransformContext {
   const styleManager = baseContext.styleManager ?? new DefaultStyleManager();
 
@@ -82,9 +83,9 @@ export function transformChildren(
  */
 export function transformElement(
   element: Element,
-  baseContext: Omit<TransformContext, 'transformChildren'> = {}
+  baseContext: Omit<TransformContext, 'transformChildren' | 'ids'> = {}
 ): DocumentFragment {
-  const context = createTransformContext(baseContext);
+  const context = createTransformContext({ ...baseContext, ids: createIdScope() });
   return transformChildren(element, context);
 }
 

@@ -129,8 +129,8 @@ describe('answer marks in a mounted item', () => {
 
     // Each group is still described by its hint
     for (const rid of ['C', 'G', 'H', 'M']) {
-      const hint = container.querySelector(`[id="constraint-${rid}"]`)!;
-      expect(container.querySelector(`[aria-describedby~="constraint-${rid}"]`)).not.toBeNull();
+      const hint = container.querySelector(`[id$=":constraint:${rid}"]`)!;
+      expect(container.querySelector(`[aria-describedby~="${hint.id}"]`)).not.toBeNull();
       expect(hint.textContent).not.toBe('');
     }
 

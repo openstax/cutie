@@ -7,6 +7,7 @@ import { labelInteractionsFromContext, SR_ONLY_STYLES } from './transformer/cont
 import { createTransformContext, transformChildren, transformNode } from './transformer/elementTransformer.js';
 import { createItemVerdict } from './transformer/handlers/evaluation/index.js';
 import { beginFeedbackRender, endFeedbackRender } from './transformer/handlers/feedback/feedbackAnnouncer.js';
+import { createIdScope } from './transformer/idScope.js';
 import { DefaultStyleManager } from './transformer/styleManager.js';
 import type { InteractionState, ResponseData, TransformContext } from './transformer/types.js';
 import { acquireLiveRegions, announce } from './utils/liveRegion.js';
@@ -77,6 +78,9 @@ export function mountItem(
   // Unmount callbacks — for resources that persist across renders, called on unmount()
   const unmountCallbacks: Array<() => void> = [];
 
+  // Generated ids and names, unique to this mount and kept across update() calls
+  const ids = createIdScope();
+
   // The shared live regions, held for as long as this item is mounted
   unmountCallbacks.push(acquireLiveRegions(state));
 
@@ -115,6 +119,7 @@ export function mountItem(
     const parsed = parseQtiXml(xml);
 
     const context = createTransformContext({
+      ids,
       itemState,
       styleManager,
       onMount: (cb) => mountCallbacks.push(cb),
@@ -141,7 +146,7 @@ export function mountItem(
 
     // Label interactions once the whole body is built, so each one is
     // labelled with all of its surrounding content in place
-    if (labelInteractionsFromContext(fragment) && !styleManager.hasStyle('cutie-sr-only')) {
+    if (labelInteractionsFromContext(fragment, ids) && !styleManager.hasStyle('cutie-sr-only')) {
       styleManager.addStyle('cutie-sr-only', SR_ONLY_STYLES);
     }
 

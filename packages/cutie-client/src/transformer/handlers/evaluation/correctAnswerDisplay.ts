@@ -48,6 +48,7 @@
  */
 import { addAriaDescribedBy, createPunctuation, removeAriaDescribedBy } from '../../../utils/aria.js';
 import { markNotLabel } from '../../contextLabels/index.js';
+import type { IdScope } from '../../idScope.js';
 import type { StyleManager } from '../../types.js';
 import { createFeedbackIcon, FEEDBACK_ICON_STYLES } from '../feedback/feedbackIcons.js';
 import { getCorrectResponse, toValueList } from '../responseUtils.js';
@@ -243,8 +244,13 @@ export interface MarkAnswerOptions {
   describes?: Element;
   facts: AnswerFacts;
   placement: MarkPlacement;
-  /** Unique within the item (see answerMarkId) */
-  id: string;
+  /** The mount's id scope, which makes the mark's ids */
+  ids: IdScope;
+  /**
+   * The parts naming the mark, unique within the item: a literal kind, then
+   * identifiers (see IdScope.id, answerMarkParts)
+   */
+  idParts: string[];
   /**
    * The key's values, where the thing marked doesn't show them itself (an
    * inline control, a match column): each drawn as an element of its own,
@@ -267,10 +273,10 @@ export interface MarkAnswerOptions {
 export type KeyValueShape = 'field' | 'box' | 'slot';
 
 /**
- * The id of an interaction's nth mark
+ * The id parts of an interaction's nth mark (see MarkAnswerOptions.idParts)
  */
-export function answerMarkId(responseIdentifier: string, index: number | string): string {
-  return `cutie-answer-${responseIdentifier}-${index}`;
+export function answerMarkParts(responseIdentifier: string, index: number | string): string[] {
+  return ['answer', responseIdentifier, String(index)];
 }
 
 /**
@@ -295,7 +301,8 @@ function isFocusableHost(host: HTMLElement): boolean {
  * control (see markNotLabel).
  */
 export function markAnswer(options: MarkAnswerOptions): HTMLElement | null {
-  const { host, describes, facts, placement, id } = options;
+  const { host, describes, facts, placement, ids, idParts } = options;
+  const id = ids.id(...idParts);
   const mark = answerMarkOf(facts);
   if (host) {
     if (mark) host.dataset.cutieAnswer = mark;
@@ -303,7 +310,7 @@ export function markAnswer(options: MarkAnswerOptions): HTMLElement | null {
   }
   if (!mark) return null;
 
-  const parts = markParts(mark, options.correctValues ?? [], options.joiner ?? 'or', options.valueShape ?? 'field', placement, id);
+  const parts = markParts(mark, options.correctValues ?? [], options.joiner ?? 'or', options.valueShape ?? 'field', placement, ids.id(...idParts, 'grade'));
   if (parts.length === 0) return null;
 
   const element = document.createElement(placement === 'block' ? 'div' : 'span');
@@ -345,10 +352,10 @@ function markParts(
   joiner: 'or' | 'and',
   shape: KeyValueShape,
   placement: MarkPlacement,
-  id: string
+  gradeId: string
 ): (Node | string)[] {
   const grade = gradeIn(mark);
-  const graded = grade ? [gradeTag(grade, { iconOnly: placement === 'inText', id: `${id}-grade` })] : [];
+  const graded = grade ? [gradeTag(grade, { iconOnly: placement === 'inText', id: gradeId })] : [];
   // A correct value is a key value: the key adds nothing to show
   if (grade === 'correct' || values.length === 0) {
     return mark === 'missed' ? [keyTag(CORRECT_ANSWER_TEXT)] : graded;
@@ -516,12 +523,18 @@ export interface InlineAnswerOptions {
  * - unless it is correct (or an empty blank), "Correct answer:" and the
  *   key's value as an element of its own, in the control's shape
  */
-export function markInlineAnswer(control: HTMLElement, id: string, options: InlineAnswerOptions): HTMLElement | null {
+export function markInlineAnswer(
+  control: HTMLElement,
+  ids: IdScope,
+  idParts: string[],
+  options: InlineAnswerOptions
+): HTMLElement | null {
   return markAnswer({
     host: control,
     facts: options.answered ? { yours: true, grade: options.grade } : { yours: false, missed: true },
     placement: 'inText',
-    id,
+    ids,
+    idParts,
     correctValues: options.correctValues,
     valueShape: options.valueShape,
   });

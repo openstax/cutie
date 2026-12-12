@@ -1,7 +1,8 @@
 // cspell:ignore subgrid
 import { addAriaDescribedBy } from '../../../utils/aria.js';
+import type { IdScope } from '../../idScope.js';
 import type { TransformContext } from '../../types.js';
-import { answerMarkId, cloneLabel, markAnswer } from '../evaluation/index.js';
+import { answerMarkParts, cloneLabel, markAnswer } from '../evaluation/index.js';
 import { choiceLabelId, type MatchChoice, renderChoiceContent } from './choices.js';
 import { MatchController } from './controller.js';
 import type { MatchKey, MatchPresentation, PresentationInput } from './presentation.js';
@@ -69,7 +70,7 @@ export function createColumns(input: PresentationInput): MatchPresentation {
 
   return {
     controller,
-    drawKey: (key) => drawKey(container, key, responseIdentifier),
+    drawKey: (key) => drawKey(container, key, responseIdentifier, context.ids),
     setReadOnly: (readOnly) => controller.setReadOnly(readOnly),
   };
 }
@@ -152,7 +153,7 @@ function createColumn(
 
   const header = document.createElement('div');
   header.className = 'cutie-match-target-header';
-  const labelId = choiceLabelId(responseIdentifier, targetId);
+  const labelId = choiceLabelId(context.ids, responseIdentifier, targetId);
   header.id = labelId;
   header.appendChild(renderChoiceContent(target, context));
 
@@ -207,7 +208,8 @@ function createColumn(
 function drawKey(
   container: HTMLElement,
   key: MatchKey,
-  responseIdentifier: string
+  responseIdentifier: string,
+  ids: IdScope
 ): void {
   // The sources' rendered labels (images, math), copied into the key
   const labels = new Map<string, Element>();
@@ -237,7 +239,8 @@ function drawKey(
         facts: { yours: true, grade: key.grade(sourceId, targetId) },
         placement: 'cell',
         // "Correct answer", as on an option box, which a slot looks like
-        id: answerMarkId(responseIdentifier, index++),
+        ids,
+        idParts: answerMarkParts(responseIdentifier, index++),
       });
       if (mark) {
         // The slot and its mark in one box, so the mark sits inside the
@@ -260,7 +263,8 @@ function drawKey(
       const mark = markAnswer({
         facts: { yours: false, missed: true },
         placement: 'cell',
-        id: answerMarkId(responseIdentifier, index++),
+        ids,
+        idParts: answerMarkParts(responseIdentifier, index++),
         correctValues: [labelOf(sourceId)],
         valueShape: 'slot',
       });

@@ -1,5 +1,6 @@
+import type { IdScope } from '../../idScope.js';
 import type { TransformContext } from '../../types.js';
-import { answerMarkId, markAnswer, parseDirectedPair } from '../evaluation/index.js';
+import { answerMarkParts, markAnswer, parseDirectedPair } from '../evaluation/index.js';
 import { choiceLabelId, renderChoiceContent } from './choices.js';
 import type { MatchKey, MatchPresentation, PresentationInput } from './presentation.js';
 import { TabularMatchController } from './tabularController.js';
@@ -30,7 +31,7 @@ export function createTable(input: PresentationInput): MatchPresentation {
   const { element, container, context, responseIdentifier, maxAssociations, sources, targets } = input;
   const controller = new TabularMatchController(responseIdentifier, context, container, maxAssociations);
   container.classList.add('cutie-match-interaction--tabular');
-  const labelId = (choiceId: string) => choiceLabelId(responseIdentifier, choiceId);
+  const labelId = (choiceId: string) => choiceLabelId(context.ids, responseIdentifier, choiceId);
 
   const table = document.createElement('table');
   table.className = 'cutie-match-table';
@@ -65,13 +66,13 @@ export function createTable(input: PresentationInput): MatchPresentation {
     for (const target of targets) {
       const cellInput = document.createElement('input');
       cellInput.type = controller.isRadioRow(sourceId) ? 'radio' : 'checkbox';
-      cellInput.name = `match-${responseIdentifier}-${sourceId}`;
+      cellInput.name = context.ids.id('match-name', responseIdentifier, sourceId);
       cellInput.value = `${sourceId} ${target.choice.id}`;
       cellInput.setAttribute('aria-labelledby', `${labelId(sourceId)} ${labelId(target.choice.id)}`);
 
       // Read only as the input's description, while the cell can't be chosen
       const reason = document.createElement('span');
-      reason.id = `cutie-match-reason-${responseIdentifier}-${cellIndex++}`;
+      reason.id = context.ids.id('match-reason', responseIdentifier, String(cellIndex++));
       reason.hidden = true;
 
       // The label makes the whole cell clickable; the input is named by its headers
@@ -96,7 +97,7 @@ export function createTable(input: PresentationInput): MatchPresentation {
 
   return {
     controller,
-    drawKey: (key) => drawKey(table, key, responseIdentifier),
+    drawKey: (key) => drawKey(table, key, responseIdentifier, context.ids),
     setReadOnly: (readOnly) => controller.setReadOnly(readOnly),
   };
 }
@@ -154,7 +155,7 @@ function makeScrollable(scroller: HTMLElement, container: HTMLElement, context: 
  * learner's; nothing is drawn on the cell. Nothing is reserved before
  * answers are shown: rows with marked cells grow by the mark's height.
  */
-function drawKey(table: HTMLTableElement, key: MatchKey, responseIdentifier: string): void {
+function drawKey(table: HTMLTableElement, key: MatchKey, responseIdentifier: string, ids: IdScope): void {
   table.classList.add('cutie-match-table--evaluated');
   // Each cell's input holds its pair, "source target"
   const cells = Array.from(table.querySelectorAll<HTMLElement>('.cutie-match-cell')).flatMap((cell) => {
@@ -174,7 +175,8 @@ function drawKey(table: HTMLTableElement, key: MatchKey, responseIdentifier: str
         ? { yours: true, grade: key.grade(source, target) }
         : { yours: false, missed: key.shownAt(target, holdingAt(target)).includes(source) },
       placement: 'cell',
-      id: answerMarkId(responseIdentifier, `cell-${index}`),
+      ids,
+      idParts: answerMarkParts(responseIdentifier, `cell-${index}`),
     });
     if (mark) td.appendChild(mark);
   });

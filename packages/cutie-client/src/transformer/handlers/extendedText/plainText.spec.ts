@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ItemStateImpl } from '../../../state/itemState.js';
+import { createIdScope } from '../../idScope.js';
 import { registry } from '../../registry.js';
 import type { TransformContext } from '../../types.js';
 
@@ -25,6 +26,7 @@ function transformInteraction(
   const interaction = doc.querySelector('qti-extended-text-interaction')!;
 
   const context: TransformContext = {
+    ids: createIdScope('t'),
     itemState,
     transformChildren: (el: Element) => {
       const frag = document.createDocumentFragment();
@@ -93,11 +95,11 @@ describe('extendedTextInteraction', () => {
 
       const promptDiv = container.querySelector('.cutie-prompt')!;
       expect(promptDiv).not.toBeNull();
-      expect(promptDiv.id).toBe('prompt-R1');
+      expect(promptDiv.id).toBe('t:prompt:R1');
       expect(promptDiv.textContent).toContain('Describe your answer');
 
       const textarea = container.querySelector('textarea')!;
-      expect(textarea.getAttribute('aria-labelledby')).toBe('prompt-R1');
+      expect(textarea.getAttribute('aria-labelledby')).toBe('t:prompt:R1');
     });
 
     it('sets aria-label fallback when no prompt is present', () => {
@@ -284,7 +286,7 @@ second line</qti-value>
       expect(view.classList.contains('cutie-read-only-plain')).toBe(true);
       expect(view.classList.contains('cutie-read-only-empty')).toBe(false);
       expect(view.getAttribute('role')).toBe('group');
-      expect(view.getAttribute('aria-labelledby')).toBe('prompt-R1');
+      expect(view.getAttribute('aria-labelledby')).toBe('t:prompt:R1');
     });
 
     it('is hidden while interactions are disabled, which keep the textarea', () => {
@@ -1604,7 +1606,7 @@ describe('extendedTextInteraction evaluation', () => {
        <qti-correct-response><qti-value>world</qti-value></qti-correct-response>`,
     );
     const textarea = container.querySelector('textarea')!;
-    expect(container.querySelector('#constraint-R1')).toBeNull();
+    expect(container.querySelector('.cutie-constraint-text')).toBeNull();
 
     const summary = container.querySelector('.cutie-correct-answer-summary')!;
     expect(summary.querySelector('.cutie-correct-answer')!.textContent!.replace('\u2060', '')).toBe('Correct answer: world.');

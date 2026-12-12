@@ -74,7 +74,7 @@ class ExtendedTextInteractionHandler implements ElementHandler {
     // Create textarea for response input
     const textarea = document.createElement('textarea');
     textarea.className = 'cutie-extended-text-response';
-    textarea.id = `textarea-${responseIdentifier}`;
+    textarea.id = context.ids.id('textarea', responseIdentifier);
     if (prompt) {
       textarea.setAttribute('aria-labelledby', prompt.id);
     } else {
@@ -122,7 +122,7 @@ class ExtendedTextInteractionHandler implements ElementHandler {
     let counterElement: HTMLDivElement | null = null;
     if (counterTarget !== null && effectiveDirection !== null) {
       const counter = createCharacterCounter(
-        counterTarget, effectiveDirection, responseIdentifier, context.styleManager, isHardLimit,
+        counterTarget, effectiveDirection, context.ids.id('counter', responseIdentifier), context.styleManager, isHardLimit,
         isPreview(element),
       );
       counterElement = counter.element;
@@ -144,7 +144,7 @@ class ExtendedTextInteractionHandler implements ElementHandler {
     container.appendChild(readOnlyResponse);
 
     // Create constraint elements
-    const constraintResult = createConstraintElements(constraints, responseIdentifier, context.styleManager);
+    const constraintResult = createConstraintElements(constraints, context.ids.id('constraint', responseIdentifier), context.styleManager);
 
     if (constraintResult) {
       wireConstraintDescribedBy(textarea, constraintResult.constraint.element);
@@ -166,7 +166,7 @@ class ExtendedTextInteractionHandler implements ElementHandler {
     const correctResponse = readCorrectResponse(element, responseIdentifier, context.styleManager);
     if (correctResponse) {
       const summary = createCorrectAnswerSummary({
-        id: `correct-answer-${responseIdentifier}`,
+        id: context.ids.id('correct-answer', responseIdentifier),
         correctAnswer: correctResponse.join(', '),
       });
       if (summary) {

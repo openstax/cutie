@@ -1,6 +1,7 @@
 /* spell-checker: ignore hottext hottexts radiogroup */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ItemStateImpl } from '../../state/itemState.js';
+import { createIdScope } from '../idScope.js';
 import { registry } from '../registry.js';
 import type { TransformContext } from '../types.js';
 
@@ -52,7 +53,7 @@ function makeTransformChildren(context: TransformContext): (el: Element) => Docu
 function transformInteraction(doc: Document, itemState: ItemStateImpl): DocumentFragment {
   const interaction = doc.querySelector('qti-hottext-interaction')!;
 
-  const context: TransformContext = { itemState };
+  const context: TransformContext = { ids: createIdScope('t'), itemState };
   context.transformChildren = makeTransformChildren(context);
 
   const handler = registry.getAll().find((r) => r.handler.canHandle(interaction));

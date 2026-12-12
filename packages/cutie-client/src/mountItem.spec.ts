@@ -1,5 +1,6 @@
+/* spell-checker: ignore hottext */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type MountedItem, mountItem } from './mountItem.js';
+import { type MountedItem, mountItem, type MountItemOptions } from './mountItem.js';
 import { announce } from './utils/liveRegion.js';
 
 vi.mock('./utils/liveRegion.js', async (importOriginal) => {
@@ -636,5 +637,232 @@ describe('mountItem inline interaction labels', () => {
       expect(input.hasAttribute('aria-labelledby')).toBe(false);
       expect(input.getAttribute('aria-label')).toBe('Blank');
     });
+  });
+});
+
+describe('mountItem generated ids and names', () => {
+  const SINGLE_CHOICE_XML = itemXml(
+    '<qti-response-declaration identifier="R1" cardinality="single" base-type="identifier"/>',
+    `<qti-choice-interaction response-identifier="R1" max-choices="1">
+      <qti-prompt>Pick one</qti-prompt>
+      <qti-simple-choice identifier="A">A</qti-simple-choice>
+      <qti-simple-choice identifier="B">B</qti-simple-choice>
+    </qti-choice-interaction>`,
+  );
+
+  const TABULAR_MATCH_XML = itemXml(
+    '<qti-response-declaration identifier="R1" cardinality="multiple" base-type="directedPair"/>',
+    `<qti-match-interaction response-identifier="R1" class="qti-match-tabular" max-associations="2">
+      <qti-prompt>Match them</qti-prompt>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="S1" match-max="1">Source 1</qti-simple-associable-choice>
+      </qti-simple-match-set>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="T1" match-max="1">Target 1</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="T2" match-max="1">Target 2</qti-simple-associable-choice>
+      </qti-simple-match-set>
+    </qti-match-interaction>`,
+  );
+
+  const HOTTEXT_XML = itemXml(
+    '<qti-response-declaration identifier="R1" cardinality="multiple" base-type="identifier"/>',
+    `<qti-hottext-interaction response-identifier="R1" max-choices="2" min-choices="1">
+      <qti-prompt>Select two</qti-prompt>
+      <p><qti-hottext identifier="H1">first</qti-hottext> and <qti-hottext identifier="H2">second</qti-hottext>.</p>
+    </qti-hottext-interaction>`,
+  );
+
+  /** Several inline interactions in one paragraph: the context labels' orphan-span path */
+  const INLINE_SENTENCE_XML = itemXml(
+    `<qti-response-declaration identifier="R1" cardinality="single" base-type="string"/>
+    <qti-response-declaration identifier="R2" cardinality="single" base-type="string"/>
+    <qti-response-declaration identifier="R3" cardinality="single" base-type="identifier"/>`,
+    `<p>First <qti-text-entry-interaction response-identifier="R1"/>, then
+      <qti-text-entry-interaction response-identifier="R2"/><qti-inline-choice-interaction response-identifier="R3">
+        <qti-inline-choice identifier="X">X</qti-inline-choice>
+      </qti-inline-choice-interaction> and done.</p>`,
+  );
+
+  const TABS_XML = itemXml(
+    '',
+    `<div class="cutie-tab-container">
+      <section><h3>One</h3><p>First panel</p></section>
+      <section><h3>Two</h3><p>Second panel</p></section>
+    </div>`,
+  );
+
+  /** A finished attempt with correct-response marks on every kind of interaction */
+  const FINISHED_XML = itemXml(
+    `<qti-response-declaration identifier="C" cardinality="multiple" base-type="identifier">
+      <qti-default-value><qti-value>A</qti-value></qti-default-value>
+      <qti-correct-response><qti-value>B</qti-value></qti-correct-response>
+    </qti-response-declaration>
+    <qti-response-declaration identifier="T" cardinality="single" base-type="string">
+      <qti-default-value><qti-value>carbon</qti-value></qti-default-value>
+      <qti-correct-response><qti-value>hydrogen</qti-value></qti-correct-response>
+    </qti-response-declaration>
+    <qti-response-declaration identifier="D" cardinality="single" base-type="identifier">
+      <qti-default-value><qti-value>LYON</qti-value></qti-default-value>
+      <qti-correct-response><qti-value>PARIS</qti-value></qti-correct-response>
+    </qti-response-declaration>
+    <qti-response-declaration identifier="G" cardinality="multiple" base-type="directedPair">
+      <qti-default-value><qti-value>W1 G1</qti-value></qti-default-value>
+      <qti-correct-response><qti-value>W2 G1</qti-value></qti-correct-response>
+    </qti-response-declaration>
+    <qti-response-declaration identifier="H" cardinality="multiple" base-type="identifier">
+      <qti-default-value><qti-value>H1</qti-value></qti-default-value>
+      <qti-correct-response><qti-value>H2</qti-value></qti-correct-response>
+    </qti-response-declaration>
+    <qti-response-declaration identifier="M" cardinality="multiple" base-type="directedPair">
+      <qti-default-value><qti-value>S1 T1</qti-value></qti-default-value>
+      <qti-correct-response><qti-value>S1 T2</qti-value></qti-correct-response>
+    </qti-response-declaration>
+    <qti-response-declaration identifier="N" cardinality="multiple" base-type="directedPair">
+      <qti-correct-response><qti-value>S1 T1</qti-value></qti-correct-response>
+    </qti-response-declaration>`,
+    `<qti-choice-interaction response-identifier="C" max-choices="2" min-choices="1">
+      <qti-simple-choice identifier="A">Alpha</qti-simple-choice>
+      <qti-simple-choice identifier="B">Beta</qti-simple-choice>
+    </qti-choice-interaction>
+    <p>Water is <qti-text-entry-interaction response-identifier="T" pattern-mask=".+"/>. France's capital is
+      <qti-inline-choice-interaction response-identifier="D" required="true"><qti-inline-choice identifier="LYON">Lyon</qti-inline-choice><qti-inline-choice identifier="PARIS">Paris</qti-inline-choice></qti-inline-choice-interaction>.</p>
+    <qti-gap-match-interaction response-identifier="G" min-associations="1">
+      <qti-gap-text identifier="W1" match-max="1">one</qti-gap-text>
+      <qti-gap-text identifier="W2" match-max="1">two</qti-gap-text>
+      <p>Fill <qti-gap identifier="G1"/>.</p>
+    </qti-gap-match-interaction>
+    <qti-hottext-interaction response-identifier="H" max-choices="2" min-choices="1">
+      <p><qti-hottext identifier="H1">first</qti-hottext> and <qti-hottext identifier="H2">second</qti-hottext>.</p>
+    </qti-hottext-interaction>
+    <qti-match-interaction response-identifier="M" class="qti-match-tabular" max-associations="1">
+      <qti-simple-match-set><qti-simple-associable-choice identifier="S1" match-max="1">Source</qti-simple-associable-choice></qti-simple-match-set>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="T1" match-max="1">One</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="T2" match-max="1">Two</qti-simple-associable-choice>
+      </qti-simple-match-set>
+    </qti-match-interaction>
+    <qti-match-interaction response-identifier="N" max-associations="1">
+      <qti-simple-match-set><qti-simple-associable-choice identifier="S1" match-max="1">Source</qti-simple-associable-choice></qti-simple-match-set>
+      <qti-simple-match-set><qti-simple-associable-choice identifier="T1" match-max="1">Target</qti-simple-associable-choice></qti-simple-match-set>
+    </qti-match-interaction>`,
+  );
+
+  /** Interactions A (choice B-C) and A-B (choice C), whose parts joined with "-" are the same */
+  const HYPHENATED_XML = itemXml(
+    `<qti-response-declaration identifier="A" cardinality="single" base-type="identifier"/>
+    <qti-response-declaration identifier="A-B" cardinality="single" base-type="identifier"/>`,
+    `<qti-choice-interaction response-identifier="A" max-choices="1">
+      <qti-simple-choice identifier="B-C">x</qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-choice-interaction response-identifier="A-B" max-choices="1">
+      <qti-simple-choice identifier="C">y</qti-simple-choice>
+    </qti-choice-interaction>`,
+  );
+
+  const FIXTURES: Array<[string, string, MountItemOptions?]> = [
+    ['single choice', SINGLE_CHOICE_XML],
+    ['multiple choice', CHOICE_XML],
+    ['inline choice', INLINE_CHOICE_XML],
+    ['text entry', TEXT_ENTRY_XML],
+    ['extended text', EXTENDED_TEXT_XML],
+    ['match (columns)', MATCH_XML],
+    ['match (tabular)', TABULAR_MATCH_XML],
+    ['gap match', GAP_MATCH_XML],
+    ['hottext', HOTTEXT_XML],
+    ['several inline interactions in one paragraph', INLINE_SENTENCE_XML],
+    ['tab container', TABS_XML],
+    ['finished attempt with correct-response marks', FINISHED_XML, { interactionState: 'readonly' }],
+  ];
+
+  /** Attributes that point at ids */
+  const IDREF_ATTRIBUTES = ['aria-labelledby', 'aria-describedby', 'aria-controls', 'for'];
+
+  const containers: HTMLElement[] = [];
+  const items: MountedItem[] = [];
+
+  function mountIn(xml: string, options?: MountItemOptions): [HTMLElement, MountedItem] {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    containers.push(container);
+    const item = mountItem(container, xml, options);
+    items.push(item);
+    return [container, item];
+  }
+
+  afterEach(() => {
+    items.splice(0).forEach((item) => item.unmount());
+    containers.splice(0).forEach((container) => container.remove());
+  });
+
+  function duplicateIds(): string[] {
+    const counts = new Map<string, number>();
+    for (const el of Array.from(document.querySelectorAll('[id]'))) counts.set(el.id, (counts.get(el.id) ?? 0) + 1);
+    return [...counts].filter(([, count]) => count > 1).map(([id]) => id);
+  }
+
+  /** Every IDREF in the container that doesn't name an element inside it */
+  function unresolvedReferences(container: HTMLElement): string[] {
+    const unresolved: string[] = [];
+    for (const attribute of IDREF_ATTRIBUTES) {
+      for (const el of Array.from(container.querySelectorAll(`[${attribute}]`))) {
+        for (const id of el.getAttribute(attribute)!.split(/\s+/).filter(Boolean)) {
+          if (!container.querySelector(`[id="${id}"]`)) unresolved.push(`${attribute}=${id}`);
+        }
+      }
+    }
+    return unresolved;
+  }
+
+  const namesIn = (container: HTMLElement): Set<string> =>
+    new Set(Array.from(container.querySelectorAll<HTMLInputElement>('input[name]')).map((input) => input.name));
+
+  describe('two items with the same identifiers mounted side by side', () => {
+    it.each(FIXTURES)('%s: no id repeats, and every reference resolves in its own item', (_, xml, options) => {
+      const [first] = mountIn(xml, options);
+      const [second] = mountIn(xml, options);
+
+      expect(first.querySelector('[id]')).not.toBeNull();
+      expect(duplicateIds()).toEqual([]);
+      expect(unresolvedReferences(first)).toEqual([]);
+      expect(unresolvedReferences(second)).toEqual([]);
+      const firstNames = namesIn(first);
+      expect([...namesIn(second)].filter((name) => firstNames.has(name))).toEqual([]);
+    });
+
+    it('keeps each item\'s radio group to itself', () => {
+      const [first, firstItem] = mountIn(SINGLE_CHOICE_XML);
+      const [second] = mountIn(SINGLE_CHOICE_XML);
+
+      q<HTMLInputElement>(first, 'input[value="A"]').click();
+      const before = firstItem.collectResponses();
+      q<HTMLInputElement>(second, 'input[value="B"]').click();
+
+      expect(q<HTMLInputElement>(first, 'input[value="A"]').checked).toBe(true);
+      expect(firstItem.collectResponses()).toEqual(before);
+      expect(before).toEqual({ R1: 'A' });
+    });
+  });
+
+  it('gives no two interactions in one item the same id, whatever their identifiers hold', () => {
+    const [container] = mountIn(HYPHENATED_XML);
+    expect(container.querySelectorAll('input')).toHaveLength(2);
+    expect(duplicateIds()).toEqual([]);
+    expect(new Set(Array.from(container.querySelectorAll('input')).map((input) => input.name)).size).toBe(2);
+  });
+
+  it('labels several inline interactions in one paragraph', () => {
+    const [container] = mountIn(INLINE_SENTENCE_XML);
+    for (const control of Array.from(container.querySelectorAll('input, select'))) {
+      expect(control.getAttribute('aria-labelledby')).toBeTruthy();
+    }
+    expect(unresolvedReferences(container)).toEqual([]);
+  });
+
+  it('keeps identifier-built ids across update()', () => {
+    const [container, item] = mountIn(SINGLE_CHOICE_XML);
+    const idsOf = () => Array.from(container.querySelectorAll('input')).map((input) => [input.id, input.name]);
+    const before = idsOf();
+    item.update(SINGLE_CHOICE_XML);
+    expect(idsOf()).toEqual(before);
   });
 });

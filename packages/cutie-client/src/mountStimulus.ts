@@ -3,6 +3,7 @@ import { renderToContainer } from './renderer/domRenderer.js';
 import { registerBaseStyles } from './styles/index.js';
 import { applyThemeVars, removeThemeVars, type ThemeOptions } from './theme.js';
 import { createTransformContext, transformChildren } from './transformer/elementTransformer.js';
+import { createIdScope } from './transformer/idScope.js';
 import { DefaultStyleManager } from './transformer/styleManager.js';
 
 /**
@@ -45,6 +46,9 @@ export function mountStimulus(
   // Unmount callbacks — for resources that persist across renders, called on unmount()
   const unmountCallbacks: Array<() => void> = [];
 
+  // Generated ids and names, unique to this mount and kept across update() calls
+  const ids = createIdScope();
+
   // Current render's teardown — called on update() and unmount()
   let teardownCurrentRender: (() => void) | null = null;
 
@@ -69,6 +73,7 @@ export function mountStimulus(
     const parsed = parseQtiStimulusXml(xml);
 
     const context = createTransformContext({
+      ids,
       styleManager,
       onMount: (cb) => mountCallbacks.push(cb),
       onCleanup: (cb) => cleanupCallbacks.push(cb),

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ItemStateImpl } from '../../../state/itemState.js';
 import { announce } from '../../../utils/liveRegion.js';
+import { createIdScope } from '../../idScope.js';
 import { registry } from '../../registry.js';
 import type { TransformContext } from '../../types.js';
 
@@ -33,6 +34,7 @@ function transformInteraction(
   const interaction = doc.querySelector('qti-match-interaction')!;
 
   const context: TransformContext = {
+    ids: createIdScope('t'),
     itemState,
     transformChildren: (el: Element) => {
       const frag = document.createDocumentFragment();
@@ -568,7 +570,7 @@ describe('matchInteraction', () => {
     it('labels each bank by its column’s plain header', () => {
       const container = render(COLUMN_BANKS_QTI);
 
-      const header = container.querySelector('#cutie-match-label-RB-T_ACTIONS')!;
+      const header = container.querySelector('[id="t:match-label:RB:T_ACTIONS"]')!;
       expect(header.classList.contains('cutie-match-target-header')).toBe(true);
       expect(header.textContent).toBe('Actions to Take');
 
@@ -1531,7 +1533,7 @@ describe('matchInteraction tabular (qti-match-tabular)', () => {
       const scroller = resize(500);
       expect(scroller.getAttribute('tabindex')).toBe('0');
       expect(scroller.getAttribute('role')).toBe('region');
-      expect(scroller.getAttribute('aria-labelledby')).toBe('prompt-R1');
+      expect(scroller.getAttribute('aria-labelledby')).toBe('t:prompt:R1');
     });
 
     it('leaves a table that fits out of the tab order', () => {

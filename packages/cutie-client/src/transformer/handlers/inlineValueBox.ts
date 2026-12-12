@@ -13,6 +13,7 @@ import type { StyleManager } from '../types.js';
  */
 export function createInlineValueBox(
   control: HTMLElement,
+  id: string,
   role: 'textbox' | 'combobox',
   styleManager?: StyleManager,
 ): HTMLSpanElement {
@@ -21,7 +22,7 @@ export function createInlineValueBox(
   }
   const box = document.createElement('span');
   box.className = 'cutie-inline-value';
-  box.id = `${control.id}-value`;
+  box.id = id;
   // A combobox with no aria-controls: there is no popup to point at, read only
   // (ARIA 1.3 no longer requires it)
   box.setAttribute('role', role);

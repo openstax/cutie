@@ -6,7 +6,7 @@
 export {
   type AnswerFacts,
   type AnswerMark,
-  answerMarkId,
+  answerMarkParts,
   answerMarkOf,
   cloneLabel,
   combineInText,

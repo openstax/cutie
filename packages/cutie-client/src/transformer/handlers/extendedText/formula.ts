@@ -93,7 +93,7 @@ class FormulaInteractionHandler implements ElementHandler {
     // Parse constraints and create constraint elements
     const constraints = parseConstraints(element);
     const constraintResult = constraints.minStrings > 0
-      ? createConstraintElements(constraints, responseIdentifier, context.styleManager)
+      ? createConstraintElements(constraints, context.ids.id('constraint', responseIdentifier), context.styleManager)
       : null;
 
     if (constraintResult) {
@@ -110,7 +110,7 @@ class FormulaInteractionHandler implements ElementHandler {
       correctAnswer.className = 'cutie-formula-correct-answer';
       correctAnswer.textContent = correctResponse.join(', ');
       correctAnswerSummary = createCorrectAnswerSummary({
-        id: `correct-answer-${responseIdentifier}`,
+        id: context.ids.id('correct-answer', responseIdentifier),
         correctAnswer,
       });
       if (correctAnswerSummary) container.appendChild(correctAnswerSummary);

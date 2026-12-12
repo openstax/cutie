@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { ItemStateImpl } from '../../state/itemState.js';
+import { createIdScope } from '../idScope.js';
 import { registry } from '../registry.js';
 import type { TransformContext } from '../types.js';
 
@@ -25,6 +26,7 @@ function transformInteraction(
   const interaction = doc.querySelector('qti-choice-interaction')!;
 
   const context: TransformContext = {
+    ids: createIdScope('t'),
     itemState,
     transformChildren: (el: Element) => {
       const frag = document.createDocumentFragment();
@@ -718,6 +720,7 @@ describe('choiceInteraction validation', () => {
         const styles = new Map<string, string>();
         const interaction = doc.querySelector('qti-choice-interaction')!;
         const fragment = registry.getAll().find((r) => r.handler.canHandle(interaction))!.handler.transform(interaction, {
+          ids: createIdScope('t'),
           itemState,
           styleManager: {
             hasStyle: (id: string) => styles.has(id),
@@ -898,7 +901,7 @@ describe('choiceInteraction validation', () => {
       inputs[1]!.click();
 
       const reasonId = inputs[2]!.getAttribute('aria-describedby')!;
-      const reason = container.querySelector(`#${reasonId}`)!;
+      const reason = container.querySelector(`[id="${reasonId}"]`)!;
       expect(reason.textContent).toBe('The maximum number of choices has been selected.');
     });
 
@@ -954,7 +957,7 @@ describe('choiceInteraction validation', () => {
       inputs[2]!.click();
 
       expect(constraintEl.textContent).toBe('Pick two at most');
-      const reason = container.querySelector(`#${inputs[2]!.getAttribute('aria-describedby')!}`)!;
+      const reason = container.querySelector(`[id="${inputs[2]!.getAttribute('aria-describedby')!}"]`)!;
       expect(reason.textContent).toBe('Pick two at most');
     });
 
@@ -1293,7 +1296,7 @@ describe('choiceInteraction evaluation', () => {
     it('names the input by its label and the whole choice content, its feedback included, left where the author put it', () => {
       const container = renderFeedbackItem();
       const input = container.querySelector('input[value="A"]')!;
-      expect(input.getAttribute('aria-labelledby')).toBe(`${input.id}-prefix ${input.id}-text`);
+      expect(input.getAttribute('aria-labelledby')).toBe(`${input.id}:prefix ${input.id}:text`);
       expect(accessibleName(input).replace(/\s+/g, ' ')).toBe('AlphaBecause.');
       expect(container.querySelector('label')).toBeNull();
       const feedback = container.querySelector('.cutie-simple-choice-text > :is(.cutie-feedback-block, qti-feedback-block)');
@@ -1317,7 +1320,7 @@ describe('choiceInteraction evaluation', () => {
       expect(nameOf('B')).toBe('True enough Right. today');
       for (const value of ['A', 'B']) {
         const input = container.querySelector(`input[value="${value}"]`)!;
-        expect(input.getAttribute('aria-labelledby')).toBe(`${input.id}-prefix ${input.id}-text`);
+        expect(input.getAttribute('aria-labelledby')).toBe(`${input.id}:prefix ${input.id}:text`);
       }
       // Nothing moved: the inline feedback is still drawn in the text
       expect(container.querySelector('input[value="A"] ~ .cutie-simple-choice-content .cutie-feedback-inline, input[value="A"] ~ .cutie-simple-choice-content qti-feedback-inline')).not.toBeNull();
@@ -1336,7 +1339,7 @@ describe('choiceInteraction evaluation', () => {
       const [prefixId, ...rest] = input.getAttribute('aria-labelledby')!.split(' ');
       // The label is real text in the prefix element, first in the name
       expect(container.querySelector(`[id="${prefixId}"]`)!.classList.contains('cutie-simple-choice-prefix')).toBe(true);
-      expect(rest).toEqual([input.id + '-text']);
+      expect(rest).toEqual([input.id + ':text']);
       expect(accessibleName(input)).toBe('A. Alpha');
     });
 
@@ -1423,7 +1426,7 @@ describe('choiceInteraction evaluation', () => {
     expect(mark.nextElementSibling).toBe(text);
     // The input is named by the text alone, never the mark
     const input = review.querySelector('input')!;
-    expect(input.getAttribute('aria-labelledby')).toBe(`${input.id}-prefix ${text.id}`);
+    expect(input.getAttribute('aria-labelledby')).toBe(`${input.id}:prefix ${text.id}`);
     expect(text.contains(mark)).toBe(false);
   });
 

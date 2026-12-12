@@ -15,10 +15,11 @@ import {
   initializeRovingTabindex,
   updateRovingTabindex,
 } from '../../utils/rovingTabindex.js';
+import type { IdScope } from '../idScope.js';
 import { registry } from '../registry.js';
 import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext } from '../types.js';
 import {
-  answerMarkId,
+  answerMarkParts,
   keyAnswerOf,
   markAnswer,
   optionAnswerFacts,
@@ -79,6 +80,7 @@ function drawAnswerMarks(
   correctResponse: string[],
   isSelected: (button: HTMLElement) => boolean,
   responseIdentifier: string,
+  ids: IdScope,
   holders: ReadonlyMap<string, Element>,
   keyAnswer: string[] | null
 ): void {
@@ -91,7 +93,8 @@ function drawAnswerMarks(
       host: button,
       facts: optionAnswerFacts(identifier, isSelected(button), correctResponse, holders.get(identifier), keyAnswer),
       placement: 'inText',
-      id: answerMarkId(responseIdentifier, index),
+      ids,
+      idParts: answerMarkParts(responseIdentifier, index),
     });
     if (mark) placeInText(button, mark);
   });
@@ -214,7 +217,7 @@ class HottextInteractionHandler implements ElementHandler {
     );
 
     // Render prompt if present, and label the group with it
-    const promptId = `prompt-${responseIdentifier}`;
+    const promptId = context.ids.id('prompt', responseIdentifier);
     if (promptElement && context.transformChildren) {
       const promptDiv = document.createElement('div');
       promptDiv.className = 'cutie-prompt';
@@ -295,7 +298,7 @@ class HottextInteractionHandler implements ElementHandler {
     const hintText = buildConstraintText(minChoices, maxChoices, isSingleSelect);
     if (hintText) {
       constraint = createConstraintMessage(
-        `constraint-${responseIdentifier}`,
+        context.ids.id('constraint', responseIdentifier),
         hintText,
         context.styleManager,
       );
@@ -344,7 +347,7 @@ class HottextInteractionHandler implements ElementHandler {
       // hottexts it shows as missing
       const holders = new Map(Array.from(element.getElementsByTagName('qti-hottext'))
         .map((hottext) => [hottext.getAttribute('identifier') ?? '', hottext]));
-      drawAnswerMarks(container, buttons, correctResponse, isSelected, responseIdentifier, holders, keyAnswerOf(element));
+      drawAnswerMarks(container, buttons, correctResponse, isSelected, responseIdentifier, context.ids, holders, keyAnswerOf(element));
     }
 
     const checkValidity = (): boolean => {

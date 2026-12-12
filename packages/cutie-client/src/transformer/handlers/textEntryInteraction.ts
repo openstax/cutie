@@ -74,7 +74,7 @@ class TextEntryInteractionHandler implements ElementHandler {
       input.type = 'text';
     }
     input.className = 'cutie-text-entry-interaction';
-    input.id = `input-${responseIdentifier}`;
+    input.id = context.ids.id('input', responseIdentifier);
 
     // Set placeholder text if provided
     const placeholderText = element.getAttribute('placeholder-text');
@@ -114,8 +114,8 @@ class TextEntryInteractionHandler implements ElementHandler {
 
     // Add inline indicator if pattern-mask is present
     let indicator: ConstraintMessage | undefined;
+    const constraintId = context.ids.id('constraint', responseIdentifier);
     if (hasConstraint) {
-      const constraintId = `constraint-${responseIdentifier}`;
       indicator = createInlineRequiredIndicator(
         constraintId,
         patternMessage ?? 'Required format',
@@ -126,8 +126,8 @@ class TextEntryInteractionHandler implements ElementHandler {
 
     // Once the response is final, the input gives way to a read-only value
     // box, as a drop-down does (see createInlineValueBox)
-    const valueBox = createInlineValueBox(input, 'textbox', context.styleManager);
-    if (hasConstraint) valueBox.setAttribute('aria-describedby', `constraint-${responseIdentifier}`);
+    const valueBox = createInlineValueBox(input, context.ids.id('input', responseIdentifier, 'value'), 'textbox', context.styleManager);
+    if (hasConstraint) valueBox.setAttribute('aria-describedby', constraintId);
     const showValue = () => {
       valueBox.textContent = input.value.trim();
     };
@@ -139,7 +139,7 @@ class TextEntryInteractionHandler implements ElementHandler {
     // compares text), or else the correct value
     const correctResponse = readCorrectResponse(element, responseIdentifier, context.styleManager);
     const answerMark = correctResponse
-      ? markInlineAnswer(valueBox, `correct-answer-${responseIdentifier}`, {
+      ? markInlineAnswer(valueBox, context.ids, ['correct-answer', responseIdentifier], {
         answered: input.value.trim() !== '',
         grade: gradeOf(element),
         correctValues: correctResponse,

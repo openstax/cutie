@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseQtiXml } from '../../../parser/xmlParser.js';
 import { ItemStateImpl } from '../../../state/itemState.js';
 import { createTransformContext, transformChildren } from '../../elementTransformer.js';
+import { createIdScope } from '../../idScope.js';
 
 function render(
   bodyXml: string,
@@ -15,7 +16,7 @@ function render(
   </qti-assessment-item>`;
   const { itemBody } = parseQtiXml(xml);
   const container = document.createElement('div');
-  container.appendChild(transformChildren(itemBody, createTransformContext({ state, onCleanup })));
+  container.appendChild(transformChildren(itemBody, createTransformContext({ ids: createIdScope('t'), state, onCleanup })));
   document.body.replaceChildren(container);
   return container;
 }
@@ -354,7 +355,7 @@ describe('tabContainer', () => {
     itemState.setInteractionState('readonly');
     const { itemBody } = parseQtiXml(xml);
     const container = document.createElement('div');
-    container.appendChild(transformChildren(itemBody, createTransformContext({ itemState })));
+    container.appendChild(transformChildren(itemBody, createTransformContext({ ids: createIdScope('t'), itemState })));
 
     expect(container.querySelector('.cutie-read-only-response')!.textContent)
       .toBe('Students will write their response here.');
