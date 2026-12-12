@@ -2001,8 +2001,8 @@ describe('initializeState', () => {
           <qti-template-processing>
             <qti-set-template-value identifier="RESULT">
               <qti-substring case-sensitive="true">
-                <qti-base-value base-type="string">hello world</qti-base-value>
                 <qti-base-value base-type="string">world</qti-base-value>
+                <qti-base-value base-type="string">hello world</qti-base-value>
               </qti-substring>
             </qti-set-template-value>
           </qti-template-processing>

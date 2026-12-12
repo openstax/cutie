@@ -7,7 +7,8 @@ import { matchesXmlSchemaPattern } from '../../utils/xmlSchemaPattern.js';
 import type { SubEvaluate } from './types.js';
 
 /**
- * Evaluate qti-substring element
+ * Evaluate qti-substring element: true when the first expression is a
+ * substring of the second (QTI 3 Information Model §2.11.3.46)
  */
 export function evaluateSubstring(
   element: Element,
@@ -23,8 +24,8 @@ export function evaluateSubstring(
   }
 
   if (values.length >= 2) {
-    const text = caseSensitive ? values[0] : values[0].toLowerCase();
-    const substring = caseSensitive ? values[1] : values[1].toLowerCase();
+    const substring = caseSensitive ? values[0] : values[0].toLowerCase();
+    const text = caseSensitive ? values[1] : values[1].toLowerCase();
     return text.includes(substring);
   }
 
