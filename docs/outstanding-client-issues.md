@@ -129,19 +129,6 @@ and counted in "N gaps available", though the announcement says "Move it to anot
 keeping it a tab stop (activating it cancels). How a gap that is both selected and a drop target
 should look is a visual-design call (`docs/visual-design.md`).
 
-## Gap-match drops read the drag from its data, not the tracked drag
-
-**Issue:** the gap and word bank `drop` handlers parse `choice:<id>` / `gap:<id>` from
-`dataTransfer`, while the drag-over handler reads the drag tracked when it started (`this.drag`)
-(`gapMatchInteraction/controller.ts`). The two records of one drag can disagree: a drag from
-another gap match on the page isn't tracked, so drag-over accepts it, and the drop looks its ids
-up in this interaction. Match's drops read only `this.drag` and ignore drags that aren't theirs.
-
-**Impact:** with two gap matches on a page that share gap identifiers, dragging between them can
-move a choice inside the target interaction instead of doing nothing.
-
-**Possible direction:** read `this.drag` in the gap and bank drops, as match does.
-
 ## Gap match keeps its own copy of the association rules
 
 **Issue:** gap match checks max-associations, match-max, match-group and the pairs an edit frees

@@ -19,7 +19,10 @@ export class GapMatchController {
   responseIdentifier: string;
   selectedChoice: string | null = null;
   selectedFromGap: string | null = null; // Track which gap the selection came from
-  private drag: { choiceId: string; fromGapId: string | null } | null = null; // The choice being dragged (native DnD), and the gap it came from
+  // The choice being dragged (native DnD), and the gap it came from. Recorded by
+  // this controller's own dragstart, so a drag that started anywhere else
+  // (another interaction) is never accepted.
+  private drag: { choiceId: string; fromGapId: string | null } | null = null;
   gapAssignments = new Map<string, string>(); // gap-id -> choice-id
   choiceUseCounts = new Map<string, number>();
   choiceMaxCounts = new Map<string, number>();
@@ -128,7 +131,8 @@ export class GapMatchController {
     for (const bank of this.choiceBanks) {
       bank.addEventListener('dragover', (e) => {
         if (!this.enabled) return;
-        // Only accept drops from filled gaps
+        // Only accept returns of a choice this interaction is dragging out of a gap
+        if (!this.drag?.fromGapId) return;
         e.preventDefault();
         bank.classList.add('cutie-gap-match-choices--drag-over');
       });
@@ -142,15 +146,11 @@ export class GapMatchController {
 
       bank.addEventListener('drop', this.reportingEdits((e: DragEvent) => {
         if (!this.enabled) return;
-        e.preventDefault();
         bank.classList.remove('cutie-gap-match-choices--drag-over');
-
-        const data = e.dataTransfer?.getData('text/plain');
-        if (data?.startsWith('gap:')) {
-          // Dropping from a gap back to the word bank
-          const gapId = data.slice(4);
-          this.removeChoiceFromGap(gapId);
-        }
+        const fromGapId = this.drag?.fromGapId;
+        if (!fromGapId) return;
+        e.preventDefault();
+        this.removeChoiceFromGap(fromGapId);
         // A drag replaces any click selection, which may be the dropped choice
         this.clearSelection();
       }));
@@ -320,6 +320,7 @@ export class GapMatchController {
 
       // A drag replaces any click selection, and its drop-target highlights
       this.clearSelection();
+      // Only so the drag starts (Firefox needs data set); drops read this.drag
       e.dataTransfer?.setData('text/plain', `choice:${choiceId}`);
       this.drag = { choiceId, fromGapId: null };
       element.classList.add('cutie-gap-text--dragging');
@@ -413,6 +414,7 @@ export class GapMatchController {
 
       // A drag replaces any click selection, and its drop-target highlights
       this.clearSelection();
+      // Only so the drag starts (Firefox needs data set); drops read this.drag
       e.dataTransfer?.setData('text/plain', `gap:${gapId}`);
       this.drag = { choiceId: currentChoiceInGap, fromGapId: gapId };
       element.classList.add('cutie-gap--dragging');
@@ -439,21 +441,13 @@ export class GapMatchController {
       }
     });
 
-    // Drag over - accept drops. Only signal droppable (preventDefault) and
-    // light up this gap when the dragged choice is actually allowed here — the
-    // same match-group restriction the persistent drop-target highlight uses.
-    // getData is unavailable during dragover, so we rely on the choice tracked
-    // at dragstart; when unknown (e.g. an external drag) fall back to allowing.
+    // Drag over - only signal droppable (preventDefault) and light up this gap
+    // for this interaction's own drag, and only when the dragged choice is
+    // actually allowed here (the same rule the drop-target highlight uses).
     element.addEventListener('dragover', (e) => {
       if (!this.enabled) return;
-
-      const data = e.dataTransfer?.types.includes('text/plain');
-      if (!data) return;
-
-      if (this.drag && !this.canPlaceInGap(gapId, this.drag.choiceId, this.drag.fromGapId)) {
-        return;
-      }
-
+      const drag = this.drag;
+      if (!drag || !this.canPlaceInGap(gapId, drag.choiceId, drag.fromGapId)) return;
       e.preventDefault();
       element.classList.add('cutie-gap--drag-over');
     });
@@ -464,22 +458,15 @@ export class GapMatchController {
 
     element.addEventListener('drop', this.reportingEdits((e: DragEvent) => {
       if (!this.enabled) return;
-      e.preventDefault();
       element.classList.remove('cutie-gap--drag-over');
 
-      const data = e.dataTransfer?.getData('text/plain');
-      if (!data) return;
+      // The drag is set up by our own dragstart; anything else isn't ours to place.
+      const drag = this.drag;
+      if (!drag) return;
+      e.preventDefault();
 
-      if (data.startsWith('choice:')) {
-        // Dropping a choice from the word bank
-        this.moveChoiceToGap(gapId, data.slice(7), null);
-      } else if (data.startsWith('gap:')) {
-        // Dropping from another gap
-        const sourceGapId = data.slice(4);
-        if (sourceGapId === gapId) return; // Same gap, ignore
-        const choiceId = this.gapAssignments.get(sourceGapId);
-        if (choiceId) this.moveChoiceToGap(gapId, choiceId, sourceGapId);
-      }
+      // From the word bank or another gap; a drop on its own gap changes nothing
+      if (drag.fromGapId !== gapId) this.moveChoiceToGap(gapId, drag.choiceId, drag.fromGapId);
       // A drag replaces any click selection, which may be the dragged choice
       this.clearSelection();
     }));
