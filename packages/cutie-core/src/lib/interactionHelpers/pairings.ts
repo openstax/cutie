@@ -25,7 +25,7 @@ export function countPairings(sources: Element[], targets: Element[]): number {
   let pairings = 0;
   for (const source of sources) {
     for (const target of targets) {
-      if (allowsMatch(source, target) && allowsMatch(target, source)) pairings++;
+      if (allowsPairing(source, target)) pairings++;
     }
   }
   return pairings;
@@ -41,8 +41,13 @@ export function pairingsAt(sources: Element[], targets: Element[], pairing: stri
   const target = targets.find((element) => element.getAttribute('identifier') === identifier);
   if (!target) return [];
   return sources
-    .filter((source) => allowsMatch(source, target) && allowsMatch(target, source))
+    .filter((source) => allowsPairing(source, target))
     .map((source) => `${source.getAttribute('identifier') ?? ''} ${identifier}`);
+}
+
+/** Whether a source and target may be paired: each side's match-group, when it has one, names the other */
+export function allowsPairing(source: Element, target: Element): boolean {
+  return allowsMatch(source, target) && allowsMatch(target, source);
 }
 
 function allowsMatch(element: Element, other: Element): boolean {

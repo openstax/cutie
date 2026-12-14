@@ -1,6 +1,7 @@
+import { byIdentifier } from '../../utils/dom.js';
 import { splitDirectedPair, toStringList } from '../../utils/typeParser.js';
 import { matchesXmlSchemaPattern } from '../../utils/xmlSchemaPattern.js';
-import { type Target, usesOf } from './pairings.js';
+import { allowsPairing, type Target, usesOf } from './pairings.js';
 
 /**
  * Checks of a submitted response against the constraints its interaction
@@ -95,6 +96,28 @@ export function pairingUseViolations(sources: Element[], targets: Target[], resp
     }
   }
   return violations;
+}
+
+/**
+ * The pairs of a directedPair "source target" response that the interaction
+ * doesn't allow: a source or target that isn't among the ones it declares,
+ * or a pairing a match-group excludes (QTI 3 Information Model,
+ * SimpleAssociableChoice, Gap, GapText and GapImg `match-group`). Duplicate
+ * pairs are reported every time.
+ */
+export function disallowedPairViolations(sources: Element[], targets: Target[], response: unknown): ConstraintViolation[] {
+  return toStringList(response).flatMap((value) => {
+    const { source: sourceId, target: targetId } = splitDirectedPair(value);
+    const [source] = byIdentifier(sources, sourceId);
+    const target = targets.find(({ element }) => element.getAttribute('identifier') === targetId);
+    if (!source || !target) {
+      const noun = target?.noun.toLowerCase() ?? 'target';
+      return [{ constraint: 'pairing', message: `"${value.trim()}" doesn't pair a choice with a ${noun} of the interaction` }];
+    }
+    return allowsPairing(source, target.element)
+      ? []
+      : [{ constraint: 'match-group', message: `Choice ${sourceId} can't be paired with ${target.noun} ${targetId}` }];
+  });
 }
 
 /** The interaction's pattern-mask, when it has one that a text value doesn't match */

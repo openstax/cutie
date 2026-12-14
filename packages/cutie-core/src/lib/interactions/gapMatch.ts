@@ -1,6 +1,11 @@
 import { byIdentifier } from '../../utils/dom.js';
 import { splitDirectedPair } from '../../utils/typeParser.js';
-import { associationCountViolations, type CountLimits, pairingUseViolations } from '../interactionHelpers/constraints.js';
+import {
+  associationCountViolations,
+  type CountLimits,
+  disallowedPairViolations,
+  pairingUseViolations,
+} from '../interactionHelpers/constraints.js';
 import { readCountLimit } from '../interactionHelpers/countLimits.js';
 import { answerTargets } from '../interactionHelpers/keyAnswers.js';
 import { countPairings, pairingsAt, type Target } from '../interactionHelpers/pairings.js';
@@ -14,6 +19,7 @@ export const gapMatchInteraction: InteractionHooks = {
   validate: (interaction, response) => [
     ...associationCountViolations(response, associationLimits(interaction)),
     ...pairingUseViolations(gapChoices(interaction), targets(interaction), response),
+    ...disallowedPairViolations(gapChoices(interaction), targets(interaction), response),
   ],
   // Only the choices are shuffled, not the gaps. QTI 3 doesn't declare `fixed` on
   // gap text or gap img, but `shuffle` refers to "the fixed attribute of each choice",
