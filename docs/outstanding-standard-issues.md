@@ -238,3 +238,24 @@ so no learner reaches it.
 **Suggested fix:** give hotspot the same hooks as choice and hottext:
 `choiceCountViolations` and a `maxChoices` that reads `max-choices` with
 `readCountLimit` and a default of 1.
+
+## Some example items can't be processed with a valid submission
+
+**Issue:** three cutie-example items fail processing in cutie, each for its own
+reason:
+
+- "Multi-Input - Legend" (a verbatim spec copy): RESPONSE4's
+  `qti-gap-match-interaction` leaves out `max-associations`, so the QTI 3
+  default of 1 applies, and its 3-pair correct response fails response
+  validation.
+- "Template Processing - Dynamic Rounding": its integer response has no correct
+  response, so no valid submission can be derived for it, and generated
+  responses are rejected by its `pattern-mask`.
+- "Extended Text Layouts": its responses have no correct responses, and
+  generated responses break R11's and R12's character limits.
+
+**Impact:** any broad response-processing test that uses the example items as
+test cases is blocked by these items not working in cutie. The existing
+`resumeAttempt.examples.spec.ts` stops at the first `ResponseValidationError`,
+so it doesn't reach their later states.
+
