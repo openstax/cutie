@@ -45,7 +45,8 @@ export interface InteractionHooks {
   /**
    * The values to show at each of its holders where the learner's credited
    * values leave something out: every holder, with none where nothing is
-   * missing (see markKeyAnswers)
+   * missing (see markKeyAnswers). `response` holds each value once: a
+   * repeated value earns no more credit (QTI 3 Information Model §2.11.1.5).
    */
   keyAnswers?(interaction: Element, correct: string[], response: string[], credits: Credits): Map<Element, string[]>;
 }

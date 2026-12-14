@@ -144,8 +144,9 @@ differently depending on where they're read:
   counts this way on both sides.
 - The client's choice and hottext (`choiceInteraction.ts`,
   `hottextInteraction.ts`) show `createInvalidAttributeError` for a non-numeric
-  `max-choices` or `min-choices`, but take a negative `max-choices` as no
-  limit. Core reads it as 1.
+  `max-choices`, and hottext also for a non-numeric `min-choices`; choice reads
+  a non-numeric `min-choices` as 0. Both take a negative `max-choices` as no
+  limit, where core reads it as 1.
 - cutie-core reads `match-max` with `usesOf`
   (`interactionHelpers/pairings.ts`), which keeps a negative value, so the
   choice can't be used at all. The client's `parseCount` reads it as 1.
