@@ -1,14 +1,14 @@
-import { useId } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useStyle } from '../../hooks/useStyle.js';
 
 interface PropertyFieldProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  type?: 'text' | 'number';
+  /** 'count' takes a whole number, 0 or more (QTI NonNegativeInteger) */
+  type?: 'text' | 'count';
   required?: boolean;
   placeholder?: string;
-  min?: string;
   /** A hint shown under the input, and read as its description */
   description?: string;
 }
@@ -23,12 +23,12 @@ export function PropertyField({
   type = 'text',
   required = false,
   placeholder,
-  min,
   description,
 }: PropertyFieldProps): React.JSX.Element {
   useStyle('property-field', PROPERTY_FIELD_STYLES);
   const id = useId();
   const hintId = useId();
+  const describedBy = description ? hintId : undefined;
 
   return (
     <div className="property-field">
@@ -36,18 +36,136 @@ export function PropertyField({
         {label}
         {required && <span className="required-indicator">*</span>}
       </label>
-      <input
-        id={id}
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="property-input"
-        placeholder={placeholder}
-        min={min}
-        aria-describedby={description ? hintId : undefined}
-      />
+      {type === 'count' ? (
+        <CountInput
+          id={id}
+          value={value}
+          onChange={onChange}
+          required={required}
+          placeholder={placeholder}
+          hintId={describedBy}
+        />
+      ) : (
+        <input
+          id={id}
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="property-input"
+          placeholder={placeholder}
+          aria-describedby={describedBy}
+        />
+      )}
       {description && <p id={hintId} className="property-hint">{description}</p>}
     </div>
+  );
+}
+
+type CountError = 'required' | 'format';
+type CountRead = { text: string; error: null } | { text: ''; error: CountError };
+
+/** The parts of a number input that readCount looks at */
+export interface CountSource {
+  value: string;
+  valueAsNumber: number;
+  validity: Pick<ValidityState, 'badInput' | 'rangeUnderflow' | 'stepMismatch'>;
+}
+
+/**
+ * Read a `type="number" min="0" step="1"` input as a count: canonical integer
+ * text, '' for empty, or an error
+ */
+export function readCount(input: CountSource, required: boolean): CountRead {
+  const { badInput, rangeUnderflow, stepMismatch } = input.validity;
+  if (badInput || rangeUnderflow || stepMismatch) return { text: '', error: 'format' };
+  if (input.value === '') return required ? { text: '', error: 'required' } : { text: '', error: null };
+  if (!Number.isSafeInteger(input.valueAsNumber)) return { text: '', error: 'format' };
+  return { text: String(input.valueAsNumber), error: null };
+}
+
+const COUNT_ERROR_TEXT: Record<CountError, string> = {
+  required: 'Required. Enter a whole number, 0 or more.',
+  format: 'Enter a whole number, 0 or more.',
+};
+
+interface CountInputProps {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  required: boolean;
+  placeholder?: string;
+  hintId?: string;
+}
+
+/**
+ * Number input for a count. Saves only valid input, flags the rest, and
+ * resets to the saved value on blur.
+ */
+function CountInput({ id, value, onChange, required, placeholder, hintId }: CountInputProps): React.JSX.Element {
+  const errorId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  // The raw DOM value: '' while the input has badInput
+  const [draft, setDraft] = useState(value);
+  const [error, setError] = useState<CountError | null>(null);
+
+  // Follow changes made elsewhere (undo, loading an item, selecting another element).
+  // Adjusted during render, so the DOM already shows the new draft when the layout effect checks it.
+  const [syncedValue, setSyncedValue] = useState(value);
+  if (value !== syncedValue) {
+    setSyncedValue(value);
+    const shown = draft === '' ? '' : String(Number(draft));
+    if (error !== null || shown !== value) setDraft(value);
+  }
+
+  /** Flag the saved value when the input can't show it as a count (loaded -1, 1.5, abc) */
+  const checkSaved = (input: HTMLInputElement) => {
+    const lost = value !== '' && input.value === ''; // sanitized away, e.g. a loaded "abc"
+    setError(lost ? 'format' : readCount(input, required).error);
+  };
+
+  useLayoutEffect(() => {
+    if (inputRef.current) checkSaved(inputRef.current);
+    // Only a new saved value needs a check; edits are checked as they're typed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  const handleInput = (e: React.FormEvent<HTMLInputElement>) => {
+    const input = e.currentTarget;
+    const read = readCount(input, required);
+    setDraft(input.value);
+    setError(read.error);
+    if (read.error === null && read.text !== value) onChange(read.text);
+  };
+
+  const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
+    const input = e.currentTarget;
+    // React can't clear '' over badInput ('' != '' is false); writing here also
+    // lets checkSaved read the reset DOM value now
+    input.value = value;
+    setDraft(value);
+    checkSaved(input);
+  };
+
+  return (
+    <>
+      <input
+        ref={inputRef}
+        id={id}
+        type="number"
+        min="0"
+        step="1"
+        className="property-input"
+        value={draft}
+        placeholder={placeholder}
+        onInput={handleInput}
+        onBlur={handleBlur}
+        aria-invalid={error !== null || undefined}
+        aria-describedby={[hintId, error && errorId].filter(Boolean).join(' ') || undefined}
+      />
+      <p id={errorId} className="property-error" aria-live="polite">
+        {error ? COUNT_ERROR_TEXT[error] : ''}
+      </p>
+    </>
   );
 }
 
@@ -70,6 +188,16 @@ const PROPERTY_FIELD_STYLES = `
     color: #666;
   }
 
+  .property-error {
+    margin: 0;
+    font-size: 12px;
+    color: #d32f2f;
+  }
+
+  .property-error:not(:empty) {
+    margin-top: 4px;
+  }
+
   .required-indicator {
     color: #d32f2f;
     margin-left: 4px;
@@ -89,6 +217,10 @@ const PROPERTY_FIELD_STYLES = `
     outline: none;
     border-color: #2196f3;
     box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.1);
+  }
+
+  .property-input[aria-invalid="true"] {
+    border-color: #d32f2f;
   }
 
   .property-input:disabled {

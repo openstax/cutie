@@ -237,12 +237,11 @@ export function GapMatchPropertiesPanel({
 
       <PropertyField
         label="Max Associations"
-        type="number"
+        type="count"
         value={attrs['max-associations'] || ''}
         onChange={(val) => handleAttributeChange('max-associations', val)}
         placeholder="1 (default)"
         description="0 means no limit. Leave empty for the QTI default of 1."
-        min="0"
       />
 
       <ShuffleRadioGroup
@@ -474,10 +473,10 @@ export function GapTextPropertiesPanel({
 
       <PropertyField
         label="Match Max"
-        type="number"
+        type="count"
         value={attrs['match-max'] || '1'}
         onChange={(val) => handleAttributeChange('match-max', val)}
-        min="0"
+        required
       />
 
       <MatchGroupPicker
@@ -685,10 +684,10 @@ export function GapImgPropertiesPanel({
 
       <PropertyField
         label="Match Max"
-        type="number"
+        type="count"
         value={attrs['match-max'] || '1'}
         onChange={(val) => handleAttributeChange('match-max', val)}
-        min="0"
+        required
       />
 
       <MatchGroupPicker

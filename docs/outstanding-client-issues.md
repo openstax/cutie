@@ -187,21 +187,20 @@ and hottext onto `parseCount`, base `usesOf` on `readCountLimit` (keeping 0 as
 no limit), and decide whether invalid values fall back quietly or show an
 error everywhere.
 
-## Editor count fields save negative and decimal values
+## Score settings flag invalid text by color only
 
-**Issue:** the editor's number `PropertyField`s (`cutie-editor`
-`components/properties/PropertyField.tsx`), such as Max Associations on match
-and gap match, accept any number, including negatives and decimals, and save it
-as the attribute. QTI 3 types these counts as `xs:nonNegativeInteger`. This is
-an editor problem; it's logged here because there is no editor issues file yet.
+**Issue:** `NumberSetting` in the editor's `ResponseProcessingPanel.tsx`
+(`cutie-editor` `components/`) marks invalid text with `aria-invalid` and a red
+border, but shows no text message. It's also a text input, so it has no
+spinbutton role. This is an editor problem; it's logged here because there is
+no editor issues file yet.
 
-**Impact:** an author can save schema-invalid XML that cutie reads
-inconsistently (see "Invalid count attributes are read three ways"), so the
-item can behave differently from what the field shows.
+**Impact:** an author who can't see the red border isn't told why the value
+won't save (WCAG 3.3.1), and the field doesn't step with the arrow keys.
 
-**Possible direction:** have `PropertyField` reject input that isn't a
-non-negative integer for count fields, for example with a `nonNegativeInteger`
-mode that ignores or flags other input.
+**Possible direction:** give it the same live error text as the editor's count
+fields (`PropertyField` with `type="count"`), and consider a native
+`type="number"` input like theirs.
 
 
 ## xml:lang isn't mapped to HTML lang
