@@ -63,9 +63,9 @@ function countViolations(
 }
 
 /**
- * The pairs of a directedPair "source target" response that break what the
- * interaction allows: pairs it doesn't declare or that a match-group excludes,
- * and uses past a source's match-max or what a target holds
+ * What a directedPair "source target" response breaks of what the interaction
+ * allows: uses past a source's match-max or what a target holds, then pairs it
+ * doesn't declare or that a match-group excludes
  */
 export function pairViolations(sources: Element[], targets: Target[], response: unknown): ConstraintViolation[] {
   return [
