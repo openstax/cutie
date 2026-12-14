@@ -58,6 +58,9 @@ export const item = `<?xml version="1.0" encoding="UTF-8"?>
                 <qti-variable identifier="ROUND_TO"/>
             </qti-product>
         </qti-set-template-value>
+        <qti-set-correct-response identifier="RESPONSE">
+            <qti-variable identifier="ANSWER"/>
+        </qti-set-correct-response>
     </qti-template-processing>
 
     <qti-item-body>
