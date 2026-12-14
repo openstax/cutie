@@ -109,55 +109,49 @@ interface CountInputProps {
 /**
  * Number input for a count. Saves only valid input, flags the rest, and
  * resets to the saved value on blur.
+ *
+ * The input is uncontrolled inside, though the component's API is controlled
+ * (`value` in, `onChange` out). A number input reports `''` for text it can't
+ * parse ("-", "2-"), so React state can't hold what's on screen, and keeping
+ * a draft in state let a late blur from one element overwrite the next one's
+ * value. Here the DOM holds the text, and the component writes it only when
+ * the saved value changes or the field loses focus.
  */
 function CountInput({ id, value, onChange, required, placeholder, hintId }: CountInputProps): React.JSX.Element {
   const errorId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  // Raw DOM text while editing ('' while the input has badInput); null shows
-  // `value`. Blur sets null rather than a value, so it can't put an old
-  // element's value back if React applies it after a selection change.
-  const [draft, setDraft] = useState<string | null>(null);
-  // Tagged with the saved value it was found for, so an error queued for an
-  // old value (an old element's blur) is never shown against a new one
-  const [checked, setChecked] = useState<{ value: string; error: CountError | null }>({ value, error: null });
-  const error = checked.value === value ? checked.error : null;
+  const [error, setError] = useState<CountError | null>(null);
 
-  // Follow changes made elsewhere (undo, loading an item, selecting another element).
-  // A draft is kept only when it's the text that saved this value ("007" for "7").
-  // Adjusted during render, so the DOM already shows `value` when the layout effect checks it.
-  const [syncedValue, setSyncedValue] = useState(value);
-  if (value !== syncedValue) {
-    setSyncedValue(value);
-    if (draft !== null && (draft === '' ? '' : String(Number(draft))) !== value) setDraft(null);
-  }
-
-  /** Flag the saved value when the input can't show it as a count (loaded -1, 1.5, abc) */
+  /** Check the field once it shows the saved value (flags a loaded -1, 1.5, abc) */
   const checkSaved = (input: HTMLInputElement) => {
     const lost = value !== '' && input.value === ''; // sanitized away, e.g. a loaded "abc"
-    setChecked({ value, error: lost ? 'format' : readCount(input, required).error });
+    setError(lost ? 'format' : readCount(input, required).error);
   };
 
+  // A new saved value (undo, loading an item, selecting another element) has
+  // to reach the DOM, because React no longer writes it. The text is kept when
+  // it's what saved this value ("007" for "7"). Runs before paint, so the old
+  // text never shows.
   useLayoutEffect(() => {
-    if (inputRef.current) checkSaved(inputRef.current);
-    // Only a new saved value needs a check; edits are checked as they're typed
+    const input = inputRef.current!;
+    const read = readCount(input, required);
+    if (read.error !== null || read.text !== value) input.value = value;
+    checkSaved(input);
+    // Only a new saved value needs this; edits are checked as they're typed
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
   const handleInput = (e: React.FormEvent<HTMLInputElement>) => {
-    const input = e.currentTarget;
-    const read = readCount(input, required);
-    setDraft(input.value);
-    setChecked({ value, error: read.error });
+    const read = readCount(e.currentTarget, required);
+    setError(read.error);
     if (read.error === null && read.text !== value) onChange(read.text);
   };
 
+  // Put the saved value back (reverts invalid text, normalizes "007" to "7"),
+  // then check it
   const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
-    const input = e.currentTarget;
-    // Reset the DOM now: React can't clear '' over badInput ('' != '' is
-    // false), and checkSaved has to read the reset field, not the draft
-    input.value = value;
-    setDraft(null);
-    checkSaved(input);
+    e.currentTarget.value = value;
+    checkSaved(e.currentTarget);
   };
 
   return (
@@ -169,7 +163,7 @@ function CountInput({ id, value, onChange, required, placeholder, hintId }: Coun
         min="0"
         step="1"
         className="property-input"
-        value={draft ?? value}
+        defaultValue={value}
         placeholder={placeholder}
         onInput={handleInput}
         onBlur={handleBlur}
