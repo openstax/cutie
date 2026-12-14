@@ -1,4 +1,4 @@
-import { choiceCountHooks } from '../interactionHelpers/choiceCounts.js';
+import { choiceCountHooks } from '../interactionHelpers/choiceSet.js';
 import type { InteractionHooks } from './types.js';
 
 /** qti-hotspot-interaction */
