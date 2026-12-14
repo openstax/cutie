@@ -185,14 +185,15 @@ describe('markKeyAnswers', () => {
       sources?: string[];
       targets?: string[];
       targetMatchMax?: string;
+      sourceMatchMax?: string;
     }
 
-    function matchItem({ correct, mapping, sources = ['S1', 'S2', 'S3'], targets = ['T1', 'T2'], targetMatchMax = '1' }: MatchItem): string {
+    function matchItem({ correct, mapping, sources = ['S1', 'S2', 'S3'], targets = ['T1', 'T2'], targetMatchMax = '1', sourceMatchMax = '1' }: MatchItem): string {
       return gapItem({ correct, mapping })
         .replace(/<qti-gap-match-interaction[\s\S]*<\/qti-gap-match-interaction>/, `
           <qti-match-interaction response-identifier="RESPONSE" max-associations="0">
             <qti-simple-match-set>
-              ${sources.map((id) => `<qti-simple-associable-choice identifier="${id}" match-max="1">${id}</qti-simple-associable-choice>`).join('')}
+              ${sources.map((id) => `<qti-simple-associable-choice identifier="${id}" match-max="${sourceMatchMax}">${id}</qti-simple-associable-choice>`).join('')}
             </qti-simple-match-set>
             <qti-simple-match-set>
               ${targets.map((id) => `<qti-simple-associable-choice identifier="${id}" match-max="${targetMatchMax}">${id}</qti-simple-associable-choice>`).join('')}
@@ -221,6 +222,11 @@ describe('markKeyAnswers', () => {
       const item = matchItem({ correct: ['S1 T1', 'S2 T1', 'S3 T2'], targetMatchMax: '0' });
       expect(answers(await finish(item, ['S1 T1']), TARGET)).toEqual(['T1=S2', 'T2=S3']);
       expect(answers(await finish(item, []), TARGET)).toEqual(['T1=S1 S2', 'T2=S3']);
+    });
+
+    test('counts a repeated pair once, so it does not hide a source the target still needs', async () => {
+      const item = matchItem({ correct: ['S1 T1', 'S2 T1'], targetMatchMax: '0', sourceMatchMax: '0' });
+      expect(answers(await finish(item, ['S1 T1', 'S1 T1']), TARGET)).toEqual(['T1=S2']);
     });
 
     test('shows one of the alternatives for a target that holds one', async () => {
@@ -265,6 +271,10 @@ describe('markKeyAnswers', () => {
       const single = choiceItem(['A'], ['A=1', 'B=1']);
       expect(answers(await finish(single, ['B']), CHOICE)).toEqual([]);
       expect(answers(await finish(single, ['C']), CHOICE)).toEqual(['RESPONSE=A']);
+    });
+
+    test('counts a repeated option once, so it does not hide a correct option still needed', async () => {
+      expect(answers(await finish(anyTwo, ['A', 'A']), CHOICE)).toEqual(['RESPONSE=B']);
     });
 
     test('shows the unchosen correct options without a mapping', async () => {

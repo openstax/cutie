@@ -1,3 +1,4 @@
+import { toValueList } from '../utils/typeParser.js';
 import { KEY_MATCH_ATTRIBUTE, KEY_MISMATCH_ATTRIBUTE, KEY_PARTIAL_ATTRIBUTE } from './content.js';
 import type { Credits } from './interactionHelpers/keyAnswers.js';
 import { interactionHooks, interactionsIn } from './interactions/index.js';
@@ -58,7 +59,7 @@ export function markKeyGrades(root: Element, itemDoc: Document, variables: Recor
     if (!grades) continue;
 
     const listed = new Map<string, Map<Element, string[]>>();
-    for (const value of responseValues(variables[identifier])) {
+    for (const value of toValueList(variables[identifier])) {
       const grade = grades(value);
       if (!grade) continue;
 
@@ -101,7 +102,7 @@ export function markKeyGrades(root: Element, itemDoc: Document, variables: Recor
 export function keyGrades(itemDoc: Document, identifier: string, interaction: Element): Grades | null {
   const correct = getCorrectResponse(itemDoc, identifier);
   if (!getResponseDeclaration(itemDoc, identifier) || correct === null) return null;
-  const correctValues = responseValues(correct);
+  const correctValues = toValueList(correct);
   const mapping = getResponseMapping(itemDoc, identifier);
   const alternativesOf = interactionHooks(interaction)?.alternatives;
 
@@ -165,10 +166,4 @@ function gradeMapped(value: string, standsFor: unknown[], alternatives: string[]
     : alternatives.map((alternative) => getMappedValue(alternative, mapping));
   const bottom = Math.max(0, Math.min(mapped, ...reachable));
   return mapped <= bottom ? 'incorrect' : 'partial';
-}
-
-/** A variable's values as stored, one for a single value, none for null */
-function responseValues(value: unknown): unknown[] {
-  if (value === null || value === undefined) return [];
-  return Array.isArray(value) ? value : [value];
 }

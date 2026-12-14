@@ -497,6 +497,11 @@ describe('markKeyGrades', () => {
         expect(graded(await finish(textEntryItem, 'helium'), textEntry)).toEqual(['RESPONSE:incorrect']);
       });
 
+      test('a blank answer is not graded, whether it is stored as an empty string or as null', async () => {
+        expect(graded(await finish(textEntryItem, ''), textEntry)).toEqual([]);
+        expect(graded(await finish(textEntryItem, null), textEntry)).toEqual([]);
+      });
+
       test('a case-sensitive entry in the wrong case misses it, so is incorrect', async () => {
         expect(graded(await finish(textEntryItem, 'h'), textEntry)).toEqual(['RESPONSE:incorrect']);
       });

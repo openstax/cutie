@@ -33,7 +33,9 @@ export function markKeyAnswers(root: Element, itemDoc: Document, variables: Reco
     const correct = toStringList(getCorrectResponse(itemDoc, identifier));
     if (!credits || correct.length === 0) continue;
 
-    for (const [holder, values] of hooks.keyAnswers(interaction, correct, toStringList(variables[identifier]), credits)) {
+    // A repeated value counts once, as qti-map-response counts it (QTI 3 Information Model §2.11.1.5)
+    const response = [...new Set(toStringList(variables[identifier]))];
+    for (const [holder, values] of hooks.keyAnswers(interaction, correct, response, credits)) {
       holder.setAttribute(KEY_ANSWER_ATTRIBUTE, values.join(' '));
     }
   }

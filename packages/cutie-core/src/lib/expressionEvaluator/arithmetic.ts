@@ -181,7 +181,9 @@ export function evaluateIntegerDivide(
 }
 
 /**
- * Evaluate qti-integer-modulus element
+ * Evaluate qti-integer-modulus element: x - z*y, where z is x and y's
+ * qti-integer-divide (rounded down), so the result takes the divisor's sign
+ * (QTI 3 Information Model §2.11.3.25)
  */
 export function evaluateIntegerModulus(
   element: Element,
@@ -197,7 +199,7 @@ export function evaluateIntegerModulus(
     throw new Error('Division by zero in <qti-integer-modulus>');
   }
 
-  return a % b;
+  return a - Math.floor(a / b) * b;
 }
 
 /**

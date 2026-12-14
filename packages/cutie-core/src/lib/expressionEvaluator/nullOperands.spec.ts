@@ -1,5 +1,5 @@
 import { DOMParser } from '@xmldom/xmldom';
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { conditionHolds, evaluateExpression, type SubEvaluate } from './index.js';
 
 const QTI_NS = 'http://www.imsglobal.org/xsd/imsqtiasi_v3p0';
@@ -135,6 +135,27 @@ describe('qti-repeat', () => {
 
   test.each(nullValues)('all-NULL (%s) sub-expressions give NULL', (_label, nullValue) => {
     expect(evaluate(`<qti-repeat number-repeats="2">${N}${N}</qti-repeat>`, nullValue)).toBeNull();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test('evaluates its sub-expressions again on each repeat', () => {
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0).mockReturnValueOnce(0.5).mockReturnValueOnce(0.99);
+    expect(evaluate('<qti-repeat number-repeats="3"><qti-random-integer min="1" max="10"/></qti-repeat>', null))
+      .toEqual([1, 6, 10]);
+  });
+});
+
+describe('qti-integer-modulus', () => {
+  const modulus = (x: number, y: number) => evaluate(
+    `<qti-integer-modulus><qti-base-value base-type="integer">${x}</qti-base-value><qti-base-value base-type="integer">${y}</qti-base-value></qti-integer-modulus>`,
+    null
+  );
+
+  // QTI 3 Information Model §2.11.3.25: x - z*y, z being qti-integer-divide's result (rounded down)
+  test.each([[7, 2, 1], [-7, 2, 1], [7, -2, -1], [-7, -2, -1], [6, 3, 0]])('%i mod %i is %i', (x, y, expected) => {
+    expect(modulus(x, y)).toBe(expected);
   });
 });
 
