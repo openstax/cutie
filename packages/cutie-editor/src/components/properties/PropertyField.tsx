@@ -113,23 +113,28 @@ interface CountInputProps {
 function CountInput({ id, value, onChange, required, placeholder, hintId }: CountInputProps): React.JSX.Element {
   const errorId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  // The raw DOM value: '' while the input has badInput
-  const [draft, setDraft] = useState(value);
-  const [error, setError] = useState<CountError | null>(null);
+  // Raw DOM text while editing ('' while the input has badInput); null shows
+  // `value`. Blur sets null rather than a value, so it can't put an old
+  // element's value back if React applies it after a selection change.
+  const [draft, setDraft] = useState<string | null>(null);
+  // Tagged with the saved value it was found for, so an error queued for an
+  // old value (an old element's blur) is never shown against a new one
+  const [checked, setChecked] = useState<{ value: string; error: CountError | null }>({ value, error: null });
+  const error = checked.value === value ? checked.error : null;
 
   // Follow changes made elsewhere (undo, loading an item, selecting another element).
-  // Adjusted during render, so the DOM already shows the new draft when the layout effect checks it.
+  // A draft is kept only when it's the text that saved this value ("007" for "7").
+  // Adjusted during render, so the DOM already shows `value` when the layout effect checks it.
   const [syncedValue, setSyncedValue] = useState(value);
   if (value !== syncedValue) {
     setSyncedValue(value);
-    const shown = draft === '' ? '' : String(Number(draft));
-    if (error !== null || shown !== value) setDraft(value);
+    if (draft !== null && (draft === '' ? '' : String(Number(draft))) !== value) setDraft(null);
   }
 
   /** Flag the saved value when the input can't show it as a count (loaded -1, 1.5, abc) */
   const checkSaved = (input: HTMLInputElement) => {
     const lost = value !== '' && input.value === ''; // sanitized away, e.g. a loaded "abc"
-    setError(lost ? 'format' : readCount(input, required).error);
+    setChecked({ value, error: lost ? 'format' : readCount(input, required).error });
   };
 
   useLayoutEffect(() => {
@@ -142,16 +147,16 @@ function CountInput({ id, value, onChange, required, placeholder, hintId }: Coun
     const input = e.currentTarget;
     const read = readCount(input, required);
     setDraft(input.value);
-    setError(read.error);
+    setChecked({ value, error: read.error });
     if (read.error === null && read.text !== value) onChange(read.text);
   };
 
   const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
     const input = e.currentTarget;
-    // React can't clear '' over badInput ('' != '' is false); writing here also
-    // lets checkSaved read the reset DOM value now
+    // Reset the DOM now: React can't clear '' over badInput ('' != '' is
+    // false), and checkSaved has to read the reset field, not the draft
     input.value = value;
-    setDraft(value);
+    setDraft(null);
     checkSaved(input);
   };
 
@@ -164,7 +169,7 @@ function CountInput({ id, value, onChange, required, placeholder, hintId }: Coun
         min="0"
         step="1"
         className="property-input"
-        value={draft}
+        value={draft ?? value}
         placeholder={placeholder}
         onInput={handleInput}
         onBlur={handleBlur}
