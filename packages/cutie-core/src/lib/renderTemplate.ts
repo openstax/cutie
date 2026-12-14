@@ -12,7 +12,7 @@ import {
 } from './content.js';
 import { canEvaluate } from './deliveryOptions.js';
 import { ResponseEvaluation } from './evaluateResponses.js';
-import { shuffleOrderKey } from './interactionHelpers/shuffleGroups.js';
+import { reorderInPlace, shuffleOrderKey } from './interactionHelpers/shuffleGroups.js';
 import { interactionsIn } from './interactions/index.js';
 import { markKeyAnswers } from './keyAnswer.js';
 import { markKeyGrades } from './keyGrade.js';
@@ -623,7 +623,7 @@ function applyShuffleOrders(
 
     for (const group of hooks.shuffleGroups(interaction)) {
       const order = shuffleOrders[shuffleOrderKey(responseIdentifier, group)];
-      if (order) group.reorder(order);
+      if (order) reorderInPlace(group.choices, order);
     }
   }
 }
