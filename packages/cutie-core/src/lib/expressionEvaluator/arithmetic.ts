@@ -8,8 +8,35 @@ import { evaluateOperands, requireNumbers } from './operands.js';
 import type { SubEvaluate } from './types.js';
 
 /**
- * Evaluate qti-sum element. NULL if any operand is NULL (QTI 3 Information
- * Model §2.11.3.40). Booleans count as 1 or 0, an extension for counting matches.
+ * Collect the values of an operator's sub-expressions, which may have single,
+ * multiple or ordered cardinality, flattening containers into their members.
+ * Returns null when any sub-expression is NULL (including an empty container),
+ * since the operator's result is then NULL. Each operator checks the types of
+ * the values itself.
+ */
+function collectFlattenedOperands(
+  element: Element,
+  itemDoc: Document,
+  variables: Record<string, unknown>,
+  subEvaluate: SubEvaluate
+): unknown[] | null {
+  const values: unknown[] = [];
+
+  for (const child of getChildElements(element)) {
+    const value = subEvaluate(child, itemDoc, variables);
+    if (isNullValue(value)) {
+      return null;
+    }
+    values.push(...(Array.isArray(value) ? value : [value]));
+  }
+
+  return values;
+}
+
+/**
+ * Evaluate qti-sum element. NULL if any sub-expression is NULL (QTI 3
+ * Information Model §2.11.3.40). Booleans count as 1 or 0, an extension for
+ * counting matches.
  */
 export function evaluateSum(
   element: Element,
@@ -17,13 +44,11 @@ export function evaluateSum(
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
 ): number | null {
-  let sum = 0;
+  const values = collectFlattenedOperands(element, itemDoc, variables, subEvaluate);
+  if (values === null) return null;
 
-  for (const child of getChildElements(element)) {
-    const value = subEvaluate(child, itemDoc, variables);
-    if (isNullValue(value)) {
-      return null;
-    }
+  let sum = 0;
+  for (const value of values) {
     if (typeof value === 'boolean') {
       sum += value ? 1 : 0;
     } else if (typeof value === 'number') {
@@ -32,12 +57,11 @@ export function evaluateSum(
       throw new Error(`Expected number value in <qti-sum>, got ${typeof value}`);
     }
   }
-
   return sum;
 }
 
 /**
- * Evaluate qti-product element. NULL if any operand is NULL (QTI 3
+ * Evaluate qti-product element. NULL if any sub-expression is NULL (QTI 3
  * Information Model §2.11.3.16).
  */
 export function evaluateProduct(
@@ -46,26 +70,23 @@ export function evaluateProduct(
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
 ): number | null {
-  let product = 1;
+  const values = collectFlattenedOperands(element, itemDoc, variables, subEvaluate);
+  if (values === null) return null;
 
-  for (const child of getChildElements(element)) {
-    const value = subEvaluate(child, itemDoc, variables);
-    if (isNullValue(value)) {
-      return null;
-    }
+  let product = 1;
+  for (const value of values) {
     if (typeof value !== 'number') {
       throw new Error(`Expected number value in <qti-product>, got ${typeof value}`);
     }
     product *= value;
   }
-
   return product;
 }
 
 /**
- * Collect the numeric operands of qti-min / qti-max, flattening multiple and
- * ordered containers. Returns null when any sub-expression is NULL (including
- * an empty container) or not numeric, since the operator's result is then NULL.
+ * The numeric operands of qti-min / qti-max. Null when any sub-expression is
+ * NULL or not numeric, or there are none, since the operator's result is then
+ * NULL (QTI 3 Information Model §2.11.3.13, §2.11.3.14).
  */
 function collectNumericOperands(
   element: Element,
@@ -73,22 +94,9 @@ function collectNumericOperands(
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
 ): number[] | null {
-  const numbers: number[] = [];
-
-  for (const child of getChildElements(element)) {
-    const value = subEvaluate(child, itemDoc, variables);
-    if (isNullValue(value)) {
-      return null;
-    }
-    for (const v of Array.isArray(value) ? value : [value]) {
-      if (typeof v !== 'number') {
-        return null;
-      }
-      numbers.push(v);
-    }
-  }
-
-  return numbers.length > 0 ? numbers : null;
+  const values = collectFlattenedOperands(element, itemDoc, variables, subEvaluate);
+  if (values === null || values.length === 0) return null;
+  return values.every((value): value is number => typeof value === 'number') ? values : null;
 }
 
 /**

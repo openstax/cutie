@@ -63,6 +63,9 @@ export interface AttemptState {
   /**
    * xAPI-compatible score for this attempt.
    * Null if either raw score or max score cannot be determined (non-scored items).
+   * While `pendingManualScoring` is set it reflects the outcomes before
+   * external scoring (a numeric outcome with no default starts at 0) and
+   * isn't final.
    */
   score: Score | null;
 
@@ -99,7 +102,8 @@ export interface AttemptState {
 
   /**
    * Present when the item needs external scoring (e.g., human or AI grading).
-   * Contains metadata for the scorer to use. Cleared by `setScore()`.
+   * Contains metadata for the scorer to use. Cleared by `setScore()`;
+   * `score` isn't final until then.
    */
   pendingManualScoring?: { maxScore: number };
 
