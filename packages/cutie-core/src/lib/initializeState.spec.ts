@@ -2703,6 +2703,67 @@ describe('initializeState', () => {
       expect(state.shuffleOrders?.RESPONSE).toContain('C');
     });
 
+    test('generates shuffle order for order interaction with shuffle="true"', () => {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+        <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="order-shuffle-test">
+          <qti-response-declaration identifier="RESPONSE" cardinality="ordered" base-type="identifier"/>
+          <qti-item-body>
+            <qti-order-interaction response-identifier="RESPONSE" shuffle="true">
+              <qti-simple-choice identifier="A">Choice A</qti-simple-choice>
+              <qti-simple-choice identifier="B">Choice B</qti-simple-choice>
+              <qti-simple-choice identifier="C">Choice C</qti-simple-choice>
+            </qti-order-interaction>
+          </qti-item-body>
+        </qti-assessment-item>`;
+
+      const itemDoc = parser.parseFromString(xml, 'text/xml');
+      const state = initializeState(itemDoc);
+
+      expect(state.shuffleOrders?.RESPONSE).toHaveLength(3);
+      expect(state.shuffleOrders?.RESPONSE).toEqual(expect.arrayContaining(['A', 'B', 'C']));
+    });
+
+    test('respects fixed="true" on order interaction choices', () => {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+        <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="order-fixed-test">
+          <qti-response-declaration identifier="RESPONSE" cardinality="ordered" base-type="identifier"/>
+          <qti-item-body>
+            <qti-order-interaction response-identifier="RESPONSE" shuffle="true">
+              <qti-simple-choice identifier="A" fixed="true">Choice A</qti-simple-choice>
+              <qti-simple-choice identifier="B">Choice B</qti-simple-choice>
+              <qti-simple-choice identifier="C">Choice C</qti-simple-choice>
+              <qti-simple-choice identifier="D" fixed="true">Choice D</qti-simple-choice>
+            </qti-order-interaction>
+          </qti-item-body>
+        </qti-assessment-item>`;
+
+      const itemDoc = parser.parseFromString(xml, 'text/xml');
+      const state = initializeState(itemDoc);
+
+      expect(state.shuffleOrders?.RESPONSE).toHaveLength(4);
+      expect(state.shuffleOrders?.RESPONSE?.[0]).toBe('A');
+      expect(state.shuffleOrders?.RESPONSE?.[3]).toBe('D');
+    });
+
+    test('does not generate shuffle order for order interaction without a shuffle attribute', () => {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+        <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="order-no-shuffle-test">
+          <qti-response-declaration identifier="RESPONSE" cardinality="ordered" base-type="identifier"/>
+          <qti-item-body>
+            <qti-order-interaction response-identifier="RESPONSE">
+              <qti-simple-choice identifier="A">Choice A</qti-simple-choice>
+              <qti-simple-choice identifier="B">Choice B</qti-simple-choice>
+              <qti-simple-choice identifier="C">Choice C</qti-simple-choice>
+            </qti-order-interaction>
+          </qti-item-body>
+        </qti-assessment-item>`;
+
+      const itemDoc = parser.parseFromString(xml, 'text/xml');
+      const state = initializeState(itemDoc);
+
+      expect(state.shuffleOrders).toBeUndefined();
+    });
+
     test('generates shuffle order for gap-match interaction', () => {
       const xml = `<?xml version="1.0" encoding="UTF-8"?>
         <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="gap-match-test">
