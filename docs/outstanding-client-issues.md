@@ -116,22 +116,46 @@ a gap or slot. Keyboard users can (WCAG 2.1.1 is met).
 **Possible direction:** needs a design call, for both interactions. One option: activating the
 picked-up choice's own option in its bank (or the bank) returns it.
 
-## A gap-match choice can't move to an empty gap once max-associations is reached
+## A gap match counts the gap a choice was picked up from as available
 
-**Issue:** moving a placed choice to an empty gap, by picking it up and clicking
-the gap or by dragging it, checks `canPlaceInGap` before it empties the gap the
-choice came from (`gapMatchInteraction/controller.ts`). Once the response holds
-`max-associations` pairs, the empty gap is refused, though the move wouldn't add
-a pair. The match controller counts the pairs a move removes
-(`MatchAssociations`), so match doesn't have this problem.
+**Issue:** while a choice picked up from a gap is held, that gap is highlighted as a drop target
+and counted in "N gaps available", though the announcement says "Move it to another gap"
+(`gapMatchInteraction/controller.ts`, `canPlaceInGap`). Match leaves its source slot out.
 
-**Impact:** with `max-associations="1"`, which is also the QTI 3 default, a
-learner who placed a choice in the wrong gap must remove it before placing it
-again. The samples and example items set `max-associations="0"`, so they aren't
-affected.
+**Impact:** the count is one too high. With `max-associations="1"` and two gaps, a learner hears
+"2 gaps available" when one gap can take the choice.
 
-**Possible direction:** in the click and drag move paths, leave the source gap
-out of the count, as `MatchAssociations` does.
+**Possible direction:** leave the source gap out of the highlight and the count, as match does,
+keeping it a tab stop (activating it cancels). How a gap that is both selected and a drop target
+should look is a visual-design call (`docs/visual-design.md`).
+
+## Gap-match drops read the drag from its data, not the tracked drag
+
+**Issue:** the gap and word bank `drop` handlers parse `choice:<id>` / `gap:<id>` from
+`dataTransfer`, while the drag-over handler reads the drag tracked when it started (`this.drag`)
+(`gapMatchInteraction/controller.ts`). The two records of one drag can disagree: a drag from
+another gap match on the page isn't tracked, so drag-over accepts it, and the drop looks its ids
+up in this interaction. Match's drops read only `this.drag` and ignore drags that aren't theirs.
+
+**Impact:** with two gap matches on a page that share gap identifiers, dragging between them can
+move a choice inside the target interaction instead of doing nothing.
+
+**Possible direction:** read `this.drag` in the gap and bank drops, as match does.
+
+## Gap match keeps its own copy of the association rules
+
+**Issue:** gap match checks max-associations, match-max, match-group and the pairs an edit frees
+in its own controller (`canPlaceInGap`, `isChoiceExhausted`), while match keeps them in
+`MatchAssociations` (`matchInteraction/associations.ts`). The copies already differ: gap match's
+placement check ignores the choice's match-max (it's checked only when a bank choice is picked up
+or dragged), where `MatchAssociations.blocker` checks both sides on every add.
+
+**Impact:** each rule fix has to be made twice, and the two interactions can enforce the same QTI
+attribute differently (as with moves at max-associations, fixed in one first).
+
+**Possible direction:** move `MatchAssociations`' rule core into a shared, interaction-agnostic
+association model, with gap match using it and treating gaps as capacity-1 targets. Needs a
+design pass.
 
 ## Invalid count attributes are read three ways
 
