@@ -29,7 +29,7 @@ function classify(doc: Document): ResponseProcessingConfig {
 function itemBody(doc: Document, responseIdentifiers: string[], feedbackIdentifiers: string[] = []): Element {
   const body = doc.createElementNS(QTI_NAMESPACE, 'qti-item-body');
   for (const identifier of responseIdentifiers) {
-    const interaction = doc.createElementNS(QTI_NAMESPACE, 'qti-hotspot-interaction');
+    const interaction = doc.createElementNS(QTI_NAMESPACE, 'qti-graphic-gap-match-interaction');
     interaction.setAttribute('response-identifier', identifier);
     body.appendChild(interaction);
   }

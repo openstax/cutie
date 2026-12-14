@@ -207,18 +207,3 @@ function runRules<C>(
 - TypeScript doesn't flag an ignored return value, so a caller can still drop
   `flow`. Every caller that runs nested rules should go through `runRules`
   rather than looping by hand.
-
-## Hotspot max-choices and min-choices aren't checked on submission
-
-**Issue:** `qti-hotspot-interaction` has no `validate` or `maxChoices` hook
-(`packages/cutie-core/src/lib/interactions/hotspot.ts`). QTI 3 gives its
-`max-choices` a default of 1 (Information Model, HotspotInteraction), and
-`min-choices` defaults to 0, as for choice and hottext.
-
-**Impact:** a hotspot response of any length passes validation, and its maximum
-score isn't inferred from `max-choices`. The client doesn't render hotspot yet,
-so no learner reaches it.
-
-**Suggested fix:** give hotspot the same hooks as choice and hottext:
-`choiceCountViolations` and a `maxChoices` that reads `max-choices` with
-`readCountLimit` and a default of 1.

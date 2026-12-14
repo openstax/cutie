@@ -843,6 +843,41 @@ describe('deriveMaxScore', () => {
     });
   });
 
+  describe('Hotspot max-choices', () => {
+    const hotspotItem = (attrs: string) => parseXML(`
+      <qti-assessment-item>
+        <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier">
+          <qti-mapping default-value="-1" lower-bound="0">
+            <qti-map-entry map-key="H1" mapped-value="1"/>
+            <qti-map-entry map-key="H2" mapped-value="2"/>
+            <qti-map-entry map-key="H3" mapped-value="3"/>
+          </qti-mapping>
+        </qti-response-declaration>
+        <qti-item-body>
+          <qti-hotspot-interaction response-identifier="RESPONSE" ${attrs}>
+            <object type="image/png" data="map.png" width="400" height="100"></object>
+            <qti-hotspot-choice identifier="H1" shape="circle" coords="50,50,20"/>
+            <qti-hotspot-choice identifier="H2" shape="circle" coords="150,50,20"/>
+            <qti-hotspot-choice identifier="H3" shape="circle" coords="250,50,20"/>
+            <qti-hotspot-choice identifier="H4" shape="circle" coords="350,50,20"/>
+          </qti-hotspot-interaction>
+        </qti-item-body>
+      </qti-assessment-item>
+    `);
+
+    test('sums the best max-choices positive values', () => {
+      expect(deriveMaxScore(hotspotItem('max-choices="2"'), {})).toBe(5);
+    });
+
+    test('defaults max-choices to 1', () => {
+      expect(deriveMaxScore(hotspotItem(''), {})).toBe(3);
+    });
+
+    test('sums every positive value when max-choices is 0', () => {
+      expect(deriveMaxScore(hotspotItem('max-choices="0"'), {})).toBe(6);
+    });
+  });
+
   describe('Select point max-choices', () => {
     const selectPointItem = (maxChoices: string, defaultValue = '0') => parseXML(`
       <qti-assessment-item>
