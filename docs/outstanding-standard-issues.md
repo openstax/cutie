@@ -102,28 +102,6 @@ usually the answer or close to it.
 **Suggested fix:** add `shuffleGroups: (interaction) =>
 [childShuffleGroup(interaction, 'qti-simple-choice')]` when order support lands.
 
-## Map entries match identifiers case-insensitively
-
-**Issue:** `findMapEntry` (`packages/cutie-core/src/lib/responseDeclarations.ts`)
-matches every map key case-insensitively unless the entry sets
-`case-sensitive="true"`, whatever the response's base type. QTI 3 gives
-MapEntry's `case-sensitive` (Information Model §7.21.3, default false) to
-"whether or not a qti-map-entry string is matched case sensitively", and says
-identifiers "are always compared case-sensitively". So the case-insensitive
-default is right for `string` responses, but not for `identifier`, `pair` or
-`directedPair` ones.
-
-**Impact:** only an interaction with two identifiers that differ by case alone
-is affected. With choices `a` and `A` and a map entry `A` worth 1, picking `a`
-scores 1, and the per-control grades (`keyGrade.ts`, which looks values up the
-same way) mark it correct. A crafted submission can also use case variants to
-score above the maximum: `mapResponse` counts `A` and `a` as different values
-but maps both to `A`'s entry, so `['A', 'a']` scores 2, and likewise
-`['S0 T0', 's0 t0']` for pairs.
-
-**Suggested fix:** apply the case-insensitive default only to `string`
-responses, in `findMapEntry`, so scoring and grading change together.
-
 ## match-min isn't checked on submission
 
 **Issue:** `pairingUseViolations`
@@ -152,13 +130,28 @@ interaction, is accepted.
 
 **Impact:** only a crafted submission can hold such a pair, since the client
 offers only the pairings the item allows. It earns something when the mapping
-credits it, including through the case-insensitive map lookup (see "Map
-entries match identifiers case-insensitively"). A case variant such as
-`s0 t0` names no choice or target, so the use limits skip it, yet it maps to
-the `S0 T0` entry, and `['S0 T0', 's0 t0']` scores above the maximum.
+credits it: a forbidden pair that has a map entry, or a pair naming no choice
+or target when the mapping's `default-value` is above 0.
 
 **Suggested fix:** reject pairs outside `pairingsAt`
 (`interactionHelpers/pairings.ts`) in the same `validate` hooks.
+
+## Case variants of a string can each hit one case-insensitive map entry
+
+**Issue:** `mapResponse` (`packages/cutie-core/src/lib/responseDeclarations.ts`)
+counts each distinct value of a container once, comparing values exactly,
+but matches string keys case-insensitively by default. So `['York', 'york']`
+maps a `york` entry twice. QTI 3 has `qti-map-response` count the same value
+once, and `York` and `york` are different string values, so this is
+arguably conformant. The spec doesn't say how the two rules combine.
+
+**Impact:** only a `string` response with multiple or ordered cardinality.
+No sample or example has one, and the client's text entries don't produce
+one, so it's reached mainly by a crafted submission. It can score above
+what the author intended.
+
+**Direction:** undecided. Dedupe by the entry a value hits, or with the same
+case folding `findMapEntry` uses.
 
 ## Exit rules stop processing by throwing
 

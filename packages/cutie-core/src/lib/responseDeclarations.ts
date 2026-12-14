@@ -121,11 +121,15 @@ function parseBound(element: Element, name: string): number | null {
 export function getResponseMapping(itemDoc: Document, identifier: string): ResponseMapping | null {
   const declaration = getResponseDeclaration(itemDoc, identifier);
   const mappingElement = declaration?.getElementsByTagName('qti-mapping')[0];
-  if (!mappingElement) return null;
+  if (!declaration || !mappingElement) return null;
 
   const defaultValue = parseFloat(mappingElement.getAttribute('default-value') || '0');
 
-  const isPair = declaration?.getAttribute('base-type') === 'pair';
+  const baseType = declaration.getAttribute('base-type') || 'identifier';
+  const isPair = baseType === 'pair';
+  // case-sensitive applies to string matching only; identifiers (and the pairs
+  // made of them) are always compared case-sensitively
+  const isString = baseType === 'string';
   const mapEntries: MapEntry[] = [];
   const mapEntryElements = mappingElement.getElementsByTagName('qti-map-entry');
 
@@ -133,7 +137,7 @@ export function getResponseMapping(itemDoc: Document, identifier: string): Respo
     const entry = mapEntryElements[j];
     const mapKey = entry.getAttribute('map-key');
     const mappedValue = entry.getAttribute('mapped-value');
-    const caseSensitive = entry.getAttribute('case-sensitive') === 'true';
+    const caseSensitive = !isString || entry.getAttribute('case-sensitive') === 'true';
     if (mapKey && mappedValue) {
       mapEntries.push({
         mapKey: isPair ? normalizePair(mapKey) : mapKey,
@@ -153,8 +157,9 @@ export function getResponseMapping(itemDoc: Document, identifier: string): Respo
 
 /**
  * Get mapped value for a given response value.
- * Per QTI spec, string mapping is case-insensitive by default.
- * Individual map entries can override this with case-sensitive="true".
+ * String keys match case-insensitively by default; an entry can set
+ * case-sensitive="true". Keys of any other base type match exactly (see
+ * getResponseMapping).
  */
 export function getMappedValue(value: unknown, mapping: ResponseMapping): number {
   return findMapEntry(value, mapping)?.mappedValue ?? mapping.defaultValue;
@@ -162,8 +167,9 @@ export function getMappedValue(value: unknown, mapping: ResponseMapping): number
 
 /**
  * The map entry a response value hits, or null when it hits none (and the
- * mapping's default value applies). String keys match case-insensitively
- * unless the entry is case-sensitive, as for qti-map-response.
+ * mapping's default value applies). Keys match case-insensitively unless the
+ * entry is case-sensitive, which getResponseMapping sets for every non-string
+ * key.
  */
 export function findMapEntry(value: unknown, mapping: ResponseMapping): MapEntry | null {
   const key = String(value);
@@ -476,6 +482,7 @@ function isPointInArea(x: number, y: number, shape: string, coords: number[]): b
 export interface MapEntry {
   mapKey: string;
   mappedValue: number;
+  /** Whether the key must match exactly: always for non-string base types, else the entry's case-sensitive (default false) */
   caseSensitive: boolean;
 }
 

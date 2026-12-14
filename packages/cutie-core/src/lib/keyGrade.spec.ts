@@ -120,6 +120,22 @@ const graded = (doc: Document, tag: string): string[] =>
   });
 
 describe('markKeyGrades', () => {
+  test('does not mark an identifier that differs from a credited one only by case', async () => {
+    const item = wrap(
+      `<qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier">
+        <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
+        <qti-mapping default-value="0"><qti-map-entry map-key="A" mapped-value="1"/></qti-mapping>
+      </qti-response-declaration>`,
+      `<qti-choice-interaction response-identifier="RESPONSE" max-choices="0">
+        <qti-simple-choice identifier="A">A</qti-simple-choice>
+        <qti-simple-choice identifier="a">a</qti-simple-choice>
+      </qti-choice-interaction>`,
+      mapScore(),
+    );
+    expect(graded(await finish(item, ['a']), 'qti-simple-choice')).toEqual(['a:incorrect']);
+    expect(marked(await finish(item, ['A', 'a']), 'qti-simple-choice')).toEqual(['A']);
+  });
+
   test('marks a text entry whose value hits a case-insensitive map entry in another case', async () => {
     const doc = await finish(textEntryItem, 'Hydrogen');
     expect(marked(doc, 'qti-text-entry-interaction')).toEqual(['RESPONSE']);
