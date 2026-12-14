@@ -3,7 +3,8 @@ import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
 import { beginAttempt, renderPreview, submitResponse } from '../index.js';
 import { resolveDeliveryOptions } from './deliveryOptions.js';
-import { renderTemplate } from './renderTemplate.js';
+import { initializeState } from './initializeState.js';
+import { buildPreviewDocument, renderTemplate } from './renderTemplate.js';
 
 /**
  * Normalizes XML string by parsing and re-serializing it.
@@ -1638,6 +1639,30 @@ describe('renderTemplate', () => {
       });
 
       expect(template).not.toContain('Rubric with no view');
+    });
+  });
+
+  describe('10. Preview modal feedback', () => {
+    test('keeps namespaced attributes of a modal feedback in their namespace', () => {
+      const XML_NS = 'http://www.w3.org/XML/1998/namespace';
+      const XMLNS_NS = 'http://www.w3.org/2000/xmlns/';
+      const itemXml = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+    identifier="modal" title="Modal" adaptive="false" time-dependent="false">
+  <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
+  <qti-item-body><p>Question</p></qti-item-body>
+  <qti-modal-feedback xmlns:ex="urn:example" xml:lang="fr" ex:note="kept"
+      outcome-identifier="FEEDBACK" identifier="DONE" show-hide="show"><ex:x>Well done</ex:x></qti-modal-feedback>
+</qti-assessment-item>`;
+
+      const itemDoc = parser.parseFromString(itemXml, 'text/xml');
+      const state = initializeState(itemDoc, resolveDeliveryOptions({ shuffleOverride: 'never' }));
+      // Checks the DOM, not renderPreview's string: a plain xml:lang attribute serializes to the same text
+      const block = buildPreviewDocument(itemDoc, state, true).getElementsByTagName('qti-feedback-block')[0];
+
+      expect(block?.getAttributeNS(XMLNS_NS, 'ex')).toBe('urn:example');
+      expect(block?.getAttributeNS(XML_NS, 'lang')).toBe('fr');
+      expect(block?.getAttributeNS('urn:example', 'note')).toBe('kept');
+      expect(block?.getAttribute('identifier')).toBe('DONE');
     });
   });
 

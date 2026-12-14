@@ -1,5 +1,6 @@
 /* spell-checker: ignore inlines MATHML */
 import { AttemptState, FeedbackIdentity, ProcessingOptions } from '../types.js';
+import { copyAttributes } from '../utils/dom.js';
 import { isNullValue } from '../utils/nullValue.js';
 import { createValueContainer } from '../utils/valueContainer.js';
 import {
@@ -181,9 +182,7 @@ function modalFeedbackToBlocks(root: Element): void {
 
   for (const modal of Array.from(root.getElementsByTagName('qti-modal-feedback'))) {
     const block = root.ownerDocument.createElementNS(modal.namespaceURI, 'qti-feedback-block');
-    for (const attribute of Array.from(modal.attributes)) {
-      block.setAttribute(attribute.name, attribute.value);
-    }
+    copyAttributes(modal, block);
     while (modal.firstChild) {
       block.appendChild(modal.firstChild);
     }
@@ -482,9 +481,7 @@ function substituteMathVariables(
       const qualifiedName = element.prefix ? `${element.prefix}:${numberName}` : numberName;
       const number = root.ownerDocument.createElementNS(MATHML_NAMESPACE, qualifiedName);
       // Attributes carry over as authored, including a ci's type, which may not be a valid cn type
-      for (const attribute of Array.from(element.attributes)) {
-        number.setAttributeNS(attribute.namespaceURI, attribute.name, attribute.value);
-      }
+      copyAttributes(element, number);
       number.appendChild(root.ownerDocument.createTextNode(String(values[name])));
       element.parentNode?.replaceChild(number, element);
     }
