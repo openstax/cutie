@@ -1656,6 +1656,7 @@ describe('renderTemplate', () => {
 
       const itemDoc = parser.parseFromString(itemXml, 'text/xml');
       const state = initializeState(itemDoc, resolveDeliveryOptions({ shuffleOverride: 'never' }));
+      // Checks the DOM, not renderPreview's string: a plain xml:lang attribute serializes to the same text
       const block = buildPreviewDocument(itemDoc, state, true).getElementsByTagName('qti-feedback-block')[0];
 
       expect(block?.getAttributeNS(XMLNS_NS, 'ex')).toBe('urn:example');
