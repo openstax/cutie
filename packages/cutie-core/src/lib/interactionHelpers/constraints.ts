@@ -1,7 +1,7 @@
 import { byIdentifier } from '../../utils/dom.js';
 import { splitDirectedPair, toStringList } from '../../utils/typeParser.js';
 import { matchesXmlSchemaPattern } from '../../utils/xmlSchemaPattern.js';
-import { allowsPairing, type Target, usesOf } from './pairings.js';
+import { allowsPairing, type Target, targetById, usesOf } from './pairings.js';
 
 /**
  * Checks of a submitted response against the constraints its interaction
@@ -63,14 +63,27 @@ function countViolations(
 }
 
 /**
+ * The pairs of a directedPair "source target" response that break what the
+ * interaction allows: pairs it doesn't declare or that a match-group excludes,
+ * and uses past a source's match-max or what a target holds
+ */
+export function pairViolations(sources: Element[], targets: Target[], response: unknown): ConstraintViolation[] {
+  return [
+    ...pairingUseViolations(sources, targets, response),
+    ...disallowedPairViolations(sources, targets, response),
+  ];
+}
+
+/**
  * The uses that a response of directedPairs "source target" makes past what
  * each source and target allows: a source's match-max ("If match-max is 0
  * there is no restriction", QTI 3 Information Model, SimpleAssociableChoice,
  * GapText and GapImg `match-max`) and what a target holds, such as a gap's one
  * choice. Each is reported as match-max. Duplicate pairs count every time;
- * identifiers that are neither a source nor a target are skipped.
+ * identifiers that are neither a source nor a target are skipped here and
+ * reported by disallowedPairViolations.
  */
-export function pairingUseViolations(sources: Element[], targets: Target[], response: unknown): ConstraintViolation[] {
+function pairingUseViolations(sources: Element[], targets: Target[], response: unknown): ConstraintViolation[] {
   const sourceUses = new Map<string, number>();
   const targetUses = new Map<string, number>();
   for (const value of toStringList(response)) {
@@ -105,12 +118,13 @@ export function pairingUseViolations(sources: Element[], targets: Target[], resp
  * SimpleAssociableChoice, Gap, GapText and GapImg `match-group`). Duplicate
  * pairs are reported every time.
  */
-export function disallowedPairViolations(sources: Element[], targets: Target[], response: unknown): ConstraintViolation[] {
+function disallowedPairViolations(sources: Element[], targets: Target[], response: unknown): ConstraintViolation[] {
   return toStringList(response).flatMap((value) => {
     const { source: sourceId, target: targetId } = splitDirectedPair(value);
     const [source] = byIdentifier(sources, sourceId);
-    const target = targets.find(({ element }) => element.getAttribute('identifier') === targetId);
+    const target = targetById(targets, targetId);
     if (!source || !target) {
+      // An unknown target has no noun of its own, so it's called a target
       const noun = target?.noun.toLowerCase() ?? 'target';
       return [{ constraint: 'pairing', message: `"${value.trim()}" doesn't pair a choice with a ${noun} of the interaction` }];
     }

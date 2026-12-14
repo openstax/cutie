@@ -24,7 +24,7 @@ Note: QTI 3 types `match-group` as an IdentifierList and describes it only as "a
 |---|---|---|---|
 | identifier | advanced | :white_check_mark: | |
 | match-max | advanced | :white_check_mark: | 0 = unlimited reuse |
-| match-group | not in checklist | :white_check_mark: | the gaps it may fill (see note) |
+| match-group | not in checklist | :white_check_mark: | client + server validation; the gaps it may fill (see note) |
 | match-min | not in checklist | :x: | |
 | template-identifier | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
 | show-hide | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
@@ -35,7 +35,7 @@ Note: QTI 3 types `match-group` as an IdentifierList and describes it only as "a
 |---|---|---|---|
 | identifier | advanced | :white_check_mark: | |
 | match-max | advanced | :white_check_mark: | |
-| match-group | not in checklist | :white_check_mark: | the gaps it may fill (see note) |
+| match-group | not in checklist | :white_check_mark: | client + server validation; the gaps it may fill (see note) |
 | match-min | not in checklist | :x: | |
 | object-label | not in checklist | :x: | alt text for the image |
 | top | not in checklist | :x: | CSS positioning |
@@ -48,7 +48,7 @@ Note: QTI 3 types `match-group` as an IdentifierList and describes it only as "a
 | attribute | cert | cutie | notes |
 |---|---|---|---|
 | identifier | advanced | :white_check_mark: | |
-| match-group | not in checklist | :white_check_mark: | the choices it accepts (see note) |
+| match-group | not in checklist | :white_check_mark: | client + server validation; the choices it accepts (see note) |
 | required | not in checklist | :x: | |
 | template-identifier | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
 | show-hide | not in checklist | :white_check_mark: | processed in processTemplateConditionals |

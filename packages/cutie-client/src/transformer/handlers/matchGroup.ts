@@ -25,7 +25,9 @@ export function parseMatchGroup(element: Element): string[] {
 
 /**
  * Whether match-group lets two elements pair: each side that has a
- * match-group must name the other; a side without one adds no restriction
+ * match-group must name the other; a side without one adds no restriction.
+ * cutie-core rejects submitted pairs by the same rule (allowsPairing in
+ * interactionHelpers/pairings.ts); keep the two in step.
  */
 export function matchGroupsAllow(a: MatchGroupMember, b: MatchGroupMember): boolean {
   if (a.matchGroups.size > 0 && !a.matchGroups.has(b.identifier)) return false;

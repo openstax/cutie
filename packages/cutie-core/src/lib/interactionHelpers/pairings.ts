@@ -1,3 +1,4 @@
+import { byIdentifier } from '../../utils/dom.js';
 import { splitDirectedPair } from '../../utils/typeParser.js';
 
 /**
@@ -13,6 +14,11 @@ export interface Target {
   holds: number;
   /** What the interaction calls it in messages, such as "Gap" */
   noun: string;
+}
+
+/** The target with an identifier, if there is one */
+export function targetById(targets: Target[], identifier: string): Target | undefined {
+  return targets.find(({ element }) => element.getAttribute('identifier') === identifier);
 }
 
 /**
@@ -38,14 +44,19 @@ export function countPairings(sources: Element[], targets: Element[]): number {
  */
 export function pairingsAt(sources: Element[], targets: Element[], pairing: string): string[] {
   const { target: identifier } = splitDirectedPair(pairing);
-  const target = targets.find((element) => element.getAttribute('identifier') === identifier);
+  const [target] = byIdentifier(targets, identifier);
   if (!target) return [];
   return sources
     .filter((source) => allowsPairing(source, target))
     .map((source) => `${source.getAttribute('identifier') ?? ''} ${identifier}`);
 }
 
-/** Whether a source and target may be paired: each side's match-group, when it has one, names the other */
+/**
+ * Whether a source and target may be paired: each side's match-group, when it
+ * has one, names the other. The client applies the same rule when placing
+ * choices (matchGroupsAllow in cutie-client transformer/handlers/matchGroup.ts);
+ * keep the two in step.
+ */
 export function allowsPairing(source: Element, target: Element): boolean {
   return allowsMatch(source, target) && allowsMatch(target, source);
 }
