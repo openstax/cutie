@@ -121,6 +121,18 @@ describe('PropertyField', () => {
     expect(input().step).toBe('1');
   });
 
+  it('marks a required field with aria-required and hides the visual marker', () => {
+    render({ value: '1', required: true });
+    expect(input().getAttribute('aria-required')).toBe('true');
+    expect(container.querySelector('.required-indicator')?.getAttribute('aria-hidden')).toBe('true');
+
+    render({ value: '', type: 'text', required: true });
+    expect(input().getAttribute('aria-required')).toBe('true');
+
+    render({ value: '1' });
+    expect(input().getAttribute('aria-required')).toBeNull();
+  });
+
   it('saves each keystroke of a valid count', () => {
     const onChange = render({ value: '' });
     type(input(), '12');

@@ -7,6 +7,10 @@ interface PropertyFieldProps {
   onChange: (value: string) => void;
   /** 'count' takes a whole number, 0 or more (QTI NonNegativeInteger) */
   type?: 'text' | 'count';
+  /**
+   * Shows the required marker. For count fields it also blocks saving an
+   * empty value; for text fields it only shows the marker.
+   */
   required?: boolean;
   placeholder?: string;
   /** A hint shown under the input, and read as its description */
@@ -34,7 +38,7 @@ export function PropertyField({
     <div className="property-field">
       <label className="property-label" htmlFor={id}>
         {label}
-        {required && <span className="required-indicator">*</span>}
+        {required && <span className="required-indicator" aria-hidden="true">*</span>}
       </label>
       {type === 'count' ? (
         <CountInput
@@ -53,6 +57,7 @@ export function PropertyField({
           onChange={(e) => onChange(e.target.value)}
           className="property-input"
           placeholder={placeholder}
+          aria-required={required || undefined}
           aria-describedby={describedBy}
         />
       )}
@@ -73,12 +78,16 @@ export interface CountSource {
 
 /**
  * Read a `type="number" min="0" step="1"` input as a count: canonical integer
- * text, '' for empty, or an error
+ * text, '' for empty, or an error.
+ *
+ * Only values the browser can't read as a whole number are flagged, so a
+ * loaded "1e2" or "1.0" passes, and is saved canonically ("100", "1") on edit.
  */
 export function readCount(input: CountSource, required: boolean): CountRead {
   const { badInput, rangeUnderflow, stepMismatch } = input.validity;
   if (badInput || rangeUnderflow || stepMismatch) return { text: '', error: 'format' };
   if (input.value === '') return required ? { text: '', error: 'required' } : { text: '', error: null };
+  // Past 2^53 the number no longer holds the exact integer that was typed
   if (!Number.isSafeInteger(input.valueAsNumber)) return { text: '', error: 'format' };
   return { text: String(input.valueAsNumber), error: null };
 }
@@ -159,6 +168,7 @@ function CountInput({ id, value, onChange, required, placeholder, hintId }: Coun
         placeholder={placeholder}
         onInput={handleInput}
         onBlur={handleBlur}
+        aria-required={required || undefined}
         aria-invalid={error !== null || undefined}
         aria-describedby={[hintId, error && errorId].filter(Boolean).join(' ') || undefined}
       />

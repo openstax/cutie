@@ -203,6 +203,37 @@ fields (`PropertyField` with `type="count"`), and consider a native
 `type="number"` input like theirs.
 
 
+## Typing into Max Choices drops correct answers on the way
+
+**Issue:** the editor's choice properties panel (`cutie-editor`
+`interactions/choice/PropertiesPanel.tsx`) saves Max Choices on every
+keystroke. When it saves `1`, it switches the response to single cardinality
+and keeps only the first correct answer. Typing `10` or `12` passes through `1`
+on the way, so that runs mid-edit. This is an editor problem; it's logged here
+because there is no editor issues file yet.
+
+**Impact:** an author who types a two-digit Max Choices starting with 1 loses
+all but one correct answer, with no warning.
+
+**Possible direction:** apply the cardinality change only when the field is
+committed (on blur), or keep the dropped correct values until the edit ends.
+
+
+## The editor doesn't check min-choices against max-choices
+
+**Issue:** QTI 3 requires a choice interaction's `min-choices` to be no more
+than `max-choices` when `max-choices` isn't 0 (Info Model,
+ChoiceInteraction). The editor's Min Choices and Max Choices fields are
+checked one at a time, so it saves items that break this. This is an editor
+problem; it's logged here because there is no editor issues file yet.
+
+**Impact:** an author can save an item that no response can satisfy, with no
+warning.
+
+**Possible direction:** flag Min Choices with the same live error text as the
+count fields when it's above a non-zero Max Choices.
+
+
 ## xml:lang isn't mapped to HTML lang
 
 **Issue:** QTI 3 content elements can carry `xml:lang`, but no client handler

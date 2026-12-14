@@ -508,7 +508,7 @@ export function SimpleAssociableChoicePropertiesPanel({
       <PropertyField
         label="Match Max"
         type="count"
-        value={attrs['match-max'] || '1'}
+        value={attrs['match-max'] ?? ''}
         onChange={(val) => handleAttributeChange('match-max', val)}
         required
       />
