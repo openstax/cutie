@@ -144,6 +144,19 @@ attribute differently (as with moves at max-associations, fixed in one first).
 association model, with gap match using it and treating gaps as capacity-1 targets. Needs a
 design pass.
 
+## Drag payloads paste as id strings
+
+**Issue:** gap match and match set `text/plain` drag data (`choice:<id>`, `gap:<id>`,
+`source:<id>`) only so Firefox starts the drag
+(`gapMatchInteraction/controller.ts`, `matchInteraction/controller.ts`). Nothing reads it; drops
+use the drag the controller tracked.
+
+**Impact:** dropping a dragged choice into a text field elsewhere on the page pastes the id
+string.
+
+**Possible direction:** set a neutral payload, such as the choice's text, in both controllers
+together.
+
 ## Invalid count attributes are read three ways
 
 **Issue:** count attributes that aren't a non-negative integer are read
