@@ -135,7 +135,8 @@ export function resetOutcomeVariables(
 }
 
 /**
- * Initialize outcome variables with their default values
+ * Initialize outcome variables with their default values. Numeric outcomes
+ * without one start at 0, others stay NULL (QTI 3 Information Model §2.2.2.3).
  */
 function initializeOutcomeVariables(itemDoc: Document, variables: Record<string, unknown>): void {
   const outcomeDeclarations = itemDoc.getElementsByTagName('qti-outcome-declaration');
@@ -145,13 +146,15 @@ function initializeOutcomeVariables(itemDoc: Document, variables: Record<string,
     const identifier = declaration.getAttribute('identifier');
     if (!identifier) continue;
 
-    // Look for default value
     const defaultValueElement = declaration.getElementsByTagName('qti-default-value')[0];
+    const cardinality = declaration.getAttribute('cardinality') || 'single';
+    const baseType = declaration.getAttribute('base-type');
 
-    if (defaultValueElement) {
-      const cardinality = declaration.getAttribute('cardinality') || 'single';
-      const baseType = declaration.getAttribute('base-type');
-
+    if (!defaultValueElement) {
+      if (cardinality === 'single' && (baseType === 'integer' || baseType === 'float')) {
+        variables[identifier] = 0;
+      }
+    } else {
       if (cardinality === 'single') {
         const valueElement = defaultValueElement.getElementsByTagName('qti-value')[0];
         if (valueElement && baseType) {

@@ -138,11 +138,53 @@ describe('qti-repeat', () => {
   });
 });
 
-describe('qti-sum and qti-product leave NULL operands out', () => {
-  // A deviation: the spec gives NULL (suggested_spec_corrections.md §4)
-  test.each(nullValues)('NULL as %s', (_label, nullValue) => {
-    expect(evaluate(`<qti-sum>${N}${X}${X}</qti-sum>`, nullValue)).toBe(2);
-    expect(evaluate(`<qti-product>${N}${X}</qti-product>`, nullValue)).toBe(1);
+describe('qti-sum and qti-product', () => {
+  test.each(nullValues)('give NULL for a NULL operand (%s), in any position', (_label, nullValue) => {
+    expect(evaluate(`<qti-sum>${N}${X}${X}</qti-sum>`, nullValue)).toBeNull();
+    expect(evaluate(`<qti-sum>${X}${N}</qti-sum>`, nullValue)).toBeNull();
+    expect(evaluate(`<qti-product>${N}${X}</qti-product>`, nullValue)).toBeNull();
+    expect(evaluate(`<qti-product>${X}${N}</qti-product>`, nullValue)).toBeNull();
+  });
+
+  test('without NULL operands', () => {
+    expect(evaluate(`<qti-sum>${X}${X}</qti-sum>`, null)).toBe(2);
+    expect(evaluate(`<qti-product>${X}${X}</qti-product>`, null)).toBe(1);
+  });
+
+  test('qti-sum counts booleans as 1 and 0', () => {
+    expect(evaluate(`<qti-sum>${T}${F}${X}</qti-sum>`, null)).toBe(2);
+  });
+});
+
+describe('qti-sum and qti-product over containers', () => {
+  // QTI 3 Information Model §2.11.3.40, §2.11.3.16: sub-expressions may have
+  // single, multiple or ordered cardinality
+  const integer = (n: number) => `<qti-base-value base-type="integer">${n}</qti-base-value>`;
+  const multiple = `<qti-multiple>${integer(2)}${integer(3)}</qti-multiple>`;
+  const ordered = `<qti-ordered>${integer(2)}${integer(3)}</qti-ordered>`;
+
+  test.each([['multiple', multiple], ['ordered', ordered]])('use the members of a %s container', (_label, container) => {
+    expect(evaluate(`<qti-sum>${container}</qti-sum>`, null)).toBe(5);
+    expect(evaluate(`<qti-product>${container}</qti-product>`, null)).toBe(6);
+  });
+
+  test('mixed with single values', () => {
+    expect(evaluate(`<qti-sum>${X}${multiple}${integer(4)}</qti-sum>`, null)).toBe(10);
+    expect(evaluate(`<qti-product>${integer(4)}${ordered}</qti-product>`, null)).toBe(24);
+  });
+
+  test('an empty container is NULL, so the result is NULL', () => {
+    expect(evaluateWith(`<qti-sum>${X}<qti-variable identifier="E"/></qti-sum>`, { X: 1, E: [] })).toBeNull();
+    expect(evaluateWith(`<qti-product><qti-variable identifier="E"/>${X}</qti-product>`, { X: 1, E: [] })).toBeNull();
+  });
+
+  test('qti-sum counts boolean members as 1 and 0', () => {
+    expect(evaluateWith(`<qti-sum><qti-variable identifier="B"/>${X}</qti-sum>`, { X: 1, B: [true, false, true] })).toBe(3);
+  });
+
+  test('a non-numeric member throws, as a non-numeric single value does', () => {
+    expect(() => evaluateWith('<qti-sum><qti-variable identifier="S"/></qti-sum>', { S: ['a'] })).toThrow(/qti-sum/);
+    expect(() => evaluateWith('<qti-product><qti-variable identifier="S"/></qti-product>', { S: ['a'] })).toThrow(/qti-product/);
   });
 });
 
