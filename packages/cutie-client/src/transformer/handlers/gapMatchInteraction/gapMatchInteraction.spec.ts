@@ -69,7 +69,7 @@ function transformInteraction(
 }
 
 const BASIC_GAP_MATCH_QTI = `
-  <qti-gap-match-interaction response-identifier="R1">
+  <qti-gap-match-interaction response-identifier="R1" max-associations="0">
     <qti-gap-text identifier="C1" match-max="1">Choice 1</qti-gap-text>
     <qti-gap-text identifier="C2" match-max="1">Choice 2</qti-gap-text>
     <p>Fill in the <qti-gap identifier="G1"></qti-gap> and <qti-gap identifier="G2"></qti-gap></p>
@@ -144,7 +144,7 @@ describe('gapMatchInteraction', () => {
 
     it('renders "Fill at least N gap(s)." when min-associations > 0', () => {
       const doc = createQtiDocument(`
-        <qti-gap-match-interaction response-identifier="R1" min-associations="2">
+        <qti-gap-match-interaction response-identifier="R1" min-associations="2" max-associations="0">
           <qti-gap-text identifier="C1" match-max="1">Choice 1</qti-gap-text>
           <qti-gap-text identifier="C2" match-max="1">Choice 2</qti-gap-text>
           <p>Fill in the <qti-gap identifier="G1"></qti-gap> and <qti-gap identifier="G2"></qti-gap></p>
@@ -1036,7 +1036,7 @@ describe('gapMatchInteraction', () => {
     // client and the server scorer — the value collected for each filled gap
     // must be a "choiceId gapId" directedPair string.
     const MULTI_GAP_QTI = `
-      <qti-gap-match-interaction response-identifier="R1">
+      <qti-gap-match-interaction response-identifier="R1" max-associations="0">
         <qti-gap-text identifier="ACT1" match-max="1" match-group="GA1 GA2">Action 1</qti-gap-text>
         <qti-gap-text identifier="ACT2" match-max="1" match-group="GA1 GA2">Action 2</qti-gap-text>
         <qti-gap-text identifier="PAR1" match-max="1" match-group="GP1">Parameter 1</qti-gap-text>
@@ -1123,6 +1123,23 @@ describe('gapMatchInteraction', () => {
         container.remove();
       }
     });
+
+    // max-associations defaults to 1 (QTI 3 GapMatchInteraction); a value
+    // that isn't a non-negative integer is read as the default
+    for (const [label, attribute] of [['without max-associations', ''], ['when max-associations is "abc"', 'max-associations="abc"']]) {
+      it(`refuses a second pair ${label}`, () => {
+        const container = transformToContainer(MULTI_GAP_QTI.replace('max-associations="0"', attribute));
+        document.body.appendChild(container);
+
+        try {
+          place(container, 'ACT1', 'GA1');
+          place(container, 'PAR1', 'GP1');
+          expect(itemState.collectAll().responses.R1).toEqual(['ACT1 GA1']);
+        } finally {
+          container.remove();
+        }
+      });
+    }
   });
 });
 

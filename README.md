@@ -155,7 +155,7 @@ can't tell the banks apart.
 extension point for behavior beyond QTI) on a gap the bank's choices fill:
 
 ```xml
-<qti-gap-match-interaction response-identifier="RESPONSE" shuffle="true" min-associations="2">
+<qti-gap-match-interaction response-identifier="RESPONSE" shuffle="true" min-associations="2" max-associations="0">
   <qti-gap-text identifier="bleeding" match-max="1" match-group="G1">bleeding</qti-gap-text>
   <qti-gap-text identifier="platelets" match-max="1" match-group="G2">platelet count</qti-gap-text>
   <p>The client is at highest risk for <qti-gap identifier="G1" data-bank-label="Risk"/>

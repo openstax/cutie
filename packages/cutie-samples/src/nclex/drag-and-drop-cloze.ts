@@ -18,6 +18,8 @@ for each blank. The response is a \`multiple\` cardinality \`directedPair\` of \
 - Set \`match-max="1"\` on every \`qti-gap-text\`, so each option is used at most once.
 - Set \`min-associations\` to the number of gaps, so every blank must be filled \
 before submitting.
+- Set \`max-associations="0"\`, so every gap may be filled (each gap holds one \
+choice). Left out, it defaults to 1 pair.
 - Don't add per-gap feedback.
 - ${workedSolution}
 - ${zeroOneMappedScoring} The map keys are the correct "option gap" pairs, and \
@@ -63,7 +65,7 @@ adaptive="false" time-dependent="false" xml:lang="en">
 
   <qti-item-body>
     <p>A client is admitted with a 3-week history of cough, night sweats, and weight loss. The provider suspects pulmonary tuberculosis and orders sputum testing.</p>
-    <qti-gap-match-interaction response-identifier="RESPONSE" shuffle="true" min-associations="3">
+    <qti-gap-match-interaction response-identifier="RESPONSE" shuffle="true" min-associations="3" max-associations="0">
       <qti-prompt>Complete the sentence by dragging an option into each blank.</qti-prompt>
       <qti-gap-text identifier="airborne" match-max="1">airborne</qti-gap-text>
       <qti-gap-text identifier="droplet" match-max="1">droplet</qti-gap-text>

@@ -10,7 +10,7 @@
 | attribute | cert | cutie | notes |
 |---|---|---|---|
 | response-identifier | basic | :white_check_mark: | |
-| max-choices | basic | :white_check_mark: | 1=radio, 0/unset=unlimited checkboxes |
+| max-choices | basic | :white_check_mark: | 1 (default when unset)=radio, 0=unlimited checkboxes |
 | min-choices | advanced | :white_check_mark: | |
 | shuffle | none | :white_check_mark: | server-side in cutie-core |
 | orientation | advanced (via vocab) | :white_check_mark: | `orientation` attr handled; vocab classes are advanced |

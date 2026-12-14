@@ -59,7 +59,7 @@ const MATCH_XML = itemXml(
 
 const GAP_MATCH_XML = itemXml(
   '<qti-response-declaration identifier="R1" cardinality="multiple" base-type="directedPair"/>',
-  `<qti-gap-match-interaction response-identifier="R1" min-associations="2">
+  `<qti-gap-match-interaction response-identifier="R1" min-associations="2" max-associations="0">
     <qti-gap-text identifier="C1" match-max="1">Choice 1</qti-gap-text>
     <qti-gap-text identifier="C2" match-max="1">Choice 2</qti-gap-text>
     <p>Fill <qti-gap identifier="G1"/> and <qti-gap identifier="G2"/></p>

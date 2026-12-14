@@ -1,6 +1,7 @@
 import { byIdentifier } from '../../utils/dom.js';
 import { splitDirectedPair } from '../../utils/typeParser.js';
-import { associationCountViolations, pairingUseViolations } from '../interactionHelpers/constraints.js';
+import { associationCountViolations, type CountLimits, pairingUseViolations } from '../interactionHelpers/constraints.js';
+import { readCountLimit } from '../interactionHelpers/countLimits.js';
 import { answerTargets } from '../interactionHelpers/keyAnswers.js';
 import { countPairings, pairingsAt, type Target } from '../interactionHelpers/pairings.js';
 import { reorderChildChoices } from '../interactionHelpers/shuffleGroups.js';
@@ -11,7 +12,7 @@ export const gapMatchInteraction: InteractionHooks = {
   // Every word or image that may go in every gap
   guessableOptions: (interaction) => countPairings(gapChoices(interaction), gaps(interaction)),
   validate: (interaction, response) => [
-    ...associationCountViolations(interaction, response),
+    ...associationCountViolations(response, associationLimits(interaction)),
     ...pairingUseViolations(gapChoices(interaction), targets(interaction), response),
   ],
   // Only the choices are shuffled, not the gaps
@@ -48,4 +49,12 @@ function gaps(interaction: Element): Element[] {
  */
 function targets(interaction: Element): Target[] {
   return gaps(interaction).map((gap) => ({ element: gap, holds: 1, noun: 'Gap' }));
+}
+
+/** min-associations and max-associations, QTI 3 defaults 0 and 1 */
+function associationLimits(interaction: Element): CountLimits {
+  return {
+    min: readCountLimit(interaction, 'min-associations', 0),
+    max: readCountLimit(interaction, 'max-associations', 1),
+  };
 }

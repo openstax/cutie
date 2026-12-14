@@ -9,6 +9,8 @@ interface PropertyFieldProps {
   required?: boolean;
   placeholder?: string;
   min?: string;
+  /** A hint shown under the input, and read as its description */
+  description?: string;
 }
 
 /**
@@ -22,9 +24,11 @@ export function PropertyField({
   required = false,
   placeholder,
   min,
+  description,
 }: PropertyFieldProps): React.JSX.Element {
   useStyle('property-field', PROPERTY_FIELD_STYLES);
   const id = useId();
+  const hintId = useId();
 
   return (
     <div className="property-field">
@@ -40,7 +44,9 @@ export function PropertyField({
         className="property-input"
         placeholder={placeholder}
         min={min}
+        aria-describedby={description ? hintId : undefined}
       />
+      {description && <p id={hintId} className="property-hint">{description}</p>}
     </div>
   );
 }
@@ -56,6 +62,12 @@ const PROPERTY_FIELD_STYLES = `
     font-weight: 500;
     color: #333;
     margin-bottom: 6px;
+  }
+
+  .property-hint {
+    margin: 4px 0 0 0;
+    font-size: 12px;
+    color: #666;
   }
 
   .required-indicator {

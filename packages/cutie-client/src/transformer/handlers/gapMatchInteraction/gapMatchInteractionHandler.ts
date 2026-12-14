@@ -6,6 +6,7 @@ import {
 import { announce } from '../../../utils/liveRegion.js';
 import type { ElementHandler, InteractionState, TransformContext } from '../../types.js';
 import { parseChoicesContainerWidth } from '../../vocabUtils.js';
+import { parseCount } from '../countAttributes.js';
 import {
   combineInText,
   gradeOf,
@@ -107,12 +108,10 @@ export class GapMatchInteractionHandler implements ElementHandler {
         continue;
       }
 
-      const matchMax = parseInt(choiceElement.getAttribute('match-max') ?? '1', 10);
-
       choices.push({
         identifier,
         element: choiceElement,
-        matchMax: isNaN(matchMax) ? 1 : matchMax,
+        matchMax: parseCount(choiceElement, 'match-max', 1),
         matchGroups: new Set(parseMatchGroup(choiceElement)),
         isImage: choiceElement.tagName.toLowerCase() === 'qti-gap-img',
       });
@@ -253,8 +252,8 @@ export class GapMatchInteractionHandler implements ElementHandler {
     container.appendChild(contentContainer);
 
     // Parse optional association constraints
-    const minAssociations = parseInt(element.getAttribute('min-associations') ?? '0', 10) || 0;
-    const maxAssociations = parseInt(element.getAttribute('max-associations') ?? '0', 10) || 0;
+    const minAssociations = parseCount(element, 'min-associations', 0);
+    const maxAssociations = parseCount(element, 'max-associations', 1);
 
     // The correct response of a finished attempt, when the delivery options show it
     const correctResponse = readCorrectResponse(element, responseIdentifier, context.styleManager);

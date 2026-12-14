@@ -38,6 +38,17 @@ describe('interaction insertion', () => {
     expect('shuffle' in interaction.attributes).toBe(false);
   });
 
+  // QTI 3 defaults max-associations to 1, so a new item states it has no limit
+  it.each([
+    ['qti-match-interaction', insertMatchInteraction],
+    ['qti-gap-match-interaction', insertGapMatchInteraction],
+  ] as const)('inserts %s with max-associations="0"', (type, insert) => {
+    const editor = createTestEditor();
+    insert(editor);
+    const interaction = findInteraction(editor, type) as Element & { attributes: Record<string, unknown> };
+    expect(interaction.attributes['max-associations']).toBe('0');
+  });
+
   it('does not reuse the response identifier of an interaction it passes through', () => {
     const editor = createTestEditor();
     editor.children = [

@@ -663,7 +663,7 @@ describe('validateGapMatchInteractions match-max and gap capacity', () => {
   const gapItem = (choiceTag: string, matchMax: string) => `
     <qti-assessment-item xmlns="${NS}">
       <qti-item-body>
-        <qti-gap-match-interaction response-identifier="RESPONSE">
+        <qti-gap-match-interaction response-identifier="RESPONSE" max-associations="0">
           <${choiceTag} identifier="A" ${matchMax}>A</${choiceTag}>
           <${choiceTag} identifier="B" ${matchMax}>B</${choiceTag}>
           <p>x <qti-gap identifier="G1"/> y <qti-gap identifier="G2"/></p>
@@ -719,7 +719,7 @@ describe('validateMatchInteractions match-max', () => {
   const matchItem = (sourceMax: string, targetMax: string) => `
     <qti-assessment-item xmlns="${NS}">
       <qti-item-body>
-        <qti-match-interaction response-identifier="RESPONSE">
+        <qti-match-interaction response-identifier="RESPONSE" max-associations="0">
           <qti-simple-match-set>
             <qti-simple-associable-choice identifier="S1" match-max="${sourceMax}">S1</qti-simple-associable-choice>
             <qti-simple-associable-choice identifier="S2" match-max="${sourceMax}">S2</qti-simple-associable-choice>
@@ -744,6 +744,45 @@ describe('validateMatchInteractions match-max', () => {
   it('accepts unlimited uses when match-max is 0', () => {
     expect(violatedConstraints(matchItem('0', '0'), ['S1 T1', 'S1 T2', 'S2 T1', 'S2 T2'])).toEqual([]);
   });
+});
+
+/**
+ * max-choices and max-associations default to 1 when missing; only 0 means no
+ * limit (QTI 3 Information Model, ChoiceInteraction, HotTextInteraction,
+ * MatchInteraction and GapMatchInteraction)
+ */
+describe('a missing max-choices or max-associations defaults to 1', () => {
+  const cases = [
+    { name: 'choice', make: makeItem, attribute: 'max-choices', one: ['A'], two: ['A', 'B'] },
+    { name: 'hottext', make: makeHottextItem, attribute: 'max-choices', one: ['A'], two: ['A', 'B'] },
+    { name: 'gap match', make: makeGapMatchItem, attribute: 'max-associations', one: ['G1 gap1'], two: ['G1 gap1', 'G2 gap2'] },
+    {
+      name: 'match',
+      make: (attrs: string) => makeMatchItem(attrs).replace(/match-max="1"/g, 'match-max="0"'),
+      attribute: 'max-associations',
+      one: ['S1 T1'],
+      two: ['S1 T1', 'S1 T1'],
+    },
+  ];
+
+  for (const { name, make, attribute, one, two } of cases) {
+    describe(name, () => {
+      it(`accepts one value and rejects two without ${attribute}`, () => {
+        expect(violatedConstraints(make(''), one)).toEqual([]);
+        expect(violatedConstraints(make(''), two)).toEqual([attribute]);
+      });
+
+      it(`accepts any number when ${attribute} is 0`, () => {
+        expect(violatedConstraints(make(`${attribute}="0"`), two)).toEqual([]);
+      });
+
+      it(`treats a non-numeric or negative ${attribute} as the default`, () => {
+        expect(violatedConstraints(make(`${attribute}="abc"`), two)).toEqual([attribute]);
+        expect(violatedConstraints(make(`${attribute}="-1"`), two)).toEqual([attribute]);
+        expect(violatedConstraints(make(`${attribute}="-1"`), one)).toEqual([]);
+      });
+    });
+  }
 });
 
 /**

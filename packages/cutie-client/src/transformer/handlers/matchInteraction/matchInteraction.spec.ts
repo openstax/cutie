@@ -84,7 +84,7 @@ const SHARED_BANK_QTI = `
 // Column banks: source choices carry match-group naming their target column, so
 // each column gets its own bank; each target's match-min pre-allocates its slots.
 const COLUMN_BANKS_QTI = `
-  <qti-match-interaction response-identifier="RB">
+  <qti-match-interaction response-identifier="RB" max-associations="0">
     <qti-simple-match-set>
       <qti-simple-associable-choice identifier="ACT1" match-max="1" match-group="T_ACTIONS">Action 1</qti-simple-associable-choice>
       <qti-simple-associable-choice identifier="ACT2" match-max="1" match-group="T_ACTIONS">Action 2</qti-simple-associable-choice>
@@ -428,6 +428,17 @@ describe('matchInteraction', () => {
       slotsFor(container, 'M')[0].click();
       expect(response()).toEqual(['C R']);
     });
+
+    // max-associations defaults to 1 (QTI 3 MatchInteraction); a value that
+    // isn't a non-negative integer is read as the default
+    for (const [label, attribute] of [['without max-associations', ''], ['when max-associations is "abc"', 'max-associations="abc"']]) {
+      it(`refuses a second pair ${label}`, () => {
+        const container = render(SHARED_BANK_QTI.replace('max-associations="4"', attribute));
+        place(container, 'C', 'R');
+        place(container, 'D', 'M');
+        expect(response()).toEqual(['C R']);
+      });
+    }
 
     it('reports no edit when a source moves to another slot in its column', () => {
       const container = render(SHARED_BANK_QTI);
@@ -1183,13 +1194,16 @@ describe('matchInteraction tabular (qti-match-tabular)', () => {
   });
 
   const tabular = (
-    { rowMax = '1', colMax = '0', classes = '', attrs = '', rowGroups = {}, ids = ['F1', 'F2', 'F3'] }:
     {
-      rowMax?: string; colMax?: string; classes?: string; attrs?: string;
+      rowMax = '1', colMax = '0', maxAssociations = '0', classes = '', attrs = '', rowGroups = {},
+      ids = ['F1', 'F2', 'F3'],
+    }:
+    {
+      rowMax?: string; colMax?: string; maxAssociations?: string; classes?: string; attrs?: string;
       rowGroups?: Record<string, string>; ids?: string[];
     } = {}
   ) => `
-    <qti-match-interaction response-identifier="R1" class="qti-match-tabular ${classes}" ${attrs}>
+    <qti-match-interaction response-identifier="R1" class="qti-match-tabular ${classes}" max-associations="${maxAssociations}" ${attrs}>
       <qti-prompt>Classify each finding</qti-prompt>
       <qti-simple-match-set>
         <qti-simple-associable-choice identifier="${ids[0]}" match-max="${rowMax}" ${rowGroups.F1 ? `match-group="${rowGroups.F1}"` : ''}>Fever</qti-simple-associable-choice>
@@ -1272,12 +1286,12 @@ describe('matchInteraction tabular (qti-match-tabular)', () => {
 
     it('makes a row checkboxes when max-associations can be reached', () => {
       // A checked radio couldn't give the only allowed match to another row
-      const container = render(tabular({ attrs: 'max-associations="2"' }));
+      const container = render(tabular({ maxAssociations: '2' }));
       expect(cell(container, 'F1', 'IND').type).toBe('checkbox');
     });
 
     it('keeps a row a radio group when max-associations allows every row a match', () => {
-      const container = render(tabular({ attrs: 'max-associations="3"' }));
+      const container = render(tabular({ maxAssociations: '3' }));
       expect(cell(container, 'F1', 'IND').type).toBe('radio');
     });
 
@@ -1412,7 +1426,7 @@ describe('matchInteraction tabular (qti-match-tabular)', () => {
     });
 
     it('lets the only allowed match move to another row at max-associations', () => {
-      const container = render(tabular({ attrs: 'max-associations="1"' }));
+      const container = render(tabular({ maxAssociations: '1' }));
       cell(container, 'F1', 'IND').click();
       expect(descriptionOf(container, cell(container, 'F2', 'IND'))).toBe('The maximum number of matches has been made.');
 
@@ -1422,7 +1436,7 @@ describe('matchInteraction tabular (qti-match-tabular)', () => {
     });
 
     it('makes unchosen checkboxes unavailable at max-associations', () => {
-      const container = render(tabular({ rowMax: '0', attrs: 'max-associations="2"' }));
+      const container = render(tabular({ rowMax: '0', maxAssociations: '2' }));
       cell(container, 'F1', 'IND').click();
       cell(container, 'F1', 'NOT').click();
       expect(unavailable(cell(container, 'F2', 'IND'))).toBe(true);

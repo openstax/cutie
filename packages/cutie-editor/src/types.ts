@@ -208,6 +208,7 @@ export interface QtiGapMatchInteraction {
   children: Array<GapMatchChoices | GapMatchContent>;
   attributes: {
     'response-identifier': string;
+    'max-associations'?: string;
     shuffle?: string;
   } & ElementAttributes;
   responseDeclaration: XmlNode;
