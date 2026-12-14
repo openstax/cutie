@@ -179,3 +179,20 @@ item can behave differently from what the field shows.
 non-negative integer for count fields, for example with a `nonNegativeInteger`
 mode that ignores or flags other input.
 
+
+## xml:lang isn't mapped to HTML lang
+
+**Issue:** QTI 3 content elements can carry `xml:lang`, but no client handler
+turns it into the HTML `lang` attribute. `FeedbackBlockHandler`
+(`feedback/feedbackBlock.ts`) copies only `identifier`, `outcome-identifier`
+and `data-feedback-type`, and the other `qti-*` handlers drop it too. The HTML
+passthrough (`htmlPassthrough.ts`) copies it as a plain `xml:lang` attribute,
+which HTML ignores. Only the tab container reads `lang`, and only the HTML
+attribute.
+
+**Impact:** assistive technology doesn't get the content's language, so a
+screen reader reads a French passage or feedback with the page's voice and
+pronunciation.
+
+**Possible direction:** map `xml:lang` to `lang` in one shared step that every
+handler's output goes through, rather than in each handler.

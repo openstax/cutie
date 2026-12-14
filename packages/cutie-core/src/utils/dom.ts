@@ -65,3 +65,17 @@ export function identifiersOf(elements: Element[]): string[] {
     .map((element) => element.getAttribute('identifier'))
     .filter((identifier): identifier is string => identifier !== null);
 }
+
+/**
+ * Copies every attribute of one element onto another, each in its own
+ * namespace, so prefixed attributes (xml:lang) and namespace declarations
+ * (xmlns:m) carry over as namespaced attributes, not plain names with a colon
+ *
+ * @param from - Element to copy attributes from
+ * @param to - Element to copy them onto
+ */
+export function copyAttributes(from: Element, to: Element): void {
+  for (const attribute of Array.from(from.attributes)) {
+    to.setAttributeNS(attribute.namespaceURI, attribute.name, attribute.value);
+  }
+}
