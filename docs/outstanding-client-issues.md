@@ -49,6 +49,11 @@ resolve to an element in another item, so assistive technology announces the wro
 same goes for in-page links (`a@href="#…"`), image maps (`usemap`) and SVG or MathML references
 (`url(#…)`, `xlink:href`).
 
+The client's own references follow authored ids too: a tab button's `aria-controls` points at
+its section's authored id (`tabContainerHandler.ts`), and an interaction labelled by its table
+headers points its `aria-labelledby` at a header's authored id (`contextLabels/tableHeaders.ts`).
+Those generated references then resolve to another item's element the same way.
+
 **Possible direction:** namespace authored ids with the mount's `IdScope`, and rewrite every
 attribute that refers to one: the ARIA IDREF attributes, `for`, `headers`, `href="#…"`,
 `usemap`, and SVG `url(#…)` and `xlink:href`.
@@ -128,22 +133,34 @@ affected.
 **Possible direction:** in the click and drag move paths, leave the source gap
 out of the count, as `MatchAssociations` does.
 
-## Invalid count attributes are handled two ways
+## Invalid count attributes are read three ways
 
-**Issue:** choice and hottext show `createInvalidAttributeError` for a
-`max-choices` or `min-choices` that isn't a number
-(`choiceInteraction.ts`, `hottextInteraction.ts`). Match and gap match read
-`max-associations`, `min-associations` and `match-max` with the shared
-`parseCount` (`handlers/countAttributes.ts`), which quietly falls back to the
-QTI 3 default, as cutie-core's `readCountLimit` does.
+**Issue:** count attributes that aren't a non-negative integer are read
+differently depending on where they're read:
 
-**Impact:** the same authoring mistake breaks a choice or hottext interaction
-but goes unnoticed on match and gap match. The client's choice and hottext also
-disagree with what core accepts on submission.
+- cutie-core's `readCountLimit` and the client's `parseCount`
+  (`handlers/countAttributes.ts`) fall back to the QTI 3 default for a missing,
+  negative or non-numeric value. Match and gap match read their association
+  counts this way on both sides.
+- The client's choice and hottext (`choiceInteraction.ts`,
+  `hottextInteraction.ts`) show `createInvalidAttributeError` for a non-numeric
+  `max-choices` or `min-choices`, but take a negative `max-choices` as no
+  limit. Core reads it as 1.
+- cutie-core reads `match-max` with `usesOf`
+  (`interactionHelpers/pairings.ts`), which keeps a negative value, so the
+  choice can't be used at all. The client's `parseCount` reads it as 1.
 
-**Possible direction:** pick one policy for invalid counts and move choice and
-hottext onto `parseCount`, or have `parseCount` report the error for every
-interaction.
+Decimals are cut down to an integer everywhere.
+
+**Impact:** the same schema-invalid attribute renders differently between
+interactions, and in two cases the client lets a learner build a response that
+core rejects on submission: a negative `max-choices`, or a negative
+`match-max`.
+
+**Possible direction:** read every count attribute with one rule. Move choice
+and hottext onto `parseCount`, base `usesOf` on `readCountLimit` (keeping 0 as
+no limit), and decide whether invalid values fall back quietly or show an
+error everywhere.
 
 ## Editor count fields save negative and decimal values
 
@@ -153,9 +170,9 @@ and gap match, accept any number, including negatives and decimals, and save it
 as the attribute. QTI 3 types these counts as `xs:nonNegativeInteger`. This is
 an editor problem; it's logged here because there is no editor issues file yet.
 
-**Impact:** an author can save schema-invalid XML. cutie-core and the client
-read such a value as the attribute's default, so the item behaves differently
-from what the field shows.
+**Impact:** an author can save schema-invalid XML that cutie reads
+inconsistently (see "Invalid count attributes are read three ways"), so the
+item can behave differently from what the field shows.
 
 **Possible direction:** have `PropertyField` reject input that isn't a
 non-negative integer for count fields, for example with a `nonNegativeInteger`
