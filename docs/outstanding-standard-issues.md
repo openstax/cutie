@@ -247,7 +247,12 @@ reason:
 - "Multi-Input - Legend" (a verbatim spec copy): RESPONSE4's
   `qti-gap-match-interaction` leaves out `max-associations`, so the QTI 3
   default of 1 applies, and its 3-pair correct response fails response
-  validation.
+  validation. The example itself appears to be wrong: the QTI 3 Information
+  Model (Table 5.57.3) and the ASI XSD both give `max-associations` a default
+  of 1, and the Best Practices and Implementation Guide's own gap-match
+  examples set `max-associations="0"` to allow more than one association. As
+  published, its correct response can't be entered in a delivery engine that
+  applies the spec's default.
 - "Template Processing - Dynamic Rounding": its integer response has no correct
   response, so no valid submission can be derived for it, and generated
   responses are rejected by its `pattern-mask`.
