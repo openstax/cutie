@@ -17,10 +17,7 @@ export const gapMatchInteraction: InteractionHooks = {
   ],
   // Only the choices are shuffled, not the gaps
   shuffleGroups: (interaction) => [{
-    choices: [
-      ...Array.from(interaction.getElementsByTagName('qti-gap-text')),
-      ...Array.from(interaction.getElementsByTagName('qti-gap-img')),
-    ],
+    choices: gapChoices(interaction),
     reorder: (order) => reorderChildChoices(interaction, isGapChoice, order),
   }],
   keyHolders: (interaction, value) => ({ holders: byIdentifier(gaps(interaction), splitDirectedPair(value).target) }),
