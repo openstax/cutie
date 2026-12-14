@@ -46,6 +46,26 @@ core's verdict for that attempt. Such items need custom response processing.
 sets a correct response in custom mode, so the editor never writes the literal
 for it.
 
+## A full-credit answer can fall just short of its full-credit value
+
+**Issue:** `mapResponse` (`packages/cutie-core/src/lib/responseDeclarations.ts`)
+sums a container's mapped values in the order they were submitted, while the
+full-credit value (`getResponseFullCredit`) sums the correct response's mapped
+values in the order they're authored. Floating-point addition depends on
+order, so with values binary floating point can't represent exactly (such as
+0.1, 0.2 and 0.3), a learner who submits the correct set in a different order
+can land one unit in the last place below the full-credit value. The order
+differs when the choices are shuffled, or when the correct response isn't
+authored in display order, since the client submits in document order.
+
+**Impact:** that full-credit answer scores 0 under the editor's allCorrect
+check (`qti-gte` against the full-credit value) and gets a "partial" verdict
+and feedback. This predates the shared full-credit value: the old
+`qti-equal` check had it too. Current samples and examples use exact values
+(1, 0.5), so none of them hit it.
+
+**Direction:** undecided.
+
 ## Gap match shuffle misplaces `fixed` choices in mixed text and image banks
 
 **Issue:** when a gap match shuffle order is created (`shuffleGroups` in
