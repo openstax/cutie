@@ -1,7 +1,6 @@
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import { describe, expect, it } from 'vitest';
-import { gapMatchInteraction } from '../interactions/gapMatch.js';
-import { childShuffleGroup, reorderInPlace, shuffledOrder } from './shuffleGroups.js';
+import { childShuffleGroup, reorderInPlace } from './shuffleGroups.js';
 
 function parse(xml: string): Element {
   return new DOMParser().parseFromString(xml, 'text/xml').documentElement as unknown as Element;
@@ -51,7 +50,10 @@ describe('reorderInPlace', () => {
       <p>A <qti-gap identifier="G1"/> and <qti-gap identifier="G2"/></p>
     </qti-gap-match-interaction>`);
 
-    reorderInPlace(gapMatchInteraction.shuffleGroups!(interaction)[0]!.choices, ['W3', 'W1', 'W2']);
+    const gapChoices = Array.from(interaction.getElementsByTagName('*'))
+      .filter((element) => element.tagName === 'qti-gap-text' || element.tagName === 'qti-gap-img');
+
+    reorderInPlace(gapChoices, ['W3', 'W1', 'W2']);
 
     expect(elementChildren(interaction)).toEqual([
       'qti-prompt', 'qti-gap-text#W3', 'qti-gap-text#W1', 'qti-gap-img#W2', 'p',
@@ -70,17 +72,22 @@ describe('reorderInPlace', () => {
 
   it('leaves a fixed choice as the same node in the same place', () => {
     const interaction = parse(`<qti-choice-interaction>
-      <qti-simple-choice identifier="A" fixed="true">A</qti-simple-choice>
+      <qti-prompt>Pick one</qti-prompt>
       <qti-simple-choice identifier="B">B</qti-simple-choice>
-      <qti-simple-choice identifier="C">C</qti-simple-choice>
+      <qti-simple-choice identifier="C" fixed="true">C</qti-simple-choice>
       <qti-simple-choice identifier="D">D</qti-simple-choice>
+      <qti-simple-choice identifier="E">E</qti-simple-choice>
+      <x/>
     </qti-choice-interaction>`);
-    const fixed = choices(interaction)[0];
+    const fixed = choices(interaction)[1];
 
-    reorderInPlace(choices(interaction), shuffledOrder(choices(interaction))!);
+    // An order as shuffledOrder makes it: the fixed choice C keeps index 1
+    reorderInPlace(choices(interaction), ['E', 'C', 'B', 'D']);
 
-    expect(choices(interaction)[0]).toBe(fixed);
-    expect(elementChildren(interaction)[0]).toBe('qti-simple-choice#A');
+    expect(elementChildren(interaction)).toEqual([
+      'qti-prompt', 'qti-simple-choice#E', 'qti-simple-choice#C', 'qti-simple-choice#B', 'qti-simple-choice#D', 'x',
+    ]);
+    expect(choices(interaction)[1]).toBe(fixed);
   });
 
   it('changes nothing but the choices, whitespace included', () => {

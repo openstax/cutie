@@ -30,13 +30,21 @@ export function childShuffleGroup(parent: Element, childTagName: string, set?: n
   return { set, choices: Array.from(parent.getElementsByTagName(childTagName)) };
 }
 
+/**
+ * The choices that take part in a shuffle, in document order: those with an
+ * identifier. Orders are positions over this list, so shuffledOrder and
+ * reorderInPlace must both use it.
+ */
+function orderedChoices(choices: Element[]): Element[] {
+  return choices.filter((choice) => choice.getAttribute('identifier'));
+}
+
 /** A shuffled order of choices' identifiers, or null when none has one */
 export function shuffledOrder(choices: Element[]): string[] | null {
-  const items: ShuffleItem[] = [];
-  for (const choice of choices) {
-    const identifier = choice.getAttribute('identifier');
-    if (identifier) items.push({ identifier, fixed: choice.getAttribute('fixed') === 'true' });
-  }
+  const items: ShuffleItem[] = orderedChoices(choices).map((choice) => ({
+    identifier: choice.getAttribute('identifier')!,
+    fixed: choice.getAttribute('fixed') === 'true',
+  }));
   return items.length > 0 ? generateShuffleOrder(items) : null;
 }
 
@@ -44,9 +52,14 @@ export function shuffledOrder(choices: Element[]): string[] | null {
  * Puts choices in the given identifier order, each one in the place of the
  * choice it replaces, so other content and fixed choices stay where they are.
  * Choices without an identifier aren't ordered and stay put.
+ *
+ * The order is positional over the identified choices: its i-th entry goes in
+ * the i-th choice's place. It is expected to come from shuffledOrder, which
+ * keeps each fixed choice at its own index, so fixed choices aren't pinned
+ * here.
  */
 export function reorderInPlace(choices: Element[], order: string[]): void {
-  const slots = choices.filter((choice) => choice.getAttribute('identifier'));
+  const slots = orderedChoices(choices);
   const document = slots[0]?.ownerDocument;
   if (!document) return;
 
