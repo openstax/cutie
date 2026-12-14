@@ -230,12 +230,11 @@ export function mapResponse(
 }
 
 /**
- * The highest value a response can map to: the best single entry for single
- * cardinality, or every positive entry for multiple and ordered, within the
- * mapping's bounds. Returns null when that can't be known.
+ * The highest value a single response can map to: its best entry, or the
+ * default value when that is higher, within the mapping's bounds
  */
-export function getMaxMappedValue(mapping: ResponseMapping, cardinality: string): number | null {
-  return getMaxMapped(mapping.entries.map((entry) => entry.mappedValue), mapping, cardinality);
+export function getBestMappedValue(mapping: ResponseMapping): number {
+  return getBestMapped(mapping.entries.map((entry) => entry.mappedValue), mapping);
 }
 
 /**
@@ -368,12 +367,11 @@ export function mapResponsePoint(
 }
 
 /**
- * The highest value a point response can map to: the best single area for
- * single cardinality, or every positive area for multiple, within the
- * mapping's bounds. Returns null when that can't be known.
+ * The highest value a single point response can map to: its best area, or
+ * the default value when that is higher, within the mapping's bounds
  */
-export function getMaxAreaMappedValue(areaMapping: AreaMapping, cardinality: string): number | null {
-  return getMaxMapped(areaMapping.entries.map((entry) => entry.mappedValue), areaMapping, cardinality);
+export function getBestAreaMappedValue(areaMapping: AreaMapping): number {
+  return getBestMapped(areaMapping.entries.map((entry) => entry.mappedValue), areaMapping);
 }
 
 /**
@@ -385,7 +383,9 @@ export function getMaxAreaMappedValue(areaMapping: AreaMapping, cardinality: str
 export function getMaxSelectedAreasMappedValue(areaMapping: AreaMapping, maxPoints: number): number | null {
   const values = areaMapping.entries.map((entry) => entry.mappedValue);
   if (maxPoints === 0) {
-    return getMaxMapped(values, areaMapping, 'multiple');
+    // Every point outside the areas earns the default, so only the upper bound limits a positive one
+    if (areaMapping.defaultValue > 0) return areaMapping.upperBound;
+    return sumBestValues(values, 0, areaMapping);
   }
 
   // Each point goes to the best area left, or outside every area for the default
@@ -415,25 +415,14 @@ export function canMappingBeNegative(itemDoc: Document, identifier: string): boo
 }
 
 /**
- * The highest total a set of mapped values can reach. For multiple and ordered
- * responses every unmapped value earns the default, so a positive default has
- * no limit but the upper bound: without one the maximum is unknown (null).
+ * The highest value one of a set of mapped values, or the default for a value
+ * mapped by none, can reach, within the mapping's bounds
  */
-function getMaxMapped(
+function getBestMapped(
   values: number[],
-  mapping: { defaultValue: number; lowerBound: number | null; upperBound: number | null },
-  cardinality: string
-): number | null {
-  if (cardinality === 'single') {
-    return applyMappingBounds(Math.max(mapping.defaultValue, ...values), mapping);
-  }
-
-  if (mapping.defaultValue > 0) {
-    return mapping.upperBound;
-  }
-
-  const max = values.filter((value) => value > 0).reduce((sum, value) => sum + value, 0);
-  return applyMappingBounds(max, mapping);
+  mapping: { defaultValue: number; lowerBound: number | null; upperBound: number | null }
+): number {
+  return applyMappingBounds(Math.max(mapping.defaultValue, ...values), mapping);
 }
 
 /**

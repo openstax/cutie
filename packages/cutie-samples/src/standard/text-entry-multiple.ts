@@ -21,7 +21,7 @@ ${preferSelectedResponse}
 \`qti-map-entry\` with \`mapped-value="1"\` for every acceptable answer and \
 \`default-value="0"\`. Mark entries where case matters, such as unit or element \
 symbols, \`case-sensitive="true"\`. A blank counts as correct when its \
-\`qti-map-response\` equals 1.
+\`qti-map-response\` is at least 1 (\`qti-gte\`).
 - ${allOrNothingMultiple}
 - ${workedSolution}
 - ${responseProcessingOrder}
@@ -82,14 +82,14 @@ adaptive="false" time-dependent="false" xml:lang="en">
     <qti-response-condition>
       <qti-response-if>
         <qti-and>
-          <qti-equal>
+          <qti-gte>
             <qti-map-response identifier="RESPONSE"/>
             <qti-base-value base-type="float">1</qti-base-value>
-          </qti-equal>
-          <qti-equal>
+          </qti-gte>
+          <qti-gte>
             <qti-map-response identifier="RESPONSE_2"/>
             <qti-base-value base-type="float">1</qti-base-value>
-          </qti-equal>
+          </qti-gte>
         </qti-and>
         <qti-set-outcome-value identifier="SCORE">
           <qti-base-value base-type="float">1</qti-base-value>

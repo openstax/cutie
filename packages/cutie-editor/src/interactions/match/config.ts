@@ -8,8 +8,8 @@ import type {
   QtiMatchInteraction,
   QtiSimpleAssociableChoice,
 } from '../../types.js';
+import { responseOutcomeFeedbackIdentifiers } from '../../utils/feedbackIdentifiers.js';
 import { ensurePromptFirst } from '../../utils/normalization.js';
-import { hasCorrectResponse } from '../../utils/responseDeclaration.js';
 
 /**
  * Get all simple associable choices from a match set
@@ -116,22 +116,10 @@ export const matchInteractionConfig: ElementConfig = {
   getFeedbackIdentifiers: (element: Element) => {
     const el = element as QtiMatchInteraction;
     const responseId = el.attributes['response-identifier'] || 'RESPONSE';
-    const identifiers: FeedbackIdentifier[] = [];
-
-    // Only add correct/incorrect if the interaction has a correct response configured
-    if (el.responseDeclaration && hasCorrectResponse(el.responseDeclaration)) {
-      identifiers.push({
-        id: `${responseId}_correct`,
-        label: `${responseId} is correct`,
-        description: 'Shown when all matches are correct',
-      });
-
-      identifiers.push({
-        id: `${responseId}_incorrect`,
-        label: `${responseId} is incorrect`,
-        description: 'Shown when at least one match is wrong',
-      });
-    }
+    const identifiers: FeedbackIdentifier[] = responseOutcomeFeedbackIdentifiers(responseId, el.responseDeclaration, {
+      correct: 'Shown when all matches are correct',
+      incorrect: 'Shown when at least one match is wrong',
+    });
 
     // Add per-source identifiers for partial feedback
     const sourceSet = el.children.find(

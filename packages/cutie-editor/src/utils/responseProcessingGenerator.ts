@@ -1,8 +1,8 @@
-import { canMappingBeNegative, inferExpressionMaxScore, inferResponseMaxScore } from '@openstax/cutie-core';
+import { canMappingBeNegative, getResponseFullCredit, inferExpressionMaxScore, inferResponseMaxScore } from '@openstax/cutie-core';
 import { xmlNodeToDom } from '../serialization/xmlNode.js';
-import type { ElementConfig, ResponseProcessingConfig, XmlNode } from '../types.js';
+import type { ResponseProcessingConfig, XmlNode } from '../types.js';
 import { ITEM_COMPLETED_FEEDBACK_ID, parseFeedbackIdentifier } from './feedbackIdentifiers.js';
-import { getMaxMappedValue, getResponseDeclaration, isMappedResponse } from './mappingDeclaration.js';
+import { getResponseDeclaration, isMappedResponse } from './mappingDeclaration.js';
 import { effectiveMaximumScore } from './maximumScore.js';
 
 /**
@@ -42,7 +42,6 @@ export interface GeneratedResponseProcessing {
  *
  * @param config - The response processing configuration
  * @param responseIdentifiers - List of response identifiers in the item
- * @param responseDeclarations - Map of response identifier to XmlNode declarations
  * @param outcomeDeclarations - Map to populate with intermediate score outcome declarations
  * @param doc - The item document, with its response declarations and item body
  *   up to date (the maximum score is inferred from them)
@@ -52,11 +51,9 @@ export interface GeneratedResponseProcessing {
 export function generateResponseProcessingXml(
   config: ResponseProcessingConfig,
   responseIdentifiers: string[],
-  responseDeclarations: Map<string, XmlNode>,
   outcomeDeclarations: Map<string, XmlNode>,
   doc: Document,
-  feedbackIdentifiersUsed?: Set<string>,
-  responseConfigs?: Map<string, ElementConfig>
+  feedbackIdentifiersUsed?: Set<string>
 ): GeneratedResponseProcessing {
   // Custom response processing is kept as loaded, whatever the item's interactions
   if (config.mode === 'custom') {
@@ -74,11 +71,11 @@ export function generateResponseProcessingXml(
   switch (config.mode) {
     case 'allCorrect':
       return {
-        responseProcessing: generateAllCorrectXml(responseIdentifiers, responseDeclarations, doc, feedbackIdentifiersUsed, responseConfigs),
+        responseProcessing: generateAllCorrectXml(responseIdentifiers, doc, feedbackIdentifiersUsed),
         declaredMaximumScore: { value: responseIdentifiers.length > 0 ? 1 : null },
       };
     case 'sumScores':
-      return generateSumScoresXml(config, responseIdentifiers, responseDeclarations, outcomeDeclarations, doc, feedbackIdentifiersUsed, responseConfigs);
+      return generateSumScoresXml(config, responseIdentifiers, outcomeDeclarations, doc, feedbackIdentifiersUsed);
     case 'manual':
       // SCORE is set by a person, not by response processing
       return { responseProcessing: null };
@@ -105,10 +102,8 @@ function generateCustomXml(config: ResponseProcessingConfig, doc: Document): Ele
  */
 function generateAllCorrectXml(
   responseIdentifiers: string[],
-  responseDeclarations: Map<string, XmlNode>,
   doc: Document,
-  feedbackIdentifiersUsed?: Set<string>,
-  responseConfigs?: Map<string, ElementConfig>
+  feedbackIdentifiersUsed?: Set<string>
 ): Element {
   const responseProcessing = doc.createElementNS(QTI_NAMESPACE, 'qti-response-processing');
   const hasFeedback = feedbackIdentifiersUsed && feedbackIdentifiersUsed.size > 0;
@@ -129,12 +124,12 @@ function generateAllCorrectXml(
 
     if (responseIdentifiers.length === 1) {
       // Single interaction: use correctness check directly
-      responseIf.appendChild(createCorrectnessCheckForId(responseIdentifiers[0], responseDeclarations, responseConfigs, doc));
+      responseIf.appendChild(createCorrectnessCheck(responseIdentifiers[0], doc));
     } else {
       // Multiple interactions: use qti-and
       const and = doc.createElementNS(QTI_NAMESPACE, 'qti-and');
       for (const id of responseIdentifiers) {
-        and.appendChild(createCorrectnessCheckForId(id, responseDeclarations, responseConfigs, doc));
+        and.appendChild(createCorrectnessCheck(id, doc));
       }
       responseIf.appendChild(and);
     }
@@ -155,11 +150,8 @@ function generateAllCorrectXml(
   if (hasFeedback) {
     const feedbackConditions = generateFeedbackProcessingXml(
       responseIdentifiers,
-      responseDeclarations,
       feedbackIdentifiersUsed,
-      doc,
-      undefined,
-      responseConfigs
+      doc
     );
     for (const fc of feedbackConditions) {
       responseProcessing.appendChild(fc);
@@ -213,11 +205,9 @@ function createOutcomeDeclaration(identifier: string): XmlNode {
 function generateSumScoresXml(
   config: ResponseProcessingConfig,
   responseIdentifiers: string[],
-  responseDeclarations: Map<string, XmlNode>,
   outcomeDeclarations: Map<string, XmlNode>,
   doc: Document,
-  feedbackIdentifiersUsed?: Set<string>,
-  responseConfigs?: Map<string, ElementConfig>
+  feedbackIdentifiersUsed?: Set<string>
 ): GeneratedResponseProcessing {
   const responseProcessing = doc.createElementNS(QTI_NAMESPACE, 'qti-response-processing');
   const hasFeedback = feedbackIdentifiersUsed && feedbackIdentifiersUsed.size > 0;
@@ -265,11 +255,8 @@ function generateSumScoresXml(
   if (hasFeedback) {
     const feedbackConditions = generateFeedbackProcessingXml(
       responseIdentifiers,
-      responseDeclarations,
       feedbackIdentifiersUsed,
-      doc,
-      new Set(withMapping),
-      responseConfigs
+      doc
     );
     for (const fc of feedbackConditions) {
       responseProcessing.appendChild(fc);
@@ -402,33 +389,28 @@ function createFloatBaseValue(value: number, doc: Document): Element {
 }
 
 /**
- * Create the correctness check element for a given response identifier.
- * Delegates to config.generateCorrectnessCheck if available,
- * otherwise uses mapping-based or match-based default.
+ * Create the check that a response earns full credit, for allCorrect and for
+ * correct/partial/incorrect feedback.
+ *
+ * A mapped response with a full-credit value (cutie-core's
+ * getResponseFullCredit, the value delivery judges it by) is checked by what
+ * it maps to:
+ * <qti-gte>
+ *   <qti-map-response identifier="ID"/>
+ *   <qti-base-value base-type="float">{fullCredit}</qti-base-value>
+ * </qti-gte>
+ *
+ * Any other response is checked against its correct response:
+ * qti-match(variable, correct).
  */
-function createCorrectnessCheckForId(
-  id: string,
-  responseDeclarations: Map<string, XmlNode>,
-  responseConfigs: Map<string, ElementConfig> | undefined,
-  doc: Document
-): Element {
-  const decl = responseDeclarations.get(id);
-  const config = responseConfigs?.get(id);
-
-  // Use config method if available
-  if (config?.generateCorrectnessCheck && decl) {
-    return config.generateCorrectnessCheck(id, decl, doc);
-  }
-
-  // Default: if mapping exists, use qti-equal(qti-map-response, maxValue)
+function createCorrectnessCheck(id: string, doc: Document): Element {
+  // The literal is the authored correct response's mapped value: an item whose template processing changes the correct response (qti-set-correct-response) needs custom response processing
   if (isMappedResponse(doc, id)) {
-    const maxValue = getMaxMappedValue(getResponseDeclaration(doc, id)!);
-    if (maxValue !== null) {
-      return createMapResponseEqualElement(id, maxValue, doc);
+    const fullCredit = getResponseFullCredit(doc, id);
+    if (fullCredit !== null) {
+      return createMapResponseAtLeastElement(id, fullCredit, doc);
     }
   }
-
-  // Default: qti-match(variable, correct)
   return createMatchElement(id, doc);
 }
 
@@ -450,19 +432,18 @@ export function createMatchElement(identifier: string, doc: Document): Element {
 }
 
 /**
- * Create a qti-equal element that checks if a mapped response equals a specific value.
- * Used for allCorrect correctness checks on mapped responses.
+ * Create a qti-gte element that checks a mapped response maps to at least a value
  *
- * <qti-equal>
+ * <qti-gte>
  *   <qti-map-response identifier="ID"/>
  *   <qti-base-value base-type="float">{value}</qti-base-value>
- * </qti-equal>
+ * </qti-gte>
  */
-export function createMapResponseEqualElement(identifier: string, value: number, doc: Document): Element {
-  const equal = doc.createElementNS(QTI_NAMESPACE, 'qti-equal');
-  equal.appendChild(createMapResponse(identifier, doc));
-  equal.appendChild(createFloatBaseValue(value, doc));
-  return equal;
+function createMapResponseAtLeastElement(identifier: string, value: number, doc: Document): Element {
+  const gte = doc.createElementNS(QTI_NAMESPACE, 'qti-gte');
+  gte.appendChild(createMapResponse(identifier, doc));
+  gte.appendChild(createFloatBaseValue(value, doc));
+  return gte;
 }
 
 /**
@@ -521,7 +502,7 @@ function createScoreConditionForUnmapped(identifier: string, doc: Document): Ele
  * Generate feedback processing rules for the FEEDBACK outcome variable.
  *
  * Creates condition blocks for each response identifier that has feedback identifiers used:
- * - {responseId}_correct / {responseId}_incorrect for correct/incorrect feedback
+ * - {responseId}_correct / _partial / _incorrect (see createResponseFeedbackCondition)
  * - {responseId}_choice_{choiceId} for per-choice feedback
  *
  * Then, when item-level feedback is used, an unconditional rule that sets
@@ -529,18 +510,14 @@ function createScoreConditionForUnmapped(identifier: string, doc: Document): Ele
  * the (non-adaptive) item.
  *
  * @param responseIdentifiers - List of response identifiers in the item
- * @param responseDeclarations - Map of response identifier to XmlNode declarations
  * @param feedbackIdentifiersUsed - Set of feedback identifiers used by feedback elements
  * @param doc - The XML document to create elements in
  * @returns Array of response rules for feedback processing
  */
 function generateFeedbackProcessingXml(
   responseIdentifiers: string[],
-  responseDeclarations: Map<string, XmlNode>,
   feedbackIdentifiersUsed: Set<string>,
-  doc: Document,
-  mappedResponseIds?: Set<string>,
-  responseConfigs?: Map<string, ElementConfig>
+  doc: Document
 ): Element[] {
   const conditions: Element[] = [];
 
@@ -561,39 +538,11 @@ function generateFeedbackProcessingXml(
     const feedbackIds = feedbackByResponse.get(responseId);
     if (!feedbackIds || feedbackIds.size === 0) continue;
 
-    const responseDecl = responseDeclarations.get(responseId);
-    const config = responseConfigs?.get(responseId);
+    const cardinality = getResponseDeclaration(doc, responseId)?.attributes.cardinality || 'single';
 
-    // Delegate to config if it provides generateFeedbackConditions
-    if (config?.generateFeedbackConditions && responseDecl) {
-      const configConditions = config.generateFeedbackConditions(
-        responseId, responseDecl, feedbackIds, doc
-      );
-      conditions.push(...configConditions);
-      continue;
-    }
-
-    // Default feedback generation
-    const cardinality = responseDecl?.attributes?.cardinality || 'single';
-
-    // Check for correct/incorrect/partial feedback
-    const correctId = `${responseId}_correct`;
-    const incorrectId = `${responseId}_incorrect`;
-    const hasCorrect = feedbackIds.has(correctId);
-    const hasIncorrect = feedbackIds.has(incorrectId);
-
-    if (hasCorrect || hasIncorrect) {
-      // For responses with mappings, use qti-map-response > 0 instead of qti-match
-      // so that feedback agrees with case-insensitive mapped scoring
-      const useMapResponse = mappedResponseIds?.has(responseId) ?? false;
-      const condition = createFeedbackCorrectIncorrectCondition(
-        responseId,
-        hasCorrect ? correctId : null,
-        hasIncorrect ? incorrectId : null,
-        doc,
-        useMapResponse
-      );
-      conditions.push(condition);
+    const responseCondition = createResponseFeedbackCondition(responseId, feedbackIds, doc);
+    if (responseCondition) {
+      conditions.push(responseCondition);
     }
 
     // Check for per-choice feedback
@@ -620,64 +569,54 @@ function generateFeedbackProcessingXml(
 }
 
 /**
- * Create a feedback condition for correct/incorrect responses.
+ * Create the feedback condition for a response's correct, partial and
+ * incorrect feedback, or null when none of them is used:
  *
- * For unmapped responses (useMapResponse=false), uses qti-match:
  * <qti-response-condition>
  *   <qti-response-if>
- *     <qti-match>
- *       <qti-variable identifier="RESPONSE"/>
- *       <qti-correct identifier="RESPONSE"/>
- *     </qti-match>
- *     <qti-set-outcome-value identifier="FEEDBACK">...</qti-set-outcome-value>
+ *     {correctness check}                            (see createCorrectnessCheck)
+ *     <qti-set-outcome-value identifier="FEEDBACK">...{responseId}_correct...</qti-set-outcome-value>
  *   </qti-response-if>
- *   <qti-response-else>
- *     <qti-set-outcome-value identifier="FEEDBACK">...</qti-set-outcome-value>
- *   </qti-response-else>
- * </qti-response-condition>
- *
- * For mapped responses (useMapResponse=true), uses qti-gt with qti-map-response
- * so that feedback agrees with case-insensitive mapped scoring:
- * <qti-response-condition>
- *   <qti-response-if>
+ *   <qti-response-else-if>                           (mapped, with _partial feedback)
  *     <qti-gt>
- *       <qti-map-response identifier="RESPONSE"/>
+ *       <qti-map-response identifier="{responseId}"/>
  *       <qti-base-value base-type="float">0</qti-base-value>
  *     </qti-gt>
- *     <qti-set-outcome-value identifier="FEEDBACK">...</qti-set-outcome-value>
- *   </qti-response-if>
- *   <qti-response-else>
- *     <qti-set-outcome-value identifier="FEEDBACK">...</qti-set-outcome-value>
+ *     <qti-set-outcome-value identifier="FEEDBACK">...{responseId}_partial...</qti-set-outcome-value>
+ *   </qti-response-else-if>
+ *   <qti-response-else>                              (with _incorrect feedback)
+ *     <qti-set-outcome-value identifier="FEEDBACK">...{responseId}_incorrect...</qti-set-outcome-value>
  *   </qti-response-else>
  * </qti-response-condition>
  */
-function createFeedbackCorrectIncorrectCondition(
-  responseId: string,
-  correctFeedbackId: string | null,
-  incorrectFeedbackId: string | null,
-  doc: Document,
-  useMapResponse: boolean = false
-): Element {
+function createResponseFeedbackCondition(responseId: string, feedbackIds: Set<string>, doc: Document): Element | null {
+  const correctId = `${responseId}_correct`;
+  const partialId = `${responseId}_partial`;
+  const incorrectId = `${responseId}_incorrect`;
+  const hasCorrect = feedbackIds.has(correctId);
+  const hasPartial = feedbackIds.has(partialId) && isMappedResponse(doc, responseId);
+  const hasIncorrect = feedbackIds.has(incorrectId);
+  if (!hasCorrect && !hasPartial && !hasIncorrect) return null;
+
   const condition = doc.createElementNS(QTI_NAMESPACE, 'qti-response-condition');
 
-  // Response if - when correct
   const responseIf = doc.createElementNS(QTI_NAMESPACE, 'qti-response-if');
-  if (useMapResponse) {
-    responseIf.appendChild(createMapResponseGtZeroElement(responseId, doc));
-  } else {
-    responseIf.appendChild(createMatchElement(responseId, doc));
+  responseIf.appendChild(createCorrectnessCheck(responseId, doc));
+  if (hasCorrect) {
+    responseIf.appendChild(createSetFeedbackElement(correctId, doc));
   }
-
-  if (correctFeedbackId) {
-    responseIf.appendChild(createSetFeedbackElement(correctFeedbackId, doc));
-  }
-
   condition.appendChild(responseIf);
 
-  // Response else - when incorrect
-  if (incorrectFeedbackId) {
+  if (hasPartial) {
+    const responseElseIf = doc.createElementNS(QTI_NAMESPACE, 'qti-response-else-if');
+    responseElseIf.appendChild(createMapResponseGtZeroElement(responseId, doc));
+    responseElseIf.appendChild(createSetFeedbackElement(partialId, doc));
+    condition.appendChild(responseElseIf);
+  }
+
+  if (hasIncorrect) {
     const responseElse = doc.createElementNS(QTI_NAMESPACE, 'qti-response-else');
-    responseElse.appendChild(createSetFeedbackElement(incorrectFeedbackId, doc));
+    responseElse.appendChild(createSetFeedbackElement(incorrectId, doc));
     condition.appendChild(responseElse);
   }
 
@@ -685,11 +624,9 @@ function createFeedbackCorrectIncorrectCondition(
 }
 
 /**
- * Create a qti-gt element that checks if a mapped response score is greater than 0.
- * Used for feedback conditions on responses with mappings, so that feedback
- * uses the same case-insensitive matching as the scoring.
+ * Create a qti-gt element that checks a mapped response maps to more than 0
  */
-export function createMapResponseGtZeroElement(identifier: string, doc: Document): Element {
+function createMapResponseGtZeroElement(identifier: string, doc: Document): Element {
   const gt = doc.createElementNS(QTI_NAMESPACE, 'qti-gt');
   gt.appendChild(createMapResponse(identifier, doc));
   gt.appendChild(createFloatBaseValue(0, doc));

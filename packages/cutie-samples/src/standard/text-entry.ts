@@ -20,7 +20,7 @@ case-insensitive by default, while \`qti-match\` on strings is case-sensitive. A
 \`qti-map-entry\` with \`mapped-value="1"\` for every acceptable answer (spelling \
 variants, plurals, abbreviations) and set \`default-value="0"\`. Mark entries \
 where case matters, such as unit or element symbols, \`case-sensitive="true"\`.
-- \`SCORE\` is 1 when \`qti-map-response\` equals 1, otherwise 0.
+- \`SCORE\` is 1 when \`qti-map-response\` is at least 1 (\`qti-gte\`), otherwise 0.
 - ${workedSolution}
 - ${responseProcessingOrder}
 - ${correctResponse} Put the main answer in \`qti-correct-response\`.
@@ -70,10 +70,10 @@ adaptive="false" time-dependent="false" xml:lang="en">
   <qti-response-processing>
     <qti-response-condition>
       <qti-response-if>
-        <qti-equal>
+        <qti-gte>
           <qti-map-response identifier="RESPONSE"/>
           <qti-base-value base-type="float">1</qti-base-value>
-        </qti-equal>
+        </qti-gte>
         <qti-set-outcome-value identifier="SCORE">
           <qti-base-value base-type="float">1</qti-base-value>
         </qti-set-outcome-value>

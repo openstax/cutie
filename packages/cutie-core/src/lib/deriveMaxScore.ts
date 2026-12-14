@@ -3,9 +3,9 @@ import { parseNumber } from '../utils/typeParser.js';
 import { findInteraction } from './interactions/index.js';
 import {
   getAreaMapping,
-  getMaxAreaMappedValue,
+  getBestAreaMappedValue,
+  getBestMappedValue,
   getMaxChoiceMappedValue,
-  getMaxMappedValue,
   getMaxSelectedAreasMappedValue,
   getOutcomeDeclaration,
   getResponseCardinality,
@@ -163,7 +163,7 @@ export function inferResponseMaxScore(itemDoc: Document, identifier: string): nu
   const mapping = getResponseMapping(itemDoc, identifier);
   if (mapping) {
     if (mapping.entries.length === 0) return null;
-    if (isSingle) return getMaxMappedValue(mapping, 'single');
+    if (isSingle) return getBestMappedValue(mapping);
 
     // A response selecting up to max-choices of a fixed set of identifiers
     const bound = findInteraction(itemDoc, identifier);
@@ -176,7 +176,7 @@ export function inferResponseMaxScore(itemDoc: Document, identifier: string): nu
   const areaMapping = getAreaMapping(itemDoc, identifier);
   if (areaMapping) {
     if (areaMapping.entries.length === 0) return null;
-    if (isSingle) return getMaxAreaMappedValue(areaMapping, 'single');
+    if (isSingle) return getBestAreaMappedValue(areaMapping);
 
     // A response selecting up to max-choices points
     const bound = findInteraction(itemDoc, identifier);

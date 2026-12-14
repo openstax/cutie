@@ -76,10 +76,10 @@ adaptive="false" time-dependent="false" xml:lang="en">
     <!-- Feedback: three-way (correct / partial / incorrect) via qti-map-response thresholds -->
     <qti-response-condition>
       <qti-response-if>
-        <qti-equal>
+        <qti-gte>
           <qti-map-response identifier="RESPONSE"/>
           <qti-base-value base-type="float">1</qti-base-value>
-        </qti-equal>
+        </qti-gte>
         <qti-set-outcome-value identifier="FEEDBACK">
           <qti-multiple>
             <qti-variable identifier="FEEDBACK"/>

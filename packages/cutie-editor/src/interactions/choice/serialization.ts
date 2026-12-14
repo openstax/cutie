@@ -3,7 +3,6 @@ import type { SerializationContext } from '../../serialization/slateToXml.js';
 import type { ConvertChildrenFn, ParserContext } from '../../serialization/xmlToSlate.js';
 import { createXmlElement } from '../../serialization/xmlUtils.js';
 import type { SlateElement, XmlNode } from '../../types.js';
-import { choiceInteractionConfig } from './config.js';
 
 /**
  * Create a default response declaration for a choice interaction
@@ -80,9 +79,6 @@ function serializeChoiceInteraction(
     if (element.responseDeclaration) {
       context.responseDeclarations.set(responseId, element.responseDeclaration);
     }
-
-    // Register interaction config for response processing generation
-    context.responseConfigs.set(responseId, choiceInteractionConfig);
   } else {
     context.errors.push({
       type: 'missing-identifier',

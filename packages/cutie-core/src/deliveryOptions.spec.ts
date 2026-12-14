@@ -524,6 +524,49 @@ describe('delivery options', () => {
       expect(itemVerdict(one.template)).toBe('partial');
     });
 
+    test('judges each response by its full-credit value when the item\'s maximum is unknown', async () => {
+      const declaration = (id: string) => `
+  <qti-response-declaration identifier="${id}" cardinality="multiple" base-type="identifier">
+    <qti-correct-response><qti-value>A</qti-value><qti-value>B</qti-value></qti-correct-response>
+    <qti-mapping default-value="0">
+      <qti-map-entry map-key="A" mapped-value="1"/>
+      <qti-map-entry map-key="B" mapped-value="1"/>
+      <qti-map-entry map-key="C" mapped-value="1"/>
+    </qti-mapping>
+  </qti-response-declaration>`;
+      const interaction = (id: string) => `
+    <qti-choice-interaction response-identifier="${id}" max-choices="2">
+      <qti-simple-choice identifier="A">A</qti-simple-choice>
+      <qti-simple-choice identifier="B">B</qti-simple-choice>
+      <qti-simple-choice identifier="C">C</qti-simple-choice>
+    </qti-choice-interaction>`;
+      // SCORE is set conditionally, so the item's maximum can't be inferred
+      const itemXml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="limited" adaptive="false" time-dependent="false">
+  ${declaration('R1')}${declaration('R2')}
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-item-body>${interaction('R1')}${interaction('R2')}</qti-item-body>
+  <qti-response-processing>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-not><qti-is-null><qti-variable identifier="R1"/></qti-is-null></qti-not>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-sum><qti-map-response identifier="R1"/><qti-map-response identifier="R2"/></qti-sum>
+        </qti-set-outcome-value>
+      </qti-response-if>
+    </qti-response-condition>
+  </qti-response-processing>
+</qti-assessment-item>`;
+      const begun = await beginAttempt(itemXml, undefined, { showEvaluation: 'correctness' });
+
+      const full = await submitResponse({ R1: ['A', 'B'], R2: ['B', 'C'] }, begun.state, itemXml);
+      expect(full.state.score).toBeNull();
+      expect(itemVerdict(full.template)).toBe('correct');
+
+      const partial = await submitResponse({ R1: ['A', 'B'], R2: ['C'] }, begun.state, itemXml);
+      expect(itemVerdict(partial.template)).toBe('partial');
+    });
+
     test('marks only the item, judged by its score, even when each interaction is correct', async () => {
       const begun = await beginAttempt(multiInteractionItem, undefined, { showEvaluation: 'correctResponse' });
       expect(itemVerdict(begun.template)).toBeNull();
