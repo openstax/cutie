@@ -93,12 +93,9 @@ export function evaluateRepeat(
     return null;
   }
 
-  const values = containerMembers(element, itemDoc, variables, subEvaluate);
-  if (values.length === 0) {
-    return null;
-  }
-
-  return Array.from({ length: numberRepeats }, () => values).flat();
+  // The sub-expressions are evaluated again on each repeat (QTI 3 Information Model §2.11.3.42)
+  const values = Array.from({ length: numberRepeats }, () => containerMembers(element, itemDoc, variables, subEvaluate)).flat();
+  return values.length > 0 ? values : null;
 }
 
 /**

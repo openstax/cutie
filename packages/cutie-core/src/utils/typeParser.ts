@@ -19,13 +19,18 @@ export function splitDirectedPair(text: string): { source: string; target: strin
 }
 
 /**
- * A variable's value as the list of its values, as strings: one for a single
+ * A variable's value as the list of its values, as stored: one for a single
  * value, none for NULL, and a container's members, leaving out NULL ones.
  * Empty strings and empty containers are NULL (QTI 3 Information Model
  * §2.2.2), so a blank answer holds no values.
  */
+export function toValueList(value: unknown): unknown[] {
+  return (Array.isArray(value) ? value : [value]).filter((member) => !isNullValue(member));
+}
+
+/** A variable's values as strings (see toValueList) */
 export function toStringList(value: unknown): string[] {
-  return (Array.isArray(value) ? value : [value]).filter((member) => !isNullValue(member)).map(String);
+  return toValueList(value).map(String);
 }
 
 /**

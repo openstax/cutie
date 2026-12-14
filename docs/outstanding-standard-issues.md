@@ -21,8 +21,10 @@ response's mapped value) rather than from the score.
 
 Until then, the editor's generated correctness check for such a response with
 no correct response never passes (it falls back to `qti-match` against a
-missing correct response), so its best answer gets `_partial` feedback where
-the item has it.
+missing correct response). Under allCorrect scoring the item always scores 0,
+even for the best answer; the editor reaches this whenever an author maps a gap
+match or match response and turns its correct answer off. Under sumScores the
+best answer gets `_partial` feedback where the item has it.
 
 **Suggested fix:** infer the best placement under the interaction's gap,
 `match-max` and `max-associations` limits through a per-interaction hook

@@ -62,6 +62,11 @@ formatting is applied.
 
 **Suggested fix:** Implement at least `format`, `index`, and `delimiter`.
 
+MathML substitution of a `math-variable` template variable (`substituteMathVariables`)
+writes its value the same way, so a container value comes out as one
+comma-joined `mn` or `cn` (`<mn>1,2</mn>`). QTI 3 doesn't say how a container
+fills an `mn` or `cn`, so settle that when this is done.
+
 `substituteVariables` also prints response variables, which PrintedVariable
 disallows (Information Model §7.30.6: "The values of response variables cannot
 be printed directly"). This is a conformance gap only, as the client already
@@ -222,17 +227,40 @@ A NULL sub-expression throws `Expected array value in <qti-any-n>`.
 **Suggested fix:** Count the sub-expressions themselves, with the spec's NULL
 rule.
 
-## 20. Division by zero throws
+## 20. Arithmetic throws or gives NaN where the spec says NULL
 
 **File:** `packages/cutie-core/src/lib/expressionEvaluator/arithmetic.ts`
-(`evaluateDivide`, `evaluateIntegerDivide`, `evaluateIntegerModulus`)
+(`evaluateDivide`, `evaluateIntegerDivide`, `evaluateIntegerModulus`,
+`evaluatePower`, `evaluateRound`, `evaluateTruncate`)
 
-**Spec:** QTI 3 Information Model §2.11.3.19, §2.11.3.24, §2.11.3.25: dividing
-by zero (or taking a modulus by zero) gives NULL.
+**Spec:** QTI 3 Information Model:
+- §2.11.3.19 Divide: if the divisor "is zero or the resulting value is outside
+  the value set defined by float (not including positive and negative
+  infinity) then the operator should result in NULL." This one is a "should";
+  Power's is a "shall".
+- §2.11.3.24 Integer Divide and §2.11.3.25 Integer Modulus: "If y is 0, or if
+  either of the sub-expressions is NULL then the operator results in NULL."
+- §2.11.3.30 Power: "If the resulting value is outside the value set defined
+  by float (not including positive and negative infinity) then the operator
+  shall result in NULL."
+- §2.11.3.37 Round and §2.11.3.38 Truncate: "If the sub-expression is NaN,
+  then the result is NULL. If the sub-expression is INF, then the result is
+  INF."
 
-**Cutie:** Throws `Division by zero`, which fails the submission.
+**Cutie:**
+- Division and modulus by zero throw `Division by zero`, which fails the
+  submission. A float division that overflows returns Infinity.
+- `qti-power` returns `Math.pow`'s result as it is, so an overflow gives
+  Infinity and a negative base with a fractional exponent gives NaN
+  (`qti-power(-8, 1/3)`). Power's text doesn't mention NaN, but QTI 3 gives
+  NULL for a NaN operand everywhere it addresses one (Round and Truncate
+  above), so NULL is the consistent result.
+- `qti-round` and `qti-truncate` pass a NaN operand through as NaN. (Passing
+  INF and -INF through is correct.)
 
-**Suggested fix:** Return NULL.
+**Suggested fix:** Return NULL from division, integer division and modulus by
+zero, and from a division or power whose result is NaN or infinite. Return
+NULL from `qti-round` and `qti-truncate` for a NaN operand.
 
 ## 21. `qti-contains` tests membership, not containment
 
