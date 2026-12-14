@@ -35,6 +35,19 @@ const makeHottextItem = (attrs: string) => `
   </qti-assessment-item>
 `;
 
+const makeHotspotItem = (attrs: string) => `
+  <qti-assessment-item xmlns="${NS}">
+    <qti-item-body>
+      <qti-hotspot-interaction response-identifier="RESPONSE" ${attrs}>
+        <object type="image/png" data="map.png" width="300" height="100"></object>
+        <qti-hotspot-choice identifier="A" shape="circle" coords="50,50,20"/>
+        <qti-hotspot-choice identifier="B" shape="circle" coords="150,50,20"/>
+        <qti-hotspot-choice identifier="C" shape="circle" coords="250,50,20"/>
+      </qti-hotspot-interaction>
+    </qti-item-body>
+  </qti-assessment-item>
+`;
+
 const makeTextEntryItem = (attrs: string) => `
   <qti-assessment-item xmlns="${NS}">
     <qti-item-body>
@@ -219,6 +232,32 @@ describe('validateHottextInteractions', () => {
   it('passes with no constraints', () => {
     const doc = parseItem(makeHottextItem('max-choices="0"'));
     expect(() => validateSubmission({ RESPONSE: [] }, doc)).not.toThrow();
+  });
+});
+
+describe('validateHotspotInteractions', () => {
+  it('passes when min-choices and max-choices are satisfied', () => {
+    const doc = parseItem(makeHotspotItem('min-choices="1" max-choices="2"'));
+    expect(() => validateSubmission({ RESPONSE: ['A', 'B'] }, doc)).not.toThrow();
+  });
+
+  it('passes a single scalar response with no attributes', () => {
+    const doc = parseItem(makeHotspotItem(''));
+    expect(() => validateSubmission({ RESPONSE: 'A' }, doc)).not.toThrow();
+  });
+
+  it('fails when too few selected', () => {
+    expect(violatedConstraints(makeHotspotItem('min-choices="2" max-choices="3"'), ['A'])).toEqual(['min-choices']);
+  });
+
+  it('fails when null response violates min-choices', () => {
+    const doc = parseItem(makeHotspotItem('min-choices="1"'));
+    expect(() => validateSubmission({ RESPONSE: null }, doc)).toThrow(ResponseValidationError);
+  });
+
+  it('defaults min-choices to 0', () => {
+    const doc = parseItem(makeHotspotItem(''));
+    expect(() => validateSubmission({ RESPONSE: null }, doc)).not.toThrow();
   });
 });
 
@@ -749,12 +788,13 @@ describe('validateMatchInteractions match-max', () => {
 /**
  * max-choices and max-associations default to 1 when missing; only 0 means no
  * limit (QTI 3 Information Model, ChoiceInteraction, HotTextInteraction,
- * MatchInteraction and GapMatchInteraction)
+ * HotspotInteraction, MatchInteraction and GapMatchInteraction)
  */
 describe('a missing max-choices or max-associations defaults to 1', () => {
   const cases = [
     { name: 'choice', make: makeItem, attribute: 'max-choices', one: ['A'], two: ['A', 'B'] },
     { name: 'hottext', make: makeHottextItem, attribute: 'max-choices', one: ['A'], two: ['A', 'B'] },
+    { name: 'hotspot', make: makeHotspotItem, attribute: 'max-choices', one: ['A'], two: ['A', 'B'] },
     { name: 'gap match', make: makeGapMatchItem, attribute: 'max-associations', one: ['G1 gap1'], two: ['G1 gap1', 'G2 gap2'] },
     {
       name: 'match',

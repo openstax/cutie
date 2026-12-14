@@ -14,8 +14,8 @@ export interface ConstraintViolation {
 }
 
 /**
- * An interaction's limits on how many values a response holds, as its module
- * resolves them from its attributes and their QTI 3 defaults. 0 is no limit.
+ * An interaction's limits on how many values a response holds, as resolved
+ * from its attributes and their QTI 3 defaults. 0 is no limit.
  */
 export interface CountLimits {
   min: number;

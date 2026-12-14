@@ -1,6 +1,5 @@
+import { choiceCountHooks } from '../interactionHelpers/choiceCounts.js';
 import type { InteractionHooks } from './types.js';
 
 /** qti-hotspot-interaction */
-export const hotspotInteraction: InteractionHooks = {
-  guessableOptions: (interaction) => interaction.getElementsByTagName('qti-hotspot-choice').length,
-};
+export const hotspotInteraction: InteractionHooks = choiceCountHooks('qti-hotspot-choice');
