@@ -222,16 +222,37 @@ committed (on blur), or keep the dropped correct values until the edit ends.
 ## The editor doesn't check min-choices against max-choices
 
 **Issue:** QTI 3 requires a choice interaction's `min-choices` to be no more
-than `max-choices` when `max-choices` isn't 0 (Info Model,
-ChoiceInteraction). The editor's Min Choices and Max Choices fields are
-checked one at a time, so it saves items that break this. This is an editor
-problem; it's logged here because there is no editor issues file yet.
+than the limit `max-choices` imposes ([Info Model §5.30.3](https://www.imsglobal.org/spec/qti/v3p0/info/#DataCharacteristic_ChoiceInteraction.Attr_min-choices)).
+The editor's Min Choices and Max Choices fields are checked one at a time, so
+it saves items that break this. This is an editor problem; it's logged here
+because there is no editor issues file yet.
 
 **Impact:** an author can save an item that no response can satisfy, with no
 warning.
 
-**Possible direction:** flag Min Choices with the same live error text as the
-count fields when it's above a non-zero Max Choices.
+**Possible direction:** flag Min Choices with a live error, like the count
+fields' errors, when it's above Max Choices (1 if missing, no limit if 0).
+
+
+## Moving a choice down skips a place, or breaks the editor
+
+**Issue:** the editor's move-down buttons call `Transforms.moveNodes` with
+`to: [...parentPath, myIndex + 2]` (`cutie-editor`
+`interactions/match/PropertiesPanel.tsx` and the gap text and gap image panels
+in `interactions/gapMatch/PropertiesPanel.tsx`). Slate's `to` is the node's
+path after the move, so the choice jumps two places (S1, S2, S3 becomes S2, S3,
+S1). On the second-to-last choice the target is past the end: Slate throws
+"Cannot find a descendant at path" and the editor stops rendering until
+reload. `elements/simpleChoice/PropertiesPanel.tsx` moves to the next choice's
+index + 1, with a comment that `moveNodes` inserts before the target, so it
+likely has the same bug. This is an editor problem; it's logged here because
+there is no editor issues file yet.
+
+**Impact:** moving a choice down puts it in the wrong place, and on the
+second-to-last choice it loses the author's unsaved session.
+
+**Possible direction:** move to `myIndex + 1` (for simple choices, to the next
+choice's index), and drop the misleading comment.
 
 
 ## xml:lang isn't mapped to HTML lang
