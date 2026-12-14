@@ -614,6 +614,124 @@ describe('gapMatchInteraction', () => {
     });
   });
 
+  describe('max-associations reached', () => {
+    const withLimit = (max: number, values: string[]) => `
+      <qti-response-declaration identifier="R1" cardinality="multiple" base-type="directedPair">
+        <qti-default-value>${values.map((value) => `<qti-value>${value}</qti-value>`).join('')}</qti-default-value>
+      </qti-response-declaration>
+      ${BASIC_GAP_MATCH_QTI.replace('max-associations="0"', `max-associations="${max}"`)}
+    `;
+    // One pair allowed and made: G1 holds C1; G2 is empty
+    const AT_LIMIT_QTI = withLimit(1, ['C1 G1']);
+    // Two pairs allowed and made: G1 holds C1, G2 holds C2
+    const BOTH_FILLED_QTI = withLimit(2, ['C1 G1', 'C2 G2']);
+
+    let container: HTMLElement;
+    const render = (qti: string) => {
+      container = document.createElement('div');
+      container.appendChild(transformInteraction(createQtiDocument(qti), itemState));
+      document.body.appendChild(container);
+    };
+    const gap = (id: string) => container.querySelector<HTMLElement>(`.cutie-gap[data-identifier="${id}"]`)!;
+    const choice = (id: string) => container.querySelector<HTMLElement>(`.cutie-gap-text[data-identifier="${id}"]`)!;
+    const press = (element: HTMLElement, key: string) => {
+      element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    };
+    const dragEvent = (type: string, dataTransfer: object) => {
+      const event = new Event(type, { bubbles: true, cancelable: true }) as DragEvent;
+      Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+      return event;
+    };
+    const drop = (target: HTMLElement, data: string) => {
+      target.dispatchEvent(dragEvent('drop', { getData: () => data }));
+    };
+    const response = () => itemState.collectAll().responses.R1;
+
+    afterEach(() => {
+      container.remove();
+    });
+
+    describe('with an empty gap left', () => {
+      beforeEach(() => render(AT_LIMIT_QTI));
+
+      it('moves a choice to an empty gap by click', () => {
+        // C1 is match-max 1 and already used, so this also moves an exhausted choice
+        gap('G1').click();
+        gap('G2').click();
+        expect(response()).toEqual(['C1 G2']);
+        expect(gap('G1').classList.contains('cutie-gap--filled')).toBe(false);
+      });
+
+      it('moves a choice to an empty gap by keyboard', () => {
+        press(gap('G1'), 'Enter');
+        press(gap('G2'), 'Enter');
+        expect(response()).toEqual(['C1 G2']);
+      });
+
+      it('moves a choice to an empty gap by drag', () => {
+        drop(gap('G2'), 'gap:G1');
+        expect(response()).toEqual(['C1 G2']);
+      });
+
+      it('offers empty gaps while a choice picked up from a gap is held', () => {
+        gap('G1').click();
+        expect(gap('G2').getAttribute('tabindex')).toBe('0');
+        expect(gap('G2').getAttribute('aria-disabled')).toBe('false');
+        expect(gap('G2').classList.contains('cutie-gap--drop-target')).toBe(true);
+      });
+
+      it('offers empty gaps while a choice is dragged from a gap', () => {
+        gap('G1').dispatchEvent(dragEvent('dragstart', { setData() {} }));
+        expect(gap('G2').classList.contains('cutie-gap--drop-target')).toBe(true);
+        const dragover = dragEvent('dragover', { types: ['text/plain'] });
+        gap('G2').dispatchEvent(dragover);
+        expect(dragover.defaultPrevented).toBe(true);
+        gap('G1').dispatchEvent(dragEvent('dragend', {}));
+      });
+
+      it('still refuses an empty gap to a choice from the bank', () => {
+        choice('C2').click();
+        expect(gap('G2').hasAttribute('tabindex')).toBe(false);
+        expect(gap('G2').getAttribute('aria-disabled')).toBe('true');
+        expect(gap('G2').classList.contains('cutie-gap--drop-target')).toBe(false);
+
+        vi.mocked(announce).mockClear();
+        gap('G2').click();
+        expect(response()).toEqual(['C1 G1']);
+        expect(announce).toHaveBeenCalledWith(expect.anything(), 'Choice 2 cannot be placed in this gap.');
+
+        drop(gap('G2'), 'choice:C2');
+        expect(response()).toEqual(['C1 G1']);
+      });
+
+      it('still replaces a filled gap with a choice from the bank', () => {
+        choice('C2').click();
+        gap('G1').click();
+        expect(response()).toEqual(['C2 G1']);
+        expect(choice('C1').classList.contains('cutie-gap-text--exhausted')).toBe(false);
+      });
+    });
+
+    describe('with every gap filled', () => {
+      beforeEach(() => render(BOTH_FILLED_QTI));
+
+      it('moves a choice into a filled gap by click', () => {
+        gap('G1').click();
+        gap('G2').click();
+        expect(response()).toEqual(['C1 G2']);
+        expect(gap('G1').classList.contains('cutie-gap--filled')).toBe(false);
+        expect(choice('C2').classList.contains('cutie-gap-text--exhausted')).toBe(false);
+      });
+
+      it('moves a choice into a filled gap by drag', () => {
+        drop(gap('G2'), 'gap:G1');
+        expect(response()).toEqual(['C1 G2']);
+        expect(gap('G1').classList.contains('cutie-gap--filled')).toBe(false);
+        expect(choice('C2').classList.contains('cutie-gap-text--exhausted')).toBe(false);
+      });
+    });
+  });
+
   describe('match-group', () => {
     // Each match-group lists the identifiers of the other side it may pair
     // with: a choice names gaps, a gap names choices

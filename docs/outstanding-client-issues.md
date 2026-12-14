@@ -116,22 +116,18 @@ a gap or slot. Keyboard users can (WCAG 2.1.1 is met).
 **Possible direction:** needs a design call, for both interactions. One option: activating the
 picked-up choice's own option in its bank (or the bank) returns it.
 
-## A gap-match choice can't move to an empty gap once max-associations is reached
+## A gap match counts the gap a choice was picked up from as available
 
-**Issue:** moving a placed choice to an empty gap, by picking it up and clicking
-the gap or by dragging it, checks `canPlaceInGap` before it empties the gap the
-choice came from (`gapMatchInteraction/controller.ts`). Once the response holds
-`max-associations` pairs, the empty gap is refused, though the move wouldn't add
-a pair. The match controller counts the pairs a move removes
-(`MatchAssociations`), so match doesn't have this problem.
+**Issue:** while a choice picked up from a gap is held, that gap is highlighted as a drop target
+and counted in "N gaps available", though the announcement says "Move it to another gap"
+(`gapMatchInteraction/controller.ts`, `canPlaceInGap`). Match leaves its source slot out.
 
-**Impact:** with `max-associations="1"`, which is also the QTI 3 default, a
-learner who placed a choice in the wrong gap must remove it before placing it
-again. The samples and example items set `max-associations="0"`, so they aren't
-affected.
+**Impact:** the count is one too high. With `max-associations="1"` and two gaps, a learner hears
+"2 gaps available" when one gap can take the choice.
 
-**Possible direction:** in the click and drag move paths, leave the source gap
-out of the count, as `MatchAssociations` does.
+**Possible direction:** leave the source gap out of the highlight and the count, as match does,
+keeping it a tab stop (activating it cancels). How a gap that is both selected and a drop target
+should look is a visual-design call (`docs/visual-design.md`).
 
 ## Invalid count attributes are read three ways
 

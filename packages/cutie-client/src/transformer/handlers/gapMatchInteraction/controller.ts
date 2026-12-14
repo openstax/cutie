@@ -19,7 +19,7 @@ export class GapMatchController {
   responseIdentifier: string;
   selectedChoice: string | null = null;
   selectedFromGap: string | null = null; // Track which gap the selection came from
-  private draggedChoiceId: string | null = null; // Choice currently being dragged (native DnD)
+  private drag: { choiceId: string; fromGapId: string | null } | null = null; // The choice being dragged (native DnD), and the gap it came from
   gapAssignments = new Map<string, string>(); // gap-id -> choice-id
   choiceUseCounts = new Map<string, number>();
   choiceMaxCounts = new Map<string, number>();
@@ -218,7 +218,8 @@ export class GapMatchController {
   private isGapActionable(gapId: string): boolean {
     if (!this.enabled) return false;
     if (this.selectedChoice) {
-      return gapId === this.selectedFromGap || this.canPlaceInGap(gapId, this.selectedChoice);
+      return gapId === this.selectedFromGap
+        || this.canPlaceInGap(gapId, this.selectedChoice, this.selectedFromGap);
     }
     return this.gapAssignments.has(gapId);
   }
@@ -318,7 +319,7 @@ export class GapMatchController {
       }
 
       e.dataTransfer?.setData('text/plain', `choice:${choiceId}`);
-      this.draggedChoiceId = choiceId;
+      this.drag = { choiceId, fromGapId: null };
       element.classList.add('cutie-gap-text--dragging');
 
       // Highlight valid drop targets
@@ -327,13 +328,13 @@ export class GapMatchController {
         'cutie-gap--drop-target',
         (el) => {
           const gapId = el.getAttribute('data-identifier');
-          return gapId ? this.canPlaceInGap(gapId, choiceId) : false;
+          return gapId ? this.canPlaceInGap(gapId, choiceId, null) : false;
         }
       );
     });
 
     element.addEventListener('dragend', () => {
-      this.draggedChoiceId = null;
+      this.drag = null;
       element.classList.remove('cutie-gap-text--dragging');
       clearDropTargetHighlights(this.gapElements.values(), 'cutie-gap--drop-target');
     });
@@ -350,22 +351,7 @@ export class GapMatchController {
       const currentChoiceInGap = this.gapAssignments.get(gapId);
 
       if (this.selectedChoice) {
-        // A choice is selected - try to place it
-        if (this.canPlaceInGap(gapId, this.selectedChoice)) {
-          // If clicking on the same gap the selection came from, just deselect
-          if (this.selectedFromGap === gapId) {
-            this.clearSelection();
-          } else {
-            this.placeChoiceInGap(gapId, this.selectedChoice);
-            // If this was from another gap, remove from that gap
-            if (this.selectedFromGap) {
-              this.removeChoiceFromGap(this.selectedFromGap, true);
-            }
-            this.clearSelection();
-          }
-        } else {
-          this.announceInvalidPlacement(this.selectedChoice);
-        }
+        this.placeSelection(gapId);
       } else if (currentChoiceInGap) {
         // Gap has a choice and nothing is selected - pick it up
         this.selectChoice(currentChoiceInGap, gapId);
@@ -382,19 +368,7 @@ export class GapMatchController {
         e.preventDefault();
 
         if (this.selectedChoice) {
-          if (this.canPlaceInGap(gapId, this.selectedChoice)) {
-            if (this.selectedFromGap === gapId) {
-              this.clearSelection();
-            } else {
-              this.placeChoiceInGap(gapId, this.selectedChoice);
-              if (this.selectedFromGap) {
-                this.removeChoiceFromGap(this.selectedFromGap, true);
-              }
-              this.clearSelection();
-            }
-          } else {
-            this.announceInvalidPlacement(this.selectedChoice);
-          }
+          this.placeSelection(gapId);
         } else if (currentChoiceInGap) {
           this.selectChoice(currentChoiceInGap, gapId);
         }
@@ -436,7 +410,7 @@ export class GapMatchController {
       }
 
       e.dataTransfer?.setData('text/plain', `gap:${gapId}`);
-      this.draggedChoiceId = currentChoiceInGap;
+      this.drag = { choiceId: currentChoiceInGap, fromGapId: gapId };
       element.classList.add('cutie-gap--dragging');
 
       // Highlight valid drop targets (other gaps and the word bank)
@@ -445,14 +419,14 @@ export class GapMatchController {
         'cutie-gap--drop-target',
         (el) => {
           const gapIdFromEl = el.getAttribute('data-identifier');
-          return gapIdFromEl ? this.canPlaceInGap(gapIdFromEl, currentChoiceInGap) : false;
+          return gapIdFromEl ? this.canPlaceInGap(gapIdFromEl, currentChoiceInGap, gapId) : false;
         }
       );
       this.bankFor(currentChoiceInGap)?.classList.add('cutie-gap-match-choices--drop-target');
     });
 
     element.addEventListener('dragend', () => {
-      this.draggedChoiceId = null;
+      this.drag = null;
       element.classList.remove('cutie-gap--dragging');
       clearDropTargetHighlights(this.gapElements.values(), 'cutie-gap--drop-target');
       for (const bank of this.choiceBanks) {
@@ -472,7 +446,7 @@ export class GapMatchController {
       const data = e.dataTransfer?.types.includes('text/plain');
       if (!data) return;
 
-      if (this.draggedChoiceId && !this.canPlaceInGap(gapId, this.draggedChoiceId)) {
+      if (this.drag && !this.canPlaceInGap(gapId, this.drag.choiceId, this.drag.fromGapId)) {
         return;
       }
 
@@ -494,26 +468,13 @@ export class GapMatchController {
 
       if (data.startsWith('choice:')) {
         // Dropping a choice from the word bank
-        const choiceId = data.slice(7);
-        if (this.canPlaceInGap(gapId, choiceId)) {
-          this.placeChoiceInGap(gapId, choiceId);
-        } else {
-          this.announceInvalidPlacement(choiceId);
-        }
+        this.moveChoiceToGap(gapId, data.slice(7), null);
       } else if (data.startsWith('gap:')) {
         // Dropping from another gap
         const sourceGapId = data.slice(4);
         if (sourceGapId === gapId) return; // Same gap, ignore
-
         const choiceId = this.gapAssignments.get(sourceGapId);
-        if (choiceId) {
-          if (this.canPlaceInGap(gapId, choiceId)) {
-            this.removeChoiceFromGap(sourceGapId, true);
-            this.placeChoiceInGap(gapId, choiceId);
-          } else {
-            this.announceInvalidPlacement(choiceId);
-          }
-        }
+        if (choiceId) this.moveChoiceToGap(gapId, choiceId, sourceGapId);
       }
       // A drag replaces any click selection, which may be the dragged choice
       this.clearSelection();
@@ -521,17 +482,52 @@ export class GapMatchController {
   }
 
   /**
-   * Check if a choice can be placed in a gap (max-associations and match-group)
+   * Whether a choice may go in a gap: match-group allows it, and the response
+   * stays within max-associations. Pairs the edit removes don't count: the
+   * gap's current pair, which the choice replaces, and, when the choice is
+   * moved out of fromGapId, that gap's pair (as match's canPlaceInSlot frees
+   * them).
    */
-  private canPlaceInGap(gapId: string, choiceId: string): boolean {
-    // If max-associations reached and this gap isn't already filled, can't place
-    if (this.maxAssociations > 0
-        && this.gapAssignments.size >= this.maxAssociations
-        && !this.gapAssignments.has(gapId)) {
+  private canPlaceInGap(gapId: string, choiceId: string, fromGapId: string | null): boolean {
+    if (!this.matchGroupsAllow(gapId, choiceId)) return false;
+    if (this.maxAssociations === 0) return true;
+
+    let freed = this.gapAssignments.has(gapId) ? 1 : 0;
+    // Only a move if the choice really is in fromGapId
+    if (fromGapId && fromGapId !== gapId && this.gapAssignments.get(fromGapId) === choiceId) freed++;
+    return this.gapAssignments.size - freed < this.maxAssociations;
+  }
+
+  /**
+   * Put a choice in a gap, taking it out of fromGapId first when it's moved
+   * from one, so a move never counts as an extra pair. Announces and returns
+   * false when the choice can't go there.
+   */
+  private moveChoiceToGap(gapId: string, choiceId: string, fromGapId: string | null): boolean {
+    if (!this.canPlaceInGap(gapId, choiceId, fromGapId)) {
+      this.announceInvalidPlacement(choiceId);
       return false;
     }
+    // The same condition canPlaceInGap frees the source pair under
+    if (fromGapId && this.gapAssignments.get(fromGapId) === choiceId) {
+      this.removeChoiceFromGap(fromGapId, true);
+    }
+    this.placeChoiceInGap(gapId, choiceId);
+    return true;
+  }
 
-    return this.matchGroupsAllow(gapId, choiceId);
+  /**
+   * Activate a gap while a choice is held: the gap it came from cancels; any
+   * other takes the choice, or announces why it can't (keeping the selection).
+   */
+  private placeSelection(gapId: string): void {
+    const choiceId = this.selectedChoice;
+    if (!choiceId) return;
+    if (this.selectedFromGap === gapId) {
+      this.clearSelection();
+      return;
+    }
+    if (this.moveChoiceToGap(gapId, choiceId, this.selectedFromGap)) this.clearSelection();
   }
 
   /**
@@ -624,7 +620,7 @@ export class GapMatchController {
         'cutie-gap--drop-target',
         (el) => {
           const gapId = el.getAttribute('data-identifier');
-          return gapId ? this.canPlaceInGap(gapId, choiceId) : false;
+          return gapId ? this.canPlaceInGap(gapId, choiceId, fromGapId) : false;
         }
       );
 
@@ -641,7 +637,7 @@ export class GapMatchController {
     this.syncGaps();
     let availableGaps = 0;
     for (const gapId of this.gapElements.keys()) {
-      if (this.canPlaceInGap(gapId, choiceId)) availableGaps++;
+      if (this.canPlaceInGap(gapId, choiceId, fromGapId)) availableGaps++;
     }
 
     const content = this.choiceContents.get(choiceId) ?? '';
