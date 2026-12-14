@@ -15,7 +15,9 @@ export const gapMatchInteraction: InteractionHooks = {
     ...associationCountViolations(response, associationLimits(interaction)),
     ...pairingUseViolations(gapChoices(interaction), targets(interaction), response),
   ],
-  // Only the choices are shuffled, not the gaps
+  // Only the choices are shuffled, not the gaps. QTI 3 doesn't declare `fixed` on
+  // gap text or gap img, but `shuffle` refers to "the fixed attribute of each choice",
+  // so a fixed choice keeps its document position.
   shuffleGroups: (interaction) => [{
     choices: gapChoices(interaction),
     reorder: (order) => reorderChildChoices(interaction, isGapChoice, order),
