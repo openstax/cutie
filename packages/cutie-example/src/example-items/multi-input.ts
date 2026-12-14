@@ -1,4 +1,8 @@
 // Source: https://github.com/1EdTech/qti-examples/blob/master/qtiv3-examples/packaging/items/multi-input.xml
+// Cutie change: RESPONSE4's qti-gap-match-interaction sets max-associations="0".
+// Upstream leaves it out, so the QTI 3 default of 1 (Information Model Table 5.57.3)
+// would leave its 3-pair correct response unanswerable. This is the only change
+// from the upstream item.
 
 export const name = "Multi-Input - Legend";
 
@@ -78,7 +82,7 @@ export const item = `<?xml version="1.0" encoding="UTF-8"?>
    <qti-inline-choice identifier="B2">Maureen</qti-inline-choice>
    <qti-inline-choice identifier="A2">Marion</qti-inline-choice>
   </qti-inline-choice-interaction>, became angry with the <qti-text-entry-interaction response-identifier="RESPONSE3"/>.</div>
-  <qti-gap-match-interaction response-identifier="RESPONSE4" shuffle="true">
+  <qti-gap-match-interaction response-identifier="RESPONSE4" shuffle="true" max-associations="0">
    <qti-gap-text identifier="F" match-max="1">family</qti-gap-text>
    <qti-gap-text identifier="C" match-max="1">castle</qti-gap-text>
    <qti-gap-text identifier="S" match-max="1">sword</qti-gap-text>
