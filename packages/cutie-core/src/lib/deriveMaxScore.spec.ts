@@ -310,6 +310,28 @@ describe('deriveMaxScore', () => {
     });
   });
 
+  describe('Mapping key case', () => {
+    test('does not credit a choice that differs from a mapped identifier only by case', () => {
+      const itemDoc = parseXML(`
+        <qti-assessment-item>
+          <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier">
+            <qti-mapping>
+              <qti-map-entry map-key="A" mapped-value="1"/>
+            </qti-mapping>
+          </qti-response-declaration>
+          <qti-item-body>
+            <qti-choice-interaction response-identifier="RESPONSE" max-choices="0">
+              <qti-simple-choice identifier="A">A</qti-simple-choice>
+              <qti-simple-choice identifier="a">a</qti-simple-choice>
+            </qti-choice-interaction>
+          </qti-item-body>
+        </qti-assessment-item>
+      `);
+
+      expect(deriveMaxScore(itemDoc, {})).toBe(1);
+    });
+  });
+
   describe('Mapping with negative entries', () => {
     test('sums only positive entries for multiple cardinality without lower-bound', () => {
       // Choosing A and B, and not C, scores 2

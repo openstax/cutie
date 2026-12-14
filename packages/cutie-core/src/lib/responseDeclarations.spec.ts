@@ -1,6 +1,6 @@
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
-import { canMappingBeNegative } from './responseDeclarations.js';
+import { canMappingBeNegative, mapResponse } from './responseDeclarations.js';
 
 const parseXML = (xml: string): Document => new DOMParser().parseFromString(xml, 'text/xml');
 
@@ -34,5 +34,53 @@ describe('canMappingBeNegative', () => {
 
   test('a response without a mapping', () => {
     expect(canMappingBeNegative(mappedItem('single', '', '1'), 'UNMAPPED')).toBe(false);
+  });
+});
+
+describe('mapResponse: map key case', () => {
+  const scoreFor = (baseType: string, cardinality: string, entries: string, response: unknown) =>
+    mapResponse(parseXML(`
+      <qti-assessment-item>
+        <qti-response-declaration identifier="RESPONSE" cardinality="${cardinality}" base-type="${baseType}">
+          <qti-mapping default-value="0">${entries}</qti-mapping>
+        </qti-response-declaration>
+      </qti-assessment-item>`), 'RESPONSE', { RESPONSE: response });
+
+  test('identifier keys match exactly', () => {
+    const entries = '<qti-map-entry map-key="A" mapped-value="1"/>';
+    expect(scoreFor('identifier', 'single', entries, 'A')).toBe(1);
+    expect(scoreFor('identifier', 'single', entries, 'a')).toBe(0);
+  });
+
+  test('identifier keys match exactly even when the entry says case-sensitive="false"', () => {
+    const entries = '<qti-map-entry map-key="A" mapped-value="1" case-sensitive="false"/>';
+    expect(scoreFor('identifier', 'single', entries, 'a')).toBe(0);
+  });
+
+  test('a case variant of a mapped identifier earns nothing extra', () => {
+    const entries = '<qti-map-entry map-key="A" mapped-value="1"/>';
+    expect(scoreFor('identifier', 'multiple', entries, ['A', 'a'])).toBe(1);
+  });
+
+  test('pair keys match exactly', () => {
+    const entries = '<qti-map-entry map-key="S0 T0" mapped-value="1"/>';
+    expect(scoreFor('pair', 'multiple', entries, ['S0 T0', 's0 t0'])).toBe(1);
+    expect(scoreFor('pair', 'single', entries, 's0 t0')).toBe(0);
+  });
+
+  test('directedPair keys match exactly', () => {
+    const entries = '<qti-map-entry map-key="S0 T0" mapped-value="1"/>';
+    expect(scoreFor('directedPair', 'single', entries, 's0 t0')).toBe(0);
+    expect(scoreFor('directedPair', 'single', entries, 'S0 T0')).toBe(1);
+  });
+
+  test('string keys match case-insensitively by default', () => {
+    expect(scoreFor('string', 'single', '<qti-map-entry map-key="york" mapped-value="1"/>', 'YORK')).toBe(1);
+  });
+
+  test('string keys match exactly when the entry is case-sensitive', () => {
+    const entries = '<qti-map-entry map-key="York" mapped-value="1" case-sensitive="true"/>';
+    expect(scoreFor('string', 'single', entries, 'york')).toBe(0);
+    expect(scoreFor('string', 'single', entries, 'York')).toBe(1);
   });
 });
