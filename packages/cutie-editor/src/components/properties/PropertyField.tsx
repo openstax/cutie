@@ -112,10 +112,9 @@ interface CountInputProps {
  *
  * The input is uncontrolled inside, though the component's API is controlled
  * (`value` in, `onChange` out). A number input reports `''` for text it can't
- * parse ("-", "2-"), so React state can't hold what's on screen, and keeping
- * a draft in state let a late blur from one element overwrite the next one's
- * value. Here the DOM holds the text, and the component writes it only when
- * the saved value changes or the field loses focus.
+ * parse ("-", "2-"), so React state can't hold what's on screen. The DOM holds
+ * the text, and the component writes it only when the saved value changes or
+ * the field loses focus.
  */
 function CountInput({ id, value, onChange, required, placeholder, hintId }: CountInputProps): React.JSX.Element {
   const errorId = useId();
@@ -128,13 +127,15 @@ function CountInput({ id, value, onChange, required, placeholder, hintId }: Coun
     setError(lost ? 'format' : readCount(input, required).error);
   };
 
-  // A new saved value (undo, loading an item, selecting another element) has
-  // to reach the DOM, because React no longer writes it. The text is kept when
-  // it's what saved this value ("007" for "7"). Runs before paint, so the old
-  // text never shows.
+  // Write a new saved value (undo, loading an item, selecting another element)
+  // to the uncontrolled input. Runs before paint, so the old text never shows.
   useLayoutEffect(() => {
     const input = inputRef.current!;
     const read = readCount(input, required);
+    // Keep text that already reads as this value ("007" just saved "7"). So
+    // non-canonical text (a loaded "1e2" or "07") can stay when switching to a
+    // sibling with an equal saved value; the number is right and nothing wrong
+    // is saved, so that's accepted.
     if (read.error !== null || read.text !== value) input.value = value;
     checkSaved(input);
     // Only a new saved value needs this; edits are checked as they're typed

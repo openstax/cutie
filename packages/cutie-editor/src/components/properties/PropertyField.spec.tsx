@@ -177,6 +177,32 @@ describe('PropertyField', () => {
     expect(input().getAttribute('aria-invalid')).toBeNull();
   });
 
+  it('clears bad text when the saved value changes to one the text would read as', () => {
+    render({ value: '3' });
+    typeBadInput(input());
+    expect(input().getAttribute('aria-invalid')).toBe('true');
+
+    // Bad text reads as '' (the new value), so only its error makes the effect
+    // write the field. Like a browser, writing the value clears badInput.
+    let bad = true;
+    const real = input().validity;
+    Object.defineProperty(input(), 'validity', {
+      configurable: true,
+      get: () => ({ badInput: bad, rangeUnderflow: real.rangeUnderflow, stepMismatch: real.stepMismatch }),
+    });
+    const prototypeSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    const element = input();
+    const setter = vi.spyOn(element, 'value', 'set').mockImplementation((text: string) => {
+      bad = false;
+      prototypeSetter.call(element, text);
+    });
+
+    render({ value: '' });
+    expect(setter).toHaveBeenCalledWith('');
+    expect(input().value).toBe('');
+    expect(input().getAttribute('aria-invalid')).toBeNull();
+  });
+
   it('flags a negative number and does not save it', () => {
     const onChange = render({ value: '' });
     setValue(input(), '-1');
