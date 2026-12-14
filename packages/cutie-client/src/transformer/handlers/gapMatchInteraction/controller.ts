@@ -318,6 +318,8 @@ export class GapMatchController {
         return;
       }
 
+      // A drag replaces any click selection, and its drop-target highlights
+      this.clearSelection();
       e.dataTransfer?.setData('text/plain', `choice:${choiceId}`);
       this.drag = { choiceId, fromGapId: null };
       element.classList.add('cutie-gap-text--dragging');
@@ -409,6 +411,8 @@ export class GapMatchController {
         return;
       }
 
+      // A drag replaces any click selection, and its drop-target highlights
+      this.clearSelection();
       e.dataTransfer?.setData('text/plain', `gap:${gapId}`);
       this.drag = { choiceId: currentChoiceInGap, fromGapId: gapId };
       element.classList.add('cutie-gap--dragging');
@@ -493,9 +497,16 @@ export class GapMatchController {
     if (this.maxAssociations === 0) return true;
 
     let freed = this.gapAssignments.has(gapId) ? 1 : 0;
-    // Only a move if the choice really is in fromGapId
-    if (fromGapId && fromGapId !== gapId && this.gapAssignments.get(fromGapId) === choiceId) freed++;
+    if (this.isMoveFrom(fromGapId, choiceId, gapId)) freed++;
     return this.gapAssignments.size - freed < this.maxAssociations;
+  }
+
+  /**
+   * Whether putting a choice in a gap moves it out of fromGapId: the choice
+   * really is in that gap, and it's another gap than the target
+   */
+  private isMoveFrom(fromGapId: string | null, choiceId: string, gapId: string): fromGapId is string {
+    return fromGapId !== null && fromGapId !== gapId && this.gapAssignments.get(fromGapId) === choiceId;
   }
 
   /**
@@ -508,8 +519,7 @@ export class GapMatchController {
       this.announceInvalidPlacement(choiceId);
       return false;
     }
-    // The same condition canPlaceInGap frees the source pair under
-    if (fromGapId && this.gapAssignments.get(fromGapId) === choiceId) {
+    if (this.isMoveFrom(fromGapId, choiceId, gapId)) {
       this.removeChoiceFromGap(fromGapId, true);
     }
     this.placeChoiceInGap(gapId, choiceId);
@@ -683,7 +693,10 @@ export class GapMatchController {
   }
 
   /**
-   * Place a choice in a gap
+   * Record a choice in a gap, returning the gap's previous choice to the
+   * bank. The rules aren't checked here: callers check with canPlaceInGap
+   * first, freeing any pairs the edit removes (as MatchAssociations' add and
+   * canAdd).
    *
    * @param silent - Don't announce the placement (restoring a response)
    */
@@ -691,11 +704,6 @@ export class GapMatchController {
     // If gap already has a choice, remove it first
     if (this.gapAssignments.has(gapId)) {
       this.removeChoiceFromGap(gapId, true);
-    }
-
-    // Enforce max-associations (0 means unlimited)
-    if (this.maxAssociations > 0 && this.gapAssignments.size >= this.maxAssociations) {
-      return;
     }
 
     // Update assignments and counts
@@ -880,12 +888,14 @@ export class GapMatchController {
   }
 
   /**
-   * Initialize from default values
+   * Initialize from default values, keeping the pairs the rules allow
+   * (max-associations, match-group)
    */
   initializeFromDefaults(defaults: string[]): void {
     for (const pair of defaults) {
       const [choiceId, gapId] = pair.split(' ');
-      if (choiceId && gapId && this.gapElements.has(gapId) && this.choiceElements.has(choiceId)) {
+      if (choiceId && gapId && this.gapElements.has(gapId) && this.choiceElements.has(choiceId)
+          && this.canPlaceInGap(gapId, choiceId, null)) {
         this.placeChoiceInGap(gapId, choiceId, true);
       }
     }

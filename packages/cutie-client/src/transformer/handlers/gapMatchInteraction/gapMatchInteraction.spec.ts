@@ -790,6 +790,50 @@ describe('gapMatchInteraction', () => {
       `;
       expect(availableGaps(qti, 'A')).toEqual([]);
     });
+
+    it('leaves out a default pair its match-group refuses', () => {
+      const qti = `
+        <qti-response-declaration identifier="R1" cardinality="multiple" base-type="directedPair">
+          <qti-default-value><qti-value>A G1</qti-value><qti-value>A G2</qti-value></qti-default-value>
+        </qti-response-declaration>
+        <qti-gap-match-interaction response-identifier="R1" max-associations="0">
+          <qti-gap-text identifier="A" match-group="G2">A</qti-gap-text>
+          <p><qti-gap identifier="G1"></qti-gap> <qti-gap identifier="G2"></qti-gap></p>
+        </qti-gap-match-interaction>
+      `;
+      const container = document.createElement('div');
+      container.appendChild(transformInteraction(createQtiDocument(qti), itemState));
+      expect(itemState.collectAll().responses.R1).toEqual(['A G2']);
+    });
+
+    it('drops a click selection\'s highlights when another choice is dragged', () => {
+      const qti = `
+        <qti-gap-match-interaction response-identifier="R1" max-associations="0">
+          <qti-gap-text identifier="A">A</qti-gap-text>
+          <qti-gap-text identifier="B" match-group="G2">B</qti-gap-text>
+          <p><qti-gap identifier="G1"></qti-gap> <qti-gap identifier="G2"></qti-gap></p>
+        </qti-gap-match-interaction>
+      `;
+      const container = document.createElement('div');
+      container.appendChild(transformInteraction(createQtiDocument(qti), itemState));
+      document.body.appendChild(container);
+      try {
+        const choice = (id: string) => container.querySelector<HTMLElement>(`.cutie-gap-text[data-identifier="${id}"]`)!;
+        const highlighted = () => Array.from(container.querySelectorAll('.cutie-gap--drop-target')).map((gap) =>
+          gap.getAttribute('data-identifier')
+        );
+        choice('A').click();
+        expect(highlighted()).toEqual(['G1', 'G2']);
+
+        const dragstart = new Event('dragstart', { bubbles: true, cancelable: true }) as DragEvent;
+        Object.defineProperty(dragstart, 'dataTransfer', { value: { setData() {} } });
+        choice('B').dispatchEvent(dragstart);
+        expect(highlighted()).toEqual(['G2']);
+        expect(choice('A').getAttribute('aria-selected')).toBe('false');
+      } finally {
+        container.remove();
+      }
+    });
   });
 
   describe('separate word banks (flowing sentence, no layout columns)', () => {
