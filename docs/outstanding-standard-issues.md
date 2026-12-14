@@ -68,28 +68,6 @@ and feedback. This predates the shared full-credit value: the old
 
 **Direction:** undecided.
 
-## Gap match shuffle misplaces `fixed` choices in mixed text and image banks
-
-**Issue:** when a gap match shuffle order is created (`shuffleGroups` in
-`packages/cutie-core/src/lib/interactions/gapMatch.ts`), the choices are listed
-as every `qti-gap-text` and then every `qti-gap-img`, not in document order.
-`generateShuffleOrder` keeps a `fixed="true"` choice at its index in that list,
-so a fixed choice keeps the wrong position whenever text and image choices are
-interleaved.
-
-QTI 3 doesn't define `fixed` on GapText or GapImg (the Information Model gives
-it only to SimpleChoice, InlineChoice and SimpleAssociableChoice), though
-GapMatchInteraction's `shuffle` description refers to "the fixed attribute of
-each choice". So this misplaces an attribute cutie honors beyond the standard,
-rather than breaking a requirement.
-
-**Impact:** in a gap match whose bank mixes `qti-gap-text` and `qti-gap-img`,
-a choice the author marked `fixed` can move when the choices are shuffled.
-
-**Suggested fix:** list the choices in document order (`gapChoices` in the same
-module). This only changes the orders of new attempts; saved orders are applied
-by identifier.
-
 ## Shuffled choices are reinserted at the wrong place in the template
 
 **Issue:** the reorder helpers in

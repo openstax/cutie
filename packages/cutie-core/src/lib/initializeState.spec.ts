@@ -2727,6 +2727,53 @@ describe('initializeState', () => {
       expect(state.shuffleOrders?.RESPONSE).toContain('W3');
     });
 
+    test('keeps a fixed gap choice at its document position when text and image choices are interleaved', () => {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+        <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="gap-match-fixed-img">
+          <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair"/>
+          <qti-item-body>
+            <qti-gap-match-interaction response-identifier="RESPONSE" shuffle="true">
+              <qti-gap-text identifier="T1" match-max="1">Word1</qti-gap-text>
+              <qti-gap-img identifier="I1" match-max="1" fixed="true"><img src="a.png" alt="A"/></qti-gap-img>
+              <qti-gap-text identifier="T2" match-max="1">Word2</qti-gap-text>
+              <qti-gap-img identifier="I2" match-max="1"><img src="b.png" alt="B"/></qti-gap-img>
+              <p>Fill the <qti-gap identifier="G1"/></p>
+            </qti-gap-match-interaction>
+          </qti-item-body>
+        </qti-assessment-item>`;
+
+      const itemDoc = parser.parseFromString(xml, 'text/xml');
+      const state = initializeState(itemDoc);
+
+      const order = state.shuffleOrders?.RESPONSE;
+      expect(order).toHaveLength(4);
+      expect(order).toEqual(expect.arrayContaining(['T1', 'T2', 'I1', 'I2']));
+      expect(order?.[1]).toBe('I1');
+    });
+
+    test('keeps a fixed gap text at its document position when it follows an image', () => {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+        <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="gap-match-fixed-text">
+          <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair"/>
+          <qti-item-body>
+            <qti-gap-match-interaction response-identifier="RESPONSE" shuffle="true">
+              <qti-gap-img identifier="I1" match-max="1"><img src="a.png" alt="A"/></qti-gap-img>
+              <qti-gap-text identifier="T1" match-max="1" fixed="true">Word1</qti-gap-text>
+              <qti-gap-img identifier="I2" match-max="1"><img src="b.png" alt="B"/></qti-gap-img>
+              <qti-gap-text identifier="T2" match-max="1">Word2</qti-gap-text>
+              <p>Fill the <qti-gap identifier="G1"/></p>
+            </qti-gap-match-interaction>
+          </qti-item-body>
+        </qti-assessment-item>`;
+
+      const itemDoc = parser.parseFromString(xml, 'text/xml');
+      const state = initializeState(itemDoc);
+
+      const order = state.shuffleOrders?.RESPONSE;
+      expect(order).toHaveLength(4);
+      expect(order?.[1]).toBe('T1');
+    });
+
     test('handles multiple interactions with different shuffle settings', () => {
       const xml = `<?xml version="1.0" encoding="UTF-8"?>
         <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="multi-test">
