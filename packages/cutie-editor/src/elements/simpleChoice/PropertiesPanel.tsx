@@ -4,7 +4,7 @@ import { useSlate } from 'slate-react';
 import { PropertyField } from '../../components/properties/PropertyField.js';
 import { ArrowUpIcon, ArrowDownIcon, DeleteIcon, AddIcon } from '../../components/icons.js';
 import { useStyle } from '../../hooks/useStyle.js';
-import { adjacentPeerIndex, moveNodePastPeer } from '../../utils/siblingMove.js';
+import { canMovePastPeer, moveNodePastPeer } from '../../utils/siblingMove.js';
 import { simpleChoiceConfig } from './config.js';
 import type { QtiSimpleChoice, QtiChoiceInteraction, ChoiceIdLabel, ElementAttributes } from '../../types.js';
 
@@ -67,8 +67,8 @@ export function SimpleChoicePropertiesPanel({
   );
   const choiceCount = choices.length;
 
-  const canMoveUp = adjacentPeerIndex(parent, myIndex, 'previous', simpleChoiceConfig.matches) !== undefined;
-  const canMoveDown = adjacentPeerIndex(parent, myIndex, 'next', simpleChoiceConfig.matches) !== undefined;
+  const canMoveUp = canMovePastPeer(parent, myIndex, 'previous', simpleChoiceConfig.matches);
+  const canMoveDown = canMovePastPeer(parent, myIndex, 'next', simpleChoiceConfig.matches);
   const canDelete = choiceCount > 2;
 
   const handleIdentifierChange = (newIdentifier: string) => {

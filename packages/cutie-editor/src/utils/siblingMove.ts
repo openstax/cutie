@@ -8,7 +8,7 @@ export type SiblingDirection = 'previous' | 'next';
  * accepted by `isPeer`, or undefined if there is none. Text nodes and
  * elements `isPeer` rejects are skipped.
  */
-export function adjacentPeerIndex(
+function adjacentPeerIndex(
   parent: Ancestor,
   index: number,
   direction: SiblingDirection,
@@ -20,6 +20,19 @@ export function adjacentPeerIndex(
     if (Element.isElement(node) && isPeer(node)) return i;
   }
   return undefined;
+}
+
+/**
+ * Whether the node at `index` has a peer sibling in `direction` to move past.
+ * Text nodes and elements `isPeer` rejects don't count.
+ */
+export function canMovePastPeer(
+  parent: Ancestor,
+  index: number,
+  direction: SiblingDirection,
+  isPeer: (el: Element) => boolean,
+): boolean {
+  return adjacentPeerIndex(parent, index, direction, isPeer) !== undefined;
 }
 
 /**

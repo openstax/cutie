@@ -33,7 +33,7 @@ import {
   removeCorrectResponse,
   updateIdentifier,
 } from '../../utils/responseDeclaration.js';
-import { adjacentPeerIndex, moveNodePastPeer } from '../../utils/siblingMove.js';
+import { canMovePastPeer, moveNodePastPeer } from '../../utils/siblingMove.js';
 import { gapImgConfig, gapTextConfig } from './config.js';
 import { generateChoiceId, insertGapOrChoiceAtSelection } from './insertion.js';
 import {
@@ -404,8 +404,8 @@ export function GapTextPropertiesPanel({
   // Count choices
   const choices = parent.children.filter(isGapChoice);
   const choiceCount = choices.length;
-  const canMoveLeft = adjacentPeerIndex(parent, myIndex, 'previous', isGapChoice) !== undefined;
-  const canMoveRight = adjacentPeerIndex(parent, myIndex, 'next', isGapChoice) !== undefined;
+  const canMoveLeft = canMovePastPeer(parent, myIndex, 'previous', isGapChoice);
+  const canMoveRight = canMovePastPeer(parent, myIndex, 'next', isGapChoice);
   const canDelete = choiceCount > 1;
 
   // Get interaction path for generating new IDs
@@ -606,8 +606,8 @@ export function GapImgPropertiesPanel({
   // Count choices
   const choices = parent.children.filter(isGapChoice);
   const choiceCount = choices.length;
-  const canMoveLeft = adjacentPeerIndex(parent, myIndex, 'previous', isGapChoice) !== undefined;
-  const canMoveRight = adjacentPeerIndex(parent, myIndex, 'next', isGapChoice) !== undefined;
+  const canMoveLeft = canMovePastPeer(parent, myIndex, 'previous', isGapChoice);
+  const canMoveRight = canMovePastPeer(parent, myIndex, 'next', isGapChoice);
   const canDelete = choiceCount > 1;
 
   // Get interaction path for generating new IDs

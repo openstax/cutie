@@ -1,7 +1,7 @@
 import { createEditor, Node, Transforms } from 'slate';
 import type { Descendant, Editor, Element } from 'slate';
 import { describe, expect, it } from 'vitest';
-import { adjacentPeerIndex, moveNodePastPeer } from './siblingMove.js';
+import { canMovePastPeer, moveNodePastPeer } from './siblingMove.js';
 
 const isChoice = (el: Element) => 'type' in el && el.type === 'qti-simple-choice';
 
@@ -80,25 +80,28 @@ describe('moveNodePastPeer', () => {
       moveNodePastPeer(editor, [0, 3], 'previous', isChoice);
       expect(order(editor)).toEqual(['P', 'C2', 'C1', 'X']);
     });
+
   });
 });
 
-describe('adjacentPeerIndex', () => {
-  it('returns undefined at both ends', () => {
+describe('canMovePastPeer', () => {
+  it('is false at both ends', () => {
     const editor = editorWith([choice('S1'), choice('S2')]);
-    expect(adjacentPeerIndex(container(editor), 0, 'previous', isChoice)).toBeUndefined();
-    expect(adjacentPeerIndex(container(editor), 1, 'next', isChoice)).toBeUndefined();
+    expect(canMovePastPeer(container(editor), 0, 'previous', isChoice)).toBe(false);
+    expect(canMovePastPeer(container(editor), 0, 'next', isChoice)).toBe(true);
+    expect(canMovePastPeer(container(editor), 1, 'previous', isChoice)).toBe(true);
+    expect(canMovePastPeer(container(editor), 1, 'next', isChoice)).toBe(false);
   });
 
   it('skips non-peer elements and text nodes', () => {
     const editor = editorWith([choice('C1'), { text: '' }, other('X'), choice('C2')]);
-    expect(adjacentPeerIndex(container(editor), 0, 'next', isChoice)).toBe(3);
-    expect(adjacentPeerIndex(container(editor), 3, 'previous', isChoice)).toBe(0);
+    expect(canMovePastPeer(container(editor), 0, 'next', isChoice)).toBe(true);
+    expect(canMovePastPeer(container(editor), 3, 'previous', isChoice)).toBe(true);
   });
 
-  it('returns undefined when only non-peers lie beyond', () => {
-    const editor = editorWith([other('P'), choice('C1'), other('X')]);
-    expect(adjacentPeerIndex(container(editor), 1, 'previous', isChoice)).toBeUndefined();
-    expect(adjacentPeerIndex(container(editor), 1, 'next', isChoice)).toBeUndefined();
+  it('is false when only non-peers lie beyond', () => {
+    const editor = editorWith([other('P'), choice('C1'), { text: '' }, other('X')]);
+    expect(canMovePastPeer(container(editor), 1, 'previous', isChoice)).toBe(false);
+    expect(canMovePastPeer(container(editor), 1, 'next', isChoice)).toBe(false);
   });
 });

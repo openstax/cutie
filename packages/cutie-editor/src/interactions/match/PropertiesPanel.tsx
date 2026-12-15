@@ -32,7 +32,7 @@ import {
   removeCorrectResponse,
   updateIdentifier,
 } from '../../utils/responseDeclaration.js';
-import { adjacentPeerIndex, moveNodePastPeer } from '../../utils/siblingMove.js';
+import { canMovePastPeer, moveNodePastPeer } from '../../utils/siblingMove.js';
 import { simpleAssociableChoiceConfig } from './config.js';
 import { generateSourceId, generateTargetId } from './insertion.js';
 
@@ -436,9 +436,9 @@ export function SimpleAssociableChoicePropertiesPanel({
   const choices = parent.children.filter(simpleAssociableChoiceConfig.matches);
   const choiceCount = choices.length;
   const canMoveUp =
-    adjacentPeerIndex(parent, myIndex, 'previous', simpleAssociableChoiceConfig.matches) !== undefined;
+    canMovePastPeer(parent, myIndex, 'previous', simpleAssociableChoiceConfig.matches);
   const canMoveDown =
-    adjacentPeerIndex(parent, myIndex, 'next', simpleAssociableChoiceConfig.matches) !== undefined;
+    canMovePastPeer(parent, myIndex, 'next', simpleAssociableChoiceConfig.matches);
   const canDelete = choiceCount > 1;
 
   // Get interaction path for generating new IDs
