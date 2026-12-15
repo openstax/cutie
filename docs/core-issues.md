@@ -117,9 +117,12 @@ identifiers, not the `{VAR}` syntax of QTI 2.x.
 is a valid spelling of `I`.
 
 **Cutie:** only `n`, `number-repeats`, `figures`, and `min` and `max` on
-`qti-any-n` trim an identifier before looking it up (`resolveIntOrIdentifier`).
-Every other identifier attribute is used as written, so ` I ` isn't found
-and the expression is NULL.
+`qti-any-n` (`resolveIntOrIdentifier`), and the list in `match-group`, ignore
+whitespace around an identifier. Other identifier attributes are used as
+written, so ` I ` doesn't refer to `I`. The effect depends on the element:
+`qti-variable` is NULL, `qti-map-response` and `qti-map-response-point` give 0,
+and `qti-set-outcome-value` and `qti-set-template-value` store the value under
+the padded name, leaving the real variable unchanged.
 
 **Suggested fix:** read identifier attributes through one shared reader that
 trims XML whitespace, and use it everywhere an identifier attribute is read.
@@ -134,8 +137,9 @@ trims XML whitespace, and use it everywhere an identifier attribute is read.
 optional sign and digits.
 
 **Cutie:** these read integer values with `parseInt`, which ignores trailing
-characters, so `2.5` is read as 2 and `3abc` as 3. Integer attributes that
-take an integer or a variable identifier use the strict `parseInteger`.
+characters, so `2.5` is read as 2 and `3abc` as 3. The attributes `n`,
+`number-repeats`, `figures`, and `min` and `max` on `qti-any-n` use the strict
+`parseInteger`.
 
 **Suggested fix:** read integer values with `parseInteger`, and decide what
 a value that isn't an integer becomes (NULL, or left as text for a
