@@ -169,7 +169,7 @@ string.
 **Possible direction:** set a neutral payload, such as the choice's text, in both controllers
 together.
 
-## Invalid count attributes are read three ways
+## Invalid count attributes are read differently in different places
 
 **Issue:** count attributes that aren't a non-negative integer are read
 differently depending on where they're read:
@@ -186,18 +186,24 @@ differently depending on where they're read:
 - cutie-core reads `match-max` with `usesOf`
   (`interactionHelpers/pairings.ts`), which keeps a negative value, so the
   choice can't be used at all. The client's `parseCount` reads it as 1.
+- The editor's `readSavedCount` (`cutie-editor` `utils/countLimits.ts`) reads
+  a saved count with `Number()`, so `1e2` is 100, and skips values that aren't
+  a whole number ≥ 0, which it uses to check min against max.
 
 Decimals are cut down to an integer everywhere.
 
 **Impact:** the same schema-invalid attribute renders differently between
 interactions, and in two cases the client lets a learner build a response that
 core rejects on submission: a negative `max-choices`, or a negative
-`match-max`.
+`match-max`. The editor's min/max check can also pass a pair that core reads
+differently (`max-choices="1e2"` is 100 in the editor but 1 in core).
 
 **Possible direction:** read every count attribute with one rule. Move choice
 and hottext onto `parseCount`, base `usesOf` on `readCountLimit` (keeping 0 as
 no limit), and decide whether invalid values fall back quietly or show an
-error everywhere.
+error everywhere. Base the editor's `readSavedCount` on the same rule. It only
+skips unreadable values (their own field flags them), so it needs the parse
+step, not a fallback.
 
 ## Score settings flag invalid text by color only
 
@@ -231,19 +237,51 @@ all but one correct answer, with no warning.
 committed (on blur), or keep the dropped correct values until the edit ends.
 
 
-## The editor doesn't check min-choices against max-choices
+## The editor can lower a max below a hidden min
 
-**Issue:** QTI 3 requires a choice interaction's `min-choices` to be no more
-than the limit `max-choices` imposes ([Info Model §5.30.3](https://www.imsglobal.org/spec/qti/v3p0/info/#DataCharacteristic_ChoiceInteraction.Attr_min-choices)).
-The editor's Min Choices and Max Choices fields are checked one at a time, so
-it saves items that break this. This is an editor problem; it's logged here
-because there is no editor issues file yet.
+**Issue:** the editor shows some max counts without their min:
 
-**Impact:** an author can save an item that no response can satisfy, with no
+- Match and gap match panels show Max Associations but not Min Associations.
+- Associable choice and gap text panels show Match Max but not Match Min.
+
+QTI 3 requires `min-associations` to be no more than the limit of
+`max-associations` (Info Model §5.57.2, §5.89.3), and `match-min` no more than
+the limit of `match-max` (§5.131.7, §5.58.6, §5.56.6). Samples set both:
+`standard/match.ts` and `standard/gap-match.ts` set `min-associations`, and
+`nclex/bowtie.ts` sets `match-min`. This is an editor problem; it's logged
+here because there is no editor issues file yet.
+
+**Impact:** an author who lowers the max saves an item no response can
+satisfy, with no warning.
+
+**Possible direction:**
+
+- Show the min fields and flag them with `minAboveMaxError`
+  (`cutie-editor` `utils/countLimits.ts`), with maxDefault 1 for
+  `max-associations`; `match-max` is required.
+- When editors for these interactions are added, use the same helper:
+  hottext, hotspot (max default 1), select point (max default 0), position
+  object (§5.107.2: `min-choices`, if set, must also be ≥ 1; max default 1,
+  §5.107.3), associate, graphic associate (§5.59.1) and graphic gap match
+  (§5.60.1).
+- Graphic order (§5.61.1, §5.61.2) follows the order interaction's rule
+  instead.
+
+
+## The editor allows Min Choices above the number of choices
+
+**Issue:** with Max Choices 0 (no limit) or a large Max Choices, the editor's
+choice panel lets Min Choices be set above the number of simple choices (for
+example Min 4 with 3 choices). QTI 3 doesn't state this rule for choice
+interactions, but no learner can reach that count. This is an editor problem;
+it's logged here because there is no editor issues file yet.
+
+**Impact:** an author can save an item no learner can complete, with no
 warning.
 
-**Possible direction:** flag Min Choices with a live error, like the count
-fields' errors, when it's above Max Choices (1 if missing, no limit if 0).
+**Possible direction:** warn on Min Choices when it's above the number of
+choices, through `PropertyField`'s `error` prop. Decide whether removing a
+choice should re-check it.
 
 
 ## Adding a choice from a gap image adds a text choice

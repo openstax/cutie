@@ -307,6 +307,53 @@ describe('PropertyField', () => {
     expect(input().getAttribute('aria-invalid')).toBeNull();
   });
 
+  describe('with an error from outside the field', () => {
+    /** Rendered with a literal type="count", since only count fields take `error` */
+    const renderWithError = (
+      { value, error, onChange = vi.fn<(value: string) => void>() }:
+      { value: string; error?: string; onChange?: Mock<(value: string) => void> },
+    ) => {
+      act(() => {
+        root.render(<PropertyField label="Field" type="count" value={value} onChange={onChange} error={error} />);
+      });
+      return onChange;
+    };
+
+    it('shows the error and marks the field invalid', () => {
+      renderWithError({ value: '3', error: 'Too many.' });
+      expect(errorText()).toBe('Too many.');
+      expect(input().getAttribute('aria-invalid')).toBe('true');
+      expect(errorIsDescribed()).toBe(true);
+    });
+
+    it('shows the field\'s own error while bad text is typed, and the outside error again on blur', () => {
+      renderWithError({ value: '3', error: 'Too many.' });
+      typeBadInput(input());
+      expect(errorText()).toBe('Enter a whole number, 0 or more.');
+      expect(input().getAttribute('aria-invalid')).toBe('true');
+
+      clearBadInput(input());
+      blur(input());
+      expect(errorText()).toBe('Too many.');
+      expect(input().getAttribute('aria-invalid')).toBe('true');
+      expect(errorIsDescribed()).toBe(true);
+    });
+
+    it('still saves valid keystrokes', () => {
+      const onChange = renderWithError({ value: '', error: 'Too many.' });
+      type(input(), '12');
+      expect(onChange.mock.calls).toEqual([['1'], ['12']]);
+    });
+
+    it('clears the error text, aria-invalid and description when the error is removed', () => {
+      const onChange = renderWithError({ value: '3', error: 'Too many.' });
+      renderWithError({ value: '3', onChange });
+      expect(errorText()).toBe('');
+      expect(input().getAttribute('aria-invalid')).toBeNull();
+      expect(errorIsDescribed()).toBe(false);
+    });
+  });
+
   it('leaves text fields saving every keystroke with no validation', () => {
     const onChange = render({ value: '', type: 'text' });
     expect(input().type).toBe('text');
