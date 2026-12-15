@@ -322,7 +322,7 @@ export { deriveMaxScore, inferExpressionMaxScore, inferResponseMaxScore, parseNu
 export { getResponseFullCredit } from './lib/evaluateResponses.js';
 export { canMappingBeNegative } from './lib/responseDeclarations.js';
 export { roundScore } from './lib/scoreUtils.js';
-export { parseNumber } from './utils/typeParser.js';
+export { parseNumber, splitDirectedPair } from './utils/typeParser.js';
 
 // Re-export types for convenience
 export type { AttemptResult } from './lib/attemptTurn.js';

@@ -2,6 +2,7 @@ import { Node, Transforms } from 'slate';
 import type { Element, Path } from 'slate';
 import { useSlate } from 'slate-react';
 import { AddIcon, ArrowDownIcon, ArrowUpIcon, DeleteIcon } from '../../components/icons.js';
+import { DirectedPairSelects } from '../../components/properties/DirectedPairSelects.js';
 import { MapEntryList } from '../../components/properties/MapEntryList.js';
 import { MappingMetadataFields } from '../../components/properties/MappingMetadataFields.js';
 import { PropertyCheckbox } from '../../components/properties/PropertyCheckbox.js';
@@ -35,6 +36,7 @@ import {
 } from '../../utils/responseDeclaration.js';
 import { canMovePastPeer, moveNodePastPeer } from '../../utils/siblingMove.js';
 import { gapImgConfig, gapTextConfig } from './config.js';
+import { parseCorrectPairings, pairingsToCorrectValues } from './correctPairings.js';
 import { generateChoiceId, insertGapOrChoiceAtSelection } from './insertion.js';
 import {
   findGapMatchInteraction,
@@ -52,28 +54,6 @@ interface GapMatchPropertiesPanelProps {
   element: QtiGapMatchInteraction;
   path: Path;
   onUpdate: (path: Path, attributes: ElementAttributes, responseDeclaration?: XmlNode) => void;
-}
-
-/**
- * Parse directedPair values into a map of gap -> choice
- */
-function parseCorrectPairings(correctValues: string[]): Map<string, string> {
-  const pairings = new Map<string, string>();
-  for (const value of correctValues) {
-    const parts = value.split(' ');
-    if (parts.length === 2) {
-      const [choice, gap] = parts;
-      pairings.set(gap, choice);
-    }
-  }
-  return pairings;
-}
-
-/**
- * Convert a map of gap -> choice to directedPair values
- */
-function pairingsToCorrectValues(pairings: Map<string, string>): string[] {
-  return Array.from(pairings.entries()).map(([gap, choice]) => `${choice} ${gap}`);
 }
 
 /**
@@ -324,52 +304,19 @@ export function GapMatchPropertiesPanel({
         <MapEntryList
           entries={mappingEntries}
           onEntriesChange={handleMappingEntriesChange}
-          responseDisplay={(response, onChange) => {
-            // Parse "CHOICE GAP" format (e.g., "A G1")
-            const parts = response.split(' ');
-            const currentChoice = parts[0] || '';
-            const currentGap = parts[1] || '';
-
-            const handleChoiceChange = (choice: string) => {
-              onChange(`${choice} ${currentGap}`.trim());
-            };
-
-            const handleGapChange = (gap: string) => {
-              onChange(`${currentChoice} ${gap}`.trim());
-            };
-
-            return (
-              <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-                <select
-                  value={currentChoice}
-                  onChange={(e) => handleChoiceChange(e.target.value)}
-                  className="property-select"
-                  style={{ flex: 1, minWidth: 0 }}
-                >
-                  <option value="">Choice...</option>
-                  {choiceIdentifiers.map((id) => (
-                    <option key={id} value={id}>
-                      {id}
-                    </option>
-                  ))}
-                </select>
-                <span style={{ color: '#666', fontSize: '12px' }}>→</span>
-                <select
-                  value={currentGap}
-                  onChange={(e) => handleGapChange(e.target.value)}
-                  className="property-select"
-                  style={{ flex: 1, minWidth: 0 }}
-                >
-                  <option value="">Gap...</option>
-                  {gapIdentifiers.map((id) => (
-                    <option key={id} value={id}>
-                      {id}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            );
-          }}
+          responseDisplay={(response, onChange, index) => (
+            // "CHOICE GAP" format (e.g., "A G1")
+            <DirectedPairSelects
+              value={response}
+              onChange={onChange}
+              sourceIds={choiceIdentifiers}
+              targetIds={gapIdentifiers}
+              sourcePlaceholder="Choice..."
+              targetPlaceholder="Gap..."
+              sourceLabel={`Mapping ${index + 1} choice`}
+              targetLabel={`Mapping ${index + 1} gap`}
+            />
+          )}
           onAddEntry={handleAddMappingEntry}
           addButtonLabel="Add pair mapping"
         />

@@ -373,28 +373,54 @@ pronunciation.
 **Possible direction:** map `xml:lang` to `lang` in one shared step that every
 handler's output goes through, rather than in each handler.
 
-## The editor splits authored directedPairs on a single space
+## The client splits directedPairs on any JS whitespace
 
-**Issue:** the editor reads authored directedPair values with `value.split(' ')`.
-Core's `pairTokens` accepts runs of XML whitespace, so hand-edited XML such as
-`A  G1` (two spaces) scores correctly in core, but the editor misreads it:
+**Issue:** `parseDirectedPair` (`cutie-client` `handlers/evaluation`) splits on
+`\s+`, which also matches non-XML whitespace such as no-break space,
+U+2000-200A and U+3000. Core's `canonicalValue` passes non-pairs through
+unchanged, so a hand-authored correct value like `A`, a no-break space, then
+`G1` reaches the client, which shows it as a key pair core never awards.
 
-- The gap-match reads (`cutie-editor` `interactions/gapMatch/Element.tsx` and
-  `parseCorrectPairings` in `interactions/gapMatch/PropertiesPanel.tsx`) keep
-  only two-part values, so they drop the pair. The canvas shows no correct
-  choice for that gap, and `handleCorrectPairingChange` rebuilds the correct
-  response from the parsed pairs, so changing any other gap's correct answer
-  saves a correct response without it.
-- The mapping and match panels (`interactions/gapMatch/PropertiesPanel.tsx`
-  mapping rows, `interactions/match/PropertiesPanel.tsx` twice) read it as
-  source `A` with an empty target.
+**Impact:** only hand-edited XML with unusual whitespace.
 
-The client's `parseDirectedPair` splits on JS `\s+`, which also matches a
-no-break space that core doesn't treat as a separator. This is an editor
+**Possible direction:** the client splits on XML whitespace and requires
+exactly two tokens, as core's `splitDirectedPair` does.
+
+## Some editor property controls have no accessible name
+
+**Issue:** some editor controls (`cutie-editor`) have no programmatic name
+(WCAG 1.3.1, 4.1.2):
+
+- The gap match correct-pairing selects (`interactions/gapMatch/PropertiesPanel.tsx`):
+  the visible "Gap {id} =" `<label>` has no `htmlFor`, and the select has no
+  `id` or `aria-label`.
+- The Points input in each mapping row (`components/properties/MapEntryList.tsx`).
+  In gap match and match it sits next to selects labelled "Mapping N …".
+- The response control in each mapping row of the choice, inline choice, text
+  entry and extended text panels (their `responseDisplay` callbacks in
+  `interactions/*/PropertiesPanel.tsx`): a bare `<select>` or `<input>`.
+
+This is an editor problem; it's logged here because there is no editor issues
+file yet.
+
+**Impact:** screen reader users hear an unnamed select or field.
+
+**Possible direction:** wrap each gap select in its label, so the name matches
+the visible text (WCAG 2.5.3). (If `htmlFor` is used instead, take the `id`
+from `useId()`, since author-chosen gap ids can collide.) Give the Points input
+an aria-label of "Mapping N points", and the response controls "Mapping N
+response". A cleaner route: `MapEntryList` passes a row label base to
+`responseDisplay`.
+
+## setCorrectPairValues is duplicated in two panels
+
+**Issue:** `setCorrectPairValues` is copied verbatim in
+`interactions/gapMatch/PropertiesPanel.tsx` and
+`interactions/match/PropertiesPanel.tsx` (`cutie-editor`). This is an editor
 problem; it's logged here because there is no editor issues file yet.
 
-**Impact:** only hand-edited XML, since the editor writes its own values with
-one space. In gap match it can silently drop an authored correct answer.
+**Impact:** a fix to one copy has to be repeated in the other.
 
-**Possible direction:** share one directedPair splitter, exported from core,
-in the editor and the client instead of splitting by hand.
+**Possible direction:** make `cardinality` optional on `setCorrectValues`
+(`utils/responseDeclaration.ts`), leaving it unchanged when omitted. Have both
+panels call it, and delete `setCorrectPairValues`.

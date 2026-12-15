@@ -2,6 +2,7 @@ import { Node, Transforms } from 'slate';
 import type { Path } from 'slate';
 import { useSlate } from 'slate-react';
 import { AddIcon, ArrowDownIcon, ArrowUpIcon, DeleteIcon } from '../../components/icons.js';
+import { DirectedPairSelects } from '../../components/properties/DirectedPairSelects.js';
 import { MapEntryList } from '../../components/properties/MapEntryList.js';
 import { MappingMetadataFields } from '../../components/properties/MappingMetadataFields.js';
 import { PropertyCheckbox } from '../../components/properties/PropertyCheckbox.js';
@@ -199,9 +200,9 @@ export function MatchPropertiesPanel({
     onUpdate(path, attrs, updatedDecl);
   };
 
-  const handlePairingChange = (index: number, source: string, target: string) => {
+  const handlePairingChange = (index: number, value: string) => {
     const newValues = [...correctValues];
-    newValues[index] = `${source} ${target}`;
+    newValues[index] = value;
     const updatedDecl = setCorrectPairValues(responseDecl, newValues);
     onUpdate(path, attrs, updatedDecl);
   };
@@ -281,53 +282,28 @@ export function MatchPropertiesPanel({
             </p>
           ) : (
             <>
-              {correctValues.map((value, index) => {
-                const parts = value.split(' ');
-                const currentSource = parts[0] || '';
-                const currentTarget = parts[1] || '';
-
-                return (
-                  <div key={index} className="match-pairing-row">
-                    <select
-                      value={currentSource}
-                      onChange={(e) =>
-                        handlePairingChange(index, e.target.value, currentTarget)
-                      }
-                      className="property-select"
-                    >
-                      <option value="">Source...</option>
-                      {sourceIdentifiers.map((id) => (
-                        <option key={id} value={id}>
-                          {id}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="match-pairing-arrow">&rarr;</span>
-                    <select
-                      value={currentTarget}
-                      onChange={(e) =>
-                        handlePairingChange(index, currentSource, e.target.value)
-                      }
-                      className="property-select"
-                    >
-                      <option value="">Target...</option>
-                      {targetIdentifiers.map((id) => (
-                        <option key={id} value={id}>
-                          {id}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      className="match-pairing-remove-btn"
-                      onClick={() => handleRemovePairing(index)}
-                      title="Remove pairing"
-                    >
-                      &times;
-                    </button>
-                  </div>
-                );
-              })}
+              {correctValues.map((value, index) => (
+                <div key={index} className="match-pairing-row">
+                  <DirectedPairSelects
+                    value={value}
+                    onChange={(newValue) => handlePairingChange(index, newValue)}
+                    sourceIds={sourceIdentifiers}
+                    targetIds={targetIdentifiers}
+                    sourcePlaceholder="Source..."
+                    targetPlaceholder="Target..."
+                    sourceLabel={`Pairing ${index + 1} source`}
+                    targetLabel={`Pairing ${index + 1} target`}
+                  />
+                  <button
+                    type="button"
+                    className="match-pairing-remove-btn"
+                    onClick={() => handleRemovePairing(index)}
+                    title="Remove pairing"
+                  >
+                    &times;
+                  </button>
+                </div>
+              ))}
               <button
                 type="button"
                 className="match-pairing-add-btn"
@@ -352,51 +328,18 @@ export function MatchPropertiesPanel({
         <MapEntryList
           entries={mappingEntries}
           onEntriesChange={handleMappingEntriesChange}
-          responseDisplay={(response, onChange) => {
-            const parts = response.split(' ');
-            const currentSource = parts[0] || '';
-            const currentTarget = parts[1] || '';
-
-            const handleSourceChange = (source: string) => {
-              onChange(`${source} ${currentTarget}`.trim());
-            };
-
-            const handleTargetChange = (target: string) => {
-              onChange(`${currentSource} ${target}`.trim());
-            };
-
-            return (
-              <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-                <select
-                  value={currentSource}
-                  onChange={(e) => handleSourceChange(e.target.value)}
-                  className="property-select"
-                  style={{ flex: 1, minWidth: 0 }}
-                >
-                  <option value="">Source...</option>
-                  {sourceIdentifiers.map((id) => (
-                    <option key={id} value={id}>
-                      {id}
-                    </option>
-                  ))}
-                </select>
-                <span style={{ color: '#666', fontSize: '12px' }}>&rarr;</span>
-                <select
-                  value={currentTarget}
-                  onChange={(e) => handleTargetChange(e.target.value)}
-                  className="property-select"
-                  style={{ flex: 1, minWidth: 0 }}
-                >
-                  <option value="">Target...</option>
-                  {targetIdentifiers.map((id) => (
-                    <option key={id} value={id}>
-                      {id}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            );
-          }}
+          responseDisplay={(response, onChange, index) => (
+            <DirectedPairSelects
+              value={response}
+              onChange={onChange}
+              sourceIds={sourceIdentifiers}
+              targetIds={targetIdentifiers}
+              sourcePlaceholder="Source..."
+              targetPlaceholder="Target..."
+              sourceLabel={`Mapping ${index + 1} source`}
+              targetLabel={`Mapping ${index + 1} target`}
+            />
+          )}
           onAddEntry={handleAddMappingEntry}
           addButtonLabel="Add pair mapping"
         />
@@ -556,20 +499,10 @@ export function SimpleAssociableChoicePropertiesPanel({
 const MATCH_PAIRINGS_STYLES = `
   .match-pairing-row {
     display: grid;
-    grid-template-columns: 1fr auto 1fr 28px;
+    grid-template-columns: 1fr 28px;
     gap: 8px;
     align-items: center;
     margin-bottom: 8px;
-  }
-
-  .match-pairing-row select {
-    width: 100%;
-    min-width: 0;
-  }
-
-  .match-pairing-arrow {
-    color: #666;
-    fontSize: 12px;
   }
 
   .match-pairing-remove-btn {

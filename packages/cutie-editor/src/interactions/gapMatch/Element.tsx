@@ -9,6 +9,7 @@ import type {
 } from '../../types.js';
 import { getCorrectValues, hasCorrectResponse } from '../../utils/responseDeclaration.js';
 import { getMapping, hasMapping } from '../../utils/mappingDeclaration.js';
+import { parseCorrectPairings } from './correctPairings.js';
 import { GapMatchScoringProvider, type GapMatchScoringInfo } from './GapMatchScoringContext.js';
 
 /**
@@ -29,16 +30,7 @@ export function GapMatchInteractionElement({
     const correctValues = getCorrectValues(responseDecl);
     const mappingData = getMapping(responseDecl);
 
-    // Parse directedPair values into gap -> choice map
-    const correctPairings = new Map<string, string>();
-    for (const value of correctValues) {
-      // directedPair format: "CHOICE GAP" (e.g., "W G1")
-      const parts = value.split(' ');
-      if (parts.length === 2) {
-        const [choice, gap] = parts;
-        correctPairings.set(gap, choice);
-      }
-    }
+    const correctPairings = parseCorrectPairings(correctValues);
 
     const mappingByKey = new Map<string, { mapKey: string; mappedValue: number }>();
     if (mappingData) {
