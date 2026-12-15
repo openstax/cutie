@@ -382,23 +382,29 @@ exactly two tokens, as core's `splitDirectedPair` does.
 
 ## Some editor property controls have no accessible name
 
-**Issue:** two editor controls (`cutie-editor`) have no programmatic name
+**Issue:** some editor controls (`cutie-editor`) have no programmatic name
 (WCAG 1.3.1, 4.1.2):
 
 - The gap match correct-pairing selects (`interactions/gapMatch/PropertiesPanel.tsx`):
   the visible "Gap {id} =" `<label>` has no `htmlFor`, and the select has no
   `id` or `aria-label`.
-- The Points input in each mapping row (`components/properties/MapEntryList.tsx`),
-  next to selects that are now labelled "Mapping N …".
+- The Points input in each mapping row (`components/properties/MapEntryList.tsx`).
+  In gap match and match it sits next to selects labelled "Mapping N …".
+- The response control in each mapping row of the choice, inline choice, text
+  entry and extended text panels (their `responseDisplay` callbacks in
+  `interactions/*/PropertiesPanel.tsx`): a bare `<select>` or `<input>`.
 
 This is an editor problem; it's logged here because there is no editor issues
 file yet.
 
-**Impact:** screen reader users hear an unnamed select or number field.
+**Impact:** screen reader users hear an unnamed select or field.
 
-**Possible direction:** tie the gap label to its select (`htmlFor` plus `id`,
-or wrap the select) so the name matches the visible label (WCAG 2.5.3), and give
-the Points input `aria-label={`Mapping ${index + 1} points`}`.
+**Possible direction:** wrap each gap select in its label, so the name matches
+the visible text (WCAG 2.5.3). (If `htmlFor` is used instead, take the `id`
+from `useId()`, since author-chosen gap ids can collide.) Give the Points input
+an aria-label of "Mapping N points", and the response controls "Mapping N
+response". A cleaner route: `MapEntryList` passes a row label base to
+`responseDisplay`.
 
 ## setCorrectPairValues is duplicated in two panels
 
@@ -409,5 +415,6 @@ problem; it's logged here because there is no editor issues file yet.
 
 **Impact:** a fix to one copy has to be repeated in the other.
 
-**Possible direction:** move it to `utils/responseDeclaration.ts`, beside
-`getCorrectValues` and `removeCorrectResponse`.
+**Possible direction:** make `cardinality` optional on `setCorrectValues`
+(`utils/responseDeclaration.ts`), leaving it unchanged when omitted. Have both
+panels call it, and delete `setCorrectPairValues`.
