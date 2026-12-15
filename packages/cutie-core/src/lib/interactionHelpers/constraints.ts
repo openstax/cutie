@@ -62,32 +62,53 @@ function countViolations(
   return violations;
 }
 
-/**
- * What a directedPair "source target" response breaks of what the interaction
- * allows: uses past a source's match-max or what a target holds, then pairs it
- * doesn't declare or that a match-group excludes
- */
-export function pairViolations(sources: Element[], targets: Target[], response: unknown): ConstraintViolation[] {
-  return [
-    ...pairingUseViolations(sources, targets, response),
-    ...disallowedPairViolations(sources, targets, response),
-  ];
+/** A directedPair of a response, parsed, with the text it was submitted as */
+interface ParsedPair {
+  source: string;
+  target: string;
+  text: string;
 }
 
 /**
- * The uses that a response of directedPairs "source target" makes past what
- * each source and target allows: a source's match-max ("If match-max is 0
- * there is no restriction", QTI 3 Information Model, SimpleAssociableChoice,
- * GapText and GapImg `match-max`) and what a target holds, such as a gap's one
- * choice. Each is reported as match-max. Duplicate pairs count every time;
- * identifiers that are neither a source nor a target are skipped here and
- * reported by disallowedPairViolations.
+ * What a directedPair "source target" response breaks of what the interaction
+ * allows: values that aren't a directedPair (not exactly two identifiers,
+ * reported as pairing), then uses past a source's match-max or what a target
+ * holds, then pairs it doesn't declare or that a match-group excludes
  */
-function pairingUseViolations(sources: Element[], targets: Target[], response: unknown): ConstraintViolation[] {
+export function pairViolations(sources: Element[], targets: Target[], response: unknown): ConstraintViolation[] {
+  const pairs: ParsedPair[] = [];
+  const malformed: ConstraintViolation[] = [];
+  for (const text of toStringList(response)) {
+    const pair = splitDirectedPair(text);
+    if (pair) pairs.push({ ...pair, text });
+    else malformed.push(unpairedViolation(text));
+  }
+  return [
+    ...malformed,
+    ...pairingUseViolations(sources, targets, pairs),
+    ...disallowedPairViolations(sources, targets, pairs),
+  ];
+}
+
+/** A value that doesn't pair a choice with a target (or other noun) of the interaction */
+function unpairedViolation(text: string, noun = 'target'): ConstraintViolation {
+  return { constraint: 'pairing', message: `"${text.trim()}" doesn't pair a choice with a ${noun} of the interaction` };
+}
+
+/**
+ * The uses that a response's directedPairs make past what each source and
+ * target allows: a source's match-max ("If match-max is 0 there is no
+ * restriction", QTI 3 Information Model, SimpleAssociableChoice, GapText and
+ * GapImg `match-max`) and what a target holds, such as a gap's one choice.
+ * Each is reported as match-max. Duplicate pairs count every time. It gets only
+ * well-formed pairs, because pairViolations reports malformed values;
+ * identifiers that are neither a source nor a target are still skipped here
+ * and reported by disallowedPairViolations.
+ */
+function pairingUseViolations(sources: Element[], targets: Target[], pairs: ParsedPair[]): ConstraintViolation[] {
   const sourceUses = new Map<string, number>();
   const targetUses = new Map<string, number>();
-  for (const value of toStringList(response)) {
-    const { source, target } = splitDirectedPair(value);
+  for (const { source, target } of pairs) {
     sourceUses.set(source, (sourceUses.get(source) ?? 0) + 1);
     targetUses.set(target, (targetUses.get(target) ?? 0) + 1);
   }
@@ -112,21 +133,18 @@ function pairingUseViolations(sources: Element[], targets: Target[], response: u
 }
 
 /**
- * The pairs of a directedPair "source target" response that the interaction
- * doesn't allow: a source or target that isn't among the ones it declares,
- * or a pairing a match-group excludes (QTI 3 Information Model,
- * SimpleAssociableChoice, Gap, GapText and GapImg `match-group`). Duplicate
- * pairs are reported every time.
+ * The pairs of a response's directedPairs that the interaction doesn't allow:
+ * a source or target that isn't among the ones it declares, or a pairing a
+ * match-group excludes (QTI 3 Information Model, SimpleAssociableChoice, Gap,
+ * GapText and GapImg `match-group`). Duplicate pairs are reported every time.
  */
-function disallowedPairViolations(sources: Element[], targets: Target[], response: unknown): ConstraintViolation[] {
-  return toStringList(response).flatMap((value) => {
-    const { source: sourceId, target: targetId } = splitDirectedPair(value);
+function disallowedPairViolations(sources: Element[], targets: Target[], pairs: ParsedPair[]): ConstraintViolation[] {
+  return pairs.flatMap(({ source: sourceId, target: targetId, text }) => {
     const [source] = byIdentifier(sources, sourceId);
     const target = targetById(targets, targetId);
     if (!source || !target) {
       // An unknown target has no noun of its own, so it's called a target
-      const noun = target?.noun.toLowerCase() ?? 'target';
-      return [{ constraint: 'pairing', message: `"${value.trim()}" doesn't pair a choice with a ${noun} of the interaction` }];
+      return [unpairedViolation(text, target?.noun.toLowerCase())];
     }
     return allowsPairing(source, target.element)
       ? []

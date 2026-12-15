@@ -74,6 +74,11 @@ describe('mapResponse: map key case', () => {
     expect(scoreFor('directedPair', 'single', entries, 'S0 T0')).toBe(1);
   });
 
+  test('directedPair keys are normalized, so a key with a run of spaces matches', () => {
+    const entries = '<qti-map-entry map-key="S0  T0" mapped-value="1"/>';
+    expect(scoreFor('directedPair', 'single', entries, 'S0 T0')).toBe(1);
+  });
+
   test('string keys match case-insensitively by default', () => {
     expect(scoreFor('string', 'single', '<qti-map-entry map-key="york" mapped-value="1"/>', 'YORK')).toBe(1);
   });

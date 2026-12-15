@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseNumber } from './typeParser.js';
+import { canonicalValue, normalizeDirectedPair, parseNumber, splitDirectedPair } from './typeParser.js';
 
 describe('parseNumber', () => {
   it.each([
@@ -19,4 +19,34 @@ describe('parseNumber', () => {
       expect(parseNumber(text)).toBeNull();
     }
   );
+});
+
+describe('splitDirectedPair', () => {
+  it.each(['A G1', ' A\tG1 ', 'A  G1'])('splits %j into its source and target', (text) => {
+    expect(splitDirectedPair(text)).toEqual({ source: 'A', target: 'G1' });
+  });
+
+  it.each(['', '   ', 'A', 'A G1 junk'])('returns null for %j, which isn\'t two identifiers', (text) => {
+    expect(splitDirectedPair(text)).toBeNull();
+  });
+});
+
+describe('normalizeDirectedPair', () => {
+  it.each([
+    [' A \t G1 ', 'A G1'],
+    ['G1 A', 'G1 A'],
+    [' A G1 junk ', 'A G1 junk'],
+  ])('normalizes %j to %j', (text, expected) => {
+    expect(normalizeDirectedPair(text)).toBe(expected);
+  });
+});
+
+describe('canonicalValue', () => {
+  it.each([
+    ['B  A', 'pair', 'A B'],
+    ['B  A', 'directedPair', 'B A'],
+    [' x  y ', 'string', ' x  y '],
+  ])('gives %j as a %s the form %j', (text, baseType, expected) => {
+    expect(canonicalValue(text, baseType)).toBe(expected);
+  });
 });

@@ -18,7 +18,10 @@ export const gapMatchInteraction: InteractionHooks = {
   // gap text or gap img, but `shuffle` refers to "the fixed attribute of each choice",
   // so a fixed choice keeps its document position.
   shuffleGroups: (interaction) => [{ choices: gapChoices(interaction) }],
-  keyHolders: (interaction, value) => ({ holders: byIdentifier(gaps(interaction), splitDirectedPair(value).target) }),
+  keyHolders: (interaction, value) => {
+    const pair = splitDirectedPair(value);
+    return { holders: pair ? byIdentifier(gaps(interaction), pair.target) : [] };
+  },
   // Each choice that may go in the value's gap
   alternatives: (interaction, value) => pairingsAt(gapChoices(interaction), gaps(interaction), value),
   keyAnswers: (interaction, ...rest) => answerTargets(gapChoices(interaction), targets(interaction), ...rest),

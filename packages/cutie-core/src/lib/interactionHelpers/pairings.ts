@@ -39,11 +39,13 @@ export function countPairings(sources: Element[], targets: Element[]): number {
 
 /**
  * The pairings a learner may make at the target of a pairing: each source
- * that may go there, as "source target". None when the target isn't one of
- * the targets.
+ * that may go there, as "source target". None when the pairing isn't a
+ * directedPair or its target isn't one of the targets.
  */
 export function pairingsAt(sources: Element[], targets: Element[], pairing: string): string[] {
-  const { target: identifier } = splitDirectedPair(pairing);
+  const pair = splitDirectedPair(pairing);
+  if (!pair) return [];
+  const identifier = pair.target;
   const [target] = byIdentifier(targets, identifier);
   if (!target) return [];
   return sources

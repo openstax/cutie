@@ -27,8 +27,9 @@ export const matchInteraction: InteractionHooks = {
     .map((set, index) => childShuffleGroup(set, 'qti-simple-associable-choice', index)),
   // A target can hold several pairs, so its stamps list the sources they grade
   keyHolders: (interaction, value) => {
-    const { source, target } = splitDirectedPair(value);
-    return { holders: byIdentifier(matchSets(interaction)?.targets ?? [], target), listing: source };
+    const pair = splitDirectedPair(value);
+    if (!pair) return { holders: [] };
+    return { holders: byIdentifier(matchSets(interaction)?.targets ?? [], pair.target), listing: pair.source };
   },
   // Each source that may pair with the value's target
   alternatives: (interaction, value) => {
