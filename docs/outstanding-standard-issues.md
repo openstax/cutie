@@ -101,24 +101,15 @@ check is too loose here, never too strict.
 **Suggested fix:** validate against the template-processed item, with hidden
 choices and gaps removed.
 
-## directedPair values with extra tokens are accepted
-
-**Issue:** `splitDirectedPair` (`packages/cutie-core/src/utils/typeParser.ts`)
-keeps the first two tokens of a value and drops the rest, so `G1 gap1 junk` is
-validated and scored as `G1 gap1`. A value with one token is already rejected,
-since its empty target names nothing.
-
-**Impact:** only a crafted submission. It scores the same as the two-token pair.
-
-**Suggested fix:** reject values that aren't exactly two tokens in the
-directedPair parsing that validation and scoring share.
-
 ## Associate interactions aren't validated on submission
 
 **Issue:** `qti-associate-interaction` has no hooks in
 `packages/cutie-core/src/lib/interactions/index.ts`, so none of its
 constraints (`min-associations`, `max-associations`, `match-max`,
-`match-group`, unknown choices) are checked on submission.
+`match-group`, unknown choices) are checked on submission. Pair values with
+other than two tokens aren't rejected either. Validation should reject values
+that `pairTokens` (`packages/cutie-core/src/utils/typeParser.ts`) can't parse,
+by exporting it or adding a `splitPair` alongside `splitDirectedPair`.
 
 ## Choice-based interactions don't reject identifiers they don't declare
 

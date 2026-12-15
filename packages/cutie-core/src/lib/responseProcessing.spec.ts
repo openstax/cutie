@@ -3388,6 +3388,53 @@ describe('processResponse - Shuffle Order Preservation', () => {
     expect(newState.shuffleOrders?.RESPONSE_0).toEqual(['S2', 'S1']);
     expect(newState.shuffleOrders?.RESPONSE_1).toEqual(['T2', 'T1']);
   });
+
+  test('credits a directedPair response padded with whitespace', () => {
+    const itemXml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+                     identifier="match-padded-test"
+                     title="Match Padded Test">
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair">
+    <qti-correct-response>
+      <qti-value>S1 T1</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
+    <qti-default-value>
+      <qti-value>0</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+
+  <qti-item-body>
+    <qti-match-interaction response-identifier="RESPONSE">
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="S1" match-max="1">Source 1</qti-simple-associable-choice>
+      </qti-simple-match-set>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="T1" match-max="1">Target 1</qti-simple-associable-choice>
+      </qti-simple-match-set>
+    </qti-match-interaction>
+  </qti-item-body>
+
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
+</qti-assessment-item>`;
+
+    const itemDoc = parser.parseFromString(itemXml, 'text/xml');
+    const currentState: AttemptState = {
+      variables: { SCORE: 0 },
+      completionStatus: 'not_attempted' as const,
+      options: resolveDeliveryOptions(),
+      triesAllowed: 1,
+      triesUsed: 0,
+      triesRemaining: 1,
+      score: null,
+    };
+
+    const newState = processResponse(itemDoc, { RESPONSE: [' S1  T1 '] }, currentState);
+
+    expect(newState.variables.SCORE).toBe(1);
+  });
 });
 
 describe('processResponse - Formula Response Processing', () => {

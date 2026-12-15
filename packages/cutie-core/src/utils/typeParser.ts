@@ -1,21 +1,75 @@
 import { isNullValue } from './nullValue.js';
 
 /**
- * Put a pair in canonical form. A pair is unordered ("A B" is the same pair as
- * "B A"), so its identifiers are sorted, letting every comparison treat equal
- * pairs as equal strings.
+ * XML whitespace (XML 1.0 production S): space, tab, carriage return and line
+ * feed. Unlike JS `\s`, it leaves out characters such as no-break space, which
+ * can't appear in an NCName either, so text holding one isn't an identifier.
+ */
+const XML_WHITESPACE_RUN = /[ \t\r\n]+/;
+const XML_WHITESPACE_PADDING = /^[ \t\r\n]+|[ \t\r\n]+$/g;
+
+/**
+ * A pair or directedPair's two identifiers, in their written order, or null
+ * unless the text holds exactly two. Identifiers are NCNames, which never
+ * contain whitespace, so a pair written as text is two tokens separated by XML
+ * whitespace (see XML_WHITESPACE_RUN). Padding and runs of whitespace between
+ * them are accepted.
+ */
+function pairTokens(text: string): [string, string] | null {
+  const tokens = text.replace(XML_WHITESPACE_PADDING, '').split(XML_WHITESPACE_RUN);
+  if (tokens.length !== 2) return null;
+  const [first, second] = tokens as [string, string];
+  return first && second ? [first, second] : null;
+}
+
+/**
+ * Put a pair in canonical form: its two identifiers, sorted, joined by one
+ * space. A pair is unordered ("A B" is the same pair as "B A"), so sorting lets
+ * every comparison treat equal pairs as equal strings. A value that isn't a
+ * pair comes back trimmed and otherwise unchanged, so it still matches nothing.
  */
 export function normalizePair(text: string): string {
-  return text.trim().split(/\s+/).sort().join(' ');
+  return pairTokens(text)?.sort().join(' ') ?? text.trim();
 }
 
 /**
  * Split a directedPair into its source and target identifiers: "source
- * target", which for a gap match is "choice gap". A missing part is empty.
+ * target", which for a gap match is "choice gap". A directedPair is "a pair of
+ * identifiers corresponding to a directed association between two objects.
+ * The two identifiers correspond to the source and destination objects" (QTI 3
+ * Information Model, BaseTypeEnum, Table 8.13), and identifiers are
+ * whitespace-free NCNames, so the text must hold exactly two tokens. Returns
+ * null when it doesn't: the value isn't a directedPair.
  */
-export function splitDirectedPair(text: string): { source: string; target: string } {
-  const [source = '', target = ''] = text.trim().split(/\s+/);
-  return { source, target };
+export function splitDirectedPair(text: string): { source: string; target: string } | null {
+  const tokens = pairTokens(text);
+  return tokens ? { source: tokens[0], target: tokens[1] } : null;
+}
+
+/**
+ * Put a directedPair in canonical form: its two identifiers, in their original
+ * order, joined by one space. A value that isn't a directedPair comes back
+ * trimmed and otherwise unchanged, so it still matches nothing.
+ */
+export function normalizeDirectedPair(text: string): string {
+  return pairTokens(text)?.join(' ') ?? text.trim();
+}
+
+/**
+ * The form a value takes for comparison: pairs and directedPairs normalized
+ * (see normalizePair and normalizeDirectedPair), anything else unchanged.
+ * Authored values, map keys and submitted responses all pass through here, so
+ * values from every source compare equal.
+ */
+export function canonicalValue(text: string, baseType: string): string {
+  switch (baseType) {
+    case 'pair':
+      return normalizePair(text);
+    case 'directedPair':
+      return normalizeDirectedPair(text);
+    default:
+      return text;
+  }
 }
 
 /**
@@ -38,8 +92,10 @@ export function toStringList(value: unknown): string[] {
  *
  * This version is used during template initialization and for qti-base-value,
  * where values should be parsed into their native types for processing. Point,
- * pair and directedPair values stay in their space-separated string form, the
- * same form responses use, so values from both sources compare equal.
+ * pair and directedPair values stay in their space-separated string form. Pair
+ * and directedPair values take their normalized form through canonicalValue,
+ * the same form submitted responses take in coerceResponseValue, so values from
+ * both sources compare equal.
  *
  * @param text - The string value to parse
  * @param baseType - The QTI base type
@@ -54,22 +110,10 @@ export function parseValue(text: string, baseType: string): unknown {
     case 'integer':
       return parseInt(trimmed, 10);
     case 'float':
-      return parseFloat(trimmed);
-    case 'string':
-      return trimmed;
-    case 'point':
-    case 'directedPair':
-      // Kept in their space-separated string form, the same form responses use
-      return trimmed;
-    case 'pair':
-      return normalizePair(trimmed);
     case 'duration':
       return parseFloat(trimmed);
-    case 'file':
-    case 'uri':
-      return trimmed;
     default:
-      return trimmed;
+      return canonicalValue(trimmed, baseType);
   }
 }
 
@@ -78,7 +122,10 @@ export function parseValue(text: string, baseType: string): unknown {
  *
  * This version is used during response processing where certain types
  * (like point, pair, directedPair, identifier) are kept as strings for
- * flexible processing by downstream functions.
+ * flexible processing by downstream functions. Pair and directedPair values
+ * take their normalized form through canonicalValue, the same form submitted
+ * responses take in coerceResponseValue, so values from both sources compare
+ * equal.
  *
  * @param text - The string value to parse
  * @param baseType - The QTI base type
@@ -93,24 +140,10 @@ export function parseResponseValue(text: string, baseType: string): unknown {
     case 'integer':
       return parseInt(trimmed, 10);
     case 'float':
-      return parseFloat(trimmed);
-    case 'string':
-      return trimmed;
-    case 'point':
-      return trimmed; // Keep as string for processing
-    case 'identifier':
-      return trimmed;
-    case 'directedPair':
-      return trimmed; // Keep as string for processing
-    case 'pair':
-      return normalizePair(trimmed);
     case 'duration':
       return parseFloat(trimmed);
-    case 'file':
-    case 'uri':
-      return trimmed;
     default:
-      return trimmed;
+      return canonicalValue(trimmed, baseType);
   }
 }
 

@@ -1,5 +1,5 @@
 import { deepEqual, deepEqualUnordered } from '../utils/equality.js';
-import { normalizePair, parseResponseValue } from '../utils/typeParser.js';
+import { canonicalValue, parseResponseValue } from '../utils/typeParser.js';
 import { compareMathExpressions, type MathComparisonMode } from './expressionEvaluator/math.js';
 
 /**
@@ -126,7 +126,6 @@ export function getResponseMapping(itemDoc: Document, identifier: string): Respo
   const defaultValue = parseFloat(mappingElement.getAttribute('default-value') || '0');
 
   const baseType = declaration.getAttribute('base-type') || 'identifier';
-  const isPair = baseType === 'pair';
   // case-sensitive applies to string matching only; identifiers (and the pairs
   // made of them) are always compared case-sensitively
   const isString = baseType === 'string';
@@ -140,7 +139,7 @@ export function getResponseMapping(itemDoc: Document, identifier: string): Respo
     const caseSensitive = !isString || entry.getAttribute('case-sensitive') === 'true';
     if (mapKey && mappedValue) {
       mapEntries.push({
-        mapKey: isPair ? normalizePair(mapKey) : mapKey,
+        mapKey: canonicalValue(mapKey, baseType),
         mappedValue: parseFloat(mappedValue),
         caseSensitive
       });
@@ -208,8 +207,9 @@ function applyMappingBounds(
  * A container sums the mapped values of its distinct values: "If a container
  * contains multiple instances of the same value then that value is counted
  * once only" (QTI 3 Information Model, mapResponse). Values are compared as
- * stored, so this relies on pair values having been normalized upstream
- * (parseResponseValue / normalizePair).
+ * stored, so this relies on pair and directedPair values having been
+ * normalized upstream (canonicalValue: parseResponseValue,
+ * coerceResponseValue, getResponseMapping).
  * Returns 0 when the response is null or the declaration has no mapping.
  */
 export function mapResponse(

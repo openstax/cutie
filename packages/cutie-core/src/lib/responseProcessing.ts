@@ -1,6 +1,6 @@
 import { AttemptState, ResponseData } from '../types.js';
 import { getChildElements, getFirstChildElement } from '../utils/dom.js';
-import { normalizePair } from '../utils/typeParser.js';
+import { canonicalValue } from '../utils/typeParser.js';
 import { isAdaptive } from './adaptive.js';
 import {
   conditionHolds,
@@ -41,19 +41,19 @@ function coerceResponseValue(itemDoc: Document, identifier: string, value: unkno
     return value.map((member) => coerceResponseValue(itemDoc, identifier, member));
   }
 
-  // Coerce string values to numbers for numeric types, and pairs to canonical form
+  // Put pairs and directedPairs in canonical form, and coerce string values to
+  // numbers for numeric types
   if (typeof value === 'string') {
-    if (baseType === 'pair') {
-      return normalizePair(value);
-    }
+    const text = canonicalValue(value, baseType);
     if (baseType === 'integer') {
-      const parsed = parseInt(value, 10);
-      return isNaN(parsed) ? value : parsed;
+      const parsed = parseInt(text, 10);
+      return isNaN(parsed) ? text : parsed;
     }
     if (baseType === 'float') {
-      const parsed = parseFloat(value);
-      return isNaN(parsed) ? value : parsed;
+      const parsed = parseFloat(text);
+      return isNaN(parsed) ? text : parsed;
     }
+    return text;
   }
 
   return value;

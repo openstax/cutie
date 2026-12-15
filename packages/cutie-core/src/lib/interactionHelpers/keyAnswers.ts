@@ -62,7 +62,7 @@ export function answerTargets(
   response: string[],
   credits: Credits
 ): Map<Element, string[]> {
-  const correctPairs = correct.map(splitDirectedPair);
+  const correctPairs = correct.flatMap((value) => splitDirectedPair(value) ?? []);
   const correctAt = (target: string) => unique(correctPairs.filter((pair) => pair.target === target).map((pair) => pair.source));
 
   const uses = new Map(choices.map((choice) => [choice.getAttribute('identifier') ?? '', usesOf(choice)]));
@@ -72,7 +72,9 @@ export function answerTargets(
   // 1. The learner's credited placements claim their choices
   const held = new Map<string, string[]>();
   for (const value of response.filter(credits)) {
-    const { source, target } = splitDirectedPair(value);
+    const pair = splitDirectedPair(value);
+    if (!pair) continue;
+    const { source, target } = pair;
     held.set(target, [...(held.get(target) ?? []), source]);
     use(source);
   }

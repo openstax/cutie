@@ -743,6 +743,10 @@ describe('validateGapMatchInteractions match-max and gap capacity', () => {
     });
   }
 
+  it('doesn\'t count a value with extra tokens as a use of its choice', () => {
+    expect(violatedConstraints(gapItem('qti-gap-text', 'match-max="1"'), ['A G1', 'A G1 junk'])).toEqual(['pairing']);
+  });
+
   it('names the choice and the gap in its messages', () => {
     try {
       validateSubmission({ RESPONSE: ['A G1', 'A G1'] }, parseItem(gapItem('qti-gap-text', 'match-max="1"')));
@@ -835,6 +839,11 @@ describe('validateGapMatchInteractions and validateMatchInteractions pairings', 
       expect(violatedConstraints(gapItem('qti-gap-text'), [' A  G1 '])).toEqual([]);
     });
 
+    // XML whitespace doesn't include no-break space, so "A\u00a0G1" is one token
+    it('rejects a pair separated by a no-break space', () => {
+      expect(violatedConstraints(gapItem('qti-gap-text'), ['A\u00a0G1'])).toEqual(['pairing']);
+    });
+
     it('rejects a value with no gap, quoting it without trailing space', () => {
       try {
         validateSubmission({ RESPONSE: ['A'] }, parseItem(gapItem('qti-gap-text')));
@@ -848,10 +857,17 @@ describe('validateGapMatchInteractions and validateMatchInteractions pairings', 
       }
     });
 
-    // Extra tokens are dropped by the directedPair parsing that scoring shares,
-    // so this is accepted as "A G1" (docs/outstanding-standard-issues.md)
-    it('accepts a value with extra tokens as its first two', () => {
-      expect(violatedConstraints(gapItem('qti-gap-text'), ['A G1 junk'])).toEqual([]);
+    it('rejects a value with extra tokens, quoting it', () => {
+      try {
+        validateSubmission({ RESPONSE: ['A G1 junk'] }, parseItem(gapItem('qti-gap-text')));
+        expect.unreachable();
+      } catch (e) {
+        expect((e as ResponseValidationError).errors).toEqual([{
+          responseIdentifier: 'RESPONSE',
+          constraint: 'pairing',
+          message: '"A G1 junk" doesn\'t pair a choice with a target of the interaction',
+        }]);
+      }
     });
 
     it('names the choice and the gap in its messages', () => {
@@ -907,6 +923,19 @@ describe('validateGapMatchInteractions and validateMatchInteractions pairings', 
     it('rejects a reversed pair and a pair within one set', () => {
       expect(violatedConstraints(matchItem(), ['T1 S1'])).toEqual(['pairing']);
       expect(violatedConstraints(matchItem(), ['S1 S2'])).toEqual(['pairing']);
+    });
+
+    it('rejects a value with extra tokens, quoting it', () => {
+      try {
+        validateSubmission({ RESPONSE: ['S1 T1 junk'] }, parseItem(matchItem()));
+        expect.unreachable();
+      } catch (e) {
+        expect((e as ResponseValidationError).errors).toEqual([{
+          responseIdentifier: 'RESPONSE',
+          constraint: 'pairing',
+          message: '"S1 T1 junk" doesn\'t pair a choice with a target of the interaction',
+        }]);
+      }
     });
 
     it('names the choice and the target in its messages', () => {
