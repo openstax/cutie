@@ -1515,6 +1515,79 @@ describe('initializeState', () => {
       });
     });
 
+    describe('qti-math-constant, qti-round-to and qti-gcd', () => {
+      const run = (declarations: string, rules: string) => {
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>
+          <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+            identifier="math-constant-round-to" title="Math Constant Round To">
+            ${declarations}
+            <qti-template-processing>${rules}</qti-template-processing>
+            <qti-item-body><p>Test</p></qti-item-body>
+          </qti-assessment-item>`;
+        return initializeState(parser.parseFromString(xml, 'text/xml')).variables;
+      };
+      const float = (identifier: string) =>
+        `<qti-template-declaration identifier="${identifier}" cardinality="single" base-type="float"/>`;
+      const integer = (identifier: string) =>
+        `<qti-template-declaration identifier="${identifier}" cardinality="single" base-type="integer"/>`;
+      const set = (identifier: string, expression: string) =>
+        `<qti-set-template-value identifier="${identifier}">${expression}</qti-set-template-value>`;
+
+      // QTI 3 Information Model §2.11.1.7
+      test('qti-math-constant gives pi and e', () => {
+        const variables = run(
+          float('PI') + float('E'),
+          set('PI', '<qti-math-constant name="pi"/>') + set('E', '<qti-math-constant name="e"/>')
+        );
+        expect(variables.PI).toBe(Math.PI);
+        expect(variables.E).toBe(Math.E);
+      });
+
+      test('qti-math-constant with an unknown name throws', () => {
+        expect(() => run(float('X'), set('X', '<qti-math-constant name="tau"/>')))
+          .toThrow('<qti-math-constant> unsupported name: tau');
+        expect(() => run(float('X'), set('X', '<qti-math-constant name="constructor"/>')))
+          .toThrow('<qti-math-constant> unsupported name: constructor');
+      });
+
+      // The pattern of the 1EdTech Example04-feedbackBlock-templateBlock item
+      test('rounds a value computed from pi to significant figures', () => {
+        const variables = run(
+          float('RAD') + float('ROUNDED'),
+          set('RAD', `<qti-divide>
+              <qti-math-constant name="pi"/>
+              <qti-base-value base-type="integer">180</qti-base-value>
+            </qti-divide>`) +
+          set('ROUNDED', `<qti-round-to rounding-mode="significantFigures" figures="5">
+              <qti-variable identifier="RAD"/>
+            </qti-round-to>`)
+        );
+        expect(variables.ROUNDED).toBe(0.017453);
+      });
+
+      // The pattern of the 1EdTech mc_calc5 item: a template constraint keeps
+      // gcd(A, B) at 1, and of B's choices only 5 shares no factor with 6
+      test('qti-gcd in a template constraint', () => {
+        const variables = run(
+          integer('A') + integer('B'),
+          set('A', '<qti-base-value base-type="integer">6</qti-base-value>') +
+          set('B', `<qti-random><qti-multiple>
+              <qti-base-value base-type="integer">2</qti-base-value>
+              <qti-base-value base-type="integer">3</qti-base-value>
+              <qti-base-value base-type="integer">4</qti-base-value>
+              <qti-base-value base-type="integer">5</qti-base-value>
+            </qti-multiple></qti-random>`) +
+          `<qti-template-constraint>
+            <qti-equal>
+              <qti-gcd><qti-variable identifier="A"/><qti-variable identifier="B"/></qti-gcd>
+              <qti-base-value base-type="integer">1</qti-base-value>
+            </qti-equal>
+          </qti-template-constraint>`
+        );
+        expect(variables.B).toBe(5);
+      });
+    });
+
     test('evaluates nested mathematical operators', () => {
       const xml = `<?xml version="1.0" encoding="UTF-8"?>
         <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"

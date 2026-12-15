@@ -5,6 +5,7 @@
 import { getChildElements } from '../../utils/dom.js';
 import { isNullValue } from '../../utils/nullValue.js';
 import { evaluateOperands, requireNumbers } from './operands.js';
+import { parseRoundingMode, requireFiguresAttribute, resolveFigures, roundToFigures } from './rounding.js';
 import type { SubEvaluate } from './types.js';
 
 /**
@@ -84,9 +85,10 @@ export function evaluateProduct(
 }
 
 /**
- * The numeric operands of qti-min / qti-max. Null when any sub-expression is
- * NULL or not numeric, or there are none, since the operator's result is then
- * NULL (QTI 3 Information Model §2.11.3.13, §2.11.3.14).
+ * The numeric operands of qti-gcd / qti-lcm / qti-min / qti-max. Null when any
+ * sub-expression is NULL or not numeric, or there are none, since the
+ * operator's result is then NULL (QTI 3 Information Model §2.11.3.11,
+ * §2.11.3.12, §2.11.3.13, §2.11.3.14).
  */
 function collectNumericOperands(
   element: Element,
@@ -123,6 +125,71 @@ export function evaluateMax(
 ): number | null {
   const numbers = collectNumericOperands(element, itemDoc, variables, subEvaluate);
   return numbers === null ? null : Math.max(...numbers);
+}
+
+/**
+ * The integer operands of qti-gcd / qti-lcm: as collectNumericOperands, and
+ * also null when any value isn't an integer.
+ */
+function collectIntegerOperands(
+  element: Element,
+  itemDoc: Document,
+  variables: Record<string, unknown>,
+  subEvaluate: SubEvaluate
+): number[] | null {
+  const numbers = collectNumericOperands(element, itemDoc, variables, subEvaluate);
+  return numbers !== null && numbers.every(Number.isInteger) ? numbers : null;
+}
+
+/** The greatest common divisor of two integers' absolute values; gcd(0, 0) is 0. */
+function gcdOfTwo(a: number, b: number): number {
+  let x = Math.abs(a);
+  let y = Math.abs(b);
+  while (y !== 0) {
+    [x, y] = [y, x % y];
+  }
+  return x;
+}
+
+/**
+ * Evaluate qti-gcd element (QTI 3 Information Model §2.11.3.11). 0 when every
+ * value is 0; otherwise zeros are ignored. NULL when any value is NULL or not
+ * numeric. The spec doesn't cover a numeric value that isn't an integer; NULL
+ * there is Cutie's choice.
+ */
+export function evaluateGcd(
+  element: Element,
+  itemDoc: Document,
+  variables: Record<string, unknown>,
+  subEvaluate: SubEvaluate
+): number | null {
+  const numbers = collectIntegerOperands(element, itemDoc, variables, subEvaluate);
+  return numbers === null ? null : numbers.reduce(gcdOfTwo, 0);
+}
+
+/**
+ * Evaluate qti-lcm element (QTI 3 Information Model §2.11.3.12). 0 when any
+ * value is 0. NULL when any value is NULL or not numeric. The spec doesn't cover
+ * a numeric value that isn't an integer, or a result too large to hold exactly;
+ * NULL there is Cutie's choice.
+ */
+export function evaluateLcm(
+  element: Element,
+  itemDoc: Document,
+  variables: Record<string, unknown>,
+  subEvaluate: SubEvaluate
+): number | null {
+  const numbers = collectIntegerOperands(element, itemDoc, variables, subEvaluate);
+  if (numbers === null) return null;
+  if (numbers.includes(0)) return 0;
+
+  let lcm = 1;
+  for (const value of numbers) {
+    lcm = Math.abs(lcm / gcdOfTwo(lcm, value) * value);
+    // Stop here: the lcm can only grow, and gcdOfTwo never ends on an infinite one
+    if (!Number.isSafeInteger(lcm)) return null;
+  }
+  return lcm;
 }
 
 /**
@@ -211,7 +278,7 @@ export function evaluateIntegerModulus(
 /**
  * The number a rounding operator rounds, or null when the operator's result is
  * NULL: a NULL or NaN sub-expression (QTI 3 Information Model §2.11.3.37,
- * §2.11.3.38). INF and -INF pass through: rounding leaves them unchanged.
+ * §2.11.3.38, §2.11.3.43). INF and -INF pass through: rounding leaves them unchanged.
  */
 function roundingOperand(
   element: Element,
@@ -249,6 +316,27 @@ export function evaluateRound(
 ): number | null {
   const value = roundingOperand(element, itemDoc, variables, subEvaluate);
   return value === null ? null : Math.round(value);
+}
+
+/**
+ * Evaluate qti-round-to element: round to significant figures or decimal
+ * places (QTI 3 Information Model §2.11.3.43). Both attributes are checked
+ * before the operand, so a NULL operand can't hide a malformed element. The
+ * spec doesn't cover a figures value that can't be resolved to an integer in
+ * range for the mode; NULL there is Cutie's choice.
+ */
+export function evaluateRoundTo(
+  element: Element,
+  itemDoc: Document,
+  variables: Record<string, unknown>,
+  subEvaluate: SubEvaluate
+): number | null {
+  const mode = parseRoundingMode(element);
+  const rawFigures = requireFiguresAttribute(element);
+  const value = roundingOperand(element, itemDoc, variables, subEvaluate);
+  if (value === null) return null;
+  const figures = resolveFigures(rawFigures, mode, variables);
+  return figures === null ? null : roundToFigures(value, mode, figures);
 }
 
 /**
