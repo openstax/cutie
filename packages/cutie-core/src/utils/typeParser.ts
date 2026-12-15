@@ -93,6 +93,52 @@ export function toStringList(value: unknown): string[] {
 }
 
 /**
+ * A decimal number, optionally signed and with an exponent: the numeral part of
+ * an XSD float or double (so not hex, binary, octal or Infinity)
+ */
+const DECIMAL_NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+
+/**
+ * The special values of an XSD float or double (XSD 1.0 Part 2 §3.2.4.1,
+ * §3.2.5.1), which are case-sensitive. +INF is deliberate leniency borrowed
+ * from XSD 1.1.
+ */
+const SPECIAL_FLOATS: Record<string, number> = { INF: Infinity, '+INF': Infinity, '-INF': -Infinity, NaN: NaN };
+
+/**
+ * Parse text in the lexical space of an XSD float or double (QTI 3 BaseTypeEnum
+ * float, and duration, which is an xsd:double): a decimal number, optionally
+ * signed and with an exponent, or INF, -INF or NaN, padded with XML whitespace.
+ * Returns null for anything else, including empty text. Like XSD 1.1 (and
+ * unlike 1.0), it also accepts +INF and reads out-of-range numerals as ±INF.
+ */
+export function parseFloatLexical(text: string): number | null {
+  const trimmed = trimXmlWhitespace(text);
+  if (Object.prototype.hasOwnProperty.call(SPECIAL_FLOATS, trimmed)) return SPECIAL_FLOATS[trimmed];
+  return DECIMAL_NUMBER.test(trimmed) ? Number(trimmed) : null;
+}
+
+/**
+ * Write a number in XSD float lexical form, which parseFloatLexical reads back:
+ * INF, -INF, NaN, or its numeral
+ */
+export function formatFloatLexical(value: number): string {
+  if (Number.isNaN(value)) return 'NaN';
+  if (value === Infinity) return 'INF';
+  if (value === -Infinity) return '-INF';
+  return String(value);
+}
+
+/**
+ * Parse text as a finite decimal number, or return null for anything else
+ * (including empty or whitespace-only text)
+ */
+export function parseNumber(text: string): number | null {
+  const value = parseFloatLexical(text);
+  return value !== null && Number.isFinite(value) ? value : null;
+}
+
+/**
  * Parse a value from string to the appropriate type for template variables.
  *
  * This version is used during template initialization and for qti-base-value,
@@ -100,7 +146,8 @@ export function toStringList(value: unknown): string[] {
  * pair and directedPair values stay in their space-separated string form. Pair
  * and directedPair values take their normalized form through canonicalValue,
  * the same form submitted responses take in coerceResponseValue, so values from
- * both sources compare equal.
+ * both sources compare equal. Float and duration text that isn't an XSD float
+ * (an authoring error) is NaN.
  *
  * @param text - The string value to parse
  * @param baseType - The QTI base type
@@ -116,57 +163,18 @@ export function parseValue(text: string, baseType: string): unknown {
       return parseInt(trimmed, 10);
     case 'float':
     case 'duration':
-      return parseFloat(trimmed);
+      return parseFloatLexical(text) ?? NaN;
     default:
       return canonicalValue(trimmed, baseType);
   }
 }
 
 /**
- * Parse a value from string to the appropriate type for response variables.
- *
- * This version is used during response processing where certain types
- * (like point, pair, directedPair, identifier) are kept as strings for
- * flexible processing by downstream functions. Pair and directedPair values
- * take their normalized form through canonicalValue, the same form submitted
- * responses take in coerceResponseValue, so values from both sources compare
- * equal.
- *
- * @param text - The string value to parse
- * @param baseType - The QTI base type
- * @returns The parsed value (some types remain as strings)
+ * Parse a response declaration's value from string. It's the same parse as
+ * parseValue, kept as the name response declarations use.
  */
 export function parseResponseValue(text: string, baseType: string): unknown {
-  const trimmed = text.trim();
-
-  switch (baseType) {
-    case 'boolean':
-      return trimmed === 'true';
-    case 'integer':
-      return parseInt(trimmed, 10);
-    case 'float':
-    case 'duration':
-      return parseFloat(trimmed);
-    default:
-      return canonicalValue(trimmed, baseType);
-  }
-}
-
-/**
- * A decimal number, optionally signed and with an exponent: the lexical form of
- * a finite XSD float or double (so not hex, binary, octal or Infinity)
- */
-const DECIMAL_NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
-
-/**
- * Parse text as a finite decimal number, or return null for anything else
- * (including empty or whitespace-only text)
- */
-export function parseNumber(text: string): number | null {
-  const trimmed = text.trim();
-  if (!DECIMAL_NUMBER.test(trimmed)) return null;
-  const value = Number(trimmed);
-  return Number.isFinite(value) ? value : null;
+  return parseValue(text, baseType);
 }
 
 /** The lexical form of an XSD integer or int: an optional sign and digits */

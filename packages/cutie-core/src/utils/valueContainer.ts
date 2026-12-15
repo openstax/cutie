@@ -1,10 +1,11 @@
 import { childElementsNamed } from './dom.js';
-import { parseValue } from './typeParser.js';
+import { formatFloatLexical, parseValue } from './typeParser.js';
 
 /**
  * Creates a value container (e.g. qti-default-value, qti-correct-response)
  * holding one qti-value per value: one for single cardinality, one per member
- * for multiple or ordered.
+ * for multiple or ordered. Numbers are written in XSD lexical form, so
+ * readValueContainer reads them back.
  */
 export function createValueContainer(doc: Document, tagName: string, value: unknown): Element {
   const container = doc.createElement(tagName);
@@ -12,7 +13,7 @@ export function createValueContainer(doc: Document, tagName: string, value: unkn
 
   for (const val of values) {
     const valueElement = doc.createElement('qti-value');
-    valueElement.textContent = String(val);
+    valueElement.textContent = typeof val === 'number' ? formatFloatLexical(val) : String(val);
     container.appendChild(valueElement);
   }
 

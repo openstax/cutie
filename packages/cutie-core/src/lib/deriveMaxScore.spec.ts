@@ -1114,7 +1114,7 @@ describe('deriveMaxScore', () => {
     test.each([
       ['trims whitespace around the default', 'cardinality="single" base-type="float"', '<qti-value> 2 </qti-value>', 5],
       ['reads an integer default as an integer', 'cardinality="single" base-type="integer"', '<qti-value>2.5</qti-value>', 5],
-      ['reads lenient float text', 'cardinality="single" base-type="float"', '<qti-value>3abc</qti-value>', 6],
+      ['makes no guess for a default with trailing junk', 'cardinality="single" base-type="float"', '<qti-value>3abc</qti-value>', null],
       ['makes no guess without a base-type', 'cardinality="single"', '<qti-value>9</qti-value>', null],
       ['makes no guess for an unknown cardinality', 'cardinality="Single" base-type="float"', '<qti-value>9</qti-value>', null],
       ['makes no guess for a non-numeric outcome without a default', 'cardinality="single" base-type="identifier"', '', null],

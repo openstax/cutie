@@ -543,6 +543,16 @@ describe('markKeyGrades', () => {
       });
     });
 
+    test('grades a float response by the number its map keys stand for', async () => {
+      const item = wrap(
+        declaration('single', 'float', ['1.5'], { 1.5: 1, 2: 0.5 }),
+        '<p>Length: <qti-text-entry-interaction response-identifier="RESPONSE"/></p>',
+        mapScore(),
+      );
+      expect(graded(await finish(item, '2'), textEntry)).toEqual(['RESPONSE:partial']);
+      expect(graded(await finish(item, 'abc'), textEntry)).toEqual(['RESPONSE:incorrect']);
+    });
+
     describe('without a mapping: correct or incorrect, compared exactly as scoring compares', () => {
       test('a text entry in another case is incorrect: a correct response has no case setting', async () => {
         const item = textItem(null);

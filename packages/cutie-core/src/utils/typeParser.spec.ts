@@ -1,12 +1,72 @@
 import { describe, expect, it } from 'vitest';
 import {
   canonicalValue,
+  formatFloatLexical,
   normalizeDirectedPair,
   normalizePair,
+  parseFloatLexical,
   parseInteger,
   parseNumber,
+  parseResponseValue,
+  parseValue,
   splitDirectedPair,
 } from './typeParser.js';
+
+describe('parseFloatLexical', () => {
+  it.each([
+    ['INF', Infinity],
+    ['+INF', Infinity],
+    ['-INF', -Infinity],
+    [' INF\n', Infinity],
+    ['NaN', NaN],
+    ['1E3', 1000],
+    ['-.5', -0.5],
+    ['5.', 5],
+    ['1e999', Infinity],
+  ])('parses %j', (text, expected) => {
+    expect(parseFloatLexical(text)).toBe(expected);
+  });
+
+  it.each(['', '  ', 'inf', 'Infinity', '-NaN', '+NaN', '1.5abc', '0x10', '1e', '\u00a01'])('rejects %j', (text) => {
+    expect(parseFloatLexical(text)).toBeNull();
+  });
+});
+
+describe('formatFloatLexical', () => {
+  it.each([
+    [Infinity, 'INF'],
+    [-Infinity, '-INF'],
+    [NaN, 'NaN'],
+    [1.5, '1.5'],
+    [1e21, '1e+21'],
+  ])('writes %d as %j', (value, expected) => {
+    expect(formatFloatLexical(value)).toBe(expected);
+  });
+
+  it.each([Infinity, -Infinity, NaN, 1.5, 1e21, 1e-7])('writes %d in a form parseFloatLexical reads back', (value) => {
+    expect(parseFloatLexical(formatFloatLexical(value))).toBe(value);
+  });
+});
+
+describe.each([
+  ['parseValue', parseValue],
+  ['parseResponseValue', parseResponseValue],
+])('%s', (_name, parse) => {
+  describe.each(['float', 'duration'])('%s', (baseType) => {
+    it.each([
+      ['INF', Infinity],
+      ['-INF', -Infinity],
+      ['NaN', NaN],
+      ['1.5abc', NaN],
+      ['Infinity', NaN],
+      ['0x10', NaN],
+      // Only XML whitespace is trimmed
+      ['\u00a0INF', NaN],
+    ])('reads %j as %d', (text, expected) => {
+      expect(parse(text, baseType)).toBe(expected);
+    });
+  });
+});
 
 describe('parseNumber', () => {
   it.each([
@@ -20,7 +80,7 @@ describe('parseNumber', () => {
     expect(parseNumber(text)).toBe(expected);
   });
 
-  it.each(['', '  ', '-', '1e', '0x10', '0b11', '1abc', 'Infinity', 'INF', 'NaN', '1e999'])(
+  it.each(['', '  ', '-', '1e', '0x10', '0b11', '1abc', 'Infinity', 'INF', 'NaN', '1e999', '\u00a02'])(
     'rejects %j',
     (text) => {
       expect(parseNumber(text)).toBeNull();

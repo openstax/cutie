@@ -1,4 +1,9 @@
 /* spell-checker: ignore multiset */
+/** Whether two floats are the same value, counting NaN as the same as NaN (and 0 as -0) */
+export function sameFloat(a: number, b: number): boolean {
+  return a === b || (Number.isNaN(a) && Number.isNaN(b));
+}
+
 /**
  * Deep equality check for comparing values
  */

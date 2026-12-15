@@ -1,5 +1,5 @@
-import { deepEqual, deepEqualUnordered } from '../utils/equality.js';
-import { canonicalValue, parseResponseValue } from '../utils/typeParser.js';
+import { deepEqual, deepEqualUnordered, sameFloat } from '../utils/equality.js';
+import { canonicalValue, parseFloatLexical, parseResponseValue } from '../utils/typeParser.js';
 import { compareMathExpressions, type MathComparisonMode } from './expressionEvaluator/math.js';
 
 /**
@@ -116,6 +116,15 @@ function parseBound(element: Element, name: string): number | null {
 }
 
 /**
+ * A map-key in the form findMapEntry compares: a number for a float or
+ * duration (the raw text if it isn't one), else its canonical text
+ */
+function parseMapKey(text: string, baseType: string): string | number {
+  const number = baseType === 'float' || baseType === 'duration' ? parseFloatLexical(text) : null;
+  return number ?? canonicalValue(text, baseType);
+}
+
+/**
  * Get the response mapping from a response declaration
  */
 export function getResponseMapping(itemDoc: Document, identifier: string): ResponseMapping | null {
@@ -139,7 +148,7 @@ export function getResponseMapping(itemDoc: Document, identifier: string): Respo
     const caseSensitive = !isString || entry.getAttribute('case-sensitive') === 'true';
     if (mapKey && mappedValue) {
       mapEntries.push({
-        mapKey: canonicalValue(mapKey, baseType),
+        mapKey: parseMapKey(mapKey, baseType),
         mappedValue: parseFloat(mappedValue),
         caseSensitive
       });
@@ -157,8 +166,8 @@ export function getResponseMapping(itemDoc: Document, identifier: string): Respo
 /**
  * Get mapped value for a given response value.
  * String keys match case-insensitively by default; an entry can set
- * case-sensitive="true". Keys of any other base type match exactly (see
- * getResponseMapping).
+ * case-sensitive="true". Float and duration keys match by number. Keys of any
+ * other base type match exactly (see getResponseMapping).
  */
 export function getMappedValue(value: unknown, mapping: ResponseMapping): number {
   return findMapEntry(value, mapping)?.mappedValue ?? mapping.defaultValue;
@@ -166,24 +175,28 @@ export function getMappedValue(value: unknown, mapping: ResponseMapping): number
 
 /**
  * The map entry a response value hits, or null when it hits none (and the
- * mapping's default value applies). Keys match case-insensitively unless the
- * entry is case-sensitive, which getResponseMapping sets for every non-string
- * key.
+ * mapping's default value applies). A float or duration key matches by number,
+ * whether the value is a number or float text, so 1.50 matches 1.5. Other keys
+ * match as text, case-insensitively unless the entry is case-sensitive, which
+ * getResponseMapping sets for every non-string key.
  */
 export function findMapEntry(value: unknown, mapping: ResponseMapping): MapEntry | null {
-  const key = String(value);
+  const text = String(value);
+  const number = typeof value === 'number' ? value : parseFloatLexical(text);
 
   for (const entry of mapping.entries) {
-    const matches = entry.caseSensitive
-      ? key === entry.mapKey
-      : key.toLowerCase() === entry.mapKey.toLowerCase();
-
-    if (matches) {
+    if (mapKeyMatches(entry, text, number)) {
       return entry;
     }
   }
 
   return null;
+}
+
+/** Whether a value, given as text and as a number (null if it isn't one), matches an entry's key */
+function mapKeyMatches({ mapKey, caseSensitive }: MapEntry, text: string, number: number | null): boolean {
+  if (typeof mapKey === 'number') return number !== null && sameFloat(number, mapKey);
+  return caseSensitive ? text === mapKey : text.toLowerCase() === mapKey.toLowerCase();
 }
 
 /**
@@ -480,7 +493,8 @@ function isPointInArea(x: number, y: number, shape: string, coords: number[]): b
 // Type definitions
 
 export interface MapEntry {
-  mapKey: string;
+  /** A number for a float or duration key, else text */
+  mapKey: string | number;
   mappedValue: number;
   /** Whether the key must match exactly: always for non-string base types, else the entry's case-sensitive (default false) */
   caseSensitive: boolean;

@@ -3,6 +3,7 @@ import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
 import { AttemptState } from '../types.js';
 import { resolveDeliveryOptions } from './deliveryOptions.js';
+import { initializeState } from './initializeState.js';
 import { processResponse } from './responseProcessing.js';
 import { instantiateTemplate } from './templateInstance.js';
 
@@ -2162,6 +2163,53 @@ describe('Response Processing Operators and Expressions', () => {
 
       expect(newState.variables.SCORE).toBe(1);
     });
+
+    describe('float lexical forms', () => {
+      const submitFloat = (response: string, template: string, declarationContent = '') => {
+        const itemDoc = parser.parseFromString(`<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="float-lexical-forms">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="float">${declarationContent}</qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/${template}.xml"/>
+</qti-assessment-item>`, 'text/xml');
+        const currentState: AttemptState = {
+          variables: { SCORE: 0 },
+          completionStatus: 'not_attempted',
+          options: resolveDeliveryOptions(),
+          triesAllowed: 1,
+          triesUsed: 0,
+          triesRemaining: 1,
+          score: null,
+        };
+        return processResponse(itemDoc, { RESPONSE: response }, currentState).variables;
+      };
+
+      test('matches a float response of INF', () => {
+        const correctResponse = '<qti-correct-response><qti-value>INF</qti-value></qti-correct-response>';
+        expect(submitFloat('INF', 'match_correct', correctResponse).SCORE).toBe(1);
+      });
+
+      test.each([
+        ['NaN', NaN],
+        ['-INF', -Infinity],
+        [' 2.5 ', 2.5],
+        ['1.5abc', '1.5abc'],
+        ['Infinity', 'Infinity'],
+      ])('coerces only float lexical forms: %j', (response, expected) => {
+        expect(submitFloat(response, 'match_correct').RESPONSE).toBe(expected);
+      });
+
+      test.each([
+        ['INF', 'INF'],
+        ['1.50', '1.50'],
+        ['NaN', 'NaN'],
+        // Neither is a float, so they match as text
+        ['abc', 'abc'],
+      ])('map-key %j matches a submitted %j', (mapKey, response) => {
+        const mapping = `<qti-mapping default-value="0"><qti-map-entry map-key="${mapKey}" mapped-value="3"/></qti-mapping>`;
+        expect(submitFloat(response, 'map_response', mapping).SCORE).toBe(3);
+      });
+    });
   });
 
   describe('qti-correct operator', () => {
@@ -3894,6 +3942,25 @@ describe('processResponse - Template Variable Correct Response', () => {
     // Incorrect answer
     const incorrect = processResponse(itemDoc, { RESPONSE: '10' }, currentState);
     expect(incorrect.variables.SCORE).toBe(0);
+  });
+
+  test('match_correct uses a correct response of INF set by qti-set-correct-response', () => {
+    const itemDoc = parser.parseFromString(`<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="template-item-inf">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-template-processing>
+    <qti-set-correct-response identifier="RESPONSE">
+      <qti-base-value base-type="float">INF</qti-base-value>
+    </qti-set-correct-response>
+  </qti-template-processing>
+  <qti-response-processing
+    template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
+</qti-assessment-item>`, 'text/xml');
+    const state = initializeState(itemDoc);
+
+    const result = processResponse(instantiateTemplate(itemDoc, state), { RESPONSE: 'INF' }, state);
+    expect(result.variables.SCORE).toBe(1);
   });
 
   test('qti-correct uses the correct response set by qti-set-correct-response', () => {
