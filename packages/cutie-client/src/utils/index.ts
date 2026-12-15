@@ -14,7 +14,7 @@ export {
   initializeRovingTabindex,
 } from './rovingTabindex.js';
 
-export { highlightDropTargets, clearDropTargetHighlights } from './dragDrop.js';
+export { highlightDropTargets, clearDropTargetHighlights, startOwnDrag } from './dragDrop.js';
 
 export { reportResponseChanges } from './responseChange.js';
 

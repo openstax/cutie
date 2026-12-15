@@ -82,9 +82,19 @@ function dragEvent(type: string, dataTransfer: object): DragEvent {
   return event;
 }
 
+/** A fake drag data store that records what a dragstart puts in it. */
+function fakeDataTransfer() {
+  const calls: { method: 'clearData' | 'setData'; type?: string; value?: string }[] = [];
+  return {
+    calls,
+    clearData(type?: string) { calls.push({ method: 'clearData', type }); },
+    setData(type: string, value: string) { calls.push({ method: 'setData', type, value }); },
+  };
+}
+
 /** A native drag from source to target: dragstart, drop, then dragend. */
 function drag(source: HTMLElement, target: HTMLElement): void {
-  const dataTransfer = { types: ['text/plain'], setData() {}, getData: () => '' };
+  const dataTransfer = fakeDataTransfer();
   source.dispatchEvent(dragEvent('dragstart', dataTransfer));
   target.dispatchEvent(dragEvent('drop', dataTransfer));
   source.dispatchEvent(dragEvent('dragend', dataTransfer));
@@ -647,7 +657,7 @@ describe('gapMatchInteraction', () => {
     const bankIn = (container: HTMLElement) =>
       container.querySelector<HTMLElement>('.cutie-gap-match-choices')!;
     const dragOver = (target: HTMLElement): boolean => {
-      const event = dragEvent('dragover', { types: ['text/plain'] });
+      const event = dragEvent('dragover', {});
       target.dispatchEvent(event);
       return event.defaultPrevented;
     };
@@ -657,12 +667,35 @@ describe('gapMatchInteraction', () => {
       containers.splice(0).forEach((el) => el.remove());
     });
 
+    it('puts no text, link or ids in the drag data', () => {
+      const container = render();
+      const choice = choiceIn(container, 'C2');
+      const fromBank = fakeDataTransfer();
+      choice.dispatchEvent(dragEvent('dragstart', fromBank));
+      choice.dispatchEvent(dragEvent('dragend', {}));
+
+      const gap = gapIn(container, 'G1');
+      const fromGap = fakeDataTransfer();
+      gap.dispatchEvent(dragEvent('dragstart', fromGap));
+      gap.dispatchEvent(dragEvent('dragend', {}));
+
+      for (const { calls } of [fromBank, fromGap]) {
+        expect(calls.length).toBeGreaterThan(0);
+        const types = calls.map((call) => call.type);
+        expect(types).not.toContain('text/plain');
+        expect(types).not.toContain('text/uri-list');
+        for (const { value = '' } of calls) {
+          expect(value).not.toMatch(/C1|C2|G1/);
+        }
+      }
+    });
+
     it('ignores a drop that did not start in this interaction', () => {
       const container = render();
 
-      // Payloads another gap match on the page could carry
-      gapIn(container, 'G2').dispatchEvent(dragEvent('drop', { getData: () => 'choice:C2' }));
-      bankIn(container).dispatchEvent(dragEvent('drop', { getData: () => 'gap:G1' }));
+      // A drop with no tracked drag
+      gapIn(container, 'G2').dispatchEvent(dragEvent('drop', {}));
+      bankIn(container).dispatchEvent(dragEvent('drop', {}));
 
       expect(response()).toEqual(['C1 G1']);
       expect(gapIn(container, 'G1').getAttribute('data-choice-identifier')).toBe('C1');
@@ -684,13 +717,13 @@ describe('gapMatchInteraction', () => {
 
       // A bank choice: it has nowhere to return to
       const c2 = choiceIn(container, 'C2');
-      c2.dispatchEvent(dragEvent('dragstart', { setData() {} }));
+      c2.dispatchEvent(dragEvent('dragstart', fakeDataTransfer()));
       expect(dragOver(bank)).toBe(false);
       c2.dispatchEvent(dragEvent('dragend', {}));
 
       // A filled gap's choice
       const g1 = gapIn(container, 'G1');
-      g1.dispatchEvent(dragEvent('dragstart', { setData() {} }));
+      g1.dispatchEvent(dragEvent('dragstart', fakeDataTransfer()));
       expect(dragOver(bank)).toBe(true);
       g1.dispatchEvent(dragEvent('dragend', {}));
     });
@@ -698,14 +731,12 @@ describe('gapMatchInteraction', () => {
     it('ignores a drag from another gap match with the same identifiers', () => {
       const a = render(BASIC_GAP_MATCH_QTI);
       const b = render(BASIC_GAP_MATCH_QTI.replace('response-identifier="R1"', 'response-identifier="R2"'));
-      // jsdom doesn't carry A's setData over, so B's events carry the payload A would set
-      const payload = { types: ['text/plain'], getData: () => 'choice:C1' };
-
+      // jsdom doesn't share a drag between interactions; B sees a drop with no tracked drag of its own
       const source = choiceIn(a, 'C1');
-      source.dispatchEvent(dragEvent('dragstart', { setData() {} }));
-      const dragover = dragEvent('dragover', payload);
+      source.dispatchEvent(dragEvent('dragstart', fakeDataTransfer()));
+      const dragover = dragEvent('dragover', {});
       gapIn(b, 'G1').dispatchEvent(dragover);
-      gapIn(b, 'G1').dispatchEvent(dragEvent('drop', payload));
+      gapIn(b, 'G1').dispatchEvent(dragEvent('drop', {}));
       source.dispatchEvent(dragEvent('dragend', {}));
 
       expect(dragover.defaultPrevented).toBe(false);
@@ -773,9 +804,9 @@ describe('gapMatchInteraction', () => {
       });
 
       it('offers empty gaps while a choice is dragged from a gap', () => {
-        gap('G1').dispatchEvent(dragEvent('dragstart', { setData() {} }));
+        gap('G1').dispatchEvent(dragEvent('dragstart', fakeDataTransfer()));
         expect(gap('G2').classList.contains('cutie-gap--drop-target')).toBe(true);
-        const dragover = dragEvent('dragover', { types: ['text/plain'] });
+        const dragover = dragEvent('dragover', {});
         gap('G2').dispatchEvent(dragover);
         expect(dragover.defaultPrevented).toBe(true);
         gap('G1').dispatchEvent(dragEvent('dragend', {}));
@@ -917,9 +948,7 @@ describe('gapMatchInteraction', () => {
         choice('A').click();
         expect(highlighted()).toEqual(['G1', 'G2']);
 
-        const dragstart = new Event('dragstart', { bubbles: true, cancelable: true }) as DragEvent;
-        Object.defineProperty(dragstart, 'dataTransfer', { value: { setData() {} } });
-        choice('B').dispatchEvent(dragstart);
+        choice('B').dispatchEvent(dragEvent('dragstart', fakeDataTransfer()));
         expect(highlighted()).toEqual(['G2']);
         expect(choice('A').getAttribute('aria-selected')).toBe('false');
       } finally {

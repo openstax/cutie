@@ -6,6 +6,7 @@ import {
   focusPrev,
   highlightDropTargets,
   reportResponseChanges,
+  startOwnDrag,
   updateRovingTabindex,
 } from '../../../utils/index.js';
 import type { TransformContext } from '../../types.js';
@@ -320,8 +321,7 @@ export class GapMatchController {
 
       // A drag replaces any click selection, and its drop-target highlights
       this.clearSelection();
-      // Only so the drag starts (Firefox needs data set); drops read this.drag
-      e.dataTransfer?.setData('text/plain', `choice:${choiceId}`);
+      startOwnDrag(e);
       this.drag = { choiceId, fromGapId: null };
       element.classList.add('cutie-gap-text--dragging');
 
@@ -414,8 +414,7 @@ export class GapMatchController {
 
       // A drag replaces any click selection, and its drop-target highlights
       this.clearSelection();
-      // Only so the drag starts (Firefox needs data set); drops read this.drag
-      e.dataTransfer?.setData('text/plain', `gap:${gapId}`);
+      startOwnDrag(e);
       this.drag = { choiceId: currentChoiceInGap, fromGapId: gapId };
       element.classList.add('cutie-gap--dragging');
 

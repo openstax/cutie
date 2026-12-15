@@ -156,18 +156,20 @@ today, and each has a comment pointing to the other.
 **Possible direction:** share one implementation between the packages, or test both against the
 same cases.
 
-## Drag payloads paste as id strings
+## Drags out of the page aren't verified in every browser
 
-**Issue:** gap match and match set `text/plain` drag data (`choice:<id>`, `gap:<id>`,
-`source:<id>`) only so Firefox starts the drag
-(`gapMatchInteraction/controller.ts`, `matchInteraction/controller.ts`). Nothing reads it; drops
-use the drag the controller tracked.
+**Issue:** `startOwnDrag` (`utils/dragDrop.ts`) clears the browser's string drag data and sets only
+`application/x-cutie-drag`. Trusted drags in Chrome insert nothing into text fields or editable
+areas. Real-mouse drops in Firefox and Safari, drops on the address bar or outside the window, and
+modifier-key drags aren't checked yet. `clearData()` removes string items only, so a drag started
+on an `<img>` inside a choice still carries the image as a file.
 
-**Impact:** dropping a dragged choice into a text field elsewhere on the page pastes the id
-string.
+**Impact:** dropping such a drag on the desktop or another app may still produce a file. No
+current item puts images in gap match or match choices.
 
-**Possible direction:** set a neutral payload, such as the choice's text, in both controllers
-together.
+**Possible direction:** check the remaining browsers by hand. If the file item matters, handle it
+once in `startOwnDrag` (for example, making inner images non-draggable) rather than in each
+interaction.
 
 ## Invalid count attributes are read three ways
 
