@@ -2,11 +2,13 @@
  * Logical operators
  *
  * QTI logic is three-valued: a sub-expression may be NULL as well as true or
- * false (QTI 3 Information Model §2.11.3.10, §2.11.3.15, §2.11.3.35).
+ * false (QTI 3 Information Model §2.11.3.1, §2.11.3.10, §2.11.3.15,
+ * §2.11.3.35).
  */
 
 import { getChildElements } from '../../utils/dom.js';
 import { isNullValue } from '../../utils/nullValue.js';
+import { resolveIntOrIdentifier } from './base.js';
 import { evaluateOperands } from './operands.js';
 import type { SubEvaluate } from './types.js';
 
@@ -66,6 +68,33 @@ export function evaluateOr(
   subEvaluate: SubEvaluate
 ): boolean | null {
   return evaluateThreeValued(element, itemDoc, variables, subEvaluate, true);
+}
+
+/**
+ * Evaluate qti-any-n element: true when between min and max of the single
+ * boolean sub-expressions are true; false when no way of resolving the NULL
+ * ones could make that so; otherwise NULL. min and max are integers or
+ * variable identifiers; one that doesn't resolve to an integer gives NULL.
+ * A missing min counts as 1 and a missing max as unbounded.
+ */
+export function evaluateAnyN(
+  element: Element,
+  itemDoc: Document,
+  variables: Record<string, unknown>,
+  subEvaluate: SubEvaluate
+): boolean | null {
+  const min = element.hasAttribute('min')
+    ? resolveIntOrIdentifier(element.getAttribute('min')!, variables) : 1;
+  const max = element.hasAttribute('max')
+    ? resolveIntOrIdentifier(element.getAttribute('max')!, variables) : Infinity;
+  const values = evaluateOperands(element, itemDoc, variables, subEvaluate)
+    .map((value) => requireBooleanOrNull(element, value));
+  if (min === null || max === null) return null;
+  const trueCount = values.filter((v) => v === true).length;
+  const nullCount = values.filter((v) => v === null).length;
+  if (trueCount + nullCount < min || trueCount > max) return false;
+  if (trueCount >= min && trueCount + nullCount <= max) return true;
+  return null;
 }
 
 /**

@@ -27,8 +27,9 @@ export function evaluateVariable(element: Element, variables: Record<string, unk
 }
 
 /**
- * Resolve an IntOrIdentifier attribute: an integer, or the identifier of a
- * variable whose value is used. Returns null when the result isn't an integer.
+ * Resolve an IntOrIdentifier (Table 9.3.2) or IntegerOrVariableRef (Tables
+ * 9.3.3, 7.49) attribute: an integer literal, or a bare variable identifier
+ * whose value is used. Returns null when the result isn't an integer.
  */
 export function resolveIntOrIdentifier(value: string, variables: Record<string, unknown>): number | null {
   const resolved = /^-?\d+$/.test(value) ? parseInt(value, 10) : variables[value];

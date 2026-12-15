@@ -300,6 +300,70 @@ describe('three-valued qti-and / qti-or', () => {
   });
 });
 
+// QTI 3 Information Model §2.11.3.1
+describe('qti-any-n', () => {
+  const anyN = (attributes: string, ...operands: string[]) =>
+    `<qti-any-n ${attributes}>${operands.join('')}</qti-any-n>`;
+
+  describe.each(nullValues)('NULL as %s', (_label, nullValue) => {
+    test('is NULL when the NULL could decide the result either way', () => {
+      expect(evaluate(anyN('min="3" max="4"', T, T, F, N), nullValue)).toBeNull();
+    });
+
+    test('is false when too many are false, whatever the NULL is', () => {
+      expect(evaluate(anyN('min="3" max="4"', T, F, F, N), nullValue)).toBe(false);
+    });
+
+    test('is true when enough are true, whatever the NULL is', () => {
+      expect(evaluate(anyN('min="3" max="4"', T, T, T, N), nullValue)).toBe(true);
+    });
+
+    test('is false when too many are true, whatever the NULL is', () => {
+      expect(evaluate(anyN('min="1" max="1"', T, T, N), nullValue)).toBe(false);
+    });
+
+    test('is NULL when the NULL could take the count past max', () => {
+      expect(evaluate(anyN('min="1" max="1"', T, N), nullValue)).toBeNull();
+    });
+  });
+
+  test('without NULL operands, is whether the count is between min and max', () => {
+    expect(evaluate(anyN('min="1" max="2"', F, F, F), null)).toBe(false);
+    expect(evaluate(anyN('min="1" max="2"', F, T, F), null)).toBe(true);
+    expect(evaluate(anyN('min="1" max="2"', T, T, F), null)).toBe(true);
+    expect(evaluate(anyN('min="1" max="2"', T, T, T), null)).toBe(false);
+  });
+
+  describe('min and max as variable identifiers', () => {
+    const withBounds = (min: unknown, max: unknown) =>
+      evaluateWith(anyN('min="M" max="X"', T, F), { M: min, X: max, T: true, F: false });
+
+    test('use the value of the variable', () => {
+      expect(withBounds(1, 1)).toBe(true);
+      expect(withBounds(2, 2)).toBe(false);
+    });
+
+    test.each([['NULL', null], ['not an integer', 1.5]])('give NULL when the value is %s', (_label, value) => {
+      expect(withBounds(value, 1)).toBeNull();
+      expect(withBounds(1, value)).toBeNull();
+    });
+  });
+
+  test('a missing max is unbounded', () => {
+    expect(evaluate(anyN('min="1"', T, T, T), null)).toBe(true);
+  });
+
+  test('a missing min is 1', () => {
+    expect(evaluate(anyN('max="2"', T, F), null)).toBe(true);
+    expect(evaluate(anyN('max="2"', F, F), null)).toBe(false);
+  });
+
+  test.each([['container', C], ['number', X]])('a %s operand fails', (_label, operand) => {
+    expect(() => evaluate(anyN('min="1" max="2"', T, operand), null))
+      .toThrow('Expected boolean value in <qti-any-n>');
+  });
+});
+
 describe('conditionHolds', () => {
   test('only true holds; NULL counts as false', () => {
     expect(conditionHolds(true, 'qti-response-if')).toBe(true);

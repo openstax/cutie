@@ -38,12 +38,11 @@ import {
   evaluateOrdered,
   evaluateRepeat,
 } from './containers.js';
-import { evaluateAnd, evaluateNot, evaluateOr } from './logical.js';
+import { evaluateAnd, evaluateAnyN, evaluateNot, evaluateOr } from './logical.js';
 import { evaluateFieldValue, evaluateRecord } from './record.js';
 import { evaluatePatternMatch, evaluateStringMatch, evaluateSubstring } from './string.js';
 import type { SubEvaluate } from './types.js';
 import {
-  evaluateAnyN,
   evaluateIntegerToFloat,
   evaluateIsNull,
   evaluateRandom,

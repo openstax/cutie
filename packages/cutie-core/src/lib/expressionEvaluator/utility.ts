@@ -29,30 +29,6 @@ export function evaluateIntegerToFloat(
 }
 
 /**
- * Evaluate qti-any-n element
- */
-export function evaluateAnyN(
-  element: Element,
-  itemDoc: Document,
-  variables: Record<string, unknown>,
-  subEvaluate: SubEvaluate
-): boolean {
-  const min = parseInt(element.getAttribute('min') || '1', 10);
-  const max = parseInt(element.getAttribute('max') || String(Number.MAX_SAFE_INTEGER), 10);
-
-  for (const child of getChildElements(element)) {
-    const container = subEvaluate(child, itemDoc, variables);
-    if (!Array.isArray(container)) {
-      throw new Error(`Expected array value in <qti-any-n>, got ${typeof container}`);
-    }
-    const trueCount = container.filter(v => v === true).length;
-    return trueCount >= min && trueCount <= max;
-  }
-
-  return false;
-}
-
-/**
  * Evaluate qti-is-null element: true for NULL, including an empty string or
  * an empty container
  */
