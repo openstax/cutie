@@ -250,4 +250,32 @@ describe('compareResponseValues: formula responses', () => {
       </qti-assessment-item>`);
     expect(compareResponseValues(itemDoc, 'RESPONSE', 'x+1', '1+x')).toBe(true);
   });
+
+  describe('with several values', () => {
+    const compare = (cardinality: string, response: unknown, correct: unknown) =>
+      compareResponseValues(parseXML(`
+        <qti-assessment-item>
+          <qti-response-declaration identifier="RESPONSE" cardinality="${cardinality}" base-type="string"
+            data-response-type="formula"/>
+        </qti-assessment-item>`), 'RESPONSE', response, correct);
+
+    test('a multiple response matches member by member in any order, counting repeats', () => {
+      expect(compare('multiple', ['y', 'x+1'], ['1+x', 'y'])).toBe(true);
+      expect(compare('multiple', ['x', 'x'], ['x', 'y'])).toBe(false);
+    });
+
+    test('an ordered response matches member by member in order', () => {
+      expect(compare('ordered', ['x+1', 'y'], ['1+x', 'y'])).toBe(true);
+      expect(compare('ordered', ['y', 'x+1'], ['1+x', 'y'])).toBe(false);
+    });
+
+    test.each(['multiple', 'ordered'])('a comma inside a member of a %s response is not a member boundary', (cardinality) => {
+      expect(compare(cardinality, ['1,2'], ['1', '2'])).toBe(false);
+      expect(compare(cardinality, ['1,2', '3'], ['1', '2,3'])).toBe(false);
+    });
+
+    test('a container does not match a single value', () => {
+      expect(compare('multiple', ['x'], 'x')).toBe(false);
+    });
+  });
 });

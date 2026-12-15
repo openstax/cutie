@@ -2,11 +2,11 @@
  * Comparison operators
  */
 
-import { deepEqual, deepEqualUnordered } from '../../utils/equality.js';
+import { deepEqual, valuesEqual } from '../../utils/equality.js';
 import { isNullValue } from '../../utils/nullValue.js';
 import { getFormulaMode } from '../responseDeclarations.js';
 import { operandsCardinality } from './cardinality.js';
-import { compareMathExpressions, type MathComparisonMode } from './math.js';
+import { type MathComparisonMode, mathEquals } from './math.js';
 import { evaluateOperands, operandElements, requireNumbers } from './operands.js';
 import type { SubEvaluate } from './types.js';
 
@@ -124,8 +124,8 @@ export function evaluateEqual(
  * Cutie extension: when either operand is a qti-variable or qti-correct naming a
  * formula response (data-response-type="formula"), the values are compared as
  * math by Compute Engine, using its data-comparison-mode (the first operand's
- * when both name one). This assumes single values: a container is compared as
- * one comma-joined string.
+ * when both name one). Containers are compared member by member, in order or not
+ * as above.
  */
 export function evaluateMatch(
   element: Element,
@@ -138,13 +138,10 @@ export function evaluateMatch(
   if (values.some(isNullValue)) return null;
 
   const formulaMode = operandsFormulaMode(operands, itemDoc);
-  if (formulaMode) {
-    return compareMathExpressions(String(values[0]), String(values[1]), formulaMode);
-  }
-
-  if (operandsCardinality(element, operands, itemDoc) === 'multiple') {
-    return deepEqualUnordered(values[0], values[1]);
-  }
-
-  return deepEqual(values[0], values[1]);
+  return valuesEqual(
+    values[0],
+    values[1],
+    operandsCardinality(element, operands, itemDoc),
+    formulaMode ? mathEquals(formulaMode) : undefined
+  );
 }

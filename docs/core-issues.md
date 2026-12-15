@@ -340,33 +340,35 @@ example item does.
 **Suggested fix:** have `extractStandardOutcomes` give no score when `SCORE`
 isn't finite. `evaluateTry` then uses the verdict on each response.
 
-## Formula responses with several values are compared as one string
+## Formula responses are compared as text outside `qti-match` and `match_correct`
 
-**File:** `packages/cutie-core/src/lib/expressionEvaluator/comparison.ts`
-(`evaluateMatch`), `packages/cutie-core/src/lib/responseDeclarations.ts`
-(`compareResponseValues`)
+**File:** `packages/cutie-core/src/lib/responseDeclarations.ts` (`findMapEntry`,
+`mapResponse`), `packages/cutie-core/src/lib/expressionEvaluator/containers.ts`
+(`qti-member`, `qti-delete`, `qti-contains`)
 
 **Spec:** Not covered. Formula responses (`data-response-type="formula"`) are a
 Cutie extension.
 
-**Cutie:** Both functions check for a formula response before looking at
-cardinality, and pass `String(value)` to `compareMathExpressions`. A multiple or
-ordered response is therefore compared as one comma-joined string, not member by
-member. With multiple cardinality, [x,y] doesn't match [y,x]. With either
-cardinality, the single member "1,2" matches the two members "1" and "2". The
-editor creates formula responses as `single` but keeps the cardinality of an
-imported declaration. No sample or example item declares one otherwise than
-`single`.
+**Cutie:** A map key matches a formula response as text, and a container's
+repeated values are found as text, so `1+x` misses the key `x+1`. The container
+operators compare members with `deepEqual`, also as text. This affects single
+responses too.
 
-**Suggested fix:** Compare members with `compareMathExpressions`: in any order,
-counting repeats, for multiple, and position by position for ordered. Share it
-between both functions.
+**Impact:** a formula response with a mapping, or hand-written response
+processing that uses these operators on one. No sample or example item has
+either.
+
+**Suggested fix:** Pass `mathEquals` as the member equality. Share one
+`responseMemberEquals(itemDoc, identifier)` in `responseDeclarations.ts`, and one
+way to detect formula operands, since `compareResponseValues` and
+`evaluateMatch` each pick the equality themselves today.
 
 ## Comparing two large submitted containers takes quadratic time
 
 **Issue:** `multisetContains` (`packages/cutie-core/src/utils/equality.ts`),
-used by `qti-contains` and, through `deepEqualUnordered`, by `qti-match`,
-compares each member against every remaining member. `containsRun`
+used by `qti-contains` and, through `valuesEqual`, by `qti-match` and by response
+comparison (`compareResponseValues`), compares each member against every
+remaining member. `containsRun`
 (`expressionEvaluator/containers.ts`) has the same bound for ordered
 containers.
 
@@ -377,6 +379,11 @@ same members in opposite order took about 0.5 s at 10,000 members each and
 `max-choices` rejects an oversized submission before processing, but
 `max-choices="0"` sets no limit. No sample or example item compares two
 responses this way.
+
+A multiple formula response reaches this at far smaller sizes, and against an
+authored key too, because each pair of members compared is a Compute Engine call.
+With the members in reverse order, canonical mode takes roughly 0.2 s at 50
+members and 0.6 s at 100. No sample or example item has such a response.
 
 **Suggested fix:** bound the size of a submitted response rather than change
 the operators.

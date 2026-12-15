@@ -8,6 +8,7 @@
  */
 
 import { ComputeEngine } from '@cortex-js/compute-engine';
+import type { Equals } from '../../utils/equality.js';
 
 export type MathComparisonMode = 'strict' | 'canonical' | 'algebraic';
 
@@ -100,4 +101,17 @@ export function compareMathExpressions(
     // On any error, fall back to string comparison
     return trimmedResponse === trimmedCorrect;
   }
+}
+
+/**
+ * An equality that compares two values as math in the given mode (see
+ * compareMathExpressions), for comparing formula values member by member
+ *
+ * It isn't reflexive on empty values: '' doesn't equal ''. That's harmless for
+ * matching members in any order, because an empty member never takes another's
+ * match. The algebraic mode isn't guaranteed to be transitive, so in principle
+ * such a match could miss a pairing that exists.
+ */
+export function mathEquals(mode: MathComparisonMode): Equals {
+  return (a, b) => compareMathExpressions(String(a ?? ''), String(b ?? ''), mode);
 }

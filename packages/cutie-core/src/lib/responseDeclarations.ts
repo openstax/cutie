@@ -1,6 +1,6 @@
-import { deepEqual, deepEqualUnordered, sameFloat } from '../utils/equality.js';
+import { sameFloat, valuesEqual } from '../utils/equality.js';
 import { canonicalValue, parseFloatLexical, parseResponseValue } from '../utils/typeParser.js';
-import { compareMathExpressions, type MathComparisonMode } from './expressionEvaluator/math.js';
+import { type MathComparisonMode, mathEquals } from './expressionEvaluator/math.js';
 
 /**
  * Reads and applies the scoring data carried by qti-response-declaration elements:
@@ -61,8 +61,8 @@ export function getFormulaMode(itemDoc: Document, identifier: string): MathCompa
  * Compare response values, using formula comparison when appropriate
  *
  * This is the single source of truth for response comparison. It detects
- * formula responses via data-response-type="formula" and routes to
- * Compute Engine comparison with the specified mode.
+ * formula responses via data-response-type="formula" and compares their
+ * values, or each member of a container, as math with the specified mode.
  */
 export function compareResponseValues(
   itemDoc: Document,
@@ -71,21 +71,12 @@ export function compareResponseValues(
   correctValue: unknown
 ): boolean {
   const formulaMode = getFormulaMode(itemDoc, responseIdentifier);
-  if (formulaMode) {
-    return compareMathExpressions(
-      String(responseValue ?? ''),
-      String(correctValue ?? ''),
-      formulaMode
-    );
-  }
-
-  // Multiple cardinality responses are unordered sets; order should not matter
-  const cardinality = getResponseCardinality(itemDoc, responseIdentifier);
-  if (cardinality === 'multiple') {
-    return deepEqualUnordered(responseValue, correctValue);
-  }
-
-  return deepEqual(responseValue, correctValue);
+  return valuesEqual(
+    responseValue,
+    correctValue,
+    getResponseCardinality(itemDoc, responseIdentifier),
+    formulaMode ? mathEquals(formulaMode) : undefined
+  );
 }
 
 /**

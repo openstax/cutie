@@ -109,6 +109,31 @@ describe('qti-match', () => {
     test('other strings are compared as text', () => {
       expect(match(response('') + template, variable('F'), variable('X'), variables)).toBe(false);
     });
+
+    describe('with several values', () => {
+      const matchFormulas = (cardinality: string, F: string[], X: string[]) => match(
+        `<qti-response-declaration identifier="F" cardinality="${cardinality}" base-type="string" data-response-type="formula"/>`
+          + declare('template', 'X', cardinality),
+        variable('F'),
+        variable('X'),
+        { F, X }
+      );
+
+      test('multiple ones match in any order, ordered ones only in order', () => {
+        expect(matchFormulas('multiple', ['y', 'x+1'], ['1+x', 'y'])).toBe(true);
+        expect(matchFormulas('ordered', ['x+1', 'y'], ['1+x', 'y'])).toBe(true);
+        expect(matchFormulas('ordered', ['y', 'x+1'], ['1+x', 'y'])).toBe(false);
+      });
+
+      test.each(['multiple', 'ordered'])('a comma inside a member of a %s one is not a member boundary', (cardinality) => {
+        expect(matchFormulas(cardinality, ['1,2'], ['1', '2'])).toBe(false);
+      });
+
+      test('a multiple one against an ordered container throws', () => {
+        const declaration = '<qti-response-declaration identifier="F" cardinality="multiple" base-type="string" data-response-type="formula"/>';
+        expect(() => match(declaration, variable('F'), ordered('x'), { F: ['x'] })).toThrow('same cardinality');
+      });
+    });
   });
 
   test('records match whatever the order of their fields', () => {
