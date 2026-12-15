@@ -1809,6 +1809,45 @@ describe('renderTemplate', () => {
       expect(choiceXIndex).toBeLessThan(choiceYIndex);
     });
 
+    test('reorders order interaction choices after the prompt', async () => {
+      const itemXml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="order-test">
+  <qti-response-declaration identifier="RESPONSE" cardinality="ordered" base-type="identifier"/>
+  <qti-item-body>
+    <qti-order-interaction response-identifier="RESPONSE" shuffle="true">
+      <qti-prompt>Put these in order</qti-prompt>
+      <qti-simple-choice identifier="A">Choice A</qti-simple-choice>
+      <qti-simple-choice identifier="B">Choice B</qti-simple-choice>
+      <qti-simple-choice identifier="C">Choice C</qti-simple-choice>
+    </qti-order-interaction>
+  </qti-item-body>
+</qti-assessment-item>`;
+
+      const itemDoc = parser.parseFromString(itemXml, 'text/xml');
+      const template = await renderTemplate(itemDoc, {
+        variables: {},
+        completionStatus: 'not_attempted',
+        options: resolveDeliveryOptions(),
+        triesAllowed: 1,
+        triesUsed: 0,
+        triesRemaining: 1,
+        score: null,
+        shuffleOrders: {
+          RESPONSE: ['C', 'A', 'B'],
+        },
+      });
+
+      const promptIndex = template.indexOf('<qti-prompt');
+      const choiceAIndex = template.indexOf('identifier="A"');
+      const choiceBIndex = template.indexOf('identifier="B"');
+      const choiceCIndex = template.indexOf('identifier="C"');
+
+      expect(promptIndex).toBeGreaterThanOrEqual(0);
+      expect(promptIndex).toBeLessThan(choiceCIndex);
+      expect(choiceCIndex).toBeLessThan(choiceAIndex);
+      expect(choiceAIndex).toBeLessThan(choiceBIndex);
+    });
+
     test('reorders match interaction sets separately', async () => {
       const itemXml = `<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="match-test">

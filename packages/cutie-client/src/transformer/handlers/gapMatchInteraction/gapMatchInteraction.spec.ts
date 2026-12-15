@@ -76,6 +76,20 @@ const BASIC_GAP_MATCH_QTI = `
   </qti-gap-match-interaction>
 `;
 
+function dragEvent(type: string, dataTransfer: object): DragEvent {
+  const event = new Event(type, { bubbles: true, cancelable: true }) as DragEvent;
+  Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+  return event;
+}
+
+/** A native drag from source to target: dragstart, drop, then dragend. */
+function drag(source: HTMLElement, target: HTMLElement): void {
+  const dataTransfer = { types: ['text/plain'], setData() {}, getData: () => '' };
+  source.dispatchEvent(dragEvent('dragstart', dataTransfer));
+  target.dispatchEvent(dragEvent('drop', dataTransfer));
+  source.dispatchEvent(dragEvent('dragend', dataTransfer));
+}
+
 describe('gapMatchInteraction', () => {
   let itemState: ItemStateImpl;
 
@@ -579,25 +593,21 @@ describe('gapMatchInteraction', () => {
       expect(document.activeElement).toBe(gap('G1'));
     });
 
-    it('drops a click selection when its gap is dragged elsewhere', () => {
-      const drop = (target: HTMLElement, data: string) => {
-        const event = new Event('drop', { bubbles: true, cancelable: true }) as DragEvent;
-        Object.defineProperty(event, 'dataTransfer', { value: { getData: () => data } });
-        target.dispatchEvent(event);
-      };
+    it('moves a dragged choice and drops the emptied gap\'s tab stop', () => {
+      const bank = container.querySelector<HTMLElement>('.cutie-gap-match-choices')!;
       // Pick up C1 from G1, then drag G1 to the word bank
       gap('G1').click();
       expect(gap('G1').classList.contains('cutie-gap--selected')).toBe(true);
-      drop(container.querySelector<HTMLElement>('.cutie-gap-match-choices')!, 'gap:G1');
+      drag(gap('G1'), bank);
       expect(gap('G1').classList.contains('cutie-gap--filled')).toBe(false);
       expect(gap('G1').classList.contains('cutie-gap--selected')).toBe(false);
       // The emptied gap is no longer a tab stop
       expect(gap('G1').hasAttribute('tabindex')).toBe(false);
 
       // Pick up C1 again from G1, then drag G1 to G2
-      drop(gap('G1'), 'choice:C1');
+      drag(choice('C1'), gap('G1'));
       gap('G1').click();
-      drop(gap('G2'), 'gap:G1');
+      drag(gap('G1'), gap('G2'));
       expect(gap('G2').getAttribute('data-choice-identifier')).toBe('C1');
       expect(gap('G1').classList.contains('cutie-gap--selected')).toBe(false);
       expect(gap('G1').hasAttribute('tabindex')).toBe(false);
@@ -611,6 +621,96 @@ describe('gapMatchInteraction', () => {
       itemState.setInteractionState('enabled');
       expect(gap('G1').getAttribute('tabindex')).toBe('0');
       expect(gap('G2').hasAttribute('tabindex')).toBe(false);
+    });
+  });
+
+  describe('drag and drop', () => {
+    // G1 holds C1; G2 is empty
+    const FILLED_QTI = `
+      <qti-response-declaration identifier="R1" cardinality="multiple" base-type="directedPair">
+        <qti-default-value><qti-value>C1 G1</qti-value></qti-default-value>
+      </qti-response-declaration>
+      ${BASIC_GAP_MATCH_QTI}
+    `;
+    const containers: HTMLElement[] = [];
+    const render = (qti = FILLED_QTI): HTMLElement => {
+      const container = document.createElement('div');
+      container.appendChild(transformInteraction(createQtiDocument(qti), itemState));
+      document.body.appendChild(container);
+      containers.push(container);
+      return container;
+    };
+    const gapIn = (container: HTMLElement, id: string) =>
+      container.querySelector<HTMLElement>(`.cutie-gap[data-identifier="${id}"]`)!;
+    const choiceIn = (container: HTMLElement, id: string) =>
+      container.querySelector<HTMLElement>(`.cutie-gap-text[data-identifier="${id}"]`)!;
+    const bankIn = (container: HTMLElement) =>
+      container.querySelector<HTMLElement>('.cutie-gap-match-choices')!;
+    const dragOver = (target: HTMLElement): boolean => {
+      const event = dragEvent('dragover', { types: ['text/plain'] });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const response = (id = 'R1') => itemState.collectAll().responses[id];
+
+    afterEach(() => {
+      containers.splice(0).forEach((el) => el.remove());
+    });
+
+    it('ignores a drop that did not start in this interaction', () => {
+      const container = render();
+
+      // Payloads another gap match on the page could carry
+      gapIn(container, 'G2').dispatchEvent(dragEvent('drop', { getData: () => 'choice:C2' }));
+      bankIn(container).dispatchEvent(dragEvent('drop', { getData: () => 'gap:G1' }));
+
+      expect(response()).toEqual(['C1 G1']);
+      expect(gapIn(container, 'G1').getAttribute('data-choice-identifier')).toBe('C1');
+      expect(gapIn(container, 'G2').classList.contains('cutie-gap--filled')).toBe(false);
+    });
+
+    it('does not offer a gap to a drag that did not start in this interaction', () => {
+      const container = render();
+      expect(dragOver(gapIn(container, 'G2'))).toBe(false);
+      expect(gapIn(container, 'G2').classList.contains('cutie-gap--drag-over')).toBe(false);
+    });
+
+    it('offers the word bank only to a choice dragged out of a gap', () => {
+      const container = render();
+      const bank = bankIn(container);
+
+      // Untracked drag
+      expect(dragOver(bank)).toBe(false);
+
+      // A bank choice: it has nowhere to return to
+      const c2 = choiceIn(container, 'C2');
+      c2.dispatchEvent(dragEvent('dragstart', { setData() {} }));
+      expect(dragOver(bank)).toBe(false);
+      c2.dispatchEvent(dragEvent('dragend', {}));
+
+      // A filled gap's choice
+      const g1 = gapIn(container, 'G1');
+      g1.dispatchEvent(dragEvent('dragstart', { setData() {} }));
+      expect(dragOver(bank)).toBe(true);
+      g1.dispatchEvent(dragEvent('dragend', {}));
+    });
+
+    it('ignores a drag from another gap match with the same identifiers', () => {
+      const a = render(BASIC_GAP_MATCH_QTI);
+      const b = render(BASIC_GAP_MATCH_QTI.replace('response-identifier="R1"', 'response-identifier="R2"'));
+      // jsdom doesn't carry A's setData over, so B's events carry the payload A would set
+      const payload = { types: ['text/plain'], getData: () => 'choice:C1' };
+
+      const source = choiceIn(a, 'C1');
+      source.dispatchEvent(dragEvent('dragstart', { setData() {} }));
+      const dragover = dragEvent('dragover', payload);
+      gapIn(b, 'G1').dispatchEvent(dragover);
+      gapIn(b, 'G1').dispatchEvent(dragEvent('drop', payload));
+      source.dispatchEvent(dragEvent('dragend', {}));
+
+      expect(dragover.defaultPrevented).toBe(false);
+      expect(gapIn(b, 'G1').classList.contains('cutie-gap--filled')).toBe(false);
+      expect(response('R2')).toBeNull();
     });
   });
 
@@ -637,14 +737,6 @@ describe('gapMatchInteraction', () => {
     const press = (element: HTMLElement, key: string) => {
       element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
     };
-    const dragEvent = (type: string, dataTransfer: object) => {
-      const event = new Event(type, { bubbles: true, cancelable: true }) as DragEvent;
-      Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
-      return event;
-    };
-    const drop = (target: HTMLElement, data: string) => {
-      target.dispatchEvent(dragEvent('drop', { getData: () => data }));
-    };
     const response = () => itemState.collectAll().responses.R1;
 
     afterEach(() => {
@@ -669,7 +761,7 @@ describe('gapMatchInteraction', () => {
       });
 
       it('moves a choice to an empty gap by drag', () => {
-        drop(gap('G2'), 'gap:G1');
+        drag(gap('G1'), gap('G2'));
         expect(response()).toEqual(['C1 G2']);
       });
 
@@ -700,7 +792,7 @@ describe('gapMatchInteraction', () => {
         expect(response()).toEqual(['C1 G1']);
         expect(announce).toHaveBeenCalledWith(expect.anything(), 'Choice 2 cannot be placed in this gap.');
 
-        drop(gap('G2'), 'choice:C2');
+        drag(choice('C2'), gap('G2'));
         expect(response()).toEqual(['C1 G1']);
       });
 
@@ -724,7 +816,7 @@ describe('gapMatchInteraction', () => {
       });
 
       it('moves a choice into a filled gap by drag', () => {
-        drop(gap('G2'), 'gap:G1');
+        drag(gap('G1'), gap('G2'));
         expect(response()).toEqual(['C1 G2']);
         expect(gap('G1').classList.contains('cutie-gap--filled')).toBe(false);
         expect(choice('C2').classList.contains('cutie-gap-text--exhausted')).toBe(false);

@@ -364,6 +364,23 @@ describe('delivery options', () => {
       expect(choiceOrder(template)).toEqual([...orderedIds, ...orderedIds, ...orderedIds]);
     });
 
+    test('\'shuffle\' shuffles an order interaction with no shuffle attribute', async () => {
+      const orderItem = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+                     identifier="order-shuffle" title="Order Shuffle" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="ordered" base-type="identifier"/>
+  <qti-item-body>
+    <qti-order-interaction response-identifier="RESPONSE">
+      <qti-simple-choice identifier="A">A</qti-simple-choice>
+      <qti-simple-choice identifier="B">B</qti-simple-choice>
+      <qti-simple-choice identifier="C">C</qti-simple-choice>
+    </qti-order-interaction>
+  </qti-item-body>
+</qti-assessment-item>`;
+      const { state } = await beginAttempt(orderItem, undefined, { shuffleOverride: 'shuffle' });
+      expect([...(state.shuffleOrders?.RESPONSE ?? [])].sort()).toEqual(['A', 'B', 'C']);
+    });
+
     test('keeps the order the attempt began with on later turns', async () => {
       const begun = await beginAttempt(shuffleItem(), undefined, { shuffleOverride: 'shuffle' });
       const submitted = await submitResponse({ ABSENT: 'C1', TRUE: 'C2', FALSE: 'C3' }, begun.state, shuffleItem());
