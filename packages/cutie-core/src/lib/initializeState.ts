@@ -1,6 +1,6 @@
 import { AttemptState, DeliveryOptions } from '../types.js';
 import { getChildElements, getFirstChildElement } from '../utils/dom.js';
-import { readValueContainer } from '../utils/valueContainer.js';
+import { initialOutcomeValue, readValueContainer } from '../utils/valueContainer.js';
 import { resolveDeliveryOptions } from './deliveryOptions.js';
 import {
   conditionHolds,
@@ -170,8 +170,8 @@ export function resetOutcomeVariables(
 }
 
 /**
- * Initialize outcome variables with their default values. Numeric outcomes
- * without one start at 0, others stay NULL (QTI 3 Information Model §2.2.2.3).
+ * Initialize outcome variables with their initial values (see
+ * initialOutcomeValue). Those without one stay NULL.
  */
 function initializeOutcomeVariables(itemDoc: Document, variables: Record<string, unknown>): void {
   const outcomeDeclarations = itemDoc.getElementsByTagName('qti-outcome-declaration');
@@ -181,14 +181,8 @@ function initializeOutcomeVariables(itemDoc: Document, variables: Record<string,
     const identifier = declaration.getAttribute('identifier');
     if (!identifier) continue;
 
-    const defaultValue = declaredDefault(declaration);
-    const cardinality = declaration.getAttribute('cardinality') || 'single';
-    const baseType = declaration.getAttribute('base-type');
-    if (defaultValue !== undefined) {
-      variables[identifier] = defaultValue;
-    } else if (cardinality === 'single' && (baseType === 'integer' || baseType === 'float')) {
-      variables[identifier] = 0;
-    }
+    const value = initialOutcomeValue(declaration);
+    if (value !== undefined) variables[identifier] = value;
   }
 }
 

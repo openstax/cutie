@@ -7,7 +7,7 @@ places where it diverges from the QTI 3 spec
 
 ## Missing default values and built-in variables
 
-**File:** `packages/cutie-core/src/lib/initializeState.ts:221` (`initialVariables`)
+**File:** `packages/cutie-core/src/lib/initializeState.ts:215` (`initialVariables`)
 
 **Spec:**
 - Response variables start at their `qti-default-value`, or NULL if none.
@@ -287,18 +287,22 @@ alongside `maxChoices` and `selectable` (`lib/interactions/<x>.ts`), not in
 `deriveMaxScore.ts`. Never bound it by the correct response's mapped value,
 which is a reference for full credit, not a maximum.
 
-## Max-score inference reads outcome defaults with its own parser
+## Max-score inference parses assignments more strictly than defaults
 
 **Issue:** `deriveMaxScore.ts` (`packages/cutie-core/src/lib/deriveMaxScore.ts`)
-reads an outcome declaration's default by taking the first `qti-value`
-descendant, instead of going through `readValueContainer`
-(`packages/cutie-core/src/utils/valueContainer.ts`), which `initializeState`
-uses.
+reads an outcome's starting value through `initialOutcomeValue`, which parses
+with `parseValue` (`parseFloat`/`parseInt`, so `3abc` reads as 3). It reads the
+`qti-base-value` assignments to that outcome through `parseNumericBaseValue`,
+which uses the strict `parseNumber` (`3abc` isn't a number, so inference gives
+up). The cutie-editor response processing classifier imports
+`parseNumericBaseValue` and relies on its strictness.
 
-**Impact:** none for valid items today; it is a second copy of the default-value
-reading that can drift from the first.
+**Impact:** none for valid items. For malformed numbers, the same text counts
+in a default but stops inference in an assignment.
 
-**Suggested fix:** read the default through `readValueContainer`.
+**Suggested fix:** one lexical reader for numeric values. The planned XSD
+lexical parsing work for floats and integers may bring the two readers
+together.
 
 ## A full-credit answer can fall just short of its full-credit value
 

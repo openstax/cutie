@@ -1,6 +1,6 @@
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
-import { createValueContainer, readValueContainer } from './valueContainer.js';
+import { createValueContainer, initialOutcomeValue, readValueContainer } from './valueContainer.js';
 
 describe('readValueContainer', () => {
   function roundTrip(cardinality: string, baseType: string, value: unknown): unknown {
@@ -21,5 +21,29 @@ describe('readValueContainer', () => {
   test('returns undefined without the container', () => {
     const doc = new DOMParser().parseFromString('<qti-outcome-declaration cardinality="single" base-type="integer"/>', 'text/xml');
     expect(readValueContainer(doc.documentElement as unknown as Element, 'qti-default-value')).toBeUndefined();
+  });
+});
+
+describe('initialOutcomeValue', () => {
+  function initialValue(attributes: string, content = ''): unknown {
+    const xml = `<qti-outcome-declaration ${attributes}>${content}</qti-outcome-declaration>`;
+    const doc = new DOMParser().parseFromString(xml, 'text/xml');
+    return initialOutcomeValue(doc.documentElement as unknown as Element);
+  }
+
+  test('returns the declared default', () => {
+    const defaultValue = '<qti-default-value><qti-value>2</qti-value></qti-default-value>';
+    expect(initialValue('cardinality="single" base-type="float"', defaultValue)).toBe(2);
+    expect(initialValue('cardinality="multiple" base-type="float"', defaultValue)).toEqual([2]);
+  });
+
+  test('starts single numeric outcomes without a default at 0', () => {
+    expect(initialValue('cardinality="single" base-type="float"')).toBe(0);
+    expect(initialValue('cardinality="single" base-type="integer"')).toBe(0);
+  });
+
+  test('leaves other outcomes without a default NULL', () => {
+    expect(initialValue('cardinality="multiple" base-type="float"')).toBeUndefined();
+    expect(initialValue('cardinality="single" base-type="identifier"')).toBeUndefined();
   });
 });
