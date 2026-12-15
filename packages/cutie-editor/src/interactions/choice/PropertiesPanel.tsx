@@ -24,6 +24,7 @@ import {
   type MappingMetadata,
   type MapEntry,
 } from '../../utils/mappingDeclaration.js';
+import { minAboveMaxError } from '../../utils/countLimits.js';
 
 interface ChoicePropertiesPanelProps {
   element: QtiChoiceInteraction;
@@ -67,6 +68,13 @@ export function ChoicePropertiesPanel({
   const correctValues = getCorrectValues(responseDecl);
   const hasCorrectAnswer = hasCorrectResponse(responseDecl);
   const choiceIdentifiers = getChoiceIdentifiers(element);
+  const minChoicesError = minAboveMaxError({
+    min: attrs['min-choices'],
+    max: attrs['max-choices'],
+    maxDefault: 1,
+    minLabel: 'Min Choices',
+    maxLabel: 'Max Choices',
+  });
 
   const handleAttributeChange = (key: string, value: string) => {
     const newAttrs = { ...attrs };
@@ -194,6 +202,7 @@ export function ChoicePropertiesPanel({
         type="count"
         value={attrs['min-choices'] || ''}
         onChange={(val) => handleAttributeChange('min-choices', val)}
+        error={minChoicesError}
       />
 
       <ShuffleRadioGroup

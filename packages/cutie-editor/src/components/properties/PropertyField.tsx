@@ -1,12 +1,11 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useStyle } from '../../hooks/useStyle.js';
+import { PropertyError } from './PropertyError.js';
 
-interface PropertyFieldProps {
+interface BaseProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  /** 'count' takes a whole number, 0 or more (QTI NonNegativeInteger) */
-  type?: 'text' | 'count';
   /**
    * Shows the required marker. For count fields it also blocks saving an
    * empty value; for text fields it only shows the marker.
@@ -17,18 +16,24 @@ interface PropertyFieldProps {
   description?: string;
 }
 
+type PropertyFieldProps = BaseProps & (
+  | { type?: 'text'; error?: never }
+  | {
+    /** Takes a whole number, 0 or more (QTI NonNegativeInteger) */
+    type: 'count';
+    /**
+     * An error from outside the field, such as a rule that spans fields.
+     * Shown when the field has no error of its own; doesn't block saving.
+     */
+    error?: string;
+  }
+);
+
 /**
  * Reusable input field component for property editing
  */
-export function PropertyField({
-  label,
-  value,
-  onChange,
-  type = 'text',
-  required = false,
-  placeholder,
-  description,
-}: PropertyFieldProps): React.JSX.Element {
+export function PropertyField(props: PropertyFieldProps): React.JSX.Element {
+  const { label, value, onChange, required = false, placeholder, description } = props;
   useStyle('property-field', PROPERTY_FIELD_STYLES);
   const id = useId();
   const hintId = useId();
@@ -40,7 +45,7 @@ export function PropertyField({
         {label}
         {required && <span className="required-indicator" aria-hidden="true">*</span>}
       </label>
-      {type === 'count' ? (
+      {props.type === 'count' ? (
         <CountInput
           id={id}
           value={value}
@@ -48,6 +53,7 @@ export function PropertyField({
           required={required}
           placeholder={placeholder}
           hintId={describedBy}
+          error={props.error}
         />
       ) : (
         <input
@@ -104,6 +110,8 @@ interface CountInputProps {
   required: boolean;
   placeholder?: string;
   hintId?: string;
+  /** Shown when the field has no error of its own */
+  error?: string;
 }
 
 /**
@@ -116,15 +124,17 @@ interface CountInputProps {
  * the text, and the component writes it only when the saved value changes or
  * the field loses focus.
  */
-function CountInput({ id, value, onChange, required, placeholder, hintId }: CountInputProps): React.JSX.Element {
+function CountInput({ id, value, onChange, required, placeholder, hintId, error }: CountInputProps): React.JSX.Element {
   const errorId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState<CountError | null>(null);
+  const [ownError, setOwnError] = useState<CountError | null>(null);
+  // The field's own error wins while bad text is typed
+  const message = ownError ? COUNT_ERROR_TEXT[ownError] : error;
 
   /** Check the field once it shows the saved value (flags a loaded -1, 1.5, abc) */
   const checkSaved = (input: HTMLInputElement) => {
     const lost = value !== '' && input.value === ''; // sanitized away, e.g. a loaded "abc"
-    setError(lost ? 'format' : readCount(input, required).error);
+    setOwnError(lost ? 'format' : readCount(input, required).error);
   };
 
   // Write a new saved value (undo, loading an item, selecting another element)
@@ -144,7 +154,7 @@ function CountInput({ id, value, onChange, required, placeholder, hintId }: Coun
 
   const handleInput = (e: React.FormEvent<HTMLInputElement>) => {
     const read = readCount(e.currentTarget, required);
-    setError(read.error);
+    setOwnError(read.error);
     if (read.error === null && read.text !== value) onChange(read.text);
   };
 
@@ -169,12 +179,10 @@ function CountInput({ id, value, onChange, required, placeholder, hintId }: Coun
         onInput={handleInput}
         onBlur={handleBlur}
         aria-required={required || undefined}
-        aria-invalid={error !== null || undefined}
-        aria-describedby={[hintId, error && errorId].filter(Boolean).join(' ') || undefined}
+        aria-invalid={message ? true : undefined}
+        aria-describedby={[hintId, message && errorId].filter(Boolean).join(' ') || undefined}
       />
-      <p id={errorId} className="property-error" aria-live="polite">
-        {error ? COUNT_ERROR_TEXT[error] : ''}
-      </p>
+      <PropertyError id={errorId} message={message} />
     </>
   );
 }
@@ -196,16 +204,6 @@ const PROPERTY_FIELD_STYLES = `
     margin: 4px 0 0 0;
     font-size: 12px;
     color: #666;
-  }
-
-  .property-error {
-    margin: 0;
-    font-size: 12px;
-    color: #d32f2f;
-  }
-
-  .property-error:not(:empty) {
-    margin-top: 4px;
   }
 
   .required-indicator {
