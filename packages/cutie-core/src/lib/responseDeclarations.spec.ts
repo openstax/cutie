@@ -1,6 +1,6 @@
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
-import { canMappingBeNegative, mapResponse } from './responseDeclarations.js';
+import { canMappingBeNegative, compareResponseValues, getFormulaMode, mapResponse } from './responseDeclarations.js';
 
 const parseXML = (xml: string): Document => new DOMParser().parseFromString(xml, 'text/xml');
 
@@ -87,5 +87,81 @@ describe('mapResponse: map key case', () => {
     const entries = '<qti-map-entry map-key="York" mapped-value="1" case-sensitive="true"/>';
     expect(scoreFor('string', 'single', entries, 'york')).toBe(0);
     expect(scoreFor('string', 'single', entries, 'York')).toBe(1);
+  });
+});
+
+describe('getFormulaMode', () => {
+  test('returns mode from formula response declaration', () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item>
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"
+    data-response-type="formula" data-comparison-mode="algebraic">
+  </qti-response-declaration>
+</qti-assessment-item>`;
+
+    const itemDoc = parseXML(xml);
+    expect(getFormulaMode(itemDoc, 'RESPONSE')).toBe('algebraic');
+  });
+
+  test('returns canonical as default for formula without mode', () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item>
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"
+    data-response-type="formula">
+  </qti-response-declaration>
+</qti-assessment-item>`;
+
+    const itemDoc = parseXML(xml);
+    expect(getFormulaMode(itemDoc, 'RESPONSE')).toBe('canonical');
+  });
+
+  test('returns null for non-formula response', () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item>
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string">
+  </qti-response-declaration>
+</qti-assessment-item>`;
+
+    const itemDoc = parseXML(xml);
+    expect(getFormulaMode(itemDoc, 'RESPONSE')).toBe(null);
+  });
+
+  test('returns null for non-existent response', () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item>
+  <qti-response-declaration identifier="OTHER" cardinality="single" base-type="string"
+    data-response-type="formula">
+  </qti-response-declaration>
+</qti-assessment-item>`;
+
+    const itemDoc = parseXML(xml);
+    expect(getFormulaMode(itemDoc, 'RESPONSE')).toBe(null);
+  });
+
+  test('handles all valid modes', () => {
+    const modes = ['strict', 'canonical', 'algebraic'] as const;
+
+    for (const mode of modes) {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item>
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"
+    data-response-type="formula" data-comparison-mode="${mode}">
+  </qti-response-declaration>
+</qti-assessment-item>`;
+
+      const itemDoc = parseXML(xml);
+      expect(getFormulaMode(itemDoc, 'RESPONSE')).toBe(mode);
+    }
+  });
+});
+
+describe('compareResponseValues: formula responses', () => {
+  test('an unrecognized data-comparison-mode compares as canonical', () => {
+    const itemDoc = parseXML(`
+      <qti-assessment-item>
+        <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"
+          data-response-type="formula" data-comparison-mode="bogus"/>
+      </qti-assessment-item>`);
+    expect(compareResponseValues(itemDoc, 'RESPONSE', 'x+1', '1+x')).toBe(true);
   });
 });

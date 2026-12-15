@@ -47,6 +47,17 @@ export function isFormulaResponse(itemDoc: Document, identifier: string): boolea
 }
 
 /**
+ * The comparison mode of a formula response: its data-comparison-mode when
+ * that is strict, canonical or algebraic, otherwise canonical; null for a
+ * response that isn't a formula
+ */
+export function getFormulaMode(itemDoc: Document, identifier: string): MathComparisonMode | null {
+  if (!isFormulaResponse(itemDoc, identifier)) return null;
+  const mode = getResponseDeclaration(itemDoc, identifier)?.getAttribute('data-comparison-mode');
+  return mode === 'strict' || mode === 'canonical' || mode === 'algebraic' ? mode : 'canonical';
+}
+
+/**
  * Compare response values, using formula comparison when appropriate
  *
  * This is the single source of truth for response comparison. It detects
@@ -59,14 +70,12 @@ export function compareResponseValues(
   responseValue: unknown,
   correctValue: unknown
 ): boolean {
-  const declaration = getResponseDeclaration(itemDoc, responseIdentifier);
-
-  if (declaration?.getAttribute('data-response-type') === 'formula') {
-    const mode = (declaration.getAttribute('data-comparison-mode') || 'canonical') as MathComparisonMode;
+  const formulaMode = getFormulaMode(itemDoc, responseIdentifier);
+  if (formulaMode) {
     return compareMathExpressions(
       String(responseValue ?? ''),
       String(correctValue ?? ''),
-      mode
+      formulaMode
     );
   }
 

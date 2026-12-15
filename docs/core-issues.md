@@ -86,6 +86,11 @@ digits. The spec doesn't cover a numeric gcd or lcm operand that isn't an
 integer, an lcm too large to hold exactly, or a `figures` that can't be
 resolved or is out of range; giving NULL for these is Cutie's choice.
 
+When `qti-default` is implemented, `expressionCardinality`
+(`expressionEvaluator/cardinality.ts`) needs a case for it, since it yields its
+declaration's cardinality. Without one, `qti-match` compares two `qti-default`s
+of multiple variables in order.
+
 **Spec example these block:** the 1EdTech
 [`Example04-feedbackBlock-templateBlock.xml`](https://github.com/1EdTech/qti-examples/blob/master/qtiv3-examples/packaging/items/Example04-feedbackBlock-templateBlock.xml)
 ("Find side, directly or sine rule - with solution"), an adaptive item that
@@ -237,27 +242,27 @@ XML lexical forms (as for xs:float and xs:double) include `INF`, `-INF` and
 `parseNumber` is a starting point, but it deliberately rejects values that
 aren't finite.
 
-## `qti-match` compares multiple template and outcome containers in order
+## Formula responses with several values are compared as one string
 
 **File:** `packages/cutie-core/src/lib/expressionEvaluator/comparison.ts`
-(`evaluateMatch`)
+(`evaluateMatch`), `packages/cutie-core/src/lib/responseDeclarations.ts`
+(`compareResponseValues`)
 
-**Spec:** QTI 3 Information Model §2.11.3.28: the result is true if the two
-expressions represent the same value. §8.16 (CardinalityEnum): a multiple
-container [A,B,C] is equivalent to [C,B,A], while ordered containers with
-those values are distinct.
+**Spec:** Not covered. Formula responses (`data-response-type="formula"`) are a
+Cutie extension.
 
-**Cutie:** Ignores order only when an operand is a literal `qti-multiple`, or
-when the first `qti-variable` or `qti-correct` operand names a response
-declared multiple. Two multiple template or outcome variables, or a
-`qti-delete` of one, are compared in order. So is a multiple template or
-outcome variable placed before a multiple response: with R (response) [A,B]
-and T (template) [B,A], matching R with T is true but T with R is false.
+**Cutie:** Both functions check for a formula response before looking at
+cardinality, and pass `String(value)` to `compareMathExpressions`. A multiple or
+ordered response is therefore compared as one comma-joined string, not member by
+member. With multiple cardinality, [x,y] doesn't match [y,x]. With either
+cardinality, the single member "1,2" matches the two members "1" and "2". The
+editor creates formula responses as `single` but keeps the cardinality of an
+imported declaration. No sample or example item declares one otherwise than
+`single`.
 
-**Suggested fix:** Decide order with `expressionCardinality`
-(`expressionEvaluator/cardinality.ts`) and drop the private
-`getResponseCardinality` in `comparison.ts`. `getFormulaMode` and
-`findResponseIdentifier` stay, since formula answers need them.
+**Suggested fix:** Compare members with `compareMathExpressions`: in any order,
+counting repeats, for multiple, and position by position for ordered. Share it
+between both functions.
 
 ## Comparing two large submitted containers takes quadratic time
 

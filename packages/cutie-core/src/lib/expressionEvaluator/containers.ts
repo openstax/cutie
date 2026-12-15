@@ -7,7 +7,7 @@ import { getChildElements } from '../../utils/dom.js';
 import { deepEqual, multisetContains } from '../../utils/equality.js';
 import { isNullValue } from '../../utils/nullValue.js';
 import { resolveIntOrIdentifier } from './base.js';
-import { expressionCardinality } from './cardinality.js';
+import { operandsCardinality } from './cardinality.js';
 import { evaluateOperands, operandElements } from './operands.js';
 import type { SubEvaluate } from './types.js';
 
@@ -181,12 +181,9 @@ export function evaluateContains(
     throw new Error(`Expected container values in <qti-contains>, got ${typeof container} and ${typeof values}`);
   }
 
-  const [first, second] = operands.map((operand) => expressionCardinality(operand, itemDoc));
-  if (first && second && first !== second) {
-    throw new Error(`<qti-contains> requires sub-expressions of the same cardinality, got ${first} and ${second}`);
-  }
-
-  return (first ?? second) === 'ordered' ? containsRun(container, values) : multisetContains(container, values);
+  return operandsCardinality(element, operands, itemDoc) === 'ordered'
+    ? containsRun(container, values)
+    : multisetContains(container, values);
 }
 
 /**
