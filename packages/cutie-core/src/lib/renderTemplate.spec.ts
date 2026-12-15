@@ -1673,6 +1673,7 @@ describe('renderTemplate', () => {
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>
   <qti-item-body>
     <qti-choice-interaction response-identifier="RESPONSE" shuffle="true" max-choices="1">
+      <qti-prompt>Pick one</qti-prompt>
       <qti-simple-choice identifier="A">Choice A</qti-simple-choice>
       <qti-simple-choice identifier="B">Choice B</qti-simple-choice>
       <qti-simple-choice identifier="C">Choice C</qti-simple-choice>
@@ -1701,6 +1702,8 @@ describe('renderTemplate', () => {
 
       expect(choiceCIndex).toBeLessThan(choiceAIndex);
       expect(choiceAIndex).toBeLessThan(choiceBIndex);
+      // The prompt stays ahead of the choices
+      expect(template.indexOf('<qti-prompt')).toBeLessThan(choiceCIndex);
     });
 
     test('preserves element content when reordering', async () => {
@@ -1895,6 +1898,7 @@ describe('renderTemplate', () => {
   <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair"/>
   <qti-item-body>
     <qti-gap-match-interaction response-identifier="RESPONSE" shuffle="true">
+      <qti-prompt>Fill the gaps</qti-prompt>
       <qti-gap-text identifier="W1" match-max="1">Word1</qti-gap-text>
       <qti-gap-text identifier="W2" match-max="1">Word2</qti-gap-text>
       <qti-gap-text identifier="W3" match-max="1">Word3</qti-gap-text>
@@ -1923,6 +1927,9 @@ describe('renderTemplate', () => {
 
       expect(w3Index).toBeLessThan(w1Index);
       expect(w1Index).toBeLessThan(w2Index);
+      // The prompt stays ahead of the choices and the gaps' paragraph after them
+      expect(template.indexOf('<qti-prompt')).toBeLessThan(w3Index);
+      expect(template.indexOf('<p>')).toBeGreaterThan(w2Index);
     });
   });
 });

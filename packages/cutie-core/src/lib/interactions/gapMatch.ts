@@ -4,7 +4,6 @@ import { associationCountViolations, type CountLimits, pairingUseViolations } fr
 import { readCountLimit } from '../interactionHelpers/countLimits.js';
 import { answerTargets } from '../interactionHelpers/keyAnswers.js';
 import { countPairings, pairingsAt, type Target } from '../interactionHelpers/pairings.js';
-import { reorderChildChoices } from '../interactionHelpers/shuffleGroups.js';
 import type { InteractionHooks } from './types.js';
 
 /** qti-gap-match-interaction: directedPairs "choice gap" */
@@ -18,10 +17,7 @@ export const gapMatchInteraction: InteractionHooks = {
   // Only the choices are shuffled, not the gaps. QTI 3 doesn't declare `fixed` on
   // gap text or gap img, but `shuffle` refers to "the fixed attribute of each choice",
   // so a fixed choice keeps its document position.
-  shuffleGroups: (interaction) => [{
-    choices: gapChoices(interaction),
-    reorder: (order) => reorderChildChoices(interaction, isGapChoice, order),
-  }],
+  shuffleGroups: (interaction) => [{ choices: gapChoices(interaction) }],
   keyHolders: (interaction, value) => ({ holders: byIdentifier(gaps(interaction), splitDirectedPair(value).target) }),
   // Each choice that may go in the value's gap
   alternatives: (interaction, value) => pairingsAt(gapChoices(interaction), gaps(interaction), value),

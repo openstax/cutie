@@ -68,26 +68,6 @@ and feedback. This predates the shared full-credit value: the old
 
 **Direction:** undecided.
 
-## Shuffled choices are reinserted at the wrong place in the template
-
-**Issue:** the reorder helpers in
-`packages/cutie-core/src/lib/interactionHelpers/shuffleGroups.ts` don't put the
-shuffled choices back where the first one was:
-
-- `reorderChildrenByIdentifier` (choice, inline choice and match sets) reads the
-  insertion point from the first choice after removing it, so it's always null
-  and the choices are appended at the end of their parent.
-- `reorderChildChoices` (gap match) looks for the removed first choice among the
-  remaining children, never finds it, and inserts the choices at the start of
-  the interaction, ahead of a `qti-prompt` or other content.
-
-**Impact:** probably none today: the client lays out each interaction's choices
-itself rather than by their place in the template. An alternative renderer that
-follows document order would show the choices in the wrong place.
-
-**Suggested fix:** remember the node after the last choice (or the first choice's
-previous sibling) before removing the choices, and insert in front of it.
-
 ## match-min isn't checked on submission
 
 **Issue:** `pairingUseViolations`
