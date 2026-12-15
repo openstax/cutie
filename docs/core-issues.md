@@ -210,9 +210,11 @@ lexical forms include `INF`, `+INF`, `-INF` and `NaN`.
   submitted "INF" stays the string "INF", and numeric operators then throw
   `Expected number values`.
 
-**Suggested fix:** parse float text by the XSD float lexical forms, in both the
-typeParser functions and `coerceResponseValue`. `parseNumber` in the same file
-is a starting point, but it deliberately rejects values that aren't finite.
+**Suggested fix:** give typeParser one parser for the XSD float lexical forms,
+used by `parseValue` and `parseResponseValue`, and have `coerceResponseValue`
+(`lib/responseProcessing.ts`) call it instead of its own `parseFloat`/`isNaN`.
+`parseNumber` in typeParser is a starting point, but it deliberately rejects
+values that aren't finite.
 
 ## `qti-contains` tests membership, not containment
 
