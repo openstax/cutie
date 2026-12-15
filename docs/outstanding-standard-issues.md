@@ -107,8 +107,9 @@ choices and gaps removed.
 `packages/cutie-core/src/lib/interactions/index.ts`, so none of its
 constraints (`min-associations`, `max-associations`, `match-max`,
 `match-group`, unknown choices) are checked on submission. Pair values with
-other than two tokens aren't rejected either; validation should use the same
-two-token parsing (`pairTokens` in `packages/cutie-core/src/utils/typeParser.ts`).
+other than two tokens aren't rejected either. Validation should reject values
+that `pairTokens` (`packages/cutie-core/src/utils/typeParser.ts`) can't parse,
+by exporting it or adding a `splitPair` alongside `splitDirectedPair`.
 
 ## Choice-based interactions don't reject identifiers they don't declare
 
@@ -188,3 +189,15 @@ function runRules<C>(
 - TypeScript doesn't flag an ignored return value, so a caller can still drop
   `flow`. Every caller that runs nested rules should go through `runRules`
   rather than looping by hand.
+
+## qti-contains compares against the whole second container
+
+**Issue:** `evaluateContains`
+(`packages/cutie-core/src/lib/expressionEvaluator/containers.ts`) compares
+each member of the first container to the whole second operand. QTI 3 has
+`qti-contains` take two containers (multiple or ordered) of the same
+base-type, so a `<qti-multiple>` second operand always gives false. The
+existing spec only covers a single base value as the second operand.
+
+**Suggested fix:** check that the second container's members are all in the
+first, respecting counts for multiple and sequence for ordered.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalValue, normalizeDirectedPair, parseNumber, splitDirectedPair } from './typeParser.js';
+import { canonicalValue, normalizeDirectedPair, normalizePair, parseNumber, splitDirectedPair } from './typeParser.js';
 
 describe('parseNumber', () => {
   it.each([
@@ -26,8 +26,18 @@ describe('splitDirectedPair', () => {
     expect(splitDirectedPair(text)).toEqual({ source: 'A', target: 'G1' });
   });
 
-  it.each(['', '   ', 'A', 'A G1 junk'])('returns null for %j, which isn\'t two identifiers', (text) => {
+  it.each(['', '   ', 'A', 'A G1 junk', 'A\u00a0G1'])('returns null for %j, which isn\'t two identifiers', (text) => {
     expect(splitDirectedPair(text)).toBeNull();
+  });
+});
+
+describe('normalizePair', () => {
+  it.each([
+    [' B \t A ', 'A B'],
+    ['A B', 'A B'],
+    [' C B A ', 'C B A'],
+  ])('normalizes %j to %j', (text, expected) => {
+    expect(normalizePair(text)).toBe(expected);
   });
 });
 

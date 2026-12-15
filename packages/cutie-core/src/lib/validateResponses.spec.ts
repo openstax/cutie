@@ -839,6 +839,11 @@ describe('validateGapMatchInteractions and validateMatchInteractions pairings', 
       expect(violatedConstraints(gapItem('qti-gap-text'), [' A  G1 '])).toEqual([]);
     });
 
+    // XML whitespace doesn't include no-break space, so "A\u00a0G1" is one token
+    it('rejects a pair separated by a no-break space', () => {
+      expect(violatedConstraints(gapItem('qti-gap-text'), ['A\u00a0G1'])).toEqual(['pairing']);
+    });
+
     it('rejects a value with no gap, quoting it without trailing space', () => {
       try {
         validateSubmission({ RESPONSE: ['A'] }, parseItem(gapItem('qti-gap-text')));

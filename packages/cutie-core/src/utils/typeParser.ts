@@ -1,25 +1,35 @@
 import { isNullValue } from './nullValue.js';
 
 /**
+ * XML whitespace (XML 1.0 production S): space, tab, carriage return and line
+ * feed. Unlike JS `\s`, it leaves out characters such as no-break space, which
+ * can't appear in an NCName either, so text holding one isn't an identifier.
+ */
+const XML_WHITESPACE_RUN = /[ \t\r\n]+/;
+const XML_WHITESPACE_PADDING = /^[ \t\r\n]+|[ \t\r\n]+$/g;
+
+/**
  * A pair or directedPair's two identifiers, in their written order, or null
  * unless the text holds exactly two. Identifiers are NCNames, which never
- * contain whitespace, so a pair written as text is two whitespace-separated
- * tokens. Padding and runs of whitespace between them are accepted.
+ * contain whitespace, so a pair written as text is two tokens separated by XML
+ * whitespace (see XML_WHITESPACE_RUN). Padding and runs of whitespace between
+ * them are accepted.
  */
 function pairTokens(text: string): [string, string] | null {
-  const tokens = text.trim().split(/\s+/);
+  const tokens = text.replace(XML_WHITESPACE_PADDING, '').split(XML_WHITESPACE_RUN);
   if (tokens.length !== 2) return null;
   const [first, second] = tokens as [string, string];
   return first && second ? [first, second] : null;
 }
 
 /**
- * Put a pair in canonical form. A pair is unordered ("A B" is the same pair as
- * "B A"), so its identifiers are sorted, letting every comparison treat equal
- * pairs as equal strings.
+ * Put a pair in canonical form: its two identifiers, sorted, joined by one
+ * space. A pair is unordered ("A B" is the same pair as "B A"), so sorting lets
+ * every comparison treat equal pairs as equal strings. A value that isn't a
+ * pair comes back trimmed and otherwise unchanged, so it still matches nothing.
  */
 export function normalizePair(text: string): string {
-  return text.trim().split(/\s+/).sort().join(' ');
+  return pairTokens(text)?.sort().join(' ') ?? text.trim();
 }
 
 /**
