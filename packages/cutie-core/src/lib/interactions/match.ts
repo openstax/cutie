@@ -1,6 +1,6 @@
 import { byIdentifier } from '../../utils/dom.js';
 import { splitDirectedPair } from '../../utils/typeParser.js';
-import { associationCountViolations, type CountLimits, pairingUseViolations } from '../interactionHelpers/constraints.js';
+import { associationCountViolations, type CountLimits, pairViolations } from '../interactionHelpers/constraints.js';
 import { readCountLimit } from '../interactionHelpers/countLimits.js';
 import { answerTargets } from '../interactionHelpers/keyAnswers.js';
 import { countPairings, pairingsAt, type Target, usesOf } from '../interactionHelpers/pairings.js';
@@ -20,7 +20,7 @@ export const matchInteraction: InteractionHooks = {
   validate: (interaction, response) => {
     const sets = matchSets(interaction);
     const associations = associationCountViolations(response, associationLimits(interaction));
-    return sets ? [...associations, ...pairingUseViolations(sets.sources, targets(sets.targets), response)] : associations;
+    return sets ? [...associations, ...pairViolations(sets.sources, targets(sets.targets), response)] : associations;
   },
   // Each match set is shuffled on its own
   shuffleGroups: (interaction) => Array.from(interaction.getElementsByTagName('qti-simple-match-set'))

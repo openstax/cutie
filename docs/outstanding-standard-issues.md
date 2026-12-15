@@ -85,22 +85,47 @@ hint but doesn't block submission either.
 `match-max`. That starts rejecting submissions the client allows today, so
 change it together with the client.
 
-## Submitted pairs aren't checked against match-group or the interaction's choices
+## Choices and gaps hidden by template processing still pass pair validation
 
-**Issue:** `validate` for gap match and match
-(`packages/cutie-core/src/lib/interactions/gapMatch.ts`, `match.ts`) checks how
-many pairs a response holds and how often each choice and target is used, but
-not whether a pair is one the interaction allows. A pair that a choice's or
-target's `match-group` forbids, or that names no choice or target in the
-interaction, is accepted.
+**Issue:** `disallowedPairViolations`
+(`packages/cutie-core/src/lib/interactionHelpers/constraints.ts`) checks each
+gap match and match pair against the choices and targets the item declares.
+`instantiateTemplate` (`templateInstance.ts`) only swaps in correct responses;
+it doesn't remove choices or gaps that template processing hides
+(`template-identifier` with `show-hide`). So a pair naming a hidden choice or
+gap is accepted.
 
-**Impact:** only a crafted submission can hold such a pair, since the client
-offers only the pairings the item allows. It earns something when the mapping
-credits it: a forbidden pair that has a map entry, or a pair naming no choice
-or target when the mapping's `default-value` is above 0.
+**Impact:** only a crafted submission can name a hidden choice or gap. The
+check is too loose here, never too strict.
 
-**Suggested fix:** reject pairs outside `pairingsAt`
-(`interactionHelpers/pairings.ts`) in the same `validate` hooks.
+**Suggested fix:** validate against the template-processed item, with hidden
+choices and gaps removed.
+
+## directedPair values with extra tokens are accepted
+
+**Issue:** `splitDirectedPair` (`packages/cutie-core/src/utils/typeParser.ts`)
+keeps the first two tokens of a value and drops the rest, so `G1 gap1 junk` is
+validated and scored as `G1 gap1`. A value with one token is already rejected,
+since its empty target names nothing.
+
+**Impact:** only a crafted submission. It scores the same as the two-token pair.
+
+**Suggested fix:** reject values that aren't exactly two tokens in the
+directedPair parsing that validation and scoring share.
+
+## Associate interactions aren't validated on submission
+
+**Issue:** `qti-associate-interaction` has no hooks in
+`packages/cutie-core/src/lib/interactions/index.ts`, so none of its
+constraints (`min-associations`, `max-associations`, `match-max`,
+`match-group`, unknown choices) are checked on submission.
+
+## Choice-based interactions don't reject identifiers they don't declare
+
+**Issue:** choice, hottext, hotspot, inline choice and order
+(`packages/cutie-core/src/lib/interactions/`) accept a submitted value that
+names no choice of the interaction. Their `validate` hooks, where they have
+one, only check how many values a response holds.
 
 ## Case variants of a string can each hit one case-insensitive map entry
 

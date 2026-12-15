@@ -83,6 +83,7 @@ const makeGapMatchItem = (attrs: string) => `
       <qti-gap-match-interaction response-identifier="RESPONSE" ${attrs}>
         <qti-gap-text identifier="G1" match-max="1">Word1</qti-gap-text>
         <qti-gap-text identifier="G2" match-max="1">Word2</qti-gap-text>
+        <p><qti-gap identifier="gap1"/> <qti-gap identifier="gap2"/></p>
       </qti-gap-match-interaction>
     </qti-item-body>
   </qti-assessment-item>
@@ -97,6 +98,7 @@ const makeMatchItem = (attrs: string) => `
         </qti-simple-match-set>
         <qti-simple-match-set>
           <qti-simple-associable-choice identifier="T1" match-max="1">T1</qti-simple-associable-choice>
+          <qti-simple-associable-choice identifier="T2" match-max="1">T2</qti-simple-associable-choice>
         </qti-simple-match-set>
       </qti-match-interaction>
     </qti-item-body>
@@ -786,6 +788,143 @@ describe('validateMatchInteractions match-max', () => {
 });
 
 /**
+ * Each pair must pair a source with a target of the interaction ("The choices
+ * represent the source of the pairing and gaps the targets", QTI 3 Information
+ * Model, GapMatchInteraction; match pairs a first-set choice with a second-set
+ * one), and match-group, when a side declares one, must name the other side
+ */
+describe('validateGapMatchInteractions and validateMatchInteractions pairings', () => {
+  describe('gap match', () => {
+    const gapItem = (choiceTag: string, { choiceGroups = ['', ''], gapGroups = ['', ''] } = {}) => `
+      <qti-assessment-item xmlns="${NS}">
+        <qti-item-body>
+          <qti-gap-match-interaction response-identifier="RESPONSE" max-associations="0">
+            <${choiceTag} identifier="A" match-max="0" ${choiceGroups[0]}>A</${choiceTag}>
+            <${choiceTag} identifier="B" match-max="0" ${choiceGroups[1]}>B</${choiceTag}>
+            <p>x <qti-gap identifier="G1" ${gapGroups[0]}/> y <qti-gap identifier="G2" ${gapGroups[1]}/></p>
+          </qti-gap-match-interaction>
+        </qti-item-body>
+      </qti-assessment-item>
+    `;
+
+    for (const choiceTag of ['qti-gap-text', 'qti-gap-img']) {
+      describe(choiceTag, () => {
+        const choiceGrouped = gapItem(choiceTag, { choiceGroups: ['match-group="G1"', 'match-group="G2"'] });
+
+        it('accepts a pair the choice\'s match-group allows and rejects one it excludes', () => {
+          expect(violatedConstraints(choiceGrouped, ['A G1', 'B G2'])).toEqual([]);
+          expect(violatedConstraints(choiceGrouped, ['A G2'])).toEqual(['match-group']);
+        });
+
+        it('rejects a choice the gap\'s match-group excludes', () => {
+          const gapGrouped = gapItem(choiceTag, { gapGroups: ['match-group="A"', ''] });
+          expect(violatedConstraints(gapGrouped, ['A G1', 'B G2'])).toEqual([]);
+          expect(violatedConstraints(gapGrouped, ['B G1'])).toEqual(['match-group']);
+        });
+      });
+    }
+
+    it('rejects an unknown choice, an unknown gap and a reversed pair', () => {
+      const item = gapItem('qti-gap-text');
+      expect(violatedConstraints(item, ['C G1'])).toEqual(['pairing']);
+      expect(violatedConstraints(item, ['A G3'])).toEqual(['pairing']);
+      expect(violatedConstraints(item, ['G1 A'])).toEqual(['pairing']);
+    });
+
+    it('accepts an allowed pair padded with whitespace', () => {
+      expect(violatedConstraints(gapItem('qti-gap-text'), [' A  G1 '])).toEqual([]);
+    });
+
+    it('rejects a value with no gap, quoting it without trailing space', () => {
+      try {
+        validateSubmission({ RESPONSE: ['A'] }, parseItem(gapItem('qti-gap-text')));
+        expect.unreachable();
+      } catch (e) {
+        expect((e as ResponseValidationError).errors).toEqual([{
+          responseIdentifier: 'RESPONSE',
+          constraint: 'pairing',
+          message: '"A" doesn\'t pair a choice with a target of the interaction',
+        }]);
+      }
+    });
+
+    // Extra tokens are dropped by the directedPair parsing that scoring shares,
+    // so this is accepted as "A G1" (docs/outstanding-standard-issues.md)
+    it('accepts a value with extra tokens as its first two', () => {
+      expect(violatedConstraints(gapItem('qti-gap-text'), ['A G1 junk'])).toEqual([]);
+    });
+
+    it('names the choice and the gap in its messages', () => {
+      const item = gapItem('qti-gap-text', { choiceGroups: ['match-group="G1"', ''] });
+      try {
+        validateSubmission({ RESPONSE: ['A G2', 'C G1'] }, parseItem(item));
+        expect.unreachable();
+      } catch (e) {
+        expect((e as ResponseValidationError).errors.map((error) => error.message)).toEqual([
+          'Choice A can\'t be paired with Gap G2',
+          '"C G1" doesn\'t pair a choice with a gap of the interaction',
+        ]);
+      }
+    });
+  });
+
+  describe('match', () => {
+    const matchItem = ({ sourceGroups = ['', ''], targetGroups = ['', ''] } = {}) => `
+      <qti-assessment-item xmlns="${NS}">
+        <qti-item-body>
+          <qti-match-interaction response-identifier="RESPONSE" max-associations="0">
+            <qti-simple-match-set>
+              <qti-simple-associable-choice identifier="S1" match-max="0" ${sourceGroups[0]}>S1</qti-simple-associable-choice>
+              <qti-simple-associable-choice identifier="S2" match-max="0" ${sourceGroups[1]}>S2</qti-simple-associable-choice>
+            </qti-simple-match-set>
+            <qti-simple-match-set>
+              <qti-simple-associable-choice identifier="T1" match-max="0" ${targetGroups[0]}>T1</qti-simple-associable-choice>
+              <qti-simple-associable-choice identifier="T2" match-max="0" ${targetGroups[1]}>T2</qti-simple-associable-choice>
+            </qti-simple-match-set>
+          </qti-match-interaction>
+        </qti-item-body>
+      </qti-assessment-item>
+    `;
+
+    it('accepts a pair both match-groups allow and rejects one either side excludes', () => {
+      const item = matchItem({
+        sourceGroups: ['match-group="T1"', 'match-group="T1 T2"'],
+        targetGroups: ['match-group="S1 S2"', 'match-group="S1"'],
+      });
+      expect(violatedConstraints(item, ['S1 T1', 'S2 T1'])).toEqual([]);
+      // S1's match-group excludes T2
+      expect(violatedConstraints(item, ['S1 T2'])).toEqual(['match-group']);
+      // T2's match-group excludes S2
+      expect(violatedConstraints(item, ['S2 T2'])).toEqual(['match-group']);
+    });
+
+    // A match target with match-max 0 takes the pair twice, so only match-group is broken
+    it('reports a duplicated excluded pair every time', () => {
+      const item = matchItem({ sourceGroups: ['match-group="T1"', ''] });
+      expect(violatedConstraints(item, ['S1 T2', 'S1 T2'])).toEqual(['match-group', 'match-group']);
+    });
+
+    it('rejects a reversed pair and a pair within one set', () => {
+      expect(violatedConstraints(matchItem(), ['T1 S1'])).toEqual(['pairing']);
+      expect(violatedConstraints(matchItem(), ['S1 S2'])).toEqual(['pairing']);
+    });
+
+    it('names the choice and the target in its messages', () => {
+      const item = matchItem({ sourceGroups: ['match-group="T1"', ''] });
+      try {
+        validateSubmission({ RESPONSE: ['S1 T2', 'S1 S2'] }, parseItem(item));
+        expect.unreachable();
+      } catch (e) {
+        expect((e as ResponseValidationError).errors.map((error) => error.message)).toEqual([
+          'Choice S1 can\'t be paired with Target T2',
+          '"S1 S2" doesn\'t pair a choice with a target of the interaction',
+        ]);
+      }
+    });
+  });
+});
+
+/**
  * max-choices and max-associations default to 1 when missing; only 0 means no
  * limit (QTI 3 Information Model, ChoiceInteraction, HotTextInteraction,
  * HotspotInteraction, MatchInteraction and GapMatchInteraction)
@@ -857,7 +996,7 @@ describe('blank responses count as unanswered', () => {
 
   it('counts only the real associations of a gap match response', () => {
     const doc = parseItem(makeGapMatchItem('max-associations="1"'));
-    expect(violations(doc, ['G1 GAP1', ''])).toEqual([]);
+    expect(violations(doc, ['G1 gap1', ''])).toEqual([]);
   });
 
   it('checks a blank text entry against its pattern-mask the same as null', () => {

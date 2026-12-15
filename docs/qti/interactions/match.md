@@ -26,7 +26,7 @@ Note: QTI 3 types `match-group` as an IdentifierList and describes it only as "a
 | match-max | advanced | :white_check_mark: | limits associations per choice |
 | fixed | advanced | :white_check_mark: | respected during shuffle |
 | match-min | not in checklist | :white_check_mark: | client-side validity and constraint text; pre-allocates a target column's slots |
-| match-group | not in checklist | :white_check_mark: | the choices of the other set it may pair with (see note); when every source names exactly one target and every target is named, each target column gets its own bank |
+| match-group | not in checklist | :white_check_mark: | client + server validation; the choices of the other set it may pair with (see note); when every source names exactly one target and every target is named, each target column gets its own bank |
 | template-identifier | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
 | show-hide | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
 

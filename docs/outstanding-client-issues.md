@@ -144,6 +144,18 @@ attribute differently (as with moves at max-associations, fixed in one first).
 association model, with gap match using it and treating gaps as capacity-1 targets. Needs a
 design pass.
 
+## The client and core each keep a copy of the match-group rule
+
+**Issue:** the client decides which pairings to offer with `matchGroupsAllow`
+(`transformer/handlers/matchGroup.ts`), and cutie-core rejects submitted pairs with its own
+`allowsPairing` (`packages/cutie-core/src/lib/interactionHelpers/pairings.ts`). The two agree
+today, and each has a comment pointing to the other.
+
+**Impact:** if they drift, the client can offer a pairing that the server rejects on submission.
+
+**Possible direction:** share one implementation between the packages, or test both against the
+same cases.
+
 ## Drag payloads paste as id strings
 
 **Issue:** gap match and match set `text/plain` drag data (`choice:<id>`, `gap:<id>`,
