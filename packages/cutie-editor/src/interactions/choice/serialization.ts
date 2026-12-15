@@ -3,6 +3,7 @@ import type { SerializationContext } from '../../serialization/slateToXml.js';
 import type { ConvertChildrenFn, ParserContext } from '../../serialization/xmlToSlate.js';
 import { createXmlElement } from '../../serialization/xmlUtils.js';
 import type { SlateElement, XmlNode } from '../../types.js';
+import { choiceCardinality } from './cardinality.js';
 
 /**
  * Create a default response declaration for a choice interaction
@@ -15,7 +16,7 @@ function createDefaultResponseDeclaration(
     tagName: 'qti-response-declaration',
     attributes: {
       identifier: responseIdentifier,
-      cardinality: maxChoices === '1' ? 'single' : 'multiple',
+      cardinality: choiceCardinality(maxChoices, 0),
       'base-type': 'identifier',
     },
     children: [],
