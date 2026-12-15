@@ -118,10 +118,12 @@ export function getCorrectResponse(itemDoc: Document, identifier: string): unkno
 }
 
 /**
- * Read an optional numeric bound attribute, or null when it is absent
+ * Read an optional xs:double attribute: null when absent, NaN when it isn't in
+ * XSD double lexical form (an authoring error, as for authored float values in
+ * parseValue). A NaN bound clamps nothing.
  */
-function parseBound(element: Element, name: string): number | null {
-  return element.hasAttribute(name) ? parseFloat(element.getAttribute(name)!) : null;
+function readDoubleAttribute(element: Element, name: string): number | null {
+  return element.hasAttribute(name) ? parseFloatLexical(element.getAttribute(name)!) ?? NaN : null;
 }
 
 /**
@@ -141,7 +143,7 @@ export function getResponseMapping(itemDoc: Document, identifier: string): Respo
   const mappingElement = declaration?.getElementsByTagName('qti-mapping')[0];
   if (!declaration || !mappingElement) return null;
 
-  const defaultValue = parseFloat(mappingElement.getAttribute('default-value') || '0');
+  const defaultValue = readDoubleAttribute(mappingElement, 'default-value') ?? 0;
 
   const baseType = declaration.getAttribute('base-type') || 'identifier';
   // case-sensitive applies to string matching only; identifiers (and the pairs
@@ -158,7 +160,7 @@ export function getResponseMapping(itemDoc: Document, identifier: string): Respo
     if (mapKey && mappedValue) {
       mapEntries.push({
         mapKey: parseMapKey(mapKey, baseType),
-        mappedValue: parseFloat(mappedValue),
+        mappedValue: readDoubleAttribute(entry, 'mapped-value')!,
         caseSensitive
       });
     }
@@ -166,8 +168,8 @@ export function getResponseMapping(itemDoc: Document, identifier: string): Respo
 
   return {
     defaultValue,
-    lowerBound: parseBound(mappingElement, 'lower-bound'),
-    upperBound: parseBound(mappingElement, 'upper-bound'),
+    lowerBound: readDoubleAttribute(mappingElement, 'lower-bound'),
+    upperBound: readDoubleAttribute(mappingElement, 'upper-bound'),
     entries: mapEntries
   };
 }
@@ -302,7 +304,7 @@ export function getAreaMapping(itemDoc: Document, identifier: string): AreaMappi
   const areaMappingElement = declaration?.getElementsByTagName('qti-area-mapping')[0];
   if (!areaMappingElement) return null;
 
-  const defaultValue = parseFloat(areaMappingElement.getAttribute('default-value') || '0');
+  const defaultValue = readDoubleAttribute(areaMappingElement, 'default-value') ?? 0;
 
   const areaMapEntries: AreaMapEntry[] = [];
   const entryElements = areaMappingElement.getElementsByTagName('qti-area-map-entry');
@@ -317,15 +319,15 @@ export function getAreaMapping(itemDoc: Document, identifier: string): AreaMappi
       areaMapEntries.push({
         shape,
         coords: coords.split(',').map(c => parseFloat(c.trim())),
-        mappedValue: parseFloat(mappedValue)
+        mappedValue: readDoubleAttribute(entry, 'mapped-value')!
       });
     }
   }
 
   return {
     defaultValue,
-    lowerBound: parseBound(areaMappingElement, 'lower-bound'),
-    upperBound: parseBound(areaMappingElement, 'upper-bound'),
+    lowerBound: readDoubleAttribute(areaMappingElement, 'lower-bound'),
+    upperBound: readDoubleAttribute(areaMappingElement, 'upper-bound'),
     entries: areaMapEntries
   };
 }

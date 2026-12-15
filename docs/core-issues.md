@@ -109,10 +109,6 @@ and cutie-client needs `qti-end-attempt-interaction`, which the item uses for
 its hint and solution requests (`HINTREQUEST`, `SOLREQUEST`). With those, it
 belongs with the spec examples in the example app, next to `template_image.xml`.
 
-Related: attributes like `min` and `max` on `qti-random-integer` can't take
-variable references, which the spec allows. In QTI 3 these are bare
-identifiers, not the `{VAR}` syntax of QTI 2.x.
-
 ## Identifier attributes written with spaces aren't found
 
 **File:** `packages/cutie-core/src/lib/expressionEvaluator/base.ts`
@@ -122,13 +118,18 @@ identifiers, not the `{VAR}` syntax of QTI 2.x.
 `IdentifierDType`, an `xs:NCName`, and NCName collapses whitespace. So ` I `
 is a valid spelling of `I`.
 
-**Cutie:** only `n`, `number-repeats`, `figures`, and `min` and `max` on
-`qti-any-n` (`resolveIntOrIdentifier`), and the list in `match-group`, ignore
-whitespace around an identifier. Other identifier attributes are used as
-written, so ` I ` doesn't refer to `I`. The effect depends on the element:
-`qti-variable` is NULL, `qti-map-response` and `qti-map-response-point` give 0,
-and `qti-set-outcome-value` and `qti-set-template-value` store the value under
-the padded name, leaving the real variable unchanged.
+**Cutie:** only these ignore whitespace around an identifier:
+- `n`, `number-repeats`, `figures`, `min` and `max` on `qti-any-n`, `min`, `max`
+  and `step` on `qti-random-integer`, and `min` and `max` on `qti-random-float`.
+  They share a trim: `literalOrVariable` (`expressionEvaluator/base.ts`), behind
+  `resolveIntOrIdentifier` and `resolveFloatOrIdentifier`.
+- the list in `match-group`.
+
+Other identifier attributes are used as written, so ` I ` doesn't refer to `I`.
+The effect depends on the element: `qti-variable` is NULL, `qti-map-response`
+and `qti-map-response-point` give 0, and `qti-set-outcome-value` and
+`qti-set-template-value` store the value under the padded name, leaving the real
+variable unchanged.
 
 **Suggested fix:** read identifier attributes through one shared reader that
 trims XML whitespace, and use it everywhere an identifier attribute is read.
@@ -226,28 +227,57 @@ sanitized template, such as another QTI renderer or a schema validator.
 the markup on an element the schema allows `data-*` on, such as a `div` core
 inserts as the item body's first child.
 
-## Float-typed attributes are read with `parseFloat`
+## Map entries missing a required attribute are skipped
 
-**Files:** `packages/cutie-core/src/lib/responseDeclarations.ts` (`parseBound`,
-`getResponseMapping`, `getAreaMapping`) and
-`packages/cutie-core/src/lib/expressionEvaluator/utility.ts`
-(`evaluateRandomFloat`)
+**File:** `packages/cutie-core/src/lib/responseDeclarations.ts`
+(`getResponseMapping`, `getAreaMapping`)
 
-**Spec:** `lower-bound`, `upper-bound`, `default-value` and `mapped-value` (on
-`qti-mapping`, `qti-area-mapping` and their entries) are doubles, whose XML
-lexical forms are decimal numerals, `INF`, `-INF` and `NaN`. `min` and `max` on
-`qti-random-float` are a double or a variable reference (Information Model
-§7.33.1, §7.33.2).
+**Spec:** `map-key` and `mapped-value` on `qti-map-entry` (Information Model
+Table 7.21), and `shape`, `coords` and `mapped-value` on `qti-area-map-entry`
+(Table 7.4), are required.
 
-**Cutie:** all of these are read with `parseFloat`. It ignores trailing
-characters, so `1.5abc` is read as 1.5, and it reads `INF` as NaN. Float values
-and float map keys use the strict `parseFloatLexical`. `evaluateRandomFloat`
-doesn't resolve variable references either, so a `min` or `max` naming a
-variable is read as NaN.
+**Cutie:** an entry with one of these missing or empty is skipped silently. A
+missing required operator attribute throws instead (`figures` on
+`qti-round-to`, `max` on `qti-random-float` and `qti-random-integer`).
 
-**Suggested fix:** read these attributes with `parseFloatLexical`, and decide
-what one that isn't a float becomes. For `qti-random-float`, resolve a variable
-reference before parsing.
+**Suggested fix:** decide between throwing and skipping. Throwing breaks the
+whole item, but no sample or example item has such an entry.
+
+## Random operators don't check their range
+
+**File:** `packages/cutie-core/src/lib/expressionEvaluator/utility.ts`
+(`evaluateRandomInteger`, `evaluateRandomFloat`)
+
+**Spec:** both select a value from [`min`, `max`] (Information Model §7.33,
+§7.34). For `qti-random-integer`, the values are `min` + `step` × n.
+
+**Cutie:**
+- A `step` of 0 divides by zero, and a negative one gives an empty or negative
+  range, so the result can be NaN or outside [`min`, `max`].
+- `min` greater than `max` gives values outside the range: for
+  `qti-random-float`, a value between `max` and `min`.
+
+`min`, `max` and `step` can come from variables, so template processing can
+produce either case.
+
+**Suggested fix:** give NULL for both, as for an operator attribute that doesn't
+resolve.
+
+## Percentage area coordinates are read as pixels
+
+**File:** `packages/cutie-core/src/lib/responseDeclarations.ts` (`getAreaMapping`)
+
+**Spec:** `coords` is a list of integers, each with an optional `%`
+(`CoordsDType`).
+
+**Cutie:** each one is read with `parseFloat`, so `50%` is read as 50 pixels.
+Decimals and trailing text are accepted too.
+
+**Impact:** low. The client doesn't support select point or hotspot
+interactions.
+
+**Suggested fix:** read them with `parseInteger`, and resolve `%` against the
+image size, or reject it.
 
 ## A float response submitted as non-float text is marked wrong or throws
 

@@ -308,6 +308,22 @@ describe('deriveMaxScore', () => {
 
       expect(deriveMaxScore(itemDoc, {})).toBe(2);
     });
+
+    test.each([
+      ['an INF mapped value has no maximum', '', 'INF', null],
+      ['an INF mapped value is capped at upper-bound', 'upper-bound="4"', 'INF', 4],
+      ['a mapped value that is not a number has no maximum', '', '2abc', null],
+    ])('%s', (_label, attributes, mappedValue, expected) => {
+      const itemDoc = parseXML(`
+        <qti-assessment-item>
+          <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+            <qti-mapping ${attributes}><qti-map-entry map-key="A" mapped-value="${mappedValue}"/></qti-mapping>
+          </qti-response-declaration>
+        </qti-assessment-item>
+      `);
+
+      expect(deriveMaxScore(itemDoc, {})).toBe(expected);
+    });
   });
 
   describe('Mapping key case', () => {

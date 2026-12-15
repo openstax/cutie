@@ -1,4 +1,4 @@
-import { inferResponseMaxScore } from './deriveMaxScore.js';
+import { finiteNumber, inferResponseMaxScore } from './deriveMaxScore.js';
 import {
   compareResponseValues,
   getAreaMapping,
@@ -57,8 +57,9 @@ export function evaluateResponse(
  *    ResponseDeclaration correctResponse), so a response worth at least as
  *    much is a full-credit answer. The answer key grades a single value by
  *    the same rule (see gradeMapped in keyGrade.ts).
- * 2. Without a correct response, or one that maps to nothing, the most the
- *    mapping can award where that can be inferred (see inferResponseMaxScore).
+ * 2. Without a correct response, or one that maps to nothing or to a value that
+ *    isn't finite, the most the mapping can award where that can be inferred
+ *    (see inferResponseMaxScore).
  *
  * This is a reference, not a bound: another response may map higher.
  *
@@ -70,8 +71,8 @@ export function getResponseFullCredit(itemDoc: Document, identifier: string): nu
 
   const correctValue = getCorrectResponse(itemDoc, identifier);
   if (correctValue !== null) {
-    const correctMapped = mapResponseValue(itemDoc, identifier, { [identifier]: correctValue });
-    if (correctMapped > 0) return correctMapped;
+    const correctMapped = finiteNumber(mapResponseValue(itemDoc, identifier, { [identifier]: correctValue }));
+    if (correctMapped !== null && correctMapped > 0) return correctMapped;
   }
 
   const inferredMax = inferResponseMaxScore(itemDoc, identifier);

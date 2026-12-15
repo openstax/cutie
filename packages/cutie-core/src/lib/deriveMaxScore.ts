@@ -145,6 +145,11 @@ export function inferExpressionMaxScore(
   }
 }
 
+/** A value as a finite number, or null when it isn't one: no maximum is inferred from it */
+export function finiteNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
 /**
  * Infers the most a response's mapping (qti-mapping or qti-area-mapping) can
  * award. Single cardinality takes the best entry. Multiple and ordered
@@ -152,13 +157,19 @@ export function inferExpressionMaxScore(
  * count, by its max-choices (its maxChoices hook): a selection of that many
  * of its identifiers (its selectable hook), or of that many points. For other
  * interactions how mapped values combine depends on the interaction (gaps,
- * match-max, ...), so no guess is made.
+ * match-max, ...), so no guess is made. Nor is one made when the result isn't
+ * finite, from a mapped value that is INF or isn't a number.
  *
  * @param itemDoc The QTI assessment item document
  * @param identifier The response identifier
  * @returns The inferred maximum, or null if it cannot be determined
  */
 export function inferResponseMaxScore(itemDoc: Document, identifier: string): number | null {
+  return finiteNumber(inferMappingMaximum(itemDoc, identifier));
+}
+
+/** The maximum inferResponseMaxScore infers, before checking that it is finite */
+function inferMappingMaximum(itemDoc: Document, identifier: string): number | null {
   const isSingle = getResponseCardinality(itemDoc, identifier) === 'single';
 
   const mapping = getResponseMapping(itemDoc, identifier);

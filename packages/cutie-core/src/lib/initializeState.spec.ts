@@ -623,6 +623,34 @@ describe('initializeState', () => {
       expect(typeof state.variables.RAND_VAR).toBe('number');
     });
 
+    test('sets template value using qti-random-float between two template variables', () => {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+        <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+          identifier="random-float-variables" title="Random Float Variables">
+          <qti-template-declaration identifier="LO" cardinality="single" base-type="float"/>
+          <qti-template-declaration identifier="HI" cardinality="single" base-type="float"/>
+          <qti-template-declaration identifier="RAND_VAR" cardinality="single" base-type="float"/>
+          <qti-template-processing>
+            <qti-set-template-value identifier="LO">
+              <qti-base-value base-type="float">5.5</qti-base-value>
+            </qti-set-template-value>
+            <qti-set-template-value identifier="HI">
+              <qti-base-value base-type="float">6.5</qti-base-value>
+            </qti-set-template-value>
+            <qti-set-template-value identifier="RAND_VAR">
+              <qti-random-float min="LO" max="HI"/>
+            </qti-set-template-value>
+          </qti-template-processing>
+          <qti-item-body><p>Test</p></qti-item-body>
+        </qti-assessment-item>`;
+
+      const itemDoc = parser.parseFromString(xml, 'text/xml');
+      const state = initializeState(itemDoc);
+
+      expect(state.variables.RAND_VAR).toBeGreaterThanOrEqual(5.5);
+      expect(state.variables.RAND_VAR).toBeLessThanOrEqual(6.5);
+    });
+
     test('sets template value using qti-random from multiple container', () => {
       const xml = `<?xml version="1.0" encoding="UTF-8"?>
         <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"

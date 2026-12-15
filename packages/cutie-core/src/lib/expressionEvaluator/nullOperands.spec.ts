@@ -1,5 +1,5 @@
 import { DOMParser } from '@xmldom/xmldom';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { conditionHolds, evaluateExpression, type SubEvaluate } from './index.js';
 
 const QTI_NS = 'http://www.imsglobal.org/xsd/imsqtiasi_v3p0';
@@ -431,6 +431,108 @@ describe('qti-any-n', () => {
   test.each([['container', C], ['number', X]])('a %s operand fails', (_label, operand) => {
     expect(() => evaluate(anyN('min="1" max="2"', T, operand), null))
       .toThrow('Expected boolean value in <qti-any-n>');
+  });
+});
+
+// QTI 3 Information Model §7.33
+describe('qti-random-float', () => {
+  beforeEach(() => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const randomFloat = (attributes: string, variables: Record<string, unknown> = {}) =>
+    evaluateWith(`<qti-random-float ${attributes}/>`, variables);
+
+  test('picks a value between min and max', () => {
+    expect(randomFloat('min="1" max="3"')).toBe(2);
+  });
+
+  test('min and max can be signed, padded or have an exponent', () => {
+    expect(randomFloat('min=" +1 " max="3e0"')).toBe(2);
+  });
+
+  test('a missing min is 0', () => {
+    expect(randomFloat('max="3"')).toBe(1.5);
+  });
+
+  test('a missing max fails', () => {
+    expect(() => randomFloat('min="1"')).toThrow(/requires a max/);
+  });
+
+  test('min and max can be variable identifiers, of integer variables too', () => {
+    expect(randomFloat('min="MIN" max="MAX"', { MIN: 1, MAX: 3 })).toBe(2);
+    expect(randomFloat('min="MIN" max="MAX"', { MIN: 0.5, MAX: 1.5 })).toBe(1);
+  });
+
+  test.each([
+    ['a number with trailing text', '1.5abc'],
+    ['not an XSD double', 'Infinity'],
+    ['an unbound variable', 'UNBOUND'],
+    ['a NULL variable', 'NULL_VALUE'],
+    ['a string variable', 'TEXT'],
+    ['a container variable', 'LIST'],
+  ])('is NULL when min or max is %s', (_label, value) => {
+    const variables = { NULL_VALUE: null, TEXT: '2', LIST: [2] };
+    expect(randomFloat(`max="${value}"`, variables)).toBeNull();
+    expect(randomFloat(`min="${value}" max="3"`, variables)).toBeNull();
+  });
+
+  test('is NULL when the result is not finite', () => {
+    expect(randomFloat('max="INF"')).toBeNull();
+    expect(randomFloat('min="NaN" max="3"')).toBeNull();
+    expect(randomFloat('max="MAX"', { MAX: Infinity })).toBeNull();
+  });
+});
+
+// QTI 3 Information Model §7.34
+describe('qti-random-integer', () => {
+  beforeEach(() => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const randomInteger = (attributes: string, variables: Record<string, unknown> = {}) =>
+    evaluateWith(`<qti-random-integer ${attributes}/>`, variables);
+
+  test('picks one of min + step * n', () => {
+    // The third of 2, 5, 8 and 11
+    expect(randomInteger('min="2" max="11" step="3"')).toBe(8);
+  });
+
+  test('a missing min is 0 and a missing step is 1', () => {
+    expect(randomInteger('max="1"')).toBe(1);
+    vi.mocked(Math.random).mockReturnValue(0);
+    expect(randomInteger('max="1"')).toBe(0);
+  });
+
+  test('a missing max fails', () => {
+    expect(() => randomInteger('min="1"')).toThrow(/requires a max/);
+  });
+
+  test('min, max and step can be variable identifiers', () => {
+    expect(randomInteger('min="LO" max="HI" step="S"', { LO: 2, HI: 11, S: 3 })).toBe(8);
+  });
+
+  test('min, max and step can be signed or padded', () => {
+    expect(randomInteger('min="+2" max=" +4 " step=" 1"')).toBe(3);
+  });
+
+  test.each([
+    ['not an integer', '2.5'],
+    ['an integer with trailing text', '3abc'],
+    ['an unbound variable', 'UNBOUND'],
+    ['a float variable', 'FLOAT'],
+    ['a NULL variable', 'NULL_VALUE'],
+  ])('is NULL when min, max or step is %s', (_label, value) => {
+    const variables = { FLOAT: 2.5, NULL_VALUE: null };
+    expect(randomInteger(`max="${value}"`, variables)).toBeNull();
+    expect(randomInteger(`min="${value}" max="9"`, variables)).toBeNull();
+    expect(randomInteger(`max="9" step="${value}"`, variables)).toBeNull();
   });
 });
 

@@ -1,6 +1,14 @@
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
-import { canMappingBeNegative, compareResponseValues, getFormulaMode, mapResponse } from './responseDeclarations.js';
+import {
+  canMappingBeNegative,
+  compareResponseValues,
+  getAreaMapping,
+  getFormulaMode,
+  getResponseMapping,
+  mapResponse,
+  mapResponsePoint,
+} from './responseDeclarations.js';
 
 const parseXML = (xml: string): Document => new DOMParser().parseFromString(xml, 'text/xml');
 
@@ -34,6 +42,84 @@ describe('canMappingBeNegative', () => {
 
   test('a response without a mapping', () => {
     expect(canMappingBeNegative(mappedItem('single', '', '1'), 'UNMAPPED')).toBe(false);
+  });
+});
+
+// The attributes of a mapping and its entries are XSD doubles (QTI 3
+// Information Model Tables 5.88, 7.21, 5.5 and 7.4)
+describe.each([
+  {
+    name: 'qti-mapping',
+    read: getResponseMapping,
+    score: mapResponse,
+    declaration: (attributes: string, mappedValue: string) => `
+      <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+        <qti-mapping ${attributes}><qti-map-entry map-key="A" mapped-value="${mappedValue}"/></qti-mapping>
+      </qti-response-declaration>`,
+    response: 'A',
+  },
+  {
+    name: 'qti-area-mapping',
+    read: getAreaMapping,
+    score: mapResponsePoint,
+    declaration: (attributes: string, mappedValue: string) => `
+      <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="point">
+        <qti-area-mapping ${attributes}>
+          <qti-area-map-entry shape="rect" coords="0,0,10,10" mapped-value="${mappedValue}"/>
+        </qti-area-mapping>
+      </qti-response-declaration>`,
+    response: '5 5',
+  },
+])('$name: numeric attributes', ({ read, score, declaration, response }) => {
+  const itemDoc = (attributes: string, mappedValue: string) =>
+    parseXML(`<qti-assessment-item>${declaration(attributes, mappedValue)}</qti-assessment-item>`);
+  const readMapping = (attributes: string, mappedValue = '1') => read(itemDoc(attributes, mappedValue), 'RESPONSE');
+  const scoreFor = (attributes: string, mappedValue: string) =>
+    score(itemDoc(attributes, mappedValue), 'RESPONSE', { RESPONSE: response });
+
+  test('can be padded or have an exponent', () => {
+    const mapping = readMapping('upper-bound="1e1"', ' 1.5 ');
+    expect(mapping?.entries[0].mappedValue).toBe(1.5);
+    expect(mapping?.upperBound).toBe(10);
+  });
+
+  test('can be INF or -INF', () => {
+    const mapping = readMapping('default-value="INF" lower-bound="-INF" upper-bound="INF"', '-INF');
+    expect(mapping?.defaultValue).toBe(Infinity);
+    expect(mapping?.lowerBound).toBe(-Infinity);
+    expect(mapping?.upperBound).toBe(Infinity);
+    expect(mapping?.entries[0].mappedValue).toBe(-Infinity);
+  });
+
+  test('an infinite bound does not clamp', () => {
+    expect(scoreFor('lower-bound="-INF" upper-bound="INF"', '-5')).toBe(-5);
+  });
+
+  test('an infinite mapped value is clamped to the bound', () => {
+    expect(scoreFor('upper-bound="5"', 'INF')).toBe(5);
+  });
+
+  test('are NaN when they are not XSD doubles', () => {
+    const mapping = readMapping('default-value="0.5x" lower-bound="0x1" upper-bound="0.5abc"', '1.5abc');
+    expect(mapping?.defaultValue).toBeNaN();
+    expect(mapping?.lowerBound).toBeNaN();
+    expect(mapping?.upperBound).toBeNaN();
+    expect(mapping?.entries[0].mappedValue).toBeNaN();
+  });
+
+  test('a bound that is not an XSD double does not clamp', () => {
+    expect(scoreFor('upper-bound="0.5abc"', '1')).toBe(1);
+  });
+
+  test('when missing, the default is 0 and there are no bounds', () => {
+    const mapping = readMapping('');
+    expect(mapping?.defaultValue).toBe(0);
+    expect(mapping?.lowerBound).toBeNull();
+    expect(mapping?.upperBound).toBeNull();
+  });
+
+  test('an empty default is NaN, not 0', () => {
+    expect(readMapping('default-value=""')?.defaultValue).toBeNaN();
   });
 });
 

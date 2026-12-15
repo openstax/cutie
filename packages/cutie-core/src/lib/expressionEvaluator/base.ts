@@ -2,7 +2,7 @@
  * Base value and variable operators
  */
 
-import { parseInteger, parseValue, trimXmlWhitespace } from '../../utils/typeParser.js';
+import { parseFloatLexical, parseInteger, parseValue, trimXmlWhitespace } from '../../utils/typeParser.js';
 
 /**
  * Evaluate qti-base-value element
@@ -41,13 +41,52 @@ export function evaluateMathConstant(element: Element): number {
 }
 
 /**
+ * The value of an attribute that is a literal or a bare variable identifier:
+ * the parsed literal, else the variable's value. XML whitespace padding is
+ * ignored around either.
+ */
+function literalOrVariable(
+  value: string,
+  variables: Record<string, unknown>,
+  parse: (text: string) => number | null
+): unknown {
+  const text = trimXmlWhitespace(value);
+  return parse(text) ?? variables[text];
+}
+
+/**
  * Resolve an IntOrIdentifier (Table 9.3.2) or IntegerOrVariableRef (Tables
  * 9.3.3, 7.49) attribute: an integer literal, which may have a sign, or a bare
  * variable identifier whose value is used. XML whitespace padding is ignored
  * around either. Returns null when the result isn't an integer.
  */
 export function resolveIntOrIdentifier(value: string, variables: Record<string, unknown>): number | null {
-  const text = trimXmlWhitespace(value);
-  const resolved = parseInteger(text) ?? variables[text];
+  const resolved = literalOrVariable(value, variables, parseInteger);
   return Number.isInteger(resolved) ? (resolved as number) : null;
+}
+
+/**
+ * Resolve a FloatOrVariableRef attribute (Table 9.3.1): an XSD double literal,
+ * or a bare variable identifier whose value is used. INF and NaN are read as
+ * doubles, not identifiers. XML whitespace padding is ignored around either.
+ * Returns null when the result isn't a number.
+ */
+export function resolveFloatOrIdentifier(value: string, variables: Record<string, unknown>): number | null {
+  const resolved = literalOrVariable(value, variables, parseFloatLexical);
+  return typeof resolved === 'number' ? resolved : null;
+}
+
+/**
+ * Resolve an optional attribute with one of the resolvers above, or give its
+ * fallback when the attribute is absent. Returns null when it is present but
+ * doesn't resolve.
+ */
+export function optionalAttribute(
+  element: Element,
+  name: string,
+  fallback: number,
+  resolve: (value: string, variables: Record<string, unknown>) => number | null,
+  variables: Record<string, unknown>
+): number | null {
+  return element.hasAttribute(name) ? resolve(element.getAttribute(name)!, variables) : fallback;
 }

@@ -109,4 +109,13 @@ describe('getResponseFullCredit', () => {
       </qti-response-declaration>`, '');
     expect(getResponseFullCredit(unmapped, 'RESPONSE')).toBeNull();
   });
+
+  test('is null when the correct response maps to INF', () => {
+    const itemDoc = item(`
+      <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+        <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
+        <qti-mapping><qti-map-entry map-key="A" mapped-value="INF"/></qti-mapping>
+      </qti-response-declaration>`, '');
+    expect(getResponseFullCredit(itemDoc, 'RESPONSE')).toBeNull();
+  });
 });
