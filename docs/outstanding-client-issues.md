@@ -223,20 +223,26 @@ fields (`PropertyField` with `type="count"`), and consider a native
 `type="number"` input like theirs.
 
 
-## Typing into Max Choices drops correct answers on the way
+## Renaming or deleting a choice leaves its correct value and mapping entries behind
 
-**Issue:** the editor's choice properties panel (`cutie-editor`
-`interactions/choice/PropertiesPanel.tsx`) saves Max Choices on every
-keystroke. When it saves `1`, it switches the response to single cardinality
-and keeps only the first correct answer. Typing `10` or `12` passes through `1`
-on the way, so that runs mid-edit. This is an editor problem; it's logged here
-because there is no editor issues file yet.
+**Issue:** the editor's simple choice panel (`cutie-editor`
+`elements/simpleChoice/PropertiesPanel.tsx`) rewrites only the choice's own
+identifier when it's renamed, and deleting a choice doesn't touch the response
+declaration either. The interaction's correct response and mapping keep the old
+identifier. The choice panel now lists such values as "X (no matching choice)"
+so they can be unchecked, but nothing cleans them up. This is an editor
+problem; it's logged here because there is no editor issues file yet.
 
-**Impact:** an author who types a two-digit Max Choices starting with 1 loses
-all but one correct answer, with no warning.
+**Impact:** after a rename, the item's correct answer and mapping point at a
+choice that doesn't exist, so a learner can't get full credit until the author
+fixes it by hand.
 
-**Possible direction:** apply the cardinality change only when the field is
-committed (on blur), or keep the dropped correct values until the edit ends.
+**Possible direction:** when a choice is renamed, rewrite its identifier in the
+correct response and map entries. When one is deleted, decide with the user
+whether to remove its values or keep them flagged, given the never-lose-data
+rule. The cleanup must write the declaration through `withChoiceCardinality`
+(`interactions/choice/cardinality.ts`), so cardinality stays in step with the
+correct values.
 
 
 ## The editor can lower a max below a hidden min

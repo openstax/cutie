@@ -1,7 +1,9 @@
+import { useId, useLayoutEffect, useRef } from 'react';
 import type { Path } from 'slate';
 import { PropertyField } from '../../components/properties/PropertyField.js';
 import { ShuffleRadioGroup } from '../../components/properties/ShuffleRadioGroup.js';
 import { PropertyCheckbox } from '../../components/properties/PropertyCheckbox.js';
+import { PropertyError } from '../../components/properties/PropertyError.js';
 import { ToggleableFormSection } from '../../components/properties/ToggleableFormSection.js';
 import { MappingMetadataFields } from '../../components/properties/MappingMetadataFields.js';
 import { MapEntryList } from '../../components/properties/MapEntryList.js';
@@ -13,7 +15,6 @@ import {
   removeCorrectResponse,
   addEmptyCorrectResponse,
   updateIdentifier,
-  updateCardinality,
 } from '../../utils/responseDeclaration.js';
 import {
   hasMapping,
@@ -25,6 +26,10 @@ import {
   type MapEntry,
 } from '../../utils/mappingDeclaration.js';
 import { minAboveMaxError } from '../../utils/countLimits.js';
+import { choiceCardinality, withChoiceCardinality } from './cardinality.js';
+
+const TOO_MANY_CORRECT_WARNING =
+  'Max Choices is 1, so learners can pick only one answer. Uncheck all but one correct answer.';
 
 interface ChoicePropertiesPanelProps {
   element: QtiChoiceInteraction;
@@ -61,13 +66,39 @@ export function ChoicePropertiesPanel({
   onUpdate,
 }: ChoicePropertiesPanelProps): React.JSX.Element {
   const attrs = element.attributes;
-  const isSingleCardinality = attrs['max-choices'] === '1';
-  const cardinality = isSingleCardinality ? 'single' : 'multiple';
 
   const responseDecl = element.responseDeclaration;
   const correctValues = getCorrectValues(responseDecl);
   const hasCorrectAnswer = hasCorrectResponse(responseDecl);
   const choiceIdentifiers = getChoiceIdentifiers(element);
+  // Correct values whose choice was renamed or deleted still get a control,
+  // so the author can see and uncheck them
+  const orphanedValues = correctValues.filter(v => !choiceIdentifiers.includes(v));
+  const answerOptions = [
+    ...choiceIdentifiers.map(identifier => ({ identifier, label: identifier })),
+    ...orphanedValues.map(identifier => ({ identifier, label: `${identifier} (no matching choice)` })),
+  ];
+  // Duplicate correct values (only from imported XML) count toward cardinality
+  // but share one control, so unchecking it clears every copy
+  const isSingleCardinality = choiceCardinality(attrs['max-choices'], correctValues.length) === 'single';
+  const tooManyCorrect = attrs['max-choices'] === '1' && !isSingleCardinality;
+  const warningId = useId();
+  const fieldsetRef = useRef<HTMLFieldSetElement>(null);
+  const focusCheckedRadio = useRef(false);
+
+  // Unchecking down to one answer swaps the checkboxes for radios, which
+  // unmounts the focused checkbox; move focus to the checked radio instead
+  useLayoutEffect(() => {
+    if (!focusCheckedRadio.current || !isSingleCardinality) return;
+    focusCheckedRadio.current = false;
+    const fieldset = fieldsetRef.current;
+    if (!fieldset) return;
+    const target = fieldset.querySelector<HTMLInputElement>('input[type="radio"]:checked')
+      ?? fieldset.querySelector<HTMLInputElement>('input[type="radio"]')
+      ?? fieldset;
+    target.focus();
+  }, [isSingleCardinality]);
+
   const minChoicesError = minAboveMaxError({
     min: attrs['min-choices'],
     max: attrs['max-choices'],
@@ -75,6 +106,10 @@ export function ChoicePropertiesPanel({
     minLabel: 'Min Choices',
     maxLabel: 'Max Choices',
   });
+
+  /** Save, with the cardinality the attributes and correct values need */
+  const save = (newAttrs: typeof attrs, decl: XmlNode) =>
+    onUpdate(path, newAttrs, withChoiceCardinality(decl, newAttrs['max-choices']));
 
   const handleAttributeChange = (key: string, value: string) => {
     const newAttrs = { ...attrs };
@@ -87,33 +122,19 @@ export function ChoicePropertiesPanel({
       newAttrs[key] = value;
     }
 
-    let updatedDecl = responseDecl;
-
     // If response-identifier changed, update it in the response declaration too
-    if (key === 'response-identifier') {
-      updatedDecl = updateIdentifier(updatedDecl, value);
-    }
+    const updatedDecl = key === 'response-identifier'
+      ? updateIdentifier(responseDecl, value)
+      : responseDecl;
 
-    // If max-choices changed, update the cardinality in the response declaration
-    if (key === 'max-choices') {
-      const newCardinality = value === '1' ? 'single' : 'multiple';
-      updatedDecl = updateCardinality(updatedDecl, newCardinality);
-      // If switching to single cardinality and there are multiple correct values, keep only the first
-      if (newCardinality === 'single' && correctValues.length > 1) {
-        updatedDecl = setCorrectValues(updatedDecl, [correctValues[0]], 'single');
-      }
-    }
-
-    onUpdate(path, newAttrs, updatedDecl);
+    save(newAttrs, updatedDecl);
   };
 
   const handleToggleCorrectAnswer = (enabled: boolean) => {
     if (enabled) {
-      const updatedDecl = addEmptyCorrectResponse(responseDecl);
-      onUpdate(path, attrs, updatedDecl);
+      save(attrs, addEmptyCorrectResponse(responseDecl));
     } else {
-      const updatedDecl = removeCorrectResponse(responseDecl);
-      onUpdate(path, attrs, updatedDecl);
+      save(attrs, removeCorrectResponse(responseDecl));
     }
   };
 
@@ -134,8 +155,10 @@ export function ChoicePropertiesPanel({
       newValues = newValues.filter(v => v !== choiceId);
     }
 
-    const newDecl = setCorrectValues(responseDecl, newValues, cardinality);
-    onUpdate(path, attrs, newDecl);
+    if (!isSingleCardinality && choiceCardinality(attrs['max-choices'], newValues.length) === 'single') {
+      focusCheckedRadio.current = true;
+    }
+    save(attrs, setCorrectValues(responseDecl, newValues));
   };
 
   // Mapping data
@@ -150,22 +173,18 @@ export function ChoicePropertiesPanel({
 
   const handleToggleMapping = (enabled: boolean) => {
     if (enabled) {
-      const updatedDecl = addEmptyMapping(responseDecl, 0);
-      onUpdate(path, attrs, updatedDecl);
+      save(attrs, addEmptyMapping(responseDecl, 0));
     } else {
-      const updatedDecl = removeMapping(responseDecl);
-      onUpdate(path, attrs, updatedDecl);
+      save(attrs, removeMapping(responseDecl));
     }
   };
 
   const handleMappingMetadataChange = (metadata: MappingMetadata) => {
-    const updatedDecl = updateMapping(responseDecl, metadata, mappingEntries);
-    onUpdate(path, attrs, updatedDecl);
+    save(attrs, updateMapping(responseDecl, metadata, mappingEntries));
   };
 
   const handleMappingEntriesChange = (entries: MapEntry[]) => {
-    const updatedDecl = updateMapping(responseDecl, mappingMetadata, entries);
-    onUpdate(path, attrs, updatedDecl);
+    save(attrs, updateMapping(responseDecl, mappingMetadata, entries));
   };
 
   const handleAddMappingEntry = () => {
@@ -207,7 +226,7 @@ export function ChoicePropertiesPanel({
 
       <ShuffleRadioGroup
         attributes={attrs}
-        onChange={(newAttrs) => onUpdate(path, newAttrs, responseDecl)}
+        onChange={(newAttrs) => save(newAttrs, responseDecl)}
       />
 
       <ToggleableFormSection
@@ -215,14 +234,19 @@ export function ChoicePropertiesPanel({
         enabled={hasCorrectAnswer}
         onToggle={handleToggleCorrectAnswer}
       >
-        <fieldset className="radio-fieldset">
+        <fieldset
+          ref={fieldsetRef}
+          className="radio-fieldset"
+          tabIndex={-1}
+          aria-describedby={tooManyCorrect ? warningId : undefined}
+        >
           <legend className="radio-fieldset-legend">
             {isSingleCardinality ? 'Correct answer' : 'Correct answers'}
           </legend>
 
           {isSingleCardinality ? (
             // Radio buttons for single cardinality
-            choiceIdentifiers.map((identifier, i) => (
+            answerOptions.map(({ identifier, label }, i) => (
               <label key={`${i}-${identifier}`} className="radio-option">
                 <input
                   type="radio"
@@ -230,24 +254,26 @@ export function ChoicePropertiesPanel({
                   checked={correctValues.includes(identifier)}
                   onChange={() => handleCorrectValueToggle(identifier, true)}
                 />
-                <span>{identifier}</span>
+                <span>{label}</span>
               </label>
             ))
           ) : (
             // Checkboxes for multiple cardinality
-            choiceIdentifiers.map((identifier, i) => (
+            answerOptions.map(({ identifier, label }, i) => (
               <PropertyCheckbox
                 key={`${i}-${identifier}`}
-                label={identifier}
+                label={label}
                 checked={correctValues.includes(identifier)}
                 onChange={(checked) => handleCorrectValueToggle(identifier, checked)}
               />
             ))
           )}
 
-          {choiceIdentifiers.length === 0 && (
+          {answerOptions.length === 0 && (
             <p className="property-empty-state">No choices available yet.</p>
           )}
+
+          <PropertyError id={warningId} message={tooManyCorrect ? TOO_MANY_CORRECT_WARNING : undefined} />
         </fieldset>
       </ToggleableFormSection>
 

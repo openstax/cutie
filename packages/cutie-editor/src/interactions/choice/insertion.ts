@@ -1,5 +1,6 @@
 import { Editor, Element, Transforms } from 'slate';
 import { generateUniqueResponseId } from '../../utils/idGenerator.js';
+import { choiceCardinality } from './cardinality.js';
 
 /**
  * Insert a choice interaction at the current selection
@@ -64,7 +65,7 @@ export function insertChoiceInteraction(
       tagName: 'qti-response-declaration',
       attributes: {
         identifier: responseId,
-        cardinality: maxChoices === '1' ? 'single' : 'multiple',
+        cardinality: choiceCardinality(maxChoices, 0),
         'base-type': 'identifier',
       },
       children: [],

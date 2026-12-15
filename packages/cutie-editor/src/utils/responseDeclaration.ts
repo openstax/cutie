@@ -73,17 +73,12 @@ export function getCorrectValue(decl: XmlNode): string {
 
 /**
  * Set multiple correct values in a response declaration (for choice interactions)
- * Also updates the cardinality attribute
  */
-export function setCorrectValues(
-  decl: XmlNode,
-  values: string[],
-  cardinality: 'single' | 'multiple'
-): XmlNode {
-  // Clone the declaration with updated cardinality, removing old correct response
+export function setCorrectValues(decl: XmlNode, values: string[]): XmlNode {
+  // Clone the declaration, removing old correct response
   const newDecl: XmlNode = {
     tagName: decl.tagName,
-    attributes: { ...decl.attributes, cardinality },
+    attributes: { ...decl.attributes },
     children: decl.children.filter(
       (c): c is XmlNode => typeof c !== 'string' && c.tagName !== 'qti-correct-response'
     ),
