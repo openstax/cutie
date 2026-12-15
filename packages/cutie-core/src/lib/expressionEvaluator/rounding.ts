@@ -35,7 +35,7 @@ export function requireFiguresAttribute(element: Element): string {
  * The number of figures to round to, or null when it can't be used: a
  * variable that is unbound, NULL or not an integer, or a value out of range
  * for the mode. significantFigures needs a positive integer, decimalPlaces an
- * integer of 0 or more (§2.11.3.43).
+ * integer of 0 or more (Table 5.119.2).
  */
 export function resolveFigures(
   raw: string,

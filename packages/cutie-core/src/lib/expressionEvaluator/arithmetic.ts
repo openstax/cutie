@@ -154,7 +154,8 @@ function gcdOfTwo(a: number, b: number): number {
 /**
  * Evaluate qti-gcd element (QTI 3 Information Model §2.11.3.11). 0 when every
  * value is 0; otherwise zeros are ignored. NULL when any value is NULL or not
- * an integer.
+ * numeric. The spec doesn't cover a numeric value that isn't an integer; NULL
+ * there is Cutie's choice.
  */
 export function evaluateGcd(
   element: Element,
@@ -168,8 +169,9 @@ export function evaluateGcd(
 
 /**
  * Evaluate qti-lcm element (QTI 3 Information Model §2.11.3.12). 0 when any
- * value is 0. NULL when any value is NULL or not an integer, or the result is
- * too large to hold exactly.
+ * value is 0. NULL when any value is NULL or not numeric. The spec doesn't cover
+ * a numeric value that isn't an integer, or a result too large to hold exactly;
+ * NULL there is Cutie's choice.
  */
 export function evaluateLcm(
   element: Element,
@@ -181,8 +183,13 @@ export function evaluateLcm(
   if (numbers === null) return null;
   if (numbers.includes(0)) return 0;
 
-  const lcm = numbers.reduce((a, b) => Math.abs(a / gcdOfTwo(a, b) * b), 1);
-  return Number.isSafeInteger(lcm) ? lcm : null;
+  let lcm = 1;
+  for (const value of numbers) {
+    lcm = Math.abs(lcm / gcdOfTwo(lcm, value) * value);
+    // Stop here: the lcm can only grow, and gcdOfTwo never ends on an infinite one
+    if (!Number.isSafeInteger(lcm)) return null;
+  }
+  return lcm;
 }
 
 /**
@@ -314,8 +321,9 @@ export function evaluateRound(
 /**
  * Evaluate qti-round-to element: round to significant figures or decimal
  * places (QTI 3 Information Model §2.11.3.43). Both attributes are checked
- * before the operand, so a NULL operand can't hide a malformed element. NULL
- * when figures can't be resolved to an integer in range for the mode.
+ * before the operand, so a NULL operand can't hide a malformed element. The
+ * spec doesn't cover a figures value that can't be resolved to an integer in
+ * range for the mode; NULL there is Cutie's choice.
  */
 export function evaluateRoundTo(
   element: Element,

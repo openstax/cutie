@@ -327,6 +327,14 @@ describe('qti-gcd and qti-lcm', () => {
   test('an lcm too large to hold exactly is NULL', () => {
     expect(of('qti-lcm', 2 ** 31 - 1, 2 ** 31 - 3, 2 ** 31 - 5)).toBeNull();
   });
+
+  // An infinite running lcm would keep the gcd of the next value from ending
+  test('an lcm that overflows before the last value is NULL', () => {
+    expect(evaluateWith(
+      '<qti-lcm><qti-variable identifier="A"/><qti-variable identifier="B"/><qti-variable identifier="C"/></qti-lcm>',
+      { A: 2 ** 1023, B: 3, C: 5 }
+    )).toBeNull();
+  });
 });
 
 test('<qti-index> of an empty record is NULL', () => {

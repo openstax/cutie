@@ -98,7 +98,9 @@ multiple and ordered containers are included, and the result is NULL when any
 sub-expression is NULL or not numeric. `qti-gcd`, `qti-lcm`,
 `qti-math-constant` and `qti-round-to` are implemented too: gcd and lcm follow
 §2.11.3.11 and §2.11.3.12, and round-to follows §2.11.3.43, rounding on decimal
-digits, with a `figures` that can't be resolved or is out of range giving NULL.
+digits. The spec doesn't cover a numeric gcd or lcm operand that isn't an
+integer, an lcm too large to hold exactly, or a `figures` that can't be
+resolved or is out of range; giving NULL for these is Cutie's choice.
 
 **Spec example these block:** the 1EdTech
 [`Example04-feedbackBlock-templateBlock.xml`](https://github.com/1EdTech/qti-examples/blob/master/qtiv3-examples/packaging/items/Example04-feedbackBlock-templateBlock.xml)
@@ -108,8 +110,10 @@ fails with `Unsupported expression type: qti-math-operator`. To support it,
 cutie-core needs:
 
 - `qti-math-operator` (sin), in template processing
-- `qti-equal-rounded`, in response processing; it can reuse the rounding-mode
-  and figures handling in `expressionEvaluator/rounding.ts`
+- `qti-equal-rounded`, in response processing; it can reuse the figures handling
+  and digit rule in `expressionEvaluator/rounding.ts`, but its `rounding-mode`
+  is optional and defaults to `significantFigures` (Table 5.47.1), where
+  `parseRoundingMode` throws when it's missing
 
 and cutie-client needs `qti-end-attempt-interaction`, which the item uses for
 its hint and solution requests (`HINTREQUEST`, `SOLREQUEST`). With those, it
@@ -118,6 +122,24 @@ belongs with the spec examples in the example app, next to `template_image.xml`.
 Related: attributes like `min` and `max` on `qti-random-integer` can't take
 variable references, which the spec allows. In QTI 3 these are bare
 identifiers, not the `{VAR}` syntax of QTI 2.x.
+
+## Integer attributes written `+3` or with spaces are read as variable names
+
+**File:** `packages/cutie-core/src/lib/expressionEvaluator/base.ts`
+(`resolveIntOrIdentifier`)
+
+**Spec:** `n` on `qti-index`, `number-repeats` on `qti-repeat` and `figures` on
+`qti-round-to` each take an integer or a variable identifier. The XSD types the
+integer as `xs:int` (`n`, `number-repeats`) or `xs:integer` (`figures`). Both
+allow a leading `+` and surrounding whitespace, so `+3` and ` 3 ` are valid
+spellings of 3.
+
+**Cutie:** Only text matching `/^-?\d+$/` is read as an integer. Any other
+spelling is looked up as a variable name, isn't found, and silently makes the
+expression NULL. This affects all three attributes.
+
+**Suggested fix:** Trim the value and accept an optional leading `+` or `-` in
+`resolveIntOrIdentifier`, so every attribute that uses it is fixed together.
 
 ## Correct responses set during template processing are stored in state
 
