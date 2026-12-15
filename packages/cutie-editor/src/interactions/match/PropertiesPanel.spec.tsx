@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { act, startTransition, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { createEditor, type Descendant, type Path } from 'slate';
+import { createEditor, Node, Transforms, type Descendant, type Element, type Path } from 'slate';
 import { Slate, withReact } from 'slate-react';
 import { SimpleAssociableChoicePropertiesPanel } from './PropertiesPanel.js';
 import type { ElementAttributes, QtiSimpleAssociableChoice } from '../../types.js';
@@ -76,7 +76,7 @@ describe('SimpleAssociableChoicePropertiesPanel', () => {
         input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
       });
     };
-    return { onUpdate, select, selectWhileBlurring };
+    return { editor, onUpdate, select, selectWhileBlurring };
   };
   const render = (source: QtiSimpleAssociableChoice) => renderPanel([source]).onUpdate;
 
@@ -153,6 +153,45 @@ describe('SimpleAssociableChoicePropertiesPanel', () => {
       expect(matchMax().value).toBe('1');
       expect(errorText()).toBe('');
       expect(onUpdate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('moving a choice', () => {
+    const sources = () => [
+      choice({ identifier: 'S1', 'match-max': '1' }),
+      choice({ identifier: 'S2', 'match-max': '1' }),
+      choice({ identifier: 'S3', 'match-max': '1' }),
+    ];
+    const moveDown = () => container.querySelector<HTMLButtonElement>('button[title="Move down"]')!;
+    const click = (button: HTMLButtonElement) => {
+      act(() => button.click());
+    };
+    const sourceOrder = (editor: ReturnType<typeof renderPanel>['editor']) =>
+      (Node.get(editor, [0, 0]) as Element).children.map((c) => Node.string(c));
+
+    it('moves the first choice down one place', () => {
+      const { editor } = renderPanel(sources());
+      click(moveDown());
+      expect(sourceOrder(editor)).toEqual(['S2', 'S1', 'S3']);
+    });
+
+    it('moves the second-to-last choice to the end, keeping the selection in it', () => {
+      const { editor, select } = renderPanel(sources());
+      select(1);
+      act(() => Transforms.select(editor, [0, 0, 1, 0]));
+      click(moveDown());
+      expect(sourceOrder(editor)).toEqual(['S1', 'S3', 'S2']);
+      expect(Node.has(editor, editor.selection!.anchor.path)).toBe(true);
+      expect(Node.string(Node.parent(editor, editor.selection!.anchor.path))).toBe('S2');
+    });
+
+    it('marks move down unavailable on the last choice, and does nothing', () => {
+      const { editor, select } = renderPanel(sources());
+      select(2);
+      expect(moveDown().getAttribute('aria-disabled')).toBe('true');
+      expect(moveDown().hasAttribute('disabled')).toBe(false);
+      click(moveDown());
+      expect(sourceOrder(editor)).toEqual(['S1', 'S2', 'S3']);
     });
   });
 });

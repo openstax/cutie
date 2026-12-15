@@ -1,9 +1,11 @@
 import type { Path } from 'slate';
-import { Editor, Node, Transforms } from 'slate';
+import { Editor, Element, Node, Transforms } from 'slate';
 import { useSlate } from 'slate-react';
 import { PropertyField } from '../../components/properties/PropertyField.js';
 import { ArrowUpIcon, ArrowDownIcon, DeleteIcon, AddIcon } from '../../components/icons.js';
 import { useStyle } from '../../hooks/useStyle.js';
+import { canMovePastPeer, moveNodePastPeer } from '../../utils/siblingMove.js';
+import { simpleChoiceConfig } from './config.js';
 import type { QtiSimpleChoice, QtiChoiceInteraction, ChoiceIdLabel, ElementAttributes } from '../../types.js';
 
 interface SimpleChoicePropertiesPanelProps {
@@ -61,17 +63,12 @@ export function SimpleChoicePropertiesPanel({
 
   // Count simple-choice siblings (excluding prompt)
   const choices = parent.children.filter(
-    (c) => 'type' in c && c.type === 'qti-simple-choice'
+    (c) => Element.isElement(c) && simpleChoiceConfig.matches(c)
   );
   const choiceCount = choices.length;
 
-  // Find my position among choices (accounting for prompt at index 0)
-  const choiceIndices = parent.children
-    .map((c, i) => ('type' in c && c.type === 'qti-simple-choice' ? i : -1))
-    .filter((i) => i !== -1);
-  const myChoicePosition = choiceIndices.indexOf(myIndex);
-  const isFirstChoice = myChoicePosition === 0;
-  const isLastChoice = myChoicePosition === choiceIndices.length - 1;
+  const canMoveUp = canMovePastPeer(parent, myIndex, 'previous', simpleChoiceConfig.matches);
+  const canMoveDown = canMovePastPeer(parent, myIndex, 'next', simpleChoiceConfig.matches);
   const canDelete = choiceCount > 2;
 
   const handleIdentifierChange = (newIdentifier: string) => {
@@ -96,22 +93,11 @@ export function SimpleChoicePropertiesPanel({
   };
 
   const handleMoveUp = () => {
-    if (isFirstChoice) return;
-    const targetIndex = choiceIndices[myChoicePosition - 1];
-    Transforms.moveNodes(editor, {
-      at: path,
-      to: [...parentPath, targetIndex],
-    });
+    moveNodePastPeer(editor, path, 'previous', simpleChoiceConfig.matches);
   };
 
   const handleMoveDown = () => {
-    if (isLastChoice) return;
-    // Move to index + 2 because moveNodes inserts before the target
-    const targetIndex = choiceIndices[myChoicePosition + 1];
-    Transforms.moveNodes(editor, {
-      at: path,
-      to: [...parentPath, targetIndex + 1],
-    });
+    moveNodePastPeer(editor, path, 'next', simpleChoiceConfig.matches);
   };
 
   const handleDelete = () => {
@@ -174,7 +160,7 @@ export function SimpleChoicePropertiesPanel({
           type="button"
           className="choice-action-btn"
           onClick={handleMoveUp}
-          disabled={isFirstChoice}
+          aria-disabled={!canMoveUp}
           title="Move up"
         >
           <ArrowUpIcon size={16} />
@@ -183,7 +169,7 @@ export function SimpleChoicePropertiesPanel({
           type="button"
           className="choice-action-btn"
           onClick={handleMoveDown}
-          disabled={isLastChoice}
+          aria-disabled={!canMoveDown}
           title="Move down"
         >
           <ArrowDownIcon size={16} />
@@ -233,24 +219,25 @@ const SIMPLE_CHOICE_ACTIONS_STYLES = `
     transition: background-color 0.15s, border-color 0.15s, color 0.15s;
   }
 
-  .choice-action-btn:hover:not(:disabled) {
+  .choice-action-btn:hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: #f5f5f5;
     border-color: #bbb;
     color: #333;
   }
 
-  .choice-action-btn:disabled {
+  .choice-action-btn:disabled,
+  .choice-action-btn[aria-disabled="true"] {
     opacity: 0.4;
     cursor: not-allowed;
   }
 
-  .choice-action-btn-delete:hover:not(:disabled) {
+  .choice-action-btn-delete:hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: #ffebee;
     border-color: #ef9a9a;
     color: #c62828;
   }
 
-  .choice-action-btn-add:hover:not(:disabled) {
+  .choice-action-btn-add:hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: #e8f5e9;
     border-color: #a5d6a7;
     color: #2e7d32;

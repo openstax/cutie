@@ -1,5 +1,5 @@
 import { Node, Transforms } from 'slate';
-import type { Path } from 'slate';
+import type { Element, Path } from 'slate';
 import { useSlate } from 'slate-react';
 import { AddIcon, ArrowDownIcon, ArrowUpIcon, DeleteIcon } from '../../components/icons.js';
 import { MapEntryList } from '../../components/properties/MapEntryList.js';
@@ -11,6 +11,7 @@ import { ToggleableFormSection } from '../../components/properties/ToggleableFor
 import { useStyle } from '../../hooks/useStyle.js';
 import type {
   ElementAttributes,
+  GapMatchChoices,
   QtiGap,
   QtiGapImg,
   QtiGapMatchInteraction,
@@ -32,6 +33,8 @@ import {
   removeCorrectResponse,
   updateIdentifier,
 } from '../../utils/responseDeclaration.js';
+import { canMovePastPeer, moveNodePastPeer } from '../../utils/siblingMove.js';
+import { gapImgConfig, gapTextConfig } from './config.js';
 import { generateChoiceId, insertGapOrChoiceAtSelection } from './insertion.js';
 import {
   findGapMatchInteraction,
@@ -41,6 +44,9 @@ import {
   renameMatchGroupReferences,
 } from './matchGroups.js';
 import { MatchGroupPicker } from './MatchGroupPicker.js';
+
+/** Gap text and gap image choices are peers in the choice bank */
+const isGapChoice = (el: Element) => gapTextConfig.matches(el) || gapImgConfig.matches(el);
 
 interface GapMatchPropertiesPanelProps {
   element: QtiGapMatchInteraction;
@@ -393,15 +399,13 @@ export function GapTextPropertiesPanel({
   // Get parent choices container and position info
   const parentPath = path.slice(0, -1);
   const myIndex = path[path.length - 1];
-  const parent = Node.get(editor, parentPath) as { type: string; children: Array<QtiGapText | QtiGapImg> };
+  const parent = Node.get(editor, parentPath) as GapMatchChoices;
 
   // Count choices
-  const choices = parent.children.filter(
-    (c) => 'type' in c && (c.type === 'qti-gap-text' || c.type === 'qti-gap-img')
-  );
+  const choices = parent.children.filter(isGapChoice);
   const choiceCount = choices.length;
-  const isFirstChoice = myIndex === 0;
-  const isLastChoice = myIndex === choiceCount - 1;
+  const canMoveLeft = canMovePastPeer(parent, myIndex, 'previous', isGapChoice);
+  const canMoveRight = canMovePastPeer(parent, myIndex, 'next', isGapChoice);
   const canDelete = choiceCount > 1;
 
   // Get interaction path for generating new IDs
@@ -425,19 +429,11 @@ export function GapTextPropertiesPanel({
   };
 
   const handleMoveLeft = () => {
-    if (isFirstChoice) return;
-    Transforms.moveNodes(editor, {
-      at: path,
-      to: [...parentPath, myIndex - 1],
-    });
+    moveNodePastPeer(editor, path, 'previous', isGapChoice);
   };
 
   const handleMoveRight = () => {
-    if (isLastChoice) return;
-    Transforms.moveNodes(editor, {
-      at: path,
-      to: [...parentPath, myIndex + 2],
-    });
+    moveNodePastPeer(editor, path, 'next', isGapChoice);
   };
 
   const handleDelete = () => {
@@ -500,7 +496,7 @@ export function GapTextPropertiesPanel({
           type="button"
           className="gap-text-action-btn"
           onClick={handleMoveLeft}
-          disabled={isFirstChoice}
+          aria-disabled={!canMoveLeft}
           title="Move left"
         >
           <ArrowUpIcon size={16} />
@@ -509,7 +505,7 @@ export function GapTextPropertiesPanel({
           type="button"
           className="gap-text-action-btn"
           onClick={handleMoveRight}
-          disabled={isLastChoice}
+          aria-disabled={!canMoveRight}
           title="Move right"
         >
           <ArrowDownIcon size={16} />
@@ -559,24 +555,25 @@ const GAP_TEXT_ACTIONS_STYLES = `
     transition: background-color 0.15s, border-color 0.15s, color 0.15s;
   }
 
-  .gap-text-action-btn:hover:not(:disabled) {
+  .gap-text-action-btn:hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: #f5f5f5;
     border-color: #bbb;
     color: #333;
   }
 
-  .gap-text-action-btn:disabled {
+  .gap-text-action-btn:disabled,
+  .gap-text-action-btn[aria-disabled="true"] {
     opacity: 0.4;
     cursor: not-allowed;
   }
 
-  .gap-text-action-btn-delete:hover:not(:disabled) {
+  .gap-text-action-btn-delete:hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: #ffebee;
     border-color: #ef9a9a;
     color: #c62828;
   }
 
-  .gap-text-action-btn-add:hover:not(:disabled) {
+  .gap-text-action-btn-add:hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: #e8f5e9;
     border-color: #a5d6a7;
     color: #2e7d32;
@@ -604,15 +601,13 @@ export function GapImgPropertiesPanel({
   // Get parent choices container and position info
   const parentPath = path.slice(0, -1);
   const myIndex = path[path.length - 1];
-  const parent = Node.get(editor, parentPath) as { type: string; children: Array<QtiGapText | QtiGapImg> };
+  const parent = Node.get(editor, parentPath) as GapMatchChoices;
 
   // Count choices
-  const choices = parent.children.filter(
-    (c) => 'type' in c && (c.type === 'qti-gap-text' || c.type === 'qti-gap-img')
-  );
+  const choices = parent.children.filter(isGapChoice);
   const choiceCount = choices.length;
-  const isFirstChoice = myIndex === 0;
-  const isLastChoice = myIndex === choiceCount - 1;
+  const canMoveLeft = canMovePastPeer(parent, myIndex, 'previous', isGapChoice);
+  const canMoveRight = canMovePastPeer(parent, myIndex, 'next', isGapChoice);
   const canDelete = choiceCount > 1;
 
   // Get interaction path for generating new IDs
@@ -636,19 +631,11 @@ export function GapImgPropertiesPanel({
   };
 
   const handleMoveLeft = () => {
-    if (isFirstChoice) return;
-    Transforms.moveNodes(editor, {
-      at: path,
-      to: [...parentPath, myIndex - 1],
-    });
+    moveNodePastPeer(editor, path, 'previous', isGapChoice);
   };
 
   const handleMoveRight = () => {
-    if (isLastChoice) return;
-    Transforms.moveNodes(editor, {
-      at: path,
-      to: [...parentPath, myIndex + 2],
-    });
+    moveNodePastPeer(editor, path, 'next', isGapChoice);
   };
 
   const handleDelete = () => {
@@ -711,7 +698,7 @@ export function GapImgPropertiesPanel({
           type="button"
           className="gap-text-action-btn"
           onClick={handleMoveLeft}
-          disabled={isFirstChoice}
+          aria-disabled={!canMoveLeft}
           title="Move left"
         >
           <ArrowUpIcon size={16} />
@@ -720,7 +707,7 @@ export function GapImgPropertiesPanel({
           type="button"
           className="gap-text-action-btn"
           onClick={handleMoveRight}
-          disabled={isLastChoice}
+          aria-disabled={!canMoveRight}
           title="Move right"
         >
           <ArrowDownIcon size={16} />

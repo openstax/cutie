@@ -1,4 +1,4 @@
-<!-- spell-checker: ignore hottext -->
+<!-- spell-checker: ignore hottext rearrangeable -->
 # Outstanding client issues
 
 Known problems in `@openstax/cutie-client` that haven't been fixed yet.
@@ -246,25 +246,68 @@ warning.
 fields' errors, when it's above Max Choices (1 if missing, no limit if 0).
 
 
-## Moving a choice down skips a place, or breaks the editor
+## Adding a choice from a gap image adds a text choice
 
-**Issue:** the editor's move-down buttons call `Transforms.moveNodes` with
-`to: [...parentPath, myIndex + 2]` (`cutie-editor`
-`interactions/match/PropertiesPanel.tsx` and the gap text and gap image panels
-in `interactions/gapMatch/PropertiesPanel.tsx`). Slate's `to` is the node's
-path after the move, so the choice jumps two places (S1, S2, S3 becomes S2, S3,
-S1). On the second-to-last choice the target is past the end: Slate throws
-"Cannot find a descendant at path" and the editor stops rendering until
-reload. `elements/simpleChoice/PropertiesPanel.tsx` moves to the next choice's
-index + 1, with a comment that `moveNodes` inserts before the target, so it
-likely has the same bug. This is an editor problem; it's logged here because
-there is no editor issues file yet.
+**Issue:** the gap image properties panel's "Add choice" button
+(`cutie-editor` `interactions/gapMatch/PropertiesPanel.tsx`,
+`GapImgPropertiesPanel`) inserts a `qti-gap-text`, the same as the gap text
+panel. Whether it should insert a `qti-gap-img` instead hasn't been decided.
+This is an editor problem; it's logged here because there is no editor
+issues file yet.
 
-**Impact:** moving a choice down puts it in the wrong place, and on the
-second-to-last choice it loses the author's unsaved session.
+**Impact:** an author working in an image choice bank who presses Add gets a
+text choice they then have to delete or convert.
 
-**Possible direction:** move to `myIndex + 1` (for simple choices, to the next
-choice's index), and drop the misleading comment.
+**Possible direction:** decide what Add should create from an image choice.
+If it should be an image, insert a `qti-gap-img` with an empty or default
+object, and let the author pick the image in the panel.
+
+
+## Choice properties panels duplicate their action bar
+
+**Issue:** the move, delete and add buttons, their `disabled` and
+`aria-disabled` rules and their styles are copied across
+`SimpleChoicePropertiesPanel`, `SimpleAssociableChoicePropertiesPanel`,
+`GapTextPropertiesPanel` and `GapImgPropertiesPanel` (`cutie-editor`), under
+three CSS class prefixes (`choice-action-btn`, `match-choice-action-btn`,
+`gap-text-action-btn`). The gap text and gap image panels also each carry
+their own copy of the position, move, delete, add and attribute-change code.
+The rule for which gap-match types are choices lives in four places:
+`isGapChoice` in `interactions/gapMatch/PropertiesPanel.tsx`, `CHOICE_TYPES`
+and the literal list in `getChoiceIdentifiers` in
+`interactions/gapMatch/matchGroups.ts`, and a literal type check in
+`interactions/gapMatch/insertion.ts`. (The tag-name check in
+`serialization.ts` is about XML parsing and isn't counted.) This is an editor
+problem; it's logged here because there is no editor issues file yet.
+
+**Impact:** a fix to one panel has to be repeated in the others, and the
+copies drift (the move-down bug was in all four).
+
+**Possible direction:** a shared choice-actions component in
+`components/properties/` that owns the buttons, the `aria-disabled` behavior
+and the styles, leaving only the type-specific fields in each panel. Export
+one gap-choice predicate from `interactions/gapMatch/config.ts` and use it in
+all four places.
+
+
+## Moving a choice isn't announced
+
+**Issue:** after "Move up" or "Move down" (or left/right) in a choice
+properties panel (`cutie-editor`), nothing tells assistive technology where
+the choice ended up. Focus stays on the button and the reorder happens in the
+canvas. The WAI-ARIA APG rearrangeable listbox example
+(https://www.w3.org/WAI/ARIA/apg/patterns/listbox/examples/listbox-rearrangeable/)
+confirms completed moves through a live region; WCAG 2.2 SC 4.1.3 doesn't
+require one here because no status message is shown. This is an editor
+problem; it's logged here because there is no editor issues file yet.
+
+**Impact:** a screen reader user who moves a choice gets no confirmation of
+its new position.
+
+**Possible direction:** a visually hidden `role="status"` region in the
+shared action bar announcing "Moved to position N of M", possibly with
+visible "Choice N of M" text. If that visible text is added, SC 4.1.3 then
+applies to it (`role="status"`).
 
 
 ## xml:lang isn't mapped to HTML lang
