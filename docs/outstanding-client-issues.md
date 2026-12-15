@@ -187,21 +187,72 @@ and hottext onto `parseCount`, base `usesOf` on `readCountLimit` (keeping 0 as
 no limit), and decide whether invalid values fall back quietly or show an
 error everywhere.
 
-## Editor count fields save negative and decimal values
+## Score settings flag invalid text by color only
 
-**Issue:** the editor's number `PropertyField`s (`cutie-editor`
-`components/properties/PropertyField.tsx`), such as Max Associations on match
-and gap match, accept any number, including negatives and decimals, and save it
-as the attribute. QTI 3 types these counts as `xs:nonNegativeInteger`. This is
-an editor problem; it's logged here because there is no editor issues file yet.
+**Issue:** `NumberSetting` in the editor's `ResponseProcessingPanel.tsx`
+(`cutie-editor` `components/`) marks invalid text with `aria-invalid` and a red
+border, but shows no text message. It's also a text input, so it has no
+spinbutton role. This is an editor problem; it's logged here because there is
+no editor issues file yet.
 
-**Impact:** an author can save schema-invalid XML that cutie reads
-inconsistently (see "Invalid count attributes are read three ways"), so the
-item can behave differently from what the field shows.
+**Impact:** an author who can't see the red border isn't told why the value
+won't save (WCAG 3.3.1), and the field doesn't step with the arrow keys.
 
-**Possible direction:** have `PropertyField` reject input that isn't a
-non-negative integer for count fields, for example with a `nonNegativeInteger`
-mode that ignores or flags other input.
+**Possible direction:** give it the same live error text as the editor's count
+fields (`PropertyField` with `type="count"`), and consider a native
+`type="number"` input like theirs.
+
+
+## Typing into Max Choices drops correct answers on the way
+
+**Issue:** the editor's choice properties panel (`cutie-editor`
+`interactions/choice/PropertiesPanel.tsx`) saves Max Choices on every
+keystroke. When it saves `1`, it switches the response to single cardinality
+and keeps only the first correct answer. Typing `10` or `12` passes through `1`
+on the way, so that runs mid-edit. This is an editor problem; it's logged here
+because there is no editor issues file yet.
+
+**Impact:** an author who types a two-digit Max Choices starting with 1 loses
+all but one correct answer, with no warning.
+
+**Possible direction:** apply the cardinality change only when the field is
+committed (on blur), or keep the dropped correct values until the edit ends.
+
+
+## The editor doesn't check min-choices against max-choices
+
+**Issue:** QTI 3 requires a choice interaction's `min-choices` to be no more
+than the limit `max-choices` imposes ([Info Model §5.30.3](https://www.imsglobal.org/spec/qti/v3p0/info/#DataCharacteristic_ChoiceInteraction.Attr_min-choices)).
+The editor's Min Choices and Max Choices fields are checked one at a time, so
+it saves items that break this. This is an editor problem; it's logged here
+because there is no editor issues file yet.
+
+**Impact:** an author can save an item that no response can satisfy, with no
+warning.
+
+**Possible direction:** flag Min Choices with a live error, like the count
+fields' errors, when it's above Max Choices (1 if missing, no limit if 0).
+
+
+## Moving a choice down skips a place, or breaks the editor
+
+**Issue:** the editor's move-down buttons call `Transforms.moveNodes` with
+`to: [...parentPath, myIndex + 2]` (`cutie-editor`
+`interactions/match/PropertiesPanel.tsx` and the gap text and gap image panels
+in `interactions/gapMatch/PropertiesPanel.tsx`). Slate's `to` is the node's
+path after the move, so the choice jumps two places (S1, S2, S3 becomes S2, S3,
+S1). On the second-to-last choice the target is past the end: Slate throws
+"Cannot find a descendant at path" and the editor stops rendering until
+reload. `elements/simpleChoice/PropertiesPanel.tsx` moves to the next choice's
+index + 1, with a comment that `moveNodes` inserts before the target, so it
+likely has the same bug. This is an editor problem; it's logged here because
+there is no editor issues file yet.
+
+**Impact:** moving a choice down puts it in the wrong place, and on the
+second-to-last choice it loses the author's unsaved session.
+
+**Possible direction:** move to `myIndex + 1` (for simple choices, to the next
+choice's index), and drop the misleading comment.
 
 
 ## xml:lang isn't mapped to HTML lang

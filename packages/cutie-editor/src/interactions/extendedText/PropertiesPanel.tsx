@@ -149,20 +149,18 @@ export function ExtendedTextPropertiesPanel({
 
       <PropertyField
         label="Expected Lines"
-        type="number"
+        type="count"
         value={attrs['expected-lines'] || ''}
         onChange={(val) => handleAttributeChange('expected-lines', val)}
         placeholder="Number of lines"
-        min="1"
       />
 
       <PropertyField
         label="Expected Length"
-        type="number"
+        type="count"
         value={attrs['expected-length'] || ''}
         onChange={(val) => handleAttributeChange('expected-length', val)}
         placeholder="Number of characters"
-        min="1"
       />
 
       <PropertyField
