@@ -1,6 +1,6 @@
 /* spell-checker: ignore inlines */
-import { DOMParser } from '@xmldom/xmldom';
 import { StimulusReference, StimulusResolver } from '../types.js';
+import { parseQtiDocument } from '../utils/dom.js';
 import { BaseOf, removeReservedMarkup } from './content.js';
 
 /**
@@ -18,7 +18,7 @@ import { BaseOf, removeReservedMarkup } from './content.js';
  * a qti-stimulus-body.
  */
 export function parseStimulus(stimulusXml: string): Document {
-  const doc = new DOMParser().parseFromString(stimulusXml.trim(), 'text/xml');
+  const doc = parseQtiDocument(stimulusXml);
   const root = doc.documentElement;
 
   if (!root || root.tagName !== 'qti-assessment-stimulus') {

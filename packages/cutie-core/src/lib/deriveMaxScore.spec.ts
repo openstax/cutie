@@ -987,6 +987,29 @@ describe('deriveMaxScore', () => {
     });
   });
 
+  describe('Padded identifiers in a document parsed without normalizing them', () => {
+    test.each([
+      ['a padded map-key', ' A '],
+      ['a plain map-key', 'A'],
+    ])('maps a padded choice through %s', (_, mapKey) => {
+      const itemDoc = parseXML(`
+        <qti-assessment-item>
+          <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier">
+            <qti-mapping default-value="0"><qti-map-entry map-key="${mapKey}" mapped-value="2"/></qti-mapping>
+          </qti-response-declaration>
+          <qti-item-body>
+            <qti-choice-interaction response-identifier="RESPONSE" max-choices="0">
+              <qti-simple-choice identifier=" A ">A</qti-simple-choice>
+              <qti-simple-choice identifier="B">B</qti-simple-choice>
+            </qti-choice-interaction>
+          </qti-item-body>
+        </qti-assessment-item>
+      `);
+
+      expect(inferResponseMaxScore(itemDoc, 'RESPONSE')).toBe(2);
+    });
+  });
+
   describe('Multiple cardinality outside choice interactions', () => {
     test('makes no guess for a gap match mapping', () => {
       const itemDoc = parseXML(`

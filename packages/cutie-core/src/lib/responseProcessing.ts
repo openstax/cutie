@@ -41,9 +41,9 @@ function coerceResponseValue(itemDoc: Document, identifier: string, value: unkno
     return value.map((member) => coerceResponseValue(itemDoc, identifier, member));
   }
 
-  // Put pairs and directedPairs in canonical form, and coerce string values to
-  // numbers for numeric types; text that isn't in the type's lexical form is
-  // kept as submitted
+  // Put identifiers, pairs and directedPairs in canonical form, and coerce
+  // string values to numbers for numeric types; text that isn't in the type's
+  // lexical form is kept as submitted
   if (typeof value === 'string') {
     const text = canonicalValue(value, baseType);
     if (baseType === 'integer') {
