@@ -1,3 +1,4 @@
+// spell-checker: ignore NCNAME FDCF FFFD EFFFF
 import { isNullValue } from './nullValue.js';
 
 /**
@@ -211,4 +212,25 @@ const XSD_INTEGER = /^[+-]?\d+$/;
 export function parseInteger(text: string): number | null {
   const trimmed = trimXmlWhitespace(text);
   return XSD_INTEGER.test(trimmed) ? Number(trimmed) : null;
+}
+
+// XML 1.0 (Fifth Edition) NameStartChar and NameChar, without ':'. The joiners
+// U+200C and U+200D are alternatives rather than part of the class, and the
+// combining range U+0300-036F comes first in its class, because
+// no-misleading-character-class takes them for parts of a longer character.
+const NAME_START_CHAR = '[A-Z_a-z\\u{C0}-\\u{D6}\\u{D8}-\\u{F6}\\u{F8}-\\u{2FF}\\u{370}-\\u{37D}\\u{37F}-\\u{1FFF}'
+  + '\\u{2070}-\\u{218F}\\u{2C00}-\\u{2FEF}\\u{3001}-\\u{D7FF}\\u{F900}-\\u{FDCF}\\u{FDF0}-\\u{FFFD}\\u{10000}-\\u{EFFFF}]'
+  + '|\\u{200C}|\\u{200D}';
+const NAME_CHAR = `${NAME_START_CHAR}|[\\u{300}-\\u{36F}\\-.0-9\\u{B7}\\u{203F}-\\u{2040}]`;
+const NCNAME = new RegExp(`^(?:${NAME_START_CHAR})(?:${NAME_CHAR})*$`, 'u');
+
+/**
+ * Whether text is an NCName: an XML name without a colon. A record's field
+ * identifiers are NCNames (IdentifierDType in the QTI 3 ASI XSD). QTI 3 defines
+ * identifiers by the character classes of XML 1.0 (Second Edition); the Fifth
+ * Edition's, used here, include all of those, so no valid identifier is
+ * rejected.
+ */
+export function isNCName(text: string): boolean {
+  return NCNAME.test(text);
 }

@@ -3,6 +3,7 @@ import {
   canonicalValue,
   formatFloatLexical,
   formatValue,
+  isNCName,
   normalizeDirectedPair,
   normalizePair,
   parseFloatLexical,
@@ -178,5 +179,15 @@ describe('canonicalValue', () => {
     [' x  y ', 'string', ' x  y '],
   ])('gives %j as a %s the form %j', (text, baseType, expected) => {
     expect(canonicalValue(text, baseType)).toBe(expected);
+  });
+});
+
+describe('isNCName', () => {
+  it.each(['a', '_x', 'a-b.c1', '\u{E9}', 'a\u{200C}b', '\u{200D}', 'a\u{B7}', 'a\u{301}', '\u{10000}x'])('accepts %j', (text) => {
+    expect(isNCName(text)).toBe(true);
+  });
+
+  it.each(['', '1a', '-a', '.a', 'a:b', '$float', 'a b', '\u{B7}a', '\u{301}a'])('rejects %j', (text) => {
+    expect(isNCName(text)).toBe(false);
   });
 });
