@@ -2222,19 +2222,13 @@ describe('initializeState', () => {
       const xml = `<?xml version="1.0" encoding="UTF-8"?>
         <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
           identifier="any-n-operator" title="Any N Operator">
-          <qti-template-declaration identifier="LIST" cardinality="multiple" base-type="boolean"/>
           <qti-template-declaration identifier="RESULT" cardinality="single" base-type="boolean"/>
           <qti-template-processing>
-            <qti-set-template-value identifier="LIST">
-              <qti-multiple>
+            <qti-set-template-value identifier="RESULT">
+              <qti-any-n min="1" max="2">
                 <qti-base-value base-type="boolean">false</qti-base-value>
                 <qti-base-value base-type="boolean">true</qti-base-value>
                 <qti-base-value base-type="boolean">false</qti-base-value>
-              </qti-multiple>
-            </qti-set-template-value>
-            <qti-set-template-value identifier="RESULT">
-              <qti-any-n min="1" max="2">
-                <qti-variable identifier="LIST"/>
               </qti-any-n>
             </qti-set-template-value>
           </qti-template-processing>

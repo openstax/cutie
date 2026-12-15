@@ -187,21 +187,6 @@ sanitized template, such as another QTI renderer or a schema validator.
 the markup on an element the schema allows `data-*` on, such as a `div` core
 inserts as the item body's first child.
 
-## `qti-any-n` takes one container instead of N booleans
-
-**File:** `packages/cutie-core/src/lib/expressionEvaluator/utility.ts` (`evaluateAnyN`)
-
-**Spec:** QTI 3 Information Model §2.11.3.1: `qti-any-n` has any number of
-single boolean sub-expressions, and is true when between `min` and `max` of
-them are true. If enough are NULL that the result could go either way, it is
-NULL.
-
-**Cutie:** It reads one container sub-expression and counts its true members.
-A NULL sub-expression throws `Expected array value in <qti-any-n>`.
-
-**Suggested fix:** Count the sub-expressions themselves, with the spec's NULL
-rule.
-
 ## Float values written `INF` or `-INF` are read as NaN
 
 **File:** `packages/cutie-core/src/utils/typeParser.ts` (`parseValue`,

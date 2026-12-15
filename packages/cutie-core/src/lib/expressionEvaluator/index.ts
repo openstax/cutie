@@ -41,12 +41,11 @@ import {
   evaluateOrdered,
   evaluateRepeat,
 } from './containers.js';
-import { evaluateAnd, evaluateNot, evaluateOr } from './logical.js';
+import { evaluateAnd, evaluateAnyN, evaluateNot, evaluateOr } from './logical.js';
 import { evaluateFieldValue, evaluateRecord } from './record.js';
 import { evaluatePatternMatch, evaluateStringMatch, evaluateSubstring } from './string.js';
 import type { SubEvaluate } from './types.js';
 import {
-  evaluateAnyN,
   evaluateIntegerToFloat,
   evaluateIsNull,
   evaluateRandom,
@@ -147,6 +146,8 @@ export function evaluateExpression(
       return evaluateOr(element, itemDoc, variables, subEvaluate);
     case 'qti-not':
       return evaluateNot(element, itemDoc, variables, subEvaluate);
+    case 'qti-any-n':
+      return evaluateAnyN(element, itemDoc, variables, subEvaluate);
 
     // Comparison operators
     case 'qti-lt':
@@ -179,8 +180,6 @@ export function evaluateExpression(
     // Utility operators
     case 'qti-integer-to-float':
       return evaluateIntegerToFloat(element, itemDoc, variables, subEvaluate);
-    case 'qti-any-n':
-      return evaluateAnyN(element, itemDoc, variables, subEvaluate);
     case 'qti-is-null':
       return evaluateIsNull(element, itemDoc, variables, subEvaluate);
     case 'qti-random':
