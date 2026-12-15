@@ -83,12 +83,11 @@ them. Consider lowering the cap to match the spec's guidance.
 
 ## Unimplemented operators
 
-**File:** `packages/cutie-core/src/lib/expressionEvaluator/index.ts:175`
+**File:** `packages/cutie-core/src/lib/expressionEvaluator/index.ts` (`evaluateExpression`)
 
 Any unrecognized expression throws `Unsupported expression type`. Notable
 gaps include `qti-lookup-outcome-value`, `qti-default`, `qti-inside`,
-`qti-gcd`, `qti-lcm`, `qti-math-operator`,
-`qti-math-constant`, `qti-equal-rounded`, `qti-round-to`, `qti-stats-operator`,
+`qti-math-operator`, `qti-equal-rounded`, `qti-stats-operator`,
 `qti-duration-lt`, `qti-duration-gte`, and `qti-custom-operator`. The
 response processing rule `qti-response-processing-fragment` isn't supported,
 and response processing silently skips any other rule it doesn't recognize.
@@ -96,18 +95,21 @@ and response processing silently skips any other rule it doesn't recognize.
 `qti-min` and `qti-max` are implemented (`expressionEvaluator/arithmetic.ts`),
 following the QTI 3 Information Model §2.11.3.13 and §2.11.3.14: values of
 multiple and ordered containers are included, and the result is NULL when any
-sub-expression is NULL or not numeric.
+sub-expression is NULL or not numeric. `qti-gcd`, `qti-lcm`,
+`qti-math-constant` and `qti-round-to` are implemented too: gcd and lcm follow
+§2.11.3.11 and §2.11.3.12, and round-to follows §2.11.3.43, rounding on decimal
+digits, with a `figures` that can't be resolved or is out of range giving NULL.
 
 **Spec example these block:** the 1EdTech
 [`Example04-feedbackBlock-templateBlock.xml`](https://github.com/1EdTech/qti-examples/blob/master/qtiv3-examples/packaging/items/Example04-feedbackBlock-templateBlock.xml)
 ("Find side, directly or sine rule - with solution"), an adaptive item that
 uses template blocks to show one of two worked solutions. Beginning an attempt
-fails with `Unsupported expression type: qti-math-constant`. To support it,
+fails with `Unsupported expression type: qti-math-operator`. To support it,
 cutie-core needs:
 
-- `qti-math-constant` (pi) and `qti-math-operator` (sin), in template processing
-- `qti-round-to`, in template processing
-- `qti-equal-rounded`, in response processing
+- `qti-math-operator` (sin), in template processing
+- `qti-equal-rounded`, in response processing; it can reuse the rounding-mode
+  and figures handling in `expressionEvaluator/rounding.ts`
 
 and cutie-client needs `qti-end-attempt-interaction`, which the item uses for
 its hint and solution requests (`HINTREQUEST`, `SOLREQUEST`). With those, it

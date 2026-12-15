@@ -76,6 +76,16 @@ describe('operators that give NULL for a NULL operand', () => {
       expect(evaluate(`<qti-pattern-match pattern="a">${N}</qti-pattern-match>`, nullValue)).toBeNull();
     });
 
+    test('<qti-round-to>', () => {
+      expect(evaluate(`<qti-round-to rounding-mode="decimalPlaces" figures="2">${N}</qti-round-to>`, nullValue))
+        .toBeNull();
+    });
+
+    test.each(['qti-gcd', 'qti-lcm'])('<%s> with a NULL operand in any position', (name) => {
+      expect(evaluate(`<${name}>${N}${X}${X}</${name}>`, nullValue)).toBeNull();
+      expect(evaluate(`<${name}>${X}${N}</${name}>`, nullValue)).toBeNull();
+    });
+
     test('<qti-is-null> is true', () => {
       expect(evaluate(`<qti-is-null>${N}</qti-is-null>`, nullValue)).toBe(true);
     });
@@ -274,6 +284,48 @@ describe('qti-sum and qti-product over containers', () => {
   test('a non-numeric member throws, as a non-numeric single value does', () => {
     expect(() => evaluateWith('<qti-sum><qti-variable identifier="S"/></qti-sum>', { S: ['a'] })).toThrow(/qti-sum/);
     expect(() => evaluateWith('<qti-product><qti-variable identifier="S"/></qti-product>', { S: ['a'] })).toThrow(/qti-product/);
+  });
+});
+
+// QTI 3 Information Model §2.11.3.11, §2.11.3.12
+describe('qti-gcd and qti-lcm', () => {
+  const integer = (n: number) => `<qti-base-value base-type="integer">${n}</qti-base-value>`;
+  const of = (name: string, ...values: number[]) => evaluate(`<${name}>${values.map(integer).join('')}</${name}>`, null);
+
+  test.each([
+    [[12, 18], 6],
+    [[0, 0], 0],
+    [[0, 5], 5],
+    [[-12, 18], 6],
+    [[7], 7],
+  ])('gcd of %j is %i', (values, expected) => {
+    expect(of('qti-gcd', ...values)).toBe(expected);
+  });
+
+  test.each([
+    [[4, 6], 12],
+    [[0, 5], 0],
+    [[-4, 6], 12],
+    [[7], 7],
+  ])('lcm of %j is %i', (values, expected) => {
+    expect(of('qti-lcm', ...values)).toBe(expected);
+  });
+
+  test('use the members of multiple and ordered containers, mixed with single values', () => {
+    const multiple = `<qti-multiple>${integer(12)}${integer(18)}</qti-multiple>`;
+    const ordered = `<qti-ordered>${integer(4)}${integer(6)}</qti-ordered>`;
+    expect(evaluate(`<qti-gcd>${multiple}${integer(8)}</qti-gcd>`, null)).toBe(2);
+    expect(evaluate(`<qti-lcm>${integer(5)}${ordered}</qti-lcm>`, null)).toBe(60);
+  });
+
+  test.each(['qti-gcd', 'qti-lcm'])('<%s> of a value that is not an integer is NULL', (name) => {
+    expect(evaluate(`<${name}>${X}<qti-base-value base-type="string">two</qti-base-value></${name}>`, null)).toBeNull();
+    expect(evaluate(`<${name}>${X}${T}</${name}>`, null)).toBeNull();
+    expect(evaluate(`<${name}>${X}<qti-base-value base-type="float">2.5</qti-base-value></${name}>`, null)).toBeNull();
+  });
+
+  test('an lcm too large to hold exactly is NULL', () => {
+    expect(of('qti-lcm', 2 ** 31 - 1, 2 ** 31 - 3, 2 ** 31 - 5)).toBeNull();
   });
 });
 
