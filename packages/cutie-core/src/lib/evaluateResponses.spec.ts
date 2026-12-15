@@ -89,6 +89,32 @@ describe('evaluateResponse', () => {
     expect(evaluateResponse(itemDoc, 'RESPONSE', { RESPONSE: ['A', 'B'] })).toBe('incorrect');
   });
 
+  test('compares a response mapped to a value that is not a number with the correct response', () => {
+    const itemDoc = item(`
+      <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+        <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
+        <qti-mapping default-value=""><qti-map-entry map-key="A" mapped-value="1"/></qti-mapping>
+      </qti-response-declaration>`, '');
+    expect(evaluateResponse(itemDoc, 'RESPONSE', { RESPONSE: 'B' })).toBe('incorrect');
+    expect(evaluateResponse(itemDoc, 'RESPONSE', { RESPONSE: 'A' })).toBe('correct');
+  });
+
+  test('gives no verdict on a response mapped to a value that is not a number without a correct response', () => {
+    // Both choices have an entry, so full credit is 2; Z isn't one of them, so it maps to the default
+    const itemDoc = item(`
+      <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier">
+        <qti-mapping default-value="">
+          <qti-map-entry map-key="A" mapped-value="1"/><qti-map-entry map-key="B" mapped-value="1"/>
+        </qti-mapping>
+      </qti-response-declaration>`, `
+      <qti-choice-interaction response-identifier="RESPONSE" max-choices="0">
+        <qti-simple-choice identifier="A">A</qti-simple-choice>
+        <qti-simple-choice identifier="B">B</qti-simple-choice>
+      </qti-choice-interaction>`);
+    expect(getResponseFullCredit(itemDoc, 'RESPONSE')).toBe(2);
+    expect(evaluateResponse(itemDoc, 'RESPONSE', { RESPONSE: ['Z'] })).toBeNull();
+  });
+
   test('gives no verdict without a full-credit value or a correct response', () => {
     const itemDoc = choiceItem('0', null, []);
     expect(evaluateResponse(itemDoc, 'RESPONSE', { RESPONSE: ['A'] })).toBeNull();
@@ -108,5 +134,14 @@ describe('getResponseFullCredit', () => {
         <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
       </qti-response-declaration>`, '');
     expect(getResponseFullCredit(unmapped, 'RESPONSE')).toBeNull();
+  });
+
+  test('is null when the correct response maps to INF', () => {
+    const itemDoc = item(`
+      <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+        <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
+        <qti-mapping><qti-map-entry map-key="A" mapped-value="INF"/></qti-mapping>
+      </qti-response-declaration>`, '');
+    expect(getResponseFullCredit(itemDoc, 'RESPONSE')).toBeNull();
   });
 });

@@ -4,6 +4,8 @@
 
 import { getChildElements } from '../../utils/dom.js';
 import { isNullValue } from '../../utils/nullValue.js';
+import { optionalAttribute, requiredAttribute, resolveFloatOrIdentifier, resolveIntOrIdentifier } from './base.js';
+import { floatResult } from './operands.js';
 import type { SubEvaluate } from './types.js';
 
 /**
@@ -70,13 +72,16 @@ export function evaluateRandom(
 }
 
 /**
- * Evaluate qti-random-integer element
- * Returns a random integer between min and max (inclusive), stepping by step
+ * Evaluate qti-random-integer: a random integer min + step * n in [min, max]
+ * (QTI 3 Information Model §7.34). min, max and step are integers or variable
+ * identifiers; min defaults to 0, step to 1, and max is required, so a missing
+ * max throws. NULL when any of them doesn't resolve to an integer.
  */
-export function evaluateRandomInteger(element: Element): number {
-  const min = parseInt(element.getAttribute('min') || '0', 10);
-  const max = parseInt(element.getAttribute('max') || '1', 10);
-  const step = parseInt(element.getAttribute('step') || '1', 10);
+export function evaluateRandomInteger(element: Element, variables: Record<string, unknown>): number | null {
+  const min = optionalAttribute(element, 'min', 0, resolveIntOrIdentifier, variables);
+  const max = requiredAttribute(element, 'max', resolveIntOrIdentifier, variables);
+  const step = optionalAttribute(element, 'step', 1, resolveIntOrIdentifier, variables);
+  if (min === null || max === null || step === null) return null;
 
   const range = Math.floor((max - min) / step) + 1;
   const randomStep = Math.floor(Math.random() * range);
@@ -85,12 +90,17 @@ export function evaluateRandomInteger(element: Element): number {
 }
 
 /**
- * Evaluate qti-random-float element
- * Returns a random float between min and max
+ * Evaluate qti-random-float: a random float in [min, max] (QTI 3 Information
+ * Model §7.33). min and max are doubles or variable identifiers; min defaults
+ * to 0 and max is required, so a missing max throws. NULL when either doesn't
+ * resolve to a number. The spec doesn't cover a non-finite result (an INF or
+ * NaN bound); giving NULL for it, as for other float-valued operators
+ * (floatResult), is Cutie's choice.
  */
-export function evaluateRandomFloat(element: Element): number {
-  const min = parseFloat(element.getAttribute('min') || '0');
-  const max = parseFloat(element.getAttribute('max') || '1');
+export function evaluateRandomFloat(element: Element, variables: Record<string, unknown>): number | null {
+  const min = optionalAttribute(element, 'min', 0, resolveFloatOrIdentifier, variables);
+  const max = requiredAttribute(element, 'max', resolveFloatOrIdentifier, variables);
+  if (min === null || max === null) return null;
 
-  return min + Math.random() * (max - min);
+  return floatResult(min + Math.random() * (max - min));
 }

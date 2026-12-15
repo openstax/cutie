@@ -118,10 +118,12 @@ export function getCorrectResponse(itemDoc: Document, identifier: string): unkno
 }
 
 /**
- * Read an optional numeric bound attribute, or null when it is absent
+ * Read an optional xs:double attribute: null when absent, NaN when it isn't in
+ * XSD double lexical form (an authoring error, as for authored float values in
+ * parseValue). A NaN bound clamps nothing.
  */
-function parseBound(element: Element, name: string): number | null {
-  return element.hasAttribute(name) ? parseFloat(element.getAttribute(name)!) : null;
+function readDoubleAttribute(element: Element, name: string): number | null {
+  return element.hasAttribute(name) ? parseFloatLexical(element.getAttribute(name)!) ?? NaN : null;
 }
 
 /**
@@ -141,7 +143,7 @@ export function getResponseMapping(itemDoc: Document, identifier: string): Respo
   const mappingElement = declaration?.getElementsByTagName('qti-mapping')[0];
   if (!declaration || !mappingElement) return null;
 
-  const defaultValue = parseFloat(mappingElement.getAttribute('default-value') || '0');
+  const defaultValue = readDoubleAttribute(mappingElement, 'default-value') ?? 0;
 
   const baseType = declaration.getAttribute('base-type') || 'identifier';
   // case-sensitive applies to string matching only; identifiers (and the pairs
@@ -158,7 +160,7 @@ export function getResponseMapping(itemDoc: Document, identifier: string): Respo
     if (mapKey && mappedValue) {
       mapEntries.push({
         mapKey: parseMapKey(mapKey, baseType),
-        mappedValue: parseFloat(mappedValue),
+        mappedValue: readDoubleAttribute(entry, 'mapped-value')!,
         caseSensitive
       });
     }
@@ -166,8 +168,8 @@ export function getResponseMapping(itemDoc: Document, identifier: string): Respo
 
   return {
     defaultValue,
-    lowerBound: parseBound(mappingElement, 'lower-bound'),
-    upperBound: parseBound(mappingElement, 'upper-bound'),
+    lowerBound: readDoubleAttribute(mappingElement, 'lower-bound'),
+    upperBound: readDoubleAttribute(mappingElement, 'upper-bound'),
     entries: mapEntries
   };
 }
@@ -270,7 +272,7 @@ export function getBestMappedValue(mapping: ResponseMapping): number {
  * The highest total a choice response can map to when at most maxChoices of the
  * given choices can be selected (0 means no limit): the best positive values,
  * each choice mapped through the mapping (or its default), within the mapping's
- * bounds.
+ * bounds. NaN when any choice maps to NaN.
  */
 export function getMaxChoiceMappedValue(
   mapping: ResponseMapping,
@@ -285,13 +287,14 @@ export function getMaxChoiceMappedValue(
 
 /**
  * The sum of the best positive values, at most limit of them (0 means no
- * limit), clamped to the mapping's bounds
+ * limit), clamped to the mapping's bounds. NaN when any of the values is.
  */
 function sumBestValues(
   values: number[],
   limit: number,
   bounds: { lowerBound: number | null; upperBound: number | null }
 ): number {
+  if (values.some(Number.isNaN)) return NaN;
   const positives = values.filter((value) => value > 0).sort((a, b) => b - a);
   const selected = limit > 0 ? positives.slice(0, limit) : positives;
   return applyMappingBounds(selected.reduce((sum, value) => sum + value, 0), bounds);
@@ -305,7 +308,7 @@ export function getAreaMapping(itemDoc: Document, identifier: string): AreaMappi
   const areaMappingElement = declaration?.getElementsByTagName('qti-area-mapping')[0];
   if (!areaMappingElement) return null;
 
-  const defaultValue = parseFloat(areaMappingElement.getAttribute('default-value') || '0');
+  const defaultValue = readDoubleAttribute(areaMappingElement, 'default-value') ?? 0;
 
   const areaMapEntries: AreaMapEntry[] = [];
   const entryElements = areaMappingElement.getElementsByTagName('qti-area-map-entry');
@@ -320,15 +323,15 @@ export function getAreaMapping(itemDoc: Document, identifier: string): AreaMappi
       areaMapEntries.push({
         shape,
         coords: coords.split(',').map(c => parseFloat(c.trim())),
-        mappedValue: parseFloat(mappedValue)
+        mappedValue: readDoubleAttribute(entry, 'mapped-value')!
       });
     }
   }
 
   return {
     defaultValue,
-    lowerBound: parseBound(areaMappingElement, 'lower-bound'),
-    upperBound: parseBound(areaMappingElement, 'upper-bound'),
+    lowerBound: readDoubleAttribute(areaMappingElement, 'lower-bound'),
+    upperBound: readDoubleAttribute(areaMappingElement, 'upper-bound'),
     entries: areaMapEntries
   };
 }
@@ -410,10 +413,13 @@ export function getBestAreaMappedValue(areaMapping: AreaMapping): number {
  * The highest total a multiple point response can map to when at most maxPoints
  * points can be selected (0 means no limit). Each area counts once and a point
  * in no area earns the default, so with a positive default and no limit the
- * maximum is only known from the upper bound (null without one).
+ * maximum is only known from the upper bound (null without one). NaN when an
+ * area's value or the default is NaN.
  */
 export function getMaxSelectedAreasMappedValue(areaMapping: AreaMapping, maxPoints: number): number | null {
   const values = areaMapping.entries.map((entry) => entry.mappedValue);
+  if ([areaMapping.defaultValue, ...values].some(Number.isNaN)) return NaN;
+
   if (maxPoints === 0) {
     // Every point outside the areas earns the default, so only the upper bound limits a positive one
     if (areaMapping.defaultValue > 0) return areaMapping.upperBound;

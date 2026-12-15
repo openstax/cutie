@@ -1,4 +1,4 @@
-import { toValueList } from '../utils/typeParser.js';
+import { finiteNumber, toValueList } from '../utils/typeParser.js';
 import { KEY_MATCH_ATTRIBUTE, KEY_MISMATCH_ATTRIBUTE, KEY_PARTIAL_ATTRIBUTE } from './content.js';
 import type { Credits } from './interactionHelpers/keyAnswers.js';
 import { interactionHooks, interactionsIn } from './interactions/index.js';
@@ -146,23 +146,27 @@ export function keyCredits(itemDoc: Document, identifier: string, interaction: E
  * Where no correct value stands (a gap or match target the key leaves
  * empty), there is no K: a value worth nothing there (0 or less) is
  * incorrect, as it would be without a mapping, and one worth something gets
- * no grade. Where the correct values map to nothing positive, there's no
- * range to read, and nothing is graded.
+ * no grade. Where K isn't a finite number above 0 (the correct values map to
+ * nothing positive, to INF or to NaN), there's no range to read, and nothing
+ * is graded. Nor is a value that maps to NaN, or one below K when any value
+ * that could stand there maps to NaN, since the bottom isn't known.
  *
  * @param alternatives - Every value that could stand in the value's place
  *   (see InteractionHooks.alternatives), or null when any value could
  */
 function gradeMapped(value: unknown, standsFor: unknown[], alternatives: string[] | null, mapping: ResponseMapping): KeyGrade | null {
   const mapped = getMappedValue(value, mapping);
+  if (Number.isNaN(mapped)) return null;
   if (standsFor.length === 0) return mapped <= 0 ? 'incorrect' : null;
 
-  const key = Math.max(...standsFor.map((correct) => getMappedValue(correct, mapping)));
-  if (!(key > 0)) return null;
+  const key = finiteNumber(Math.max(...standsFor.map((correct) => getMappedValue(correct, mapping))));
+  if (key === null || key <= 0) return null;
   if (mapped >= key) return 'correct';
 
   const reachable = alternatives === null
     ? [mapping.defaultValue, ...mapping.entries.map((each) => each.mappedValue)]
     : alternatives.map((alternative) => getMappedValue(alternative, mapping));
   const bottom = Math.max(0, Math.min(mapped, ...reachable));
+  if (Number.isNaN(bottom)) return null;
   return mapped <= bottom ? 'incorrect' : 'partial';
 }

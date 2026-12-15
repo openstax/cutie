@@ -8,7 +8,7 @@
 
 import { getChildElements } from '../../utils/dom.js';
 import { isNullValue } from '../../utils/nullValue.js';
-import { resolveIntOrIdentifier } from './base.js';
+import { optionalAttribute, resolveIntOrIdentifier } from './base.js';
 import { evaluateOperands } from './operands.js';
 import type { SubEvaluate } from './types.js';
 
@@ -84,10 +84,8 @@ export function evaluateAnyN(
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
 ): boolean | null {
-  const min = element.hasAttribute('min')
-    ? resolveIntOrIdentifier(element.getAttribute('min')!, variables) : 1;
-  const max = element.hasAttribute('max')
-    ? resolveIntOrIdentifier(element.getAttribute('max')!, variables) : Infinity;
+  const min = optionalAttribute(element, 'min', 1, resolveIntOrIdentifier, variables);
+  const max = optionalAttribute(element, 'max', Infinity, resolveIntOrIdentifier, variables);
   const values = evaluateOperands(element, itemDoc, variables, subEvaluate)
     .map((value) => requireBooleanOrNull(element, value));
   if (min === null || max === null) return null;

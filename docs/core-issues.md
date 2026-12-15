@@ -109,10 +109,6 @@ and cutie-client needs `qti-end-attempt-interaction`, which the item uses for
 its hint and solution requests (`HINTREQUEST`, `SOLREQUEST`). With those, it
 belongs with the spec examples in the example app, next to `template_image.xml`.
 
-Related: attributes like `min` and `max` on `qti-random-integer` can't take
-variable references, which the spec allows. In QTI 3 these are bare
-identifiers, not the `{VAR}` syntax of QTI 2.x.
-
 ## Other attributes that collapse whitespace are read as written
 
 **File:** `packages/cutie-core/src/utils/identifiers.ts`
@@ -122,21 +118,25 @@ identifiers, not the `{VAR}` syntax of QTI 2.x.
 (`max-choices`), booleans (`shuffle`), URIs (`template` on
 `qti-response-processing`, `href` on `qti-assessment-stimulus-ref`) or an
 `xs:int` or NCName (`n`, `number-repeats`) collapse whitespace. So
-`shuffle=" true "` is a valid spelling of `true`. `figures`, and `min` and `max`
-on `qti-any-n`, take an integer, which collapses, or a variable name typed as a
-restricted `xs:string`, which doesn't. (Enumerations such as `base-type` also
+`shuffle=" true "` is a valid spelling of `true`. Attributes that take a number
+or a variable reference (`figures`, `min` and `max` on `qti-any-n`, `min`, `max`
+and `step` on `qti-random-integer`, and `min` and `max` on `qti-random-float`)
+collapse around a number, but type the variable name as a restricted
+`xs:string`, which keeps whitespace. (Enumerations such as `base-type` also
 restrict `xs:string`, so a padded one is invalid.)
 
 **Cutie:** only identifier attributes are put in canonical form when an item is
 parsed. The others are read as written. A padded boolean matches neither `true`
 nor `false`, a `template` URL with a trailing space makes `submitResponse` throw
 "Unknown response processing template", and numeric attributes rely on each
-reader's own parsing. `resolveIntOrIdentifier` trims for itself, so it also
-accepts a padded variable name in `figures`, `min` and `max`, as leniency.
+reader's own parsing. `literalOrVariable` (`expressionEvaluator/base.ts`), behind
+`resolveIntOrIdentifier` and `resolveFloatOrIdentifier`, trims for itself, so it
+also accepts a padded variable name in a number-or-variable attribute, as
+leniency.
 
 **Suggested fix:** extend the parse-time normalizer to these attribute types.
-If it also trims `figures`, `min` and `max` whatever they hold, which keeps that
-leniency, `resolveIntOrIdentifier`'s own trim becomes unnecessary.
+If it also trims the number-or-variable ones whatever they hold, which keeps
+that leniency, `literalOrVariable`'s own trim becomes unnecessary.
 
 ## Authored string values lose their outer spaces
 
@@ -164,8 +164,9 @@ surrounding whitespace and stop matching.
 optional sign and digits.
 
 **Cutie:** these read integer values with `parseInt`, which ignores trailing
-characters, so `2.5` is read as 2 and `3abc` as 3. The attributes `n`,
-`number-repeats`, `figures`, and `min` and `max` on `qti-any-n` use the strict
+characters, so `2.5` is read as 2 and `3abc` as 3. The attributes read with
+`resolveIntOrIdentifier` (`n`, `number-repeats`, `figures`, `min` and `max` on
+`qti-any-n`, and `min`, `max` and `step` on `qti-random-integer`) use the strict
 `parseInteger`.
 
 Max-score inference is inconsistent as a result. It reads an integer outcome's
@@ -247,28 +248,62 @@ sanitized template, such as another QTI renderer or a schema validator.
 the markup on an element the schema allows `data-*` on, such as a `div` core
 inserts as the item body's first child.
 
-## Float-typed attributes are read with `parseFloat`
+## Map entries missing a required attribute are skipped
 
-**Files:** `packages/cutie-core/src/lib/responseDeclarations.ts` (`parseBound`,
-`getResponseMapping`, `getAreaMapping`) and
-`packages/cutie-core/src/lib/expressionEvaluator/utility.ts`
-(`evaluateRandomFloat`)
+**File:** `packages/cutie-core/src/lib/responseDeclarations.ts`
+(`getResponseMapping`, `getAreaMapping`)
 
-**Spec:** `lower-bound`, `upper-bound`, `default-value` and `mapped-value` (on
-`qti-mapping`, `qti-area-mapping` and their entries) are doubles, whose XML
-lexical forms are decimal numerals, `INF`, `-INF` and `NaN`. `min` and `max` on
-`qti-random-float` are a double or a variable reference (Information Model
-§7.33.1, §7.33.2).
+**Spec:** `map-key` and `mapped-value` on `qti-map-entry` (Information Model
+Table 7.21), and `shape`, `coords` and `mapped-value` on `qti-area-map-entry`
+(Table 7.4), are required.
 
-**Cutie:** all of these are read with `parseFloat`. It ignores trailing
-characters, so `1.5abc` is read as 1.5, and it reads `INF` as NaN. Float values
-and float map keys use the strict `parseFloatLexical`. `evaluateRandomFloat`
-doesn't resolve variable references either, so a `min` or `max` naming a
-variable is read as NaN.
+**Cutie:** an entry with one of these missing or empty is skipped silently.
+Operators aren't consistent about a missing required attribute either: it throws
+for `figures` on `qti-round-to` and `max` on `qti-random-float` and
+`qti-random-integer`, but `n` on `qti-index`, `number-repeats` on `qti-repeat`,
+and `min` and `max` on `qti-any-n` get a default.
 
-**Suggested fix:** read these attributes with `parseFloatLexical`, and decide
-what one that isn't a float becomes. For `qti-random-float`, resolve a variable
-reference before parsing.
+**Suggested fix:** decide between throwing and skipping. Throwing breaks the
+whole item, but no sample or example item has such an entry.
+
+## Random operators mishandle a zero or negative step and a reversed range
+
+**File:** `packages/cutie-core/src/lib/expressionEvaluator/utility.ts`
+(`evaluateRandomInteger`, `evaluateRandomFloat`)
+
+**Spec:** both select a value from [`min`, `max`] (Information Model §7.33,
+§7.34). For `qti-random-integer`, it is `min` + `step` × n for some integer n,
+so a negative `step` allows the same values as its absolute value.
+
+**Cutie:**
+- A `step` of 0 divides by zero, so the result is NaN.
+- A negative `step` stays in range but almost never picks the values at either
+  end. With `min="2" max="11" step="-3"`, the result is 5 or 8, and never 11.
+- `min` greater than `max` leaves no value to select, but gives one between
+  `max` and `min`.
+
+`min`, `max` and `step` can come from variables, so template processing can
+produce any of these.
+
+**Suggested fix:** use the absolute value of `step`, and give NULL for a `step`
+of 0 and for `min` greater than `max`, as for an operator attribute that doesn't
+resolve.
+
+## Percentage area coordinates are read as pixels
+
+**File:** `packages/cutie-core/src/lib/responseDeclarations.ts` (`getAreaMapping`)
+
+**Spec:** `coords` is a list of integers, each with an optional `%`
+(`CoordsDType`).
+
+**Cutie:** each one is read with `parseFloat`, so `50%` is read as 50 pixels.
+Decimals and trailing text are accepted too.
+
+**Impact:** low. The client doesn't support select point or hotspot
+interactions.
+
+**Suggested fix:** read them with `parseInteger`, and resolve `%` against the
+image size, or reject it.
 
 ## A float response submitted as non-float text is marked wrong or throws
 
@@ -303,6 +338,25 @@ from valid text (`INF`). No sample or example item does.
 **Suggested fix:** decide whether JSON is part of core's contract. If it is,
 encode non-finite floats, for example in their lexical form
 (`formatFloatLexical`).
+
+## A NaN score is judged partially correct when the item declares a maximum
+
+**Files:** `packages/cutie-core/src/lib/scoreUtils.ts`
+(`extractStandardOutcomes`) and `packages/cutie-core/src/lib/tries.ts`
+(`evaluateTry`)
+
+**Issue:** when an item declares its maximum (`MAXSCORE` or `normal-maximum`)
+and response processing sets `SCORE` to NaN, `state.score` holds NaN as its raw
+and scaled scores. `evaluateTry` compares the raw score with 0 and the maximum,
+and since NaN is neither, judges the try "partial".
+
+**Impact:** a wrong answer can be shown as partially correct, and the host gets
+a NaN score. A malformed mapped value or default causes it, for example
+`default-value=""` when the learner picks an unlisted choice. No sample or
+example item does.
+
+**Suggested fix:** have `extractStandardOutcomes` give no score when `SCORE`
+isn't finite. `evaluateTry` then uses the verdict on each response.
 
 ## Formula responses with several values are compared as one string
 

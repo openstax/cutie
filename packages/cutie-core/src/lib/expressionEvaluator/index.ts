@@ -185,9 +185,9 @@ export function evaluateExpression(
     case 'qti-random':
       return evaluateRandom(element, itemDoc, variables, subEvaluate);
     case 'qti-random-integer':
-      return evaluateRandomInteger(element);
+      return evaluateRandomInteger(element, variables);
     case 'qti-random-float':
-      return evaluateRandomFloat(element);
+      return evaluateRandomFloat(element, variables);
 
     default:
       throw new Error(`Unsupported expression type: ${localName}`);
