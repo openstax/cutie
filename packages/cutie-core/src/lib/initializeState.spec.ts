@@ -1,6 +1,6 @@
 /* spell-checker: ignore DPAIR */
 import { DOMParser } from '@xmldom/xmldom';
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { initializeState } from './initializeState.js';
 
 // from https://www.imsglobal.org/spec/qti/v3p0/impl#h.hs6z9wmqtzq7
@@ -343,6 +343,34 @@ describe('initializeState', () => {
   });
 
   describe('Template Declarations - Cardinality Types', () => {
+    test('loads template variable default values for single, multiple, and record cardinality', () => {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+        <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+          identifier="template-defaults" title="Template Defaults">
+          <qti-template-declaration identifier="SINGLE_VAR" cardinality="single" base-type="integer">
+            <qti-default-value><qti-value>7</qti-value></qti-default-value>
+          </qti-template-declaration>
+          <qti-template-declaration identifier="MULTI_VAR" cardinality="multiple" base-type="string">
+            <qti-default-value><qti-value>a</qti-value><qti-value>b</qti-value></qti-default-value>
+          </qti-template-declaration>
+          <qti-template-declaration identifier="RECORD_VAR" cardinality="record">
+            <qti-default-value>
+              <qti-value field-identifier="count" base-type="integer">3</qti-value>
+              <qti-value field-identifier="label" base-type="string">three</qti-value>
+            </qti-default-value>
+          </qti-template-declaration>
+          <qti-template-declaration identifier="NO_DEFAULT" cardinality="single" base-type="integer"/>
+          <qti-item-body><p>Test</p></qti-item-body>
+        </qti-assessment-item>`;
+
+      const state = initializeState(parser.parseFromString(xml, 'text/xml'));
+
+      expect(state.variables.SINGLE_VAR).toBe(7);
+      expect(state.variables.MULTI_VAR).toEqual(['a', 'b']);
+      expect(state.variables.RECORD_VAR).toEqual({ count: 3, label: 'three' });
+      expect('NO_DEFAULT' in state.variables).toBe(false);
+    });
+
     test('declares template variable with single cardinality', () => {
       const xml = `<?xml version="1.0" encoding="UTF-8"?>
         <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
@@ -2145,6 +2173,24 @@ describe('initializeState', () => {
   });
 
   describe('Outcome and Response Variable Initialization', () => {
+    test('initializes a record outcome default written as per-field qti-value entries', () => {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+        <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+          identifier="outcome-record-default" title="Outcome Record Default">
+          <qti-outcome-declaration identifier="REC" cardinality="record">
+            <qti-default-value>
+              <qti-value field-identifier="score" base-type="float">1.5</qti-value>
+              <qti-value field-identifier="passed" base-type="boolean">true</qti-value>
+            </qti-default-value>
+          </qti-outcome-declaration>
+          <qti-item-body><p>Test</p></qti-item-body>
+        </qti-assessment-item>`;
+
+      const state = initializeState(parser.parseFromString(xml, 'text/xml'));
+
+      expect(state.variables.REC).toEqual({ score: 1.5, passed: true });
+    });
+
     test('initializes outcome variables with default values', () => {
       const xml = `<?xml version="1.0" encoding="UTF-8"?>
         <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
@@ -2895,6 +2941,128 @@ describe('initializeState template constraint retries', () => {
       expect(state.defaultValues).toBeUndefined();
     }
   });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function stateFor(declarations: string, rules: string) {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="exhaust" title="Exhaust">
+  ${declarations}
+  <qti-template-processing>${rules}</qti-template-processing>
+  <qti-item-body><p>Item</p></qti-item-body>
+</qti-assessment-item>`;
+    return initializeState(new DOMParser().parseFromString(xml, 'text/xml'));
+  }
+
+  const declareX = `<qti-template-declaration identifier="X" cardinality="single" base-type="identifier">
+    <qti-default-value><qti-value>default</qti-value></qti-default-value>
+  </qti-template-declaration>`;
+  const declareYZ = `<qti-template-declaration identifier="Y" cardinality="single" base-type="identifier"/>
+  <qti-template-declaration identifier="Z" cardinality="single" base-type="identifier"/>`;
+  const set = (identifier: string, value: string) =>
+    `<qti-set-template-value identifier="${identifier}"><qti-base-value base-type="identifier">${value}</qti-base-value></qti-set-template-value>`;
+  const failingConstraint = '<qti-template-constraint><qti-base-value base-type="boolean">false</qti-base-value></qti-template-constraint>';
+
+  test('use declared defaults when iterations run out, and still run later rules', () => {
+    const state = stateFor(declareX + declareYZ, set('X', 'set') + failingConstraint + set('Y', 'after'));
+
+    expect(state.variables.X).toBe('default');
+    expect(state.variables.Y).toBe('after');
+    // A template variable without a declared default stays NULL
+    expect(state.variables.Z).toBeUndefined();
+  });
+
+  test('drop what the final run set before the constraint (cutie\'s reading; the spec is silent)', () => {
+    const state = stateFor(
+      `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"/>
+       <qti-outcome-declaration identifier="OUT" cardinality="single" base-type="integer"/>`,
+      `<qti-set-default-value identifier="OUT"><qti-base-value base-type="integer">7</qti-base-value></qti-set-default-value>
+       ${failingConstraint}
+       <qti-set-correct-response identifier="RESPONSE"><qti-base-value base-type="integer">3</qti-base-value></qti-set-correct-response>`
+    );
+
+    expect(state.defaultValues).toBeUndefined();
+    expect(state.variables.OUT).toBe(0);
+    expect(state.correctResponses).toEqual({ RESPONSE: 3 });
+  });
+
+  test('fall back for a nested constraint and continue within its branch', () => {
+    // §5.150's prose limits a constraint to qti-template-processing, but its class model (parent TemplateRuleGroup, §6.50) allows template-if/else; cutie accepts it
+    const state = stateFor(
+      declareX + declareYZ,
+      `<qti-template-condition>
+        <qti-template-if>
+          <qti-base-value base-type="boolean">true</qti-base-value>
+          ${set('X', 'set')}
+          ${failingConstraint}
+          ${set('Z', 'inBranch')}
+        </qti-template-if>
+      </qti-template-condition>
+      ${set('Y', 'after')}`
+    );
+
+    expect(state.variables.X).toBe('default');
+    expect(state.variables.Z).toBe('inBranch');
+    expect(state.variables.Y).toBe('after');
+  });
+
+  test('fall back again for a second failing constraint once iterations have run out', () => {
+    const state = stateFor(
+      declareX + declareYZ,
+      set('Y', 'first') + failingConstraint + set('X', 'between') + failingConstraint + set('Z', 'after')
+    );
+
+    expect(state.variables.X).toBe('default');
+    expect(state.variables.Y).toBeUndefined();
+    expect(state.variables.Z).toBe('after');
+  });
+
+  test('run template processing 100 times', () => {
+    // Each qti-random-integer draws Math.random once, and with no interactions
+    // there are no shuffle draws
+    const random = vi.spyOn(Math, 'random');
+    stateFor(
+      '<qti-template-declaration identifier="R" cardinality="single" base-type="integer"/>',
+      `<qti-set-template-value identifier="R"><qti-random-integer min="1" max="9"/></qti-set-template-value>${failingConstraint}`
+    );
+
+    expect(random).toHaveBeenCalledTimes(100);
+  });
+
+  test('complete an item without template processing with its declared defaults', () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="no-tp" title="No template processing">
+  ${declareX}
+  <qti-item-body><p>Item</p></qti-item-body>
+</qti-assessment-item>`;
+    const state = initializeState(new DOMParser().parseFromString(xml, 'text/xml'));
+
+    expect(state.variables.X).toBe('default');
+  });
+
+  test('reset template variables to their declared defaults on each restart', () => {
+    // qti-random-integer min=1 max=2 gives 1 + floor(r * 2): R=1 first, then R=2
+    const random = vi.spyOn(Math, 'random').mockReturnValueOnce(0).mockReturnValueOnce(0.99);
+    const state = stateFor(
+      declareX + '<qti-template-declaration identifier="R" cardinality="single" base-type="integer"/>',
+      `<qti-set-template-value identifier="R"><qti-random-integer min="1" max="2"/></qti-set-template-value>
+      <qti-template-condition>
+        <qti-template-if>
+          <qti-match><qti-variable identifier="R"/><qti-base-value base-type="integer">1</qti-base-value></qti-match>
+          ${set('X', 'set')}
+        </qti-template-if>
+      </qti-template-condition>
+      <qti-template-constraint>
+        <qti-match><qti-variable identifier="R"/><qti-base-value base-type="integer">2</qti-base-value></qti-match>
+      </qti-template-constraint>`
+    );
+
+    expect(state.variables.R).toBe(2);
+    expect(state.variables.X).toBe('default');
+    expect(random).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('initializeState NULL template conditions', () => {
@@ -2902,7 +3070,10 @@ describe('initializeState NULL template conditions', () => {
     const itemXml = `<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="null-condition" title="NULL condition">
   <qti-template-declaration identifier="N" cardinality="single" base-type="integer"/>
-  <qti-template-declaration identifier="X" cardinality="single" base-type="identifier"/>
+  <qti-template-declaration identifier="X" cardinality="single" base-type="identifier">
+    <qti-default-value><qti-value>default</qti-value></qti-default-value>
+  </qti-template-declaration>
+  <qti-template-declaration identifier="Y" cardinality="single" base-type="identifier"/>
   <qti-template-processing>${rules}</qti-template-processing>
   <qti-item-body><p>Item</p></qti-item-body>
 </qti-assessment-item>`;
@@ -2927,13 +3098,15 @@ describe('initializeState NULL template conditions', () => {
     expect(state.variables.X).toBe('else');
   });
 
-  test('a NULL qti-template-constraint is retried like a false one until retries run out', () => {
+  test('a NULL qti-template-constraint falls back to declared defaults when iterations run out', () => {
     const state = stateFor(`
       <qti-set-template-value identifier="X"><qti-base-value base-type="identifier">set</qti-base-value></qti-set-template-value>
-      <qti-template-constraint>${nullCondition}</qti-template-constraint>`);
+      <qti-template-constraint>${nullCondition}</qti-template-constraint>
+      <qti-set-template-value identifier="Y"><qti-base-value base-type="identifier">after</qti-base-value></qti-set-template-value>`);
 
-    // Every run fails, so template variables end up cleared. The spec keeps
-    // the last generated values instead; this pins the current behavior.
-    expect(state.variables.X).toBeUndefined();
+    // NULL counts as false, so every run fails; X falls back to its default
+    // and processing continues after the constraint
+    expect(state.variables.X).toBe('default');
+    expect(state.variables.Y).toBe('after');
   });
 });

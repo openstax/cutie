@@ -7,25 +7,23 @@ places where it diverges from the QTI 3 spec
 
 ## Missing default values and built-in variables
 
-**File:** `packages/cutie-core/src/lib/initializeState.ts:190` (`initialVariables`)
+**File:** `packages/cutie-core/src/lib/initializeState.ts:221` (`initialVariables`)
 
 **Spec:**
-- Template variables start at their `qti-default-value` before template
-  processing runs.
 - Response variables start at their `qti-default-value`, or NULL if none.
 - The built-in response variables `numAttempts` and `duration` exist.
   `numAttempts` goes up by one on each submission.
 - The built-in outcome `completionStatus` starts as `not_attempted`.
 
 **Cutie:** Outcomes start at their default, or at 0 if single-cardinality
-numeric with none (QTI 3 Information Model §2.2.2.3). Template and response
-defaults are ignored. `duration` isn't maintained, so rules that read it get NULL.
+numeric with none (QTI 3 Information Model §2.2.2.3). Response defaults are
+ignored. `duration` isn't maintained, so rules that read it get NULL.
 `completionStatus` exists only on `AttemptState`, not as a variable, until
 response processing sets it. (`numAttempts` is maintained: it starts at 0, goes
 up by one on each submission, and starts over with each try.)
 
-**Suggested fix:** Load template and response defaults in `initializeState`,
-and seed `completionStatus`.
+**Suggested fix:** Load response defaults in `initializeState` (`readValueContainer`
+can read them), and seed `completionStatus`.
 
 ## `qti-equal` ignores `tolerance-mode`
 
@@ -44,14 +42,15 @@ accept near answers once this is implemented.
 
 ## `qti-printed-variable` ignores formatting attributes
 
-**File:** `packages/cutie-core/src/lib/renderTemplate.ts:395` (`substituteVariables`)
+**File:** `packages/cutie-core/src/lib/renderTemplate.ts:347` (`substituteVariables`)
 
 **Spec:** Supports `format` (printf-style), `base`, `index`, `power-form`,
-`field`, and `delimiter`. Container values are printed using the delimiter
-(default `;`).
+`field`, `delimiter`, and `mapping-indicator`. Container values are printed
+using the delimiter (default `;`), and record fields as name/value pairs joined
+by the mapping indicator (default `=`, §7.30.13).
 
-**Cutie:** Prints `String(value)`, so arrays come out comma-joined and no
-formatting is applied.
+**Cutie:** Prints `String(value)`, so arrays come out comma-joined, a record
+value comes out as `[object Object]`, and no formatting is applied.
 
 **Suggested fix:** Implement at least `format`, `index`, and `delimiter`.
 
@@ -65,21 +64,6 @@ disallows (Information Model §7.30.6: "The values of response variables cannot
 be printed directly"). This is a conformance gap only, as the client already
 has the response, so restrict printing to outcome and template declarations
 when this is done.
-
-## Template variables are deleted when constraint retries run out
-
-**File:** `packages/cutie-core/src/lib/initializeState.ts:36`
-
-**Spec:** If `qti-template-constraint` still fails after the maximum number of
-retries (the spec suggests 100), processing continues with the **last
-generated values**.
-
-**Cutie:** Loops up to 1000 times. Each failure clears the template
-variables, so if every attempt fails they're left deleted and the item
-renders with nothing filled in.
-
-**Suggested fix:** On the last attempt, keep the values instead of resetting
-them. Consider lowering the cap to match the spec's guidance.
 
 ## Unimplemented operators
 
@@ -130,23 +114,25 @@ state to the client.
 ## Record-cardinality correct responses are not supported
 
 **Files:** `packages/cutie-core/src/lib/responseDeclarations.ts` (`getCorrectResponse`),
-`packages/cutie-core/src/utils/valueContainer.ts` (`createValueContainer`)
+`packages/cutie-core/src/utils/valueContainer.ts` (`createValueContainer`, `readValueContainer`)
 
 **Spec:** A response declaration may have record cardinality, with a
-`qti-correct-response` of `qti-field-value` entries. Template processing may set
+`qti-correct-response` of per-field `qti-value` entries, each with
+`field-identifier` and `base-type` (§5.35, §7.46). Template processing may set
 one with `qti-set-correct-response` and a `qti-record` expression.
 
 **Cutie:** `getCorrectResponse` reads single, multiple and ordered correct
 responses only, so a record correct response (authored or set by template
 processing) is never read. A record set by template processing is also written
 into the attempt's declaration as a single `qti-value` (`[object Object]`),
-since `createValueContainer` doesn't write `qti-field-value` entries.
+since `createValueContainer` doesn't write per-field `qti-value` entries.
 
 **When this matters:** Record responses come from custom interactions and PCIs,
 which cutie doesn't support, so no supported interaction produces one today.
 
-**Suggested fix:** Read and write `qti-field-value` entries (with each field's
-base type) for record cardinality in both places.
+**Suggested fix:** `getCorrectResponse` reads through `readValueContainer`, which
+already reads record values, and `createValueContainer` writes record values as
+per-field `qti-value` entries (`field-identifier`, `base-type`).
 
 ## Template markup puts `data-cutie-*` attributes on `qti-item-body`
 
@@ -362,6 +348,9 @@ and `ExitTemplateError` (`initializeState.ts`). Each top-level rule loop has to
 catch its own exception and rethrow anything else. The exit is a normal end of
 processing (Information Model §6.39.5), but it travels the same way as a
 failure, and no rule executor's signature shows that it can end the run.
+`qti-template-constraint` also signals a restart by throwing
+(`ConstraintViolationError`), so the `RuleResult` design needs to carry that
+signal too.
 
 **Impact:** any new place that runs rules has to remember the catch, or exits
 crash processing. That's how `qti-exit-response` went uncaught until it was

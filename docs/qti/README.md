@@ -49,7 +49,7 @@ override, multiple tries) stand in for some item session controls; see
 |---|---|---|---|
 | assessment item root | I0 | :white_check_mark: | `qti-assessment-item` attributes parsed |
 | response declaration | I1 | :white_check_mark: | all cardinalities and base-types |
-| outcome declaration | I2 | :white_check_mark: | default values, multiple/single/ordered |
+| outcome declaration | I2 | :white_check_mark: | default values (incl. record), multiple/single/ordered |
 | item body | I7 | :white_check_mark: | recursive transform of block + inline content |
 | HTML5 subset | I8 | :white_check_mark: | passthrough handler preserves standard HTML |
 | response processing — fixed templates | I9b | :white_check_mark: | `match_correct`, `map_response`, `map_response_point` |
@@ -74,7 +74,7 @@ override, multiple tries) stand in for some item session controls; see
 
 | feature | ID | cutie | notes |
 |---|---|---|---|
-| template declaration | I3 | :white_check_mark: | all cardinalities/base-types, constraint retries |
+| template declaration | I3 | :white_check_mark: | all cardinalities/base-types, default values, constraint retries (up to 100 iterations) |
 | template processing | I5 | :white_check_mark: | conditions, expressions, randomization |
 | modal feedback | I10 | :white_check_mark: | native `<dialog>`, decorative icons |
 | feedback block/inline | — | :white_check_mark: | show-hide visibility server-side |

@@ -19,6 +19,13 @@ export function* getChildElements(element: Element): Generator<Element> {
 }
 
 /**
+ * The child elements with the given local name
+ */
+export function childElementsNamed(element: Element, localName: string): Element[] {
+  return [...getChildElements(element)].filter((child) => child.localName === localName);
+}
+
+/**
  * Gets the first child element node
  *
  * @param element - Parent element
