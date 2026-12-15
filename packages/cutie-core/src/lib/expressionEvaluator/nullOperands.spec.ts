@@ -159,6 +159,74 @@ describe('qti-integer-modulus', () => {
   });
 });
 
+describe('arithmetic results outside float, and NaN, are NULL', () => {
+  const A = '<qti-variable identifier="A"/>';
+  const B = '<qti-variable identifier="B"/>';
+  const binary = (name: string, a: number, b: number) => evaluateWith(`<${name}>${A}${B}</${name}>`, { A: a, B: b });
+
+  // QTI 3 Information Model §2.11.3.19
+  describe('qti-divide', () => {
+    test.each([[1, 0], [0, 0], [1, -0]])('%d / %d is NULL', (a, b) => {
+      expect(binary('qti-divide', a, b)).toBeNull();
+    });
+
+    test('an overflowing result is NULL', () => {
+      expect(binary('qti-divide', 1e308, 1e-10)).toBeNull();
+    });
+
+    test('an infinite result is NULL', () => {
+      expect(binary('qti-divide', Infinity, 2)).toBeNull();
+    });
+
+    test('finite results', () => {
+      expect(binary('qti-divide', 7, 2)).toBe(3.5);
+      expect(binary('qti-divide', 1, Infinity)).toBe(0);
+    });
+  });
+
+  // QTI 3 Information Model §2.11.3.24, §2.11.3.25
+  describe.each(['qti-integer-divide', 'qti-integer-modulus'])('%s', (name) => {
+    test.each([[7, 0], [0, 0]])('%d and %d is NULL', (a, b) => {
+      expect(binary(name, a, b)).toBeNull();
+    });
+  });
+
+  // QTI 3 Information Model §2.11.3.30
+  describe('qti-power', () => {
+    test('an overflowing result is NULL', () => {
+      expect(binary('qti-power', 10, 400)).toBeNull();
+    });
+
+    test('a NaN result is NULL', () => {
+      expect(binary('qti-power', -8, 1 / 3)).toBeNull();
+    });
+
+    test('an infinite result is NULL', () => {
+      expect(binary('qti-power', 0, -1)).toBeNull();
+    });
+
+    test('finite results', () => {
+      expect(binary('qti-power', -8, 3)).toBe(-512);
+      expect(binary('qti-power', 2, 10)).toBe(1024);
+    });
+  });
+
+  // QTI 3 Information Model §2.11.3.37, §2.11.3.38
+  describe.each(['qti-round', 'qti-truncate'])('%s', (name) => {
+    const unary = (value: number) => evaluateWith(`<${name}>${A}</${name}>`, { A: value });
+
+    test('NaN is NULL', () => {
+      expect(unary(NaN)).toBeNull();
+      expect(evaluate(`<${name}><qti-base-value base-type="float">NaN</qti-base-value></${name}>`, null)).toBeNull();
+    });
+
+    test('INF and -INF pass through', () => {
+      expect(unary(Infinity)).toBe(Infinity);
+      expect(unary(-Infinity)).toBe(-Infinity);
+    });
+  });
+});
+
 describe('qti-sum and qti-product', () => {
   test.each(nullValues)('give NULL for a NULL operand (%s), in any position', (_label, nullValue) => {
     expect(evaluate(`<qti-sum>${N}${X}${X}</qti-sum>`, nullValue)).toBeNull();

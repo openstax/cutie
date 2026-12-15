@@ -192,40 +192,27 @@ A NULL sub-expression throws `Expected array value in <qti-any-n>`.
 **Suggested fix:** Count the sub-expressions themselves, with the spec's NULL
 rule.
 
-## Arithmetic throws or gives NaN where the spec says NULL
+## Float values written `INF` or `-INF` are read as NaN
 
-**File:** `packages/cutie-core/src/lib/expressionEvaluator/arithmetic.ts`
-(`evaluateDivide`, `evaluateIntegerDivide`, `evaluateIntegerModulus`,
-`evaluatePower`, `evaluateRound`, `evaluateTruncate`)
+**File:** `packages/cutie-core/src/utils/typeParser.ts` (`parseValue`,
+`parseResponseValue`)
 
-**Spec:** QTI 3 Information Model:
-- §2.11.3.19 Divide: if the divisor "is zero or the resulting value is outside
-  the value set defined by float (not including positive and negative
-  infinity) then the operator should result in NULL." This one is a "should";
-  Power's is a "shall".
-- §2.11.3.24 Integer Divide and §2.11.3.25 Integer Modulus: "If y is 0, or if
-  either of the sub-expressions is NULL then the operator results in NULL."
-- §2.11.3.30 Power: "If the resulting value is outside the value set defined
-  by float (not including positive and negative infinity) then the operator
-  shall result in NULL."
-- §2.11.3.37 Round and §2.11.3.38 Truncate: "If the sub-expression is NaN,
-  then the result is NULL. If the sub-expression is INF, then the result is
-  INF."
+**Spec:** QTI 3 Information Model BaseTypeEnum `float` is XSD float, whose
+lexical forms include `INF`, `+INF`, `-INF` and `NaN`.
 
 **Cutie:**
-- Division and modulus by zero throw `Division by zero`, which fails the
-  submission. A float division that overflows returns Infinity.
-- `qti-power` returns `Math.pow`'s result as it is, so an overflow gives
-  Infinity and a negative base with a fractional exponent gives NaN
-  (`qti-power(-8, 1/3)`). Power's text doesn't mention NaN, but QTI 3 gives
-  NULL for a NaN operand everywhere it addresses one (Round and Truncate
-  above), so NULL is the consistent result.
-- `qti-round` and `qti-truncate` pass a NaN operand through as NaN. (Passing
-  INF and -INF through is correct.)
+- `parseValue` and `parseResponseValue` use `parseFloat`, which turns `INF` and
+  `-INF` into NaN while accepting `Infinity` and trailing junk. So
+  `qti-round(<qti-base-value base-type="float">INF</qti-base-value>)` gives
+  NULL instead of INF.
+- A submitted response is handled differently: `coerceResponseValue` in
+  `responseProcessing.ts` keeps text that `parseFloat` reads as NaN. A
+  submitted "INF" stays the string "INF", and numeric operators then throw
+  `Expected number values`.
 
-**Suggested fix:** Return NULL from division, integer division and modulus by
-zero, and from a division or power whose result is NaN or infinite. Return
-NULL from `qti-round` and `qti-truncate` for a NaN operand.
+**Suggested fix:** parse float text by the XSD float lexical forms, in both the
+typeParser functions and `coerceResponseValue`. `parseNumber` in the same file
+is a starting point, but it deliberately rejects values that aren't finite.
 
 ## `qti-contains` tests membership, not containment
 

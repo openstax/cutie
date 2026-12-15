@@ -141,7 +141,20 @@ export function evaluateSubtract(
 }
 
 /**
- * Evaluate qti-divide element
+ * A float operator's result, or NULL when it is outside the value set defined
+ * by float, not including positive and negative infinity (QTI 3 Information
+ * Model §2.11.3.19 Divide, §2.11.3.30 Power): an infinite result is NULL.
+ * Float values are held as IEEE doubles, so the range checked is the double
+ * range. A NaN result is also NULL: the spec doesn't address it, but QTI 3
+ * gives NULL for NaN wherever it does (§2.11.3.37 Round, §2.11.3.38 Truncate).
+ */
+function floatResult(value: number): number | null {
+  return Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Evaluate qti-divide element. NULL if the divisor is zero or the result is
+ * outside float (QTI 3 Information Model §2.11.3.19).
  */
 export function evaluateDivide(
   element: Element,
@@ -153,15 +166,12 @@ export function evaluateDivide(
   if (operands.some(isNullValue)) return null;
   const [a, b] = requireNumbers(element, operands);
 
-  if (b === 0) {
-    throw new Error('Division by zero in <qti-divide>');
-  }
-
-  return a / b;
+  return b === 0 ? null : floatResult(a / b);
 }
 
 /**
- * Evaluate qti-integer-divide element
+ * Evaluate qti-integer-divide element. NULL if the divisor is zero (QTI 3
+ * Information Model §2.11.3.24).
  */
 export function evaluateIntegerDivide(
   element: Element,
@@ -173,17 +183,14 @@ export function evaluateIntegerDivide(
   if (operands.some(isNullValue)) return null;
   const [a, b] = requireNumbers(element, operands);
 
-  if (b === 0) {
-    throw new Error('Division by zero in <qti-integer-divide>');
-  }
-
+  if (b === 0) return null;
   return Math.floor(a / b);
 }
 
 /**
  * Evaluate qti-integer-modulus element: x - z*y, where z is x and y's
  * qti-integer-divide (rounded down), so the result takes the divisor's sign
- * (QTI 3 Information Model §2.11.3.25)
+ * (QTI 3 Information Model §2.11.3.25). NULL when y is 0.
  */
 export function evaluateIntegerModulus(
   element: Element,
@@ -195,15 +202,29 @@ export function evaluateIntegerModulus(
   if (operands.some(isNullValue)) return null;
   const [a, b] = requireNumbers(element, operands);
 
-  if (b === 0) {
-    throw new Error('Division by zero in <qti-integer-modulus>');
-  }
-
+  if (b === 0) return null;
   return a - Math.floor(a / b) * b;
 }
 
 /**
- * Evaluate qti-truncate element
+ * The number a rounding operator rounds, or null when the operator's result is
+ * NULL: a NULL or NaN sub-expression (QTI 3 Information Model §2.11.3.37,
+ * §2.11.3.38). INF and -INF pass through: rounding leaves them unchanged.
+ */
+function roundingOperand(
+  element: Element,
+  itemDoc: Document,
+  variables: Record<string, unknown>,
+  subEvaluate: SubEvaluate
+): number | null {
+  const operands = evaluateOperands(element, itemDoc, variables, subEvaluate, 1);
+  if (operands.some(isNullValue)) return null;
+  const [value] = requireNumbers(element, operands);
+  return Number.isNaN(value) ? null : value;
+}
+
+/**
+ * Evaluate qti-truncate element (QTI 3 Information Model §2.11.3.38)
  */
 export function evaluateTruncate(
   element: Element,
@@ -211,14 +232,12 @@ export function evaluateTruncate(
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
 ): number | null {
-  const operands = evaluateOperands(element, itemDoc, variables, subEvaluate, 1);
-  if (operands.some(isNullValue)) return null;
-  const [value] = requireNumbers(element, operands);
-  return Math.trunc(value);
+  const value = roundingOperand(element, itemDoc, variables, subEvaluate);
+  return value === null ? null : Math.trunc(value);
 }
 
 /**
- * Evaluate qti-round element
+ * Evaluate qti-round element (QTI 3 Information Model §2.11.3.37)
  */
 export function evaluateRound(
   element: Element,
@@ -226,14 +245,13 @@ export function evaluateRound(
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
 ): number | null {
-  const operands = evaluateOperands(element, itemDoc, variables, subEvaluate, 1);
-  if (operands.some(isNullValue)) return null;
-  const [value] = requireNumbers(element, operands);
-  return Math.round(value);
+  const value = roundingOperand(element, itemDoc, variables, subEvaluate);
+  return value === null ? null : Math.round(value);
 }
 
 /**
- * Evaluate qti-power element
+ * Evaluate qti-power element. NULL if the result is outside float (QTI 3
+ * Information Model §2.11.3.30).
  */
 export function evaluatePower(
   element: Element,
@@ -244,5 +262,5 @@ export function evaluatePower(
   const operands = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
   if (operands.some(isNullValue)) return null;
   const [base, exponent] = requireNumbers(element, operands);
-  return Math.pow(base, exponent);
+  return floatResult(Math.pow(base, exponent));
 }
