@@ -1,6 +1,6 @@
 import { AttemptState, ResponseData } from '../types.js';
 import { getChildElements, getFirstChildElement } from '../utils/dom.js';
-import { canonicalValue } from '../utils/typeParser.js';
+import { canonicalValue, parseFloatLexical } from '../utils/typeParser.js';
 import { isAdaptive } from './adaptive.js';
 import {
   conditionHolds,
@@ -42,17 +42,15 @@ function coerceResponseValue(itemDoc: Document, identifier: string, value: unkno
   }
 
   // Put pairs and directedPairs in canonical form, and coerce string values to
-  // numbers for numeric types
+  // numbers for numeric types; text that isn't in the type's lexical form is
+  // kept as submitted
   if (typeof value === 'string') {
     const text = canonicalValue(value, baseType);
     if (baseType === 'integer') {
       const parsed = parseInt(text, 10);
       return isNaN(parsed) ? text : parsed;
     }
-    if (baseType === 'float') {
-      const parsed = parseFloat(text);
-      return isNaN(parsed) ? text : parsed;
-    }
+    if (baseType === 'float') return parseFloatLexical(text) ?? text;
     return text;
   }
 

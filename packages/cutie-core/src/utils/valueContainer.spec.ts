@@ -2,6 +2,14 @@ import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
 import { createValueContainer, initialOutcomeValue, readValueContainer } from './valueContainer.js';
 
+describe('createValueContainer', () => {
+  test('writes numbers in XSD float lexical form', () => {
+    const doc = new DOMParser().parseFromString('<qti-response-declaration/>', 'text/xml');
+    const container = createValueContainer(doc as unknown as Document, 'qti-correct-response', [Infinity, -Infinity, NaN, 2]);
+    expect(Array.from(container.childNodes).map((value) => value.textContent)).toEqual(['INF', '-INF', 'NaN', '2']);
+  });
+});
+
 describe('readValueContainer', () => {
   function roundTrip(cardinality: string, baseType: string, value: unknown): unknown {
     const doc = new DOMParser().parseFromString('<qti-response-declaration/>', 'text/xml');

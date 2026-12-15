@@ -233,6 +233,8 @@ describe('arithmetic results outside float, and NaN, are NULL', () => {
     test('INF and -INF pass through', () => {
       expect(unary(Infinity)).toBe(Infinity);
       expect(unary(-Infinity)).toBe(-Infinity);
+      expect(evaluate(`<${name}><qti-base-value base-type="float">INF</qti-base-value></${name}>`, null)).toBe(Infinity);
+      expect(evaluate(`<${name}><qti-base-value base-type="float">-INF</qti-base-value></${name}>`, null)).toBe(-Infinity);
     });
   });
 });

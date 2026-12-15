@@ -2,6 +2,7 @@
 import { AttemptState, FeedbackIdentity, ProcessingOptions } from '../types.js';
 import { copyAttributes } from '../utils/dom.js';
 import { isNullValue } from '../utils/nullValue.js';
+import { formatValue } from '../utils/typeParser.js';
 import { createValueContainer } from '../utils/valueContainer.js';
 import {
   finishContent,
@@ -359,7 +360,7 @@ function substituteVariables(
     const value = variables[identifier];
 
     // Convert the value to a string representation (empty string if missing)
-    const textValue = value === undefined || value === null ? '' : String(value);
+    const textValue = value === undefined || value === null ? '' : formatValue(value);
 
     // Create a text node with the value
     const textNode = root.ownerDocument.createTextNode(textValue);
@@ -482,7 +483,7 @@ function substituteMathVariables(
       const number = root.ownerDocument.createElementNS(MATHML_NAMESPACE, qualifiedName);
       // Attributes carry over as authored, including a ci's type, which may not be a valid cn type
       copyAttributes(element, number);
-      number.appendChild(root.ownerDocument.createTextNode(String(values[name])));
+      number.appendChild(root.ownerDocument.createTextNode(formatValue(values[name])));
       element.parentNode?.replaceChild(number, element);
     }
   }
