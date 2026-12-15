@@ -32,6 +32,8 @@ import {
   removeCorrectResponse,
   updateIdentifier,
 } from '../../utils/responseDeclaration.js';
+import { adjacentPeerIndex, moveNodePastPeer } from '../../utils/siblingMove.js';
+import { simpleAssociableChoiceConfig } from './config.js';
 import { generateSourceId, generateTargetId } from './insertion.js';
 
 interface MatchPropertiesPanelProps {
@@ -424,22 +426,19 @@ export function SimpleAssociableChoicePropertiesPanel({
   // Get parent set container and position info
   const parentPath = path.slice(0, -1);
   const myIndex = path[path.length - 1];
-  const parent = Node.get(editor, parentPath) as {
-    type: string;
-    children: Array<QtiSimpleAssociableChoice>;
-  };
+  const parent = Node.get(editor, parentPath) as MatchSourceSet | MatchTargetSet;
 
   // Determine if this is in source or target set
   const isSourceSet = parent.type === 'match-source-set';
   const setLabel = isSourceSet ? 'Source' : 'Target';
 
   // Count choices
-  const choices = parent.children.filter(
-    (c) => 'type' in c && c.type === 'qti-simple-associable-choice'
-  );
+  const choices = parent.children.filter(simpleAssociableChoiceConfig.matches);
   const choiceCount = choices.length;
-  const isFirstChoice = myIndex === 0;
-  const isLastChoice = myIndex === choiceCount - 1;
+  const canMoveUp =
+    adjacentPeerIndex(parent, myIndex, 'previous', simpleAssociableChoiceConfig.matches) !== undefined;
+  const canMoveDown =
+    adjacentPeerIndex(parent, myIndex, 'next', simpleAssociableChoiceConfig.matches) !== undefined;
   const canDelete = choiceCount > 1;
 
   // Get interaction path for generating new IDs
@@ -458,19 +457,11 @@ export function SimpleAssociableChoicePropertiesPanel({
   };
 
   const handleMoveUp = () => {
-    if (isFirstChoice) return;
-    Transforms.moveNodes(editor, {
-      at: path,
-      to: [...parentPath, myIndex - 1],
-    });
+    moveNodePastPeer(editor, path, 'previous', simpleAssociableChoiceConfig.matches);
   };
 
   const handleMoveDown = () => {
-    if (isLastChoice) return;
-    Transforms.moveNodes(editor, {
-      at: path,
-      to: [...parentPath, myIndex + 2],
-    });
+    moveNodePastPeer(editor, path, 'next', simpleAssociableChoiceConfig.matches);
   };
 
   const handleDelete = () => {
@@ -526,7 +517,7 @@ export function SimpleAssociableChoicePropertiesPanel({
           type="button"
           className="match-choice-action-btn"
           onClick={handleMoveUp}
-          disabled={isFirstChoice}
+          aria-disabled={!canMoveUp}
           title="Move up"
         >
           <ArrowUpIcon size={16} />
@@ -535,7 +526,7 @@ export function SimpleAssociableChoicePropertiesPanel({
           type="button"
           className="match-choice-action-btn"
           onClick={handleMoveDown}
-          disabled={isLastChoice}
+          aria-disabled={!canMoveDown}
           title="Move down"
         >
           <ArrowDownIcon size={16} />
@@ -645,24 +636,25 @@ const MATCH_CHOICE_ACTIONS_STYLES = `
     transition: background-color 0.15s, border-color 0.15s, color 0.15s;
   }
 
-  .match-choice-action-btn:hover:not(:disabled) {
+  .match-choice-action-btn:hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: #f5f5f5;
     border-color: #bbb;
     color: #333;
   }
 
-  .match-choice-action-btn:disabled {
+  .match-choice-action-btn:disabled,
+  .match-choice-action-btn[aria-disabled="true"] {
     opacity: 0.4;
     cursor: not-allowed;
   }
 
-  .match-choice-action-btn-delete:hover:not(:disabled) {
+  .match-choice-action-btn-delete:hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: #ffebee;
     border-color: #ef9a9a;
     color: #c62828;
   }
 
-  .match-choice-action-btn-add:hover:not(:disabled) {
+  .match-choice-action-btn-add:hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: #e8f5e9;
     border-color: #a5d6a7;
     color: #2e7d32;

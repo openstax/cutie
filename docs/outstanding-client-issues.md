@@ -246,25 +246,37 @@ warning.
 fields' errors, when it's above Max Choices (1 if missing, no limit if 0).
 
 
-## Moving a choice down skips a place, or breaks the editor
+## Adding a choice from a gap image adds a text choice
 
-**Issue:** the editor's move-down buttons call `Transforms.moveNodes` with
-`to: [...parentPath, myIndex + 2]` (`cutie-editor`
-`interactions/match/PropertiesPanel.tsx` and the gap text and gap image panels
-in `interactions/gapMatch/PropertiesPanel.tsx`). Slate's `to` is the node's
-path after the move, so the choice jumps two places (S1, S2, S3 becomes S2, S3,
-S1). On the second-to-last choice the target is past the end: Slate throws
-"Cannot find a descendant at path" and the editor stops rendering until
-reload. `elements/simpleChoice/PropertiesPanel.tsx` moves to the next choice's
-index + 1, with a comment that `moveNodes` inserts before the target, so it
-likely has the same bug. This is an editor problem; it's logged here because
+**Issue:** the gap image properties panel's "Add choice" button
+(`cutie-editor` `interactions/gapMatch/PropertiesPanel.tsx`,
+`GapImgPropertiesPanel`) inserts a `qti-gap-text`, the same as the gap text
+panel. Whether it should insert a `qti-gap-img` instead hasn't been decided.
+This is an editor problem; it's logged here because there is no editor
+issues file yet.
+
+**Impact:** an author working in an image choice bank who presses Add gets a
+text choice they then have to delete or convert.
+
+**Possible direction:** decide what Add should create from an image choice.
+If it should be an image, insert a `qti-gap-img` with an empty or default
+object, and let the author pick the image in the panel.
+
+
+## Gap text and gap image panels duplicate their logic
+
+**Issue:** `GapTextPropertiesPanel` and `GapImgPropertiesPanel`
+(`cutie-editor` `interactions/gapMatch/PropertiesPanel.tsx`) each carry
+their own copy of the position, move, delete, add and attribute-change code
+and the action buttons. This is an editor problem; it's logged here because
 there is no editor issues file yet.
 
-**Impact:** moving a choice down puts it in the wrong place, and on the
-second-to-last choice it loses the author's unsaved session.
+**Impact:** a fix to one panel has to be repeated in the other, and the two
+copies drift (the move-down bug was in both).
 
-**Possible direction:** move to `myIndex + 1` (for simple choices, to the next
-choice's index), and drop the misleading comment.
+**Possible direction:** pull the shared choice-panel logic into a hook or
+component used by both panels, leaving only the image- or text-specific
+fields in each.
 
 
 ## xml:lang isn't mapped to HTML lang
