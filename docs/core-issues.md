@@ -197,8 +197,9 @@ rule.
 **File:** `packages/cutie-core/src/utils/typeParser.ts` (`parseValue`,
 `parseResponseValue`)
 
-**Spec:** QTI 3 Information Model BaseTypeEnum `float` is XSD float, whose
-lexical forms include `INF`, `+INF`, `-INF` and `NaN`.
+**Spec:** QTI 3 Information Model BaseTypeEnum `float` is a 32-bit float; its
+XML lexical forms (as for xs:float and xs:double) include `INF`, `-INF` and
+`NaN`.
 
 **Cutie:**
 - `parseValue` and `parseResponseValue` use `parseFloat`, which turns `INF` and
@@ -210,11 +211,16 @@ lexical forms include `INF`, `+INF`, `-INF` and `NaN`.
   submitted "INF" stays the string "INF", and numeric operators then throw
   `Expected number values`.
 
-**Suggested fix:** give typeParser one parser for the XSD float lexical forms,
-used by `parseValue` and `parseResponseValue`, and have `coerceResponseValue`
-(`lib/responseProcessing.ts`) call it instead of its own `parseFloat`/`isNaN`.
-`parseNumber` in typeParser is a starting point, but it deliberately rejects
-values that aren't finite.
+**Suggested fix:** give typeParser one parser for the float lexical forms. Like
+`parseNumber`, it returns `null` for text that isn't one of those forms.
+- `parseValue` and `parseResponseValue` use it and decide what to do with
+  `null`.
+- `coerceResponseValue` (`lib/responseProcessing.ts`) calls it instead of its
+  own `parseFloat`/`isNaN`, and keeps the raw text on `null`. So a submitted
+  "NaN" parses to NaN, while junk stays a string.
+
+`parseNumber` is a starting point, but it deliberately rejects values that
+aren't finite.
 
 ## `qti-contains` tests membership, not containment
 
