@@ -494,7 +494,8 @@ function substituteMathVariables(
  * 1. Collects response-identifier attributes from interaction elements in the body
  * 2. Removes declarations for identifiers not used in the filtered body
  * 3. Strips sensitive children (qti-correct-response, qti-mapping, qti-area-mapping)
- * 4. Injects qti-default-value with current response values from state
+ * 4. Replaces qti-default-value with the current response value from state, if
+ *    the response has one, or removes it if that value is NULL
  */
 function sanitizeResponseDeclarations(
   root: Element,
@@ -544,18 +545,17 @@ function sanitizeResponseDeclarations(
       }
     }
 
-    // Step 4: Inject default value if response exists in state
+    // Step 4: Show the response's value as its default, in place of the
+    // authored one. A NULL value (a blanked answer, or a default template
+    // processing set to NULL) leaves no default. A response with no value yet
+    // (nothing submitted, or an adaptive item's fresh try) keeps the authored one.
     const responseValue = variables[identifier];
-    if (responseValue !== undefined && responseValue !== null) {
-      // Remove any existing qti-default-value first
-      const existingDefaults = Array.from(
-        declaration.getElementsByTagName('qti-default-value')
-      );
-      for (const existing of existingDefaults) {
-        existing.parentNode?.removeChild(existing);
-      }
+    if (responseValue === undefined) continue;
 
-      // Append new qti-default-value element
+    for (const existing of Array.from(declaration.getElementsByTagName('qti-default-value'))) {
+      existing.parentNode?.removeChild(existing);
+    }
+    if (!isNullValue(responseValue)) {
       declaration.appendChild(
         createValueContainer(declaration.ownerDocument, 'qti-default-value', responseValue)
       );

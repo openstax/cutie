@@ -1163,6 +1163,46 @@ describe('renderTemplate', () => {
     });
   });
 
+  describe('6b. An authored response default', () => {
+    const itemDoc = (cardinality: string, templateProcessing = '') => new DOMParser().parseFromString(`
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="default" title="Default">
+  <qti-response-declaration identifier="RESPONSE" cardinality="${cardinality}" base-type="string">
+    <qti-default-value><qti-value>dog</qti-value></qti-default-value>
+  </qti-response-declaration>
+  <qti-template-declaration identifier="UNSET" cardinality="single" base-type="string"/>
+  ${templateProcessing && `<qti-template-processing>${templateProcessing}</qti-template-processing>`}
+  <qti-item-body><qti-extended-text-interaction response-identifier="RESPONSE"/></qti-item-body>
+</qti-assessment-item>`.trim(), 'text/xml');
+
+    const render = (cardinality: string, variables: Record<string, unknown>) => {
+      const doc = itemDoc(cardinality);
+      return renderTemplate(doc, { ...initializeState(doc, resolveDeliveryOptions()), variables });
+    };
+
+    test.each(['single', 'multiple'])('is kept while a %s response has no value yet', async (cardinality) => {
+      expect(await render(cardinality, {})).toContain('<qti-value>dog</qti-value>');
+      expect(await render(cardinality, { RESPONSE: undefined })).toContain('<qti-value>dog</qti-value>');
+    });
+
+    test.each([
+      ['single', null],
+      ['single', ''],
+      ['multiple', null],
+      ['multiple', []],
+    ])('is removed for a blank %s response, %j', async (cardinality, value) => {
+      expect(await render(cardinality, { RESPONSE: value })).not.toContain('qti-default-value');
+    });
+
+    test.each([
+      ['a value', '<qti-base-value base-type="string">cat</qti-base-value>', ['cat']],
+      ['NULL', '<qti-variable identifier="UNSET"/>', []],
+    ])('is replaced by the one template processing sets: %s', async (_, expression, expected) => {
+      const doc = itemDoc('single', `<qti-set-default-value identifier="RESPONSE">${expression}</qti-set-default-value>`);
+      const template = await renderTemplate(doc, initializeState(doc, resolveDeliveryOptions()));
+      expect([...template.matchAll(/<qti-value>(.*?)<\/qti-value>/g)].map((match) => match[1])).toEqual(expected);
+    });
+  });
+
   describe('7. Math variable substitution in MathML', () => {
     const MATHML = 'http://www.w3.org/1998/Math/MathML';
 

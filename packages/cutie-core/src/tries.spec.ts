@@ -390,6 +390,27 @@ describe('tries', () => {
     });
   });
 
+  test.each([
+    ['single', 'cow'],
+    ['multiple', ['cow']],
+  ])('a blanked %s answer does not come back as the authored default on the next try', async (cardinality, wrong) => {
+    const item = itemWithBody('<qti-extended-text-interaction response-identifier="RESPONSE"/>', `
+      <qti-response-declaration identifier="RESPONSE" cardinality="${cardinality}" base-type="string">
+        <qti-default-value><qti-value>dog</qti-value></qti-default-value>
+        <qti-correct-response><qti-value>cat</qti-value></qti-correct-response>
+      </qti-response-declaration>`);
+    const begun = await beginAttempt(item, undefined, { maxTries: 3 });
+    expect(defaultValueOf(begun.template, 'RESPONSE')).toEqual(['dog']);
+
+    const blanked = await submitResponse({ RESPONSE: null }, begun.state, item);
+    expect(blanked.state.triesRemaining).toBe(2);
+    expect(defaultValueOf(blanked.template, 'RESPONSE')).toEqual([]);
+    await expectResumable(blanked, item);
+
+    const answered = await submitResponse({ RESPONSE: wrong }, blanked.state, item);
+    expect(defaultValueOf(answered.template, 'RESPONSE')).toEqual(['cow']);
+  });
+
   describe('an adaptive item', () => {
     test('ends a try only when the item completes itself', async () => {
       const begun = await begin(adaptiveItem, { maxTries: 2 });
