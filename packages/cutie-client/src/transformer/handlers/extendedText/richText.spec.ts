@@ -311,6 +311,36 @@ describe('richTextInteraction', () => {
     });
   });
 
+  describe('response shape', () => {
+    const render = async (cardinality: string, defaultValue = '') => {
+      const doc = createQtiDocument(`
+        <qti-response-declaration identifier="R1" cardinality="${cardinality}" base-type="string">
+          ${defaultValue}
+        </qti-response-declaration>
+        <qti-extended-text-interaction response-identifier="R1" format="xhtml"></qti-extended-text-interaction>
+      `);
+      document.createElement('div').appendChild(transformInteraction(doc, itemState));
+      await waitForQuill();
+    };
+
+    it.each([
+      ['single', '<p>Hello</p>'],
+      ['multiple', ['<p>Hello</p>']],
+      ['ordered', ['<p>Hello</p>']],
+    ])('submits the text in the shape of a %s response', async (cardinality, expected) => {
+      await render(cardinality);
+      expect(itemState.collectAll().responses).toEqual({ R1: null });
+      mockQuillInstance.root.innerHTML = '<p>Hello</p>';
+      simulateTextChange();
+      expect(itemState.collectAll().responses).toEqual({ R1: expected });
+    });
+
+    it.each(['multiple', 'ordered'])('restores the default of a %s response into the editor', async (cardinality) => {
+      await render(cardinality, '<qti-default-value><qti-value>&lt;p&gt;Hello&lt;/p&gt;</qti-value></qti-default-value>');
+      expect(mockQuillInstance.clipboard.dangerouslyPasteHTML).toHaveBeenCalledWith('<p>Hello</p>');
+    });
+  });
+
   describe('default value', () => {
     it('loads default value via dangerouslyPasteHTML', async () => {
       const doc = createQtiDocument(`

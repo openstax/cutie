@@ -7,7 +7,7 @@ import { announce } from '../../../utils/liveRegion.js';
 import type { ElementHandler, InteractionState, TransformContext } from '../../types.js';
 import { parseCount } from '../countAttributes.js';
 import { gradeOf, keyAnswerOf, parseDirectedPair, readCorrectResponse } from '../evaluation/index.js';
-import { getDefaultValue } from '../responseUtils.js';
+import { getDefaultValue, toDeclaredShape } from '../responseUtils.js';
 import { type MatchChoice, readMatchSet, warnDuplicateIdentifiers } from './choices.js';
 import { createColumns } from './columnsPresentation.js';
 import type { DirectedPair, MatchKey } from './presentation.js';
@@ -195,13 +195,14 @@ export class MatchInteractionHandler implements ElementHandler {
     if (context.itemState) {
       context.itemState.registerResponse(responseIdentifier, (options) => {
         const response = controller.getResponse();
+        const value = toDeclaredShape(element.ownerDocument, responseIdentifier, response);
         const unmet = constraintSentences.filter((sentence) =>
           (sentence.choiceId ? controller.associationCount(sentence.choiceId) : response.length) < sentence.min
         );
         const isValid = unmet.length === 0;
 
         if (options?.silent) {
-          return { value: response.length > 0 ? response : null, valid: isValid };
+          return { value, valid: isValid };
         }
 
         if (!isValid) {
@@ -210,12 +211,12 @@ export class MatchInteractionHandler implements ElementHandler {
           // The constraint text keeps every requirement as a hint; only the
           // ones still unmet are announced.
           announce(context, joinSentences(unmet) ?? '', 'assertive');
-          return { value: response.length > 0 ? response : null, valid: false };
+          return { value, valid: false };
         }
 
         container.removeAttribute('aria-invalid');
         constraint?.setError(false);
-        return { value: response.length > 0 ? response : null, valid: true };
+        return { value, valid: true };
       });
 
       // Observe interaction enabled state

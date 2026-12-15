@@ -280,6 +280,18 @@ describe('hottextInteraction', () => {
       }
     });
 
+    it('is single-select when the declaration has no cardinality', () => {
+      const doc = createQtiDocument(
+        `<qti-hottext-interaction response-identifier="RESPONSE" max-choices="1">${passage}</qti-hottext-interaction>`,
+        '<qti-response-declaration identifier="RESPONSE" base-type="identifier"></qti-response-declaration>'
+      );
+      const container = render(doc, itemState);
+      expect(container.querySelector('.cutie-hottext-interaction')!.getAttribute('role')).toBe('radiogroup');
+
+      container.querySelector<HTMLElement>('.cutie-hottext')!.click();
+      expect(itemState.collectAll().responses).toEqual({ RESPONSE: 'A' });
+    });
+
     it('sets aria-required when min-choices >= 1', () => {
       const doc = createQtiDocument(
         `<qti-hottext-interaction response-identifier="RESPONSE" max-choices="1" min-choices="1">${passage}</qti-hottext-interaction>`,

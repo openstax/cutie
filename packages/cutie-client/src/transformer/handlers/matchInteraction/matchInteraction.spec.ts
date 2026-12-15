@@ -14,7 +14,11 @@ vi.mock('../../../utils/liveRegion.js', async (importOriginal) => ({
   announce: vi.fn(),
 }));
 
-function createQtiDocument(interactionHtml: string): Document {
+/**
+ * Declares every response the fixture binds, with the given cardinality. The
+ * declarations go last, so one the fixture writes itself is the one read.
+ */
+function createQtiDocument(interactionHtml: string, cardinality = 'multiple'): Document {
   const html = `
     <html>
       <body>
@@ -22,8 +26,15 @@ function createQtiDocument(interactionHtml: string): Document {
       </body>
     </html>
   `;
-  const parser = new DOMParser();
-  return parser.parseFromString(html, 'text/html');
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  for (const interaction of doc.querySelectorAll('[response-identifier]')) {
+    const declaration = doc.createElement('qti-response-declaration');
+    declaration.setAttribute('identifier', interaction.getAttribute('response-identifier')!);
+    declaration.setAttribute('cardinality', cardinality);
+    declaration.setAttribute('base-type', 'directedPair');
+    doc.body.appendChild(declaration);
+  }
+  return doc;
 }
 
 function transformInteraction(
@@ -120,9 +131,9 @@ describe('matchInteraction', () => {
     itemState = new ItemStateImpl();
   });
 
-  const render = (qti: string): HTMLElement => {
+  const render = (qti: string, cardinality?: string): HTMLElement => {
     const container = document.createElement('div');
-    container.appendChild(transformInteraction(createQtiDocument(qti), itemState));
+    container.appendChild(transformInteraction(createQtiDocument(qti, cardinality), itemState));
     return container;
   };
   const response = () => itemState.collectAll().responses[
@@ -249,6 +260,25 @@ describe('matchInteraction', () => {
 
       place(container, 'S1', 'T1');
       expect(itemState.collectAll().valid).toBe(true);
+    });
+  });
+
+  describe('response shape', () => {
+    it('submits one pair as a string for a single response', () => {
+      const container = render(BASIC_MATCH_QTI, 'single');
+      place(container, 'S1', 'T1');
+      expect(response()).toBe('S1 T1');
+    });
+
+    it('submits one pair as an array for a multiple response', () => {
+      const container = render(BASIC_MATCH_QTI);
+      place(container, 'S1', 'T1');
+      expect(response()).toEqual(['S1 T1']);
+    });
+
+    it.each(['single', 'multiple'])('submits null when nothing is matched, for a %s response', (cardinality) => {
+      render(BASIC_MATCH_QTI, cardinality);
+      expect(response()).toBeNull();
     });
   });
 

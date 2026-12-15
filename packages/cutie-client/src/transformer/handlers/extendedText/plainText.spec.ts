@@ -169,6 +169,37 @@ describe('extendedTextInteraction', () => {
     });
   });
 
+  describe('response shape', () => {
+    const render = (cardinality: string, defaultValue = '') => {
+      const doc = createQtiDocument(`
+        <qti-response-declaration identifier="R1" cardinality="${cardinality}" base-type="string">
+          ${defaultValue}
+        </qti-response-declaration>
+        <qti-extended-text-interaction response-identifier="R1"></qti-extended-text-interaction>
+      `);
+      const container = document.createElement('div');
+      container.appendChild(transformInteraction(doc, itemState));
+      return container.querySelector('textarea')!;
+    };
+
+    it.each([
+      ['single', 'hello'],
+      ['multiple', ['hello']],
+      ['ordered', ['hello']],
+    ])('submits the text in the shape of a %s response', (cardinality, expected) => {
+      const textarea = render(cardinality);
+      expect(itemState.collectAll().responses).toEqual({ R1: null });
+      textarea.value = 'hello';
+      expect(itemState.collectAll().responses).toEqual({ R1: expected });
+    });
+
+    it.each(['multiple', 'ordered'])('restores the default of a %s response into the field', (cardinality) => {
+      const textarea = render(cardinality, '<qti-default-value><qti-value>hello</qti-value></qti-default-value>');
+      expect(textarea.value).toBe('hello');
+      expect(itemState.collectAll().responses).toEqual({ R1: ['hello'] });
+    });
+  });
+
   describe('response accessor', () => {
     it('trims whitespace from response value', () => {
       const doc = createQtiDocument(`

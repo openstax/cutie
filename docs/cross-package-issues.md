@@ -5,32 +5,6 @@ Known problems that sit between packages: a contract between them, or a rule
 each keeps its own copy of. An issue whose fix lands mostly in one package goes
 in that package's issues file instead. Fixed issues are removed.
 
-## A max-choices 1 response's shape depends on who reads it
-
-**Issue:** at `max-choices="1"` the client's choice interaction
-(`packages/cutie-client/src/transformer/handlers/choiceInteraction.ts`,
-`isSingleSelect`) draws radios and submits one bare identifier, whatever the
-declaration's cardinality. QTI 3 lets max-choices 1 bind to a single or a
-multiple response. When the declaration is `multiple`, core neither converts
-the value into a one-member container nor rejects it with a clear error.
-
-**Impact:** for such an item, `match_correct` always scores 0, and response
-processing that uses `qti-member` (the editor's per-choice feedback) throws
-"Expected array value in <qti-member>, got string" on every submission,
-including preview. Mapped scoring still works. The editor can save this state
-while it warns that Max Choices is 1 with several correct answers, and
-imported items can have it too.
-
-**Suggested fix:** settle the shape in core, the side that has the
-declaration. Either convert a single submitted value into a one-member
-container for a multiple declaration in the choice interaction's validation,
-or reject it there with a clear error. Hottext and hotspot share the same
-max-choices rule, so check them too. Also note: the editor's choice panel
-writes single cardinality on any edit of such an item with 0 or 1 correct
-values. That leaves custom response processing that uses `qti-member` or
-`qti-contains` on RESPONSE invalid, so settle this when that scoring is
-revisited.
-
 ## The client and core each keep a copy of the match-group rule
 
 **Issue:** the client decides which pairings to offer with `matchGroupsAllow`

@@ -77,6 +77,35 @@ export function getCorrectResponse(
 }
 
 /**
+ * Reads the cardinality of a response declaration, defaulting to 'single' when
+ * the declaration or its attribute is absent, as cutie-core does.
+ */
+export function getResponseCardinality(doc: Document | null, responseIdentifier: string): string {
+  const responseDeclaration = doc?.querySelector(
+    `qti-response-declaration[identifier="${responseIdentifier}"]`
+  );
+  return responseDeclaration?.getAttribute('cardinality') || 'single';
+}
+
+/**
+ * Shapes an interaction's values as its response declaration holds them, for
+ * submission: null for no values, the array for multiple or ordered
+ * cardinality, otherwise the one value. Several values for a single response,
+ * which only an invalid item allows, stay an array, so cutie-core rejects them
+ * rather than the client dropping a selection.
+ */
+export function toDeclaredShape(
+  doc: Document | null,
+  responseIdentifier: string,
+  values: string[]
+): string | string[] | null {
+  if (values.length === 0) return null;
+  const cardinality = getResponseCardinality(doc, responseIdentifier);
+  if (cardinality === 'multiple' || cardinality === 'ordered') return values;
+  return values.length === 1 ? values[0]! : values;
+}
+
+/**
  * Normalizes a declaration value to an array of values (empty when null).
  */
 export function toValueList(value: string | string[] | null): string[] {
