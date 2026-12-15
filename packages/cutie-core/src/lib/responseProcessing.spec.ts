@@ -76,6 +76,57 @@ describe('processResponse - Basic Response Processing', () => {
     expect(newState.completionStatus).toBe('completed');
   });
 
+  // X is undeclared, so only the qti-correct operand says the containers are ordered
+  test.each([
+    { x: ['B', 'C'], score: 1 },
+    { x: ['C', 'A'], score: 0 },
+  ])('qti-contains reads the cardinality of qti-correct: $x scores $score', ({ x, score }) => {
+    const itemXml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="contains-correct">
+  <qti-response-declaration identifier="RESPONSE" cardinality="ordered" base-type="identifier">
+    <qti-correct-response>
+      <qti-value>A</qti-value>
+      <qti-value>B</qti-value>
+      <qti-value>C</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
+    <qti-default-value>
+      <qti-value>0</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-item-body><p>Test</p></qti-item-body>
+  <qti-response-processing>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-contains>
+          <qti-correct identifier="RESPONSE"/>
+          <qti-variable identifier="X"/>
+        </qti-contains>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-base-value base-type="float">1</qti-base-value>
+        </qti-set-outcome-value>
+      </qti-response-if>
+    </qti-response-condition>
+  </qti-response-processing>
+</qti-assessment-item>`;
+
+    const itemDoc = parser.parseFromString(itemXml, 'text/xml');
+    const currentState = {
+      variables: { SCORE: 0, X: x },
+      completionStatus: 'not_attempted' as const,
+      options: resolveDeliveryOptions(),
+      triesAllowed: 1,
+      triesUsed: 0,
+      triesRemaining: 1,
+      score: null,
+    };
+
+    const newState = processResponse(itemDoc, { RESPONSE: ['A', 'B', 'C'] }, currentState);
+
+    expect(newState.variables.SCORE).toBe(score);
+  });
+
   test('scores incorrect response', () => {
     const itemXml = `<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"

@@ -1939,7 +1939,10 @@ describe('initializeState', () => {
             <qti-set-template-value identifier="RESULT">
               <qti-contains>
                 <qti-variable identifier="LIST"/>
-                <qti-base-value base-type="integer">5</qti-base-value>
+                <qti-multiple>
+                  <qti-base-value base-type="integer">5</qti-base-value>
+                  <qti-base-value base-type="integer">1</qti-base-value>
+                </qti-multiple>
               </qti-contains>
             </qti-set-template-value>
           </qti-template-processing>
