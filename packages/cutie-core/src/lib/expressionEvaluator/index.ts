@@ -8,18 +8,21 @@
 // Import all operator handlers
 import {
   evaluateDivide,
+  evaluateGcd,
   evaluateIntegerDivide,
   evaluateIntegerModulus,
+  evaluateLcm,
   evaluateMax,
   evaluateMin,
   evaluatePower,
   evaluateProduct,
   evaluateRound,
+  evaluateRoundTo,
   evaluateSubtract,
   evaluateSum,
   evaluateTruncate,
 } from './arithmetic.js';
-import { evaluateBaseValue, evaluateVariable } from './base.js';
+import { evaluateBaseValue, evaluateMathConstant, evaluateVariable } from './base.js';
 import {
   evaluateEqual,
   evaluateGreaterThan,
@@ -85,6 +88,8 @@ export function evaluateExpression(
       return null;
     case 'qti-variable':
       return evaluateVariable(element, variables);
+    case 'qti-math-constant':
+      return evaluateMathConstant(element);
 
     // Containers
     case 'qti-multiple':
@@ -121,12 +126,18 @@ export function evaluateExpression(
       return evaluateTruncate(element, itemDoc, variables, subEvaluate);
     case 'qti-round':
       return evaluateRound(element, itemDoc, variables, subEvaluate);
+    case 'qti-round-to':
+      return evaluateRoundTo(element, itemDoc, variables, subEvaluate);
     case 'qti-power':
       return evaluatePower(element, itemDoc, variables, subEvaluate);
     case 'qti-min':
       return evaluateMin(element, itemDoc, variables, subEvaluate);
     case 'qti-max':
       return evaluateMax(element, itemDoc, variables, subEvaluate);
+    case 'qti-gcd':
+      return evaluateGcd(element, itemDoc, variables, subEvaluate);
+    case 'qti-lcm':
+      return evaluateLcm(element, itemDoc, variables, subEvaluate);
 
     // Logical operators
     case 'qti-and':

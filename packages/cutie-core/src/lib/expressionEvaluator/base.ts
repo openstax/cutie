@@ -26,6 +26,20 @@ export function evaluateVariable(element: Element, variables: Record<string, unk
   return variables[identifier] ?? null;
 }
 
+const MATH_CONSTANTS: Record<string, number> = { pi: Math.PI, e: Math.E };
+
+/**
+ * Evaluate qti-math-constant element: pi or e, as a single float (QTI 3
+ * Information Model §2.11.1.7). name is required, so any other value throws.
+ */
+export function evaluateMathConstant(element: Element): number {
+  const name = element.getAttribute('name');
+  if (name === null || !Object.prototype.hasOwnProperty.call(MATH_CONSTANTS, name)) {
+    throw new Error(`<qti-math-constant> unsupported name: ${name}`);
+  }
+  return MATH_CONSTANTS[name];
+}
+
 /**
  * Resolve an IntOrIdentifier (Table 9.3.2) or IntegerOrVariableRef (Tables
  * 9.3.3, 7.49) attribute: an integer literal, or a bare variable identifier
