@@ -72,9 +72,10 @@ export function evaluateOr(
 
 /**
  * Evaluate qti-any-n element: true when between min and max of the single
- * boolean sub-expressions are true; false when no way of resolving the NULL
- * ones could make that so; otherwise NULL. min and max are integers or
- * variable identifiers; one that doesn't resolve to an integer gives NULL.
+ * boolean sub-expressions are true, whatever the NULL ones are; false when more
+ * than max are true, or when fewer than min would be even if every NULL one
+ * were true; otherwise NULL. min and max are integers or variable identifiers;
+ * one that doesn't resolve to an integer gives NULL.
  * A missing min counts as 1 and a missing max as unbounded.
  */
 export function evaluateAnyN(
