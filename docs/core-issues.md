@@ -109,32 +109,50 @@ and cutie-client needs `qti-end-attempt-interaction`, which the item uses for
 its hint and solution requests (`HINTREQUEST`, `SOLREQUEST`). With those, it
 belongs with the spec examples in the example app, next to `template_image.xml`.
 
-## Identifier attributes written with spaces aren't found
+## Other attributes that collapse whitespace are read as written
 
-**File:** `packages/cutie-core/src/lib/expressionEvaluator/base.ts`
-(`evaluateVariable`) and the other places that read an identifier attribute
+**File:** `packages/cutie-core/src/utils/identifiers.ts`
+(`normalizeIdentifierAttributes`) and the places that read these attributes
 
-**Spec:** identifier attributes such as `identifier` on `qti-variable` are
-`IdentifierDType`, an `xs:NCName`, and NCName collapses whitespace. So ` I `
-is a valid spelling of `I`.
+**Spec:** besides identifiers, QTI 3 attributes typed in the XSD as numbers
+(`max-choices`), booleans (`shuffle`), URIs (`template` on
+`qti-response-processing`, `href` on `qti-assessment-stimulus-ref`) or an
+`xs:int` or NCName (`n`, `number-repeats`) collapse whitespace. So
+`shuffle=" true "` is a valid spelling of `true`. Attributes that take a number
+or a variable reference (`figures`, `min` and `max` on `qti-any-n`, `min`, `max`
+and `step` on `qti-random-integer`, and `min` and `max` on `qti-random-float`)
+collapse around a number, but type the variable name as a restricted
+`xs:string`, which keeps whitespace. (Enumerations such as `base-type` also
+restrict `xs:string`, so a padded one is invalid.)
 
-**Cutie:** only these ignore whitespace around an identifier:
-- `n`, `number-repeats`, `figures`, `min` and `max` on `qti-any-n`, `min`, `max`
-  and `step` on `qti-random-integer`, and `min` and `max` on `qti-random-float`.
-  They share a trim: `literalOrVariable` (`expressionEvaluator/base.ts`), behind
-  `resolveIntOrIdentifier` and `resolveFloatOrIdentifier`. Only `n` and
-  `number-repeats` are NCNames; for the rest the spec has a string type that
-  keeps whitespace, so ignoring it is Cutie's leniency.
-- the list in `match-group`.
+**Cutie:** only identifier attributes are put in canonical form when an item is
+parsed. The others are read as written. A padded boolean matches neither `true`
+nor `false`, a `template` URL with a trailing space makes `submitResponse` throw
+"Unknown response processing template", and numeric attributes rely on each
+reader's own parsing. `literalOrVariable` (`expressionEvaluator/base.ts`), behind
+`resolveIntOrIdentifier` and `resolveFloatOrIdentifier`, trims for itself, so it
+also accepts a padded variable name in a number-or-variable attribute, as
+leniency.
 
-Other identifier attributes are used as written, so ` I ` doesn't refer to `I`.
-The effect depends on the element: `qti-variable` is NULL, `qti-map-response`
-and `qti-map-response-point` give 0, and `qti-set-outcome-value` and
-`qti-set-template-value` store the value under the padded name, leaving the real
-variable unchanged.
+**Suggested fix:** extend the parse-time normalizer to these attribute types.
+If it also trims the number-or-variable ones whatever they hold, which keeps
+that leniency, `literalOrVariable`'s own trim becomes unnecessary.
 
-**Suggested fix:** read identifier attributes through one shared reader that
-trims XML whitespace, and use it everywhere an identifier attribute is read.
+## Authored string values lose their outer spaces
+
+**File:** `packages/cutie-core/src/utils/typeParser.ts` (`parseValue`)
+
+**Spec:** `qti-value` extends `xs:normalizedString` and `qti-base-value` extends
+`xs:string`. Neither strips leading or trailing spaces, so they are part of a
+string value.
+
+**Cutie:** `parseValue` trims the text of every base type. String map keys and
+submitted strings aren't trimmed. So `<qti-value> x </qti-value>` never matches
+a submitted ` x `, while `map-key=" x "` does.
+
+**Suggested fix:** decide whether to stop trimming strings. Doing so follows the
+spec, but a string value pretty-printed on its own line would then include the
+surrounding whitespace and stop matching.
 
 ## Integer values parse more loosely than integer attributes
 

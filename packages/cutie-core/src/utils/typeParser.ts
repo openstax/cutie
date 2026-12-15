@@ -22,6 +22,15 @@ export function trimXmlWhitespace(text: string): string {
 }
 
 /**
+ * The tokens in text separated by XML whitespace (see XML_WHITESPACE_RUN), as
+ * in an xs:list. Text that is empty or all whitespace has none.
+ */
+export function xmlTokens(text: string): string[] {
+  const trimmed = trimXmlWhitespace(text);
+  return trimmed ? trimmed.split(XML_WHITESPACE_RUN) : [];
+}
+
+/**
  * A pair or directedPair's two identifiers, in their written order, or null
  * unless the text holds exactly two. Identifiers are NCNames, which never
  * contain whitespace, so a pair written as text is two tokens separated by XML
@@ -29,10 +38,8 @@ export function trimXmlWhitespace(text: string): string {
  * them are accepted.
  */
 function pairTokens(text: string): [string, string] | null {
-  const tokens = trimXmlWhitespace(text).split(XML_WHITESPACE_RUN);
-  if (tokens.length !== 2) return null;
-  const [first, second] = tokens as [string, string];
-  return first && second ? [first, second] : null;
+  const tokens = xmlTokens(text);
+  return tokens.length === 2 ? (tokens as [string, string]) : null;
 }
 
 /**
@@ -69,13 +76,18 @@ export function normalizeDirectedPair(text: string): string {
 }
 
 /**
- * The form a value takes for comparison: pairs and directedPairs normalized
- * (see normalizePair and normalizeDirectedPair), anything else unchanged.
+ * The form a value takes for comparison: identifiers without XML whitespace
+ * padding, which isn't part of an NCName; pairs and directedPairs normalized
+ * (see normalizePair and normalizeDirectedPair); anything else unchanged.
  * Authored values, map keys and submitted responses all pass through here, so
- * values from every source compare equal.
+ * identifiers and pairs from every source compare equal. Strings may not:
+ * parseValue trims authored ones first, while map keys and submitted responses
+ * keep their outer spaces.
  */
 export function canonicalValue(text: string, baseType: string): string {
   switch (baseType) {
+    case 'identifier':
+      return trimXmlWhitespace(text);
     case 'pair':
       return normalizePair(text);
     case 'directedPair':
@@ -167,11 +179,11 @@ export function parseNumber(text: string): number | null {
  *
  * This version is used during template initialization and for qti-base-value,
  * where values should be parsed into their native types for processing. Point,
- * pair and directedPair values stay in their space-separated string form. Pair
- * and directedPair values take their normalized form through canonicalValue,
- * the same form submitted responses take in coerceResponseValue, so values from
- * both sources compare equal. Float and duration text that isn't an XSD float
- * (an authoring error) is NaN.
+ * pair and directedPair values stay in their space-separated string form.
+ * Identifier, pair and directedPair values take their canonical form through
+ * canonicalValue, the same form submitted responses take in coerceResponseValue,
+ * so values from both sources compare equal. Float and duration text that isn't
+ * an XSD float (an authoring error) is NaN.
  *
  * @param text - The string value to parse
  * @param baseType - The QTI base type

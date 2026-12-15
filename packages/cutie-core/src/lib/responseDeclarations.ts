@@ -232,8 +232,8 @@ function applyMappingBounds(
  * A container sums the mapped values of its distinct values: "If a container
  * contains multiple instances of the same value then that value is counted
  * once only" (QTI 3 Information Model, mapResponse). Values are compared as
- * stored, so this relies on pair and directedPair values having been
- * normalized upstream (canonicalValue: parseResponseValue,
+ * stored, so this relies on identifier, pair and directedPair values having
+ * been put in canonical form upstream (canonicalValue: parseResponseValue,
  * coerceResponseValue, getResponseMapping).
  * Returns 0 when the response is null or the declaration has no mapping.
  */
@@ -279,7 +279,10 @@ export function getMaxChoiceMappedValue(
   choiceIdentifiers: string[],
   maxChoices: number
 ): number {
-  return sumBestValues(choiceIdentifiers.map((identifier) => getMappedValue(identifier, mapping)), maxChoices, mapping);
+  // The identifiers stand in for response values, so they take the same form as
+  // map keys even when the document's attributes are still padded
+  const values = choiceIdentifiers.map((identifier) => getMappedValue(canonicalValue(identifier, 'identifier'), mapping));
+  return sumBestValues(values, maxChoices, mapping);
 }
 
 /**
@@ -438,6 +441,9 @@ export function getMaxSelectedAreasMappedValue(areaMapping: AreaMapping, maxPoin
  *
  * The spec defines the bounds for mapping a container, so for a single
  * response a lower-bound isn't relied on: any negative entry or default counts.
+ *
+ * Identifier attributes are read as written; pass a document from
+ * `parseQtiDocument` (as core's entry points do).
  */
 export function canMappingBeNegative(itemDoc: Document, identifier: string): boolean {
   const mapping = getResponseMapping(itemDoc, identifier) ?? getAreaMapping(itemDoc, identifier);

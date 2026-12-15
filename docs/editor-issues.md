@@ -189,6 +189,30 @@ response". A cleaner route: `MapEntryList` passes a row label base to
 (`utils/responseDeclaration.ts`), leaving it unchanged when omitted. Have both
 panels call it, and delete `setCorrectPairValues`.
 
+## Identifier attributes written with spaces are compared as written
+
+**Issue:** identifier attributes are NCNames, so XML whitespace around them
+isn't part of the value. Core puts them in canonical form when it parses an
+item. The editor doesn't, which causes two separate problems:
+
+- Its own reads compare imported attributes as written, e.g.
+  `serialization/xmlToSlate.ts` matching `response-identifier` to a declaration.
+- The documents it passes to core's max-score and mapping helpers
+  (`utils/responseProcessingGenerator.ts`: `inferResponseMaxScore`,
+  `inferExpressionMaxScore`, `canMappingBeNegative`, `getResponseFullCredit`)
+  still hold padded identifiers, and those helpers find declarations,
+  interactions and variables by their identifiers as written.
+
+**Impact:** only hand-edited XML with padded identifiers. An interaction whose
+`response-identifier` is padded differently from its declaration may not be
+linked to it, and a generated score may miss its mapping. Delivery handles such
+items correctly.
+
+**Open question:** whether the editor should put these attributes in canonical
+form on import (the padded and trimmed forms are the same NCName) or keep them
+as written and warn, in line with never dropping author data. Either way core
+would need to export its normalizer.
+
 ## Mapping values the editor can't read are rewritten
 
 **Issue:** `getMapping` (`cutie-editor` `utils/mappingDeclaration.ts`) reads

@@ -12,6 +12,7 @@ import {
   parseValue,
   splitDirectedPair,
   trimXmlWhitespace,
+  xmlTokens,
 } from './typeParser.js';
 
 describe('trimXmlWhitespace', () => {
@@ -23,6 +24,18 @@ describe('trimXmlWhitespace', () => {
     [' a  ', ' a '],
   ])('trims %j to %j', (text, expected) => {
     expect(trimXmlWhitespace(text)).toBe(expected);
+  });
+});
+
+describe('xmlTokens', () => {
+  it.each([
+    ['', []],
+    [' \t\r\n', []],
+    ['A', ['A']],
+    ['  A \t B\r\nC ', ['A', 'B', 'C']],
+    ['A\u00a0B', ['A\u00a0B']],
+  ])('splits %j into %j', (text, expected) => {
+    expect(xmlTokens(text)).toEqual(expected);
   });
 });
 
@@ -173,6 +186,8 @@ describe('normalizeDirectedPair', () => {
 
 describe('canonicalValue', () => {
   it.each([
+    [' \t A\r\n', 'identifier', 'A'],
+    ['\u00a0A', 'identifier', '\u00a0A'],
     ['B  A', 'pair', 'A B'],
     ['B  A', 'directedPair', 'B A'],
     [' x  y ', 'string', ' x  y '],
