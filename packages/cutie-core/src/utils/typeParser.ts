@@ -149,13 +149,17 @@ export function formatValue(value: unknown): string {
   return String(value);
 }
 
+/** A value as a finite number, or null for anything else, including INF, -INF and NaN */
+export function finiteNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
 /**
  * Parse text as a finite decimal number, or return null for anything else
  * (including empty or whitespace-only text)
  */
 export function parseNumber(text: string): number | null {
-  const value = parseFloatLexical(text);
-  return value !== null && Number.isFinite(value) ? value : null;
+  return finiteNumber(parseFloatLexical(text));
 }
 
 /**

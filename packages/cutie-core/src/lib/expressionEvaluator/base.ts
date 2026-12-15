@@ -43,7 +43,9 @@ export function evaluateMathConstant(element: Element): number {
 /**
  * The value of an attribute that is a literal or a bare variable identifier:
  * the parsed literal, else the variable's value. XML whitespace padding is
- * ignored around either.
+ * ignored around either. For a variable in a FloatOrVariableRef or
+ * IntegerOrVariableRef that is Cutie's leniency: those take a VariableString
+ * (Table 7.49), a string type, which unlike NCName keeps its whitespace.
  */
 function literalOrVariable(
   value: string,
@@ -76,6 +78,25 @@ export function resolveFloatOrIdentifier(value: string, variables: Record<string
   return typeof resolved === 'number' ? resolved : null;
 }
 
+/** Resolves an attribute's text, or gives null when it doesn't resolve */
+type AttributeResolver = (value: string, variables: Record<string, unknown>) => number | null;
+
+/**
+ * Resolve a required attribute with one of the resolvers above. Throws when the
+ * attribute is absent, and returns null when it is present but doesn't resolve.
+ */
+export function requiredAttribute(
+  element: Element,
+  name: string,
+  resolve: AttributeResolver,
+  variables: Record<string, unknown>
+): number | null {
+  if (!element.hasAttribute(name)) {
+    throw new Error(`<${element.localName}> requires a ${name} attribute`);
+  }
+  return resolve(element.getAttribute(name)!, variables);
+}
+
 /**
  * Resolve an optional attribute with one of the resolvers above, or give its
  * fallback when the attribute is absent. Returns null when it is present but
@@ -85,7 +106,7 @@ export function optionalAttribute(
   element: Element,
   name: string,
   fallback: number,
-  resolve: (value: string, variables: Record<string, unknown>) => number | null,
+  resolve: AttributeResolver,
   variables: Record<string, unknown>
 ): number | null {
   return element.hasAttribute(name) ? resolve(element.getAttribute(name)!, variables) : fallback;

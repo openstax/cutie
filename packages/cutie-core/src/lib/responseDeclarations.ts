@@ -272,7 +272,7 @@ export function getBestMappedValue(mapping: ResponseMapping): number {
  * The highest total a choice response can map to when at most maxChoices of the
  * given choices can be selected (0 means no limit): the best positive values,
  * each choice mapped through the mapping (or its default), within the mapping's
- * bounds.
+ * bounds. NaN when any choice maps to NaN.
  */
 export function getMaxChoiceMappedValue(
   mapping: ResponseMapping,
@@ -284,13 +284,14 @@ export function getMaxChoiceMappedValue(
 
 /**
  * The sum of the best positive values, at most limit of them (0 means no
- * limit), clamped to the mapping's bounds
+ * limit), clamped to the mapping's bounds. NaN when any of the values is.
  */
 function sumBestValues(
   values: number[],
   limit: number,
   bounds: { lowerBound: number | null; upperBound: number | null }
 ): number {
+  if (values.some(Number.isNaN)) return NaN;
   const positives = values.filter((value) => value > 0).sort((a, b) => b - a);
   const selected = limit > 0 ? positives.slice(0, limit) : positives;
   return applyMappingBounds(selected.reduce((sum, value) => sum + value, 0), bounds);
@@ -409,10 +410,13 @@ export function getBestAreaMappedValue(areaMapping: AreaMapping): number {
  * The highest total a multiple point response can map to when at most maxPoints
  * points can be selected (0 means no limit). Each area counts once and a point
  * in no area earns the default, so with a positive default and no limit the
- * maximum is only known from the upper bound (null without one).
+ * maximum is only known from the upper bound (null without one). NaN when an
+ * area's value or the default is NaN.
  */
 export function getMaxSelectedAreasMappedValue(areaMapping: AreaMapping, maxPoints: number): number | null {
   const values = areaMapping.entries.map((entry) => entry.mappedValue);
+  if ([areaMapping.defaultValue, ...values].some(Number.isNaN)) return NaN;
+
   if (maxPoints === 0) {
     // Every point outside the areas earns the default, so only the upper bound limits a positive one
     if (areaMapping.defaultValue > 0) return areaMapping.upperBound;

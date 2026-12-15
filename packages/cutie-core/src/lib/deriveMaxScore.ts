@@ -1,5 +1,5 @@
 import { findAncestor, getChildElements } from '../utils/dom.js';
-import { parseNumber } from '../utils/typeParser.js';
+import { finiteNumber, parseNumber } from '../utils/typeParser.js';
 import { initialOutcomeValue } from '../utils/valueContainer.js';
 import { findInteraction } from './interactions/index.js';
 import {
@@ -31,9 +31,9 @@ export function deriveMaxScore(
   variables: Record<string, unknown>
 ): number | null {
   // 1. Check for explicit MAXSCORE variable
-  const maxScoreValue = variables['MAXSCORE'];
-  if (typeof maxScoreValue === 'number' && Number.isFinite(maxScoreValue)) {
-    return maxScoreValue;
+  const explicitMax = finiteNumber(variables['MAXSCORE']);
+  if (explicitMax !== null) {
+    return explicitMax;
   }
 
   // 1b. Check for normal-maximum attribute on SCORE outcome declaration
@@ -145,11 +145,6 @@ export function inferExpressionMaxScore(
   }
 }
 
-/** A value as a finite number, or null when it isn't one: no maximum is inferred from it */
-export function finiteNumber(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
-}
-
 /**
  * Infers the most a response's mapping (qti-mapping or qti-area-mapping) can
  * award. Single cardinality takes the best entry. Multiple and ordered
@@ -244,8 +239,8 @@ function inferOutcomeMaxScore(
   const assignments = findOutcomeAssignments(scope, identifier);
   if (!declaration && assignments.length === 0) return null;
 
-  const initial = ignoreDefault || !declaration ? 0 : initialOutcomeValue(declaration);
-  if (typeof initial !== 'number' || !Number.isFinite(initial)) return null;
+  const initial = ignoreDefault || !declaration ? 0 : finiteNumber(initialOutcomeValue(declaration));
+  if (initial === null) return null;
   const values = [initial];
 
   for (const assignment of assignments) {

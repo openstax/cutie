@@ -89,6 +89,16 @@ describe('evaluateResponse', () => {
     expect(evaluateResponse(itemDoc, 'RESPONSE', { RESPONSE: ['A', 'B'] })).toBe('incorrect');
   });
 
+  test('gives no verdict on a response mapped to a value that is not a number', () => {
+    const itemDoc = item(`
+      <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+        <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
+        <qti-mapping default-value=""><qti-map-entry map-key="A" mapped-value="1"/></qti-mapping>
+      </qti-response-declaration>`, '');
+    expect(evaluateResponse(itemDoc, 'RESPONSE', { RESPONSE: 'B' })).toBeNull();
+    expect(evaluateResponse(itemDoc, 'RESPONSE', { RESPONSE: 'A' })).toBe('correct');
+  });
+
   test('gives no verdict without a full-credit value or a correct response', () => {
     const itemDoc = choiceItem('0', null, []);
     expect(evaluateResponse(itemDoc, 'RESPONSE', { RESPONSE: ['A'] })).toBeNull();

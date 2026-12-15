@@ -4,7 +4,7 @@
 
 import { getChildElements } from '../../utils/dom.js';
 import { isNullValue } from '../../utils/nullValue.js';
-import { optionalAttribute, resolveFloatOrIdentifier, resolveIntOrIdentifier } from './base.js';
+import { optionalAttribute, requiredAttribute, resolveFloatOrIdentifier, resolveIntOrIdentifier } from './base.js';
 import { floatResult } from './operands.js';
 import type { SubEvaluate } from './types.js';
 
@@ -78,9 +78,8 @@ export function evaluateRandom(
  * max throws. NULL when any of them doesn't resolve to an integer.
  */
 export function evaluateRandomInteger(element: Element, variables: Record<string, unknown>): number | null {
-  if (!element.hasAttribute('max')) throw new Error('<qti-random-integer> requires a max attribute');
   const min = optionalAttribute(element, 'min', 0, resolveIntOrIdentifier, variables);
-  const max = resolveIntOrIdentifier(element.getAttribute('max')!, variables);
+  const max = requiredAttribute(element, 'max', resolveIntOrIdentifier, variables);
   const step = optionalAttribute(element, 'step', 1, resolveIntOrIdentifier, variables);
   if (min === null || max === null || step === null) return null;
 
@@ -99,9 +98,8 @@ export function evaluateRandomInteger(element: Element, variables: Record<string
  * (floatResult), is Cutie's choice.
  */
 export function evaluateRandomFloat(element: Element, variables: Record<string, unknown>): number | null {
-  if (!element.hasAttribute('max')) throw new Error('<qti-random-float> requires a max attribute');
   const min = optionalAttribute(element, 'min', 0, resolveFloatOrIdentifier, variables);
-  const max = resolveFloatOrIdentifier(element.getAttribute('max')!, variables);
+  const max = requiredAttribute(element, 'max', resolveFloatOrIdentifier, variables);
   if (min === null || max === null) return null;
 
   return floatResult(min + Math.random() * (max - min));

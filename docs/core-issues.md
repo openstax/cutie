@@ -122,7 +122,9 @@ is a valid spelling of `I`.
 - `n`, `number-repeats`, `figures`, `min` and `max` on `qti-any-n`, `min`, `max`
   and `step` on `qti-random-integer`, and `min` and `max` on `qti-random-float`.
   They share a trim: `literalOrVariable` (`expressionEvaluator/base.ts`), behind
-  `resolveIntOrIdentifier` and `resolveFloatOrIdentifier`.
+  `resolveIntOrIdentifier` and `resolveFloatOrIdentifier`. Only `n` and
+  `number-repeats` are NCNames; for the rest the spec has a string type that
+  keeps whitespace, so ignoring it is Cutie's leniency.
 - the list in `match-group`.
 
 Other identifier attributes are used as written, so ` I ` doesn't refer to `I`.
@@ -144,8 +146,9 @@ trims XML whitespace, and use it everywhere an identifier attribute is read.
 optional sign and digits.
 
 **Cutie:** these read integer values with `parseInt`, which ignores trailing
-characters, so `2.5` is read as 2 and `3abc` as 3. The attributes `n`,
-`number-repeats`, `figures`, and `min` and `max` on `qti-any-n` use the strict
+characters, so `2.5` is read as 2 and `3abc` as 3. The attributes read with
+`resolveIntOrIdentifier` (`n`, `number-repeats`, `figures`, `min` and `max` on
+`qti-any-n`, and `min`, `max` and `step` on `qti-random-integer`) use the strict
 `parseInteger`.
 
 Max-score inference is inconsistent as a result. It reads an integer outcome's
@@ -236,31 +239,36 @@ inserts as the item body's first child.
 Table 7.21), and `shape`, `coords` and `mapped-value` on `qti-area-map-entry`
 (Table 7.4), are required.
 
-**Cutie:** an entry with one of these missing or empty is skipped silently. A
-missing required operator attribute throws instead (`figures` on
-`qti-round-to`, `max` on `qti-random-float` and `qti-random-integer`).
+**Cutie:** an entry with one of these missing or empty is skipped silently.
+Operators aren't consistent about a missing required attribute either: it throws
+for `figures` on `qti-round-to` and `max` on `qti-random-float` and
+`qti-random-integer`, but `n` on `qti-index`, `number-repeats` on `qti-repeat`,
+and `min` and `max` on `qti-any-n` get a default.
 
 **Suggested fix:** decide between throwing and skipping. Throwing breaks the
 whole item, but no sample or example item has such an entry.
 
-## Random operators don't check their range
+## Random operators mishandle a zero or negative step and a reversed range
 
 **File:** `packages/cutie-core/src/lib/expressionEvaluator/utility.ts`
 (`evaluateRandomInteger`, `evaluateRandomFloat`)
 
 **Spec:** both select a value from [`min`, `max`] (Information Model §7.33,
-§7.34). For `qti-random-integer`, the values are `min` + `step` × n.
+§7.34). For `qti-random-integer`, it is `min` + `step` × n for some integer n,
+so a negative `step` allows the same values as its absolute value.
 
 **Cutie:**
-- A `step` of 0 divides by zero, and a negative one gives an empty or negative
-  range, so the result can be NaN or outside [`min`, `max`].
-- `min` greater than `max` gives values outside the range: for
-  `qti-random-float`, a value between `max` and `min`.
+- A `step` of 0 divides by zero, so the result is NaN.
+- A negative `step` stays in range but almost never picks the values at either
+  end. With `min="2" max="11" step="-3"`, the result is 5 or 8, and never 11.
+- `min` greater than `max` leaves no value to select, but gives one between
+  `max` and `min`.
 
 `min`, `max` and `step` can come from variables, so template processing can
-produce either case.
+produce any of these.
 
-**Suggested fix:** give NULL for both, as for an operator attribute that doesn't
+**Suggested fix:** use the absolute value of `step`, and give NULL for a `step`
+of 0 and for `min` greater than `max`, as for an operator attribute that doesn't
 resolve.
 
 ## Percentage area coordinates are read as pixels

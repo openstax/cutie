@@ -326,6 +326,62 @@ describe('deriveMaxScore', () => {
     });
   });
 
+  describe('Mapped values that are not numbers, for multiple cardinality', () => {
+    const choiceItem = (defaultValue: string, b: string, extraChoice = '') => parseXML(`
+      <qti-assessment-item>
+        <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier">
+          <qti-mapping default-value="${defaultValue}">
+            <qti-map-entry map-key="A" mapped-value="1"/>
+            <qti-map-entry map-key="B" mapped-value="${b}"/>
+          </qti-mapping>
+        </qti-response-declaration>
+        <qti-item-body>
+          <qti-choice-interaction response-identifier="RESPONSE" max-choices="2">
+            <qti-simple-choice identifier="A">A</qti-simple-choice>
+            <qti-simple-choice identifier="B">B</qti-simple-choice>
+            ${extraChoice}
+          </qti-choice-interaction>
+        </qti-item-body>
+      </qti-assessment-item>
+    `);
+
+    test('a choice item with a malformed entry has no maximum', () => {
+      expect(deriveMaxScore(choiceItem('0', '1abc'), {})).toBeNull();
+    });
+
+    test('a choice item with an unlisted choice and a malformed default has no maximum', () => {
+      const unlisted = '<qti-simple-choice identifier="C">C</qti-simple-choice>';
+      expect(deriveMaxScore(choiceItem('', '1', unlisted), {})).toBeNull();
+    });
+
+    test('a malformed default is ignored when every choice has an entry', () => {
+      expect(deriveMaxScore(choiceItem('', '1'), {})).toBe(2);
+    });
+
+    test.each([
+      ['a malformed default', 'default-value=""', '2', '2'],
+      ['a malformed default and no point limit', 'default-value=""', '2', '0'],
+      ['a malformed area value', 'default-value="0"', '2abc', '2'],
+      ['a malformed area value and no point limit', 'default-value="1" upper-bound="4"', '2abc', '0'],
+    ])('an area mapping with %s has no maximum', (_label, attributes, mappedValue, maxChoices) => {
+      const itemDoc = parseXML(`
+        <qti-assessment-item>
+          <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="point">
+            <qti-area-mapping ${attributes}>
+              <qti-area-map-entry shape="circle" coords="100,100,10" mapped-value="1"/>
+              <qti-area-map-entry shape="circle" coords="200,200,10" mapped-value="${mappedValue}"/>
+            </qti-area-mapping>
+          </qti-response-declaration>
+          <qti-item-body>
+            <qti-select-point-interaction response-identifier="RESPONSE" max-choices="${maxChoices}"/>
+          </qti-item-body>
+        </qti-assessment-item>
+      `);
+
+      expect(deriveMaxScore(itemDoc, {})).toBeNull();
+    });
+  });
+
   describe('Mapping key case', () => {
     test('does not credit a choice that differs from a mapped identifier only by case', () => {
       const itemDoc = parseXML(`

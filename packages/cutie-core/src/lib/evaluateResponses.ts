@@ -1,4 +1,5 @@
-import { finiteNumber, inferResponseMaxScore } from './deriveMaxScore.js';
+import { finiteNumber } from '../utils/typeParser.js';
+import { inferResponseMaxScore } from './deriveMaxScore.js';
 import {
   compareResponseValues,
   getAreaMapping,
@@ -21,7 +22,8 @@ export type ResponseEvaluation = 'correct' | 'incorrect' | 'partial';
  * 1. A mapping (qti-mapping or qti-area-mapping) with a full-credit value (see
  *    getResponseFullCredit): a response mapped to at least that value is
  *    `correct`, one mapped to nothing is `incorrect`, anything between is
- *    `partial`.
+ *    `partial`. One mapped to NaN (a malformed mapped value or default) gets
+ *    `null`: what it earns isn't known.
  * 2. Otherwise a correct response: a match is `correct`, anything else `incorrect`.
  * 3. Neither: `null`, the response cannot be judged on its own.
  *
@@ -91,9 +93,11 @@ function mapResponseValue(itemDoc: Document, identifier: string, variables: Reco
 }
 
 /**
- * Turns a mapped value into a verdict relative to the full-credit value
+ * Turns a mapped value into a verdict relative to the full-credit value, or
+ * null when it is NaN
  */
-function evaluateMappedValue(value: number, fullCredit: number): ResponseEvaluation {
+function evaluateMappedValue(value: number, fullCredit: number): ResponseEvaluation | null {
+  if (Number.isNaN(value)) return null;
   if (value >= fullCredit) return 'correct';
   if (value <= 0) return 'incorrect';
   return 'partial';
