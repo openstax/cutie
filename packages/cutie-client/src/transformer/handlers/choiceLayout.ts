@@ -81,8 +81,7 @@ function steps(columns: number, order: 'row' | 'col', count: number): { tracks: 
 /**
  * One column by default, then a container query for each step, on the space
  * the content has (the item, or its layout column: CONTENT_CONTAINER). In a
- * table cell or a flex row the columns follow that space, not the cell's (see
- * docs/outstanding-client-issues.md).
+ * table cell or a flex row the columns follow that space, not the cell's.
  */
 export function stackStyles(key: string, columns: number, order: 'row' | 'col', count: number): string {
   const rules = [`

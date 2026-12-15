@@ -2932,8 +2932,8 @@ describe('initializeState NULL template conditions', () => {
       <qti-set-template-value identifier="X"><qti-base-value base-type="identifier">set</qti-base-value></qti-set-template-value>
       <qti-template-constraint>${nullCondition}</qti-template-constraint>`);
 
-    // Every run fails, so template variables end up cleared (see
-    // docs/qti/suggested_spec_corrections.md §10)
+    // Every run fails, so template variables end up cleared. The spec keeps
+    // the last generated values instead; this pins the current behavior.
     expect(state.variables.X).toBeUndefined();
   });
 });
