@@ -42,3 +42,18 @@ export function requireNumbers(element: Element, operands: unknown[]): number[] 
   }
   return operands;
 }
+
+/**
+ * A float-valued operator's result, or NULL when it is outside the value set
+ * defined by float, not including positive and negative infinity (QTI 3
+ * Information Model §2.11.3.19 Divide, §2.11.3.30 Power): an infinite result is
+ * NULL.
+ * The Information Model defines float as 32-bit, but the XSD binding uses
+ * xs:double, never xs:float, for its numeric attributes, and Cutie holds floats
+ * as doubles, so the range checked is the double range. A NaN result, such as
+ * (-8)^(1/3), is also NULL, as an operand outside a function's natural domain
+ * is for qti-math-operator (§2.11.3.39).
+ */
+export function floatResult(value: number): number | null {
+  return Number.isFinite(value) ? value : null;
+}

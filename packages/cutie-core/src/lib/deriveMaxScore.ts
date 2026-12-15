@@ -1,5 +1,5 @@
 import { findAncestor, getChildElements } from '../utils/dom.js';
-import { parseNumber } from '../utils/typeParser.js';
+import { finiteNumber, parseNumber } from '../utils/typeParser.js';
 import { initialOutcomeValue } from '../utils/valueContainer.js';
 import { findInteraction } from './interactions/index.js';
 import {
@@ -31,9 +31,9 @@ export function deriveMaxScore(
   variables: Record<string, unknown>
 ): number | null {
   // 1. Check for explicit MAXSCORE variable
-  const maxScoreValue = variables['MAXSCORE'];
-  if (typeof maxScoreValue === 'number' && Number.isFinite(maxScoreValue)) {
-    return maxScoreValue;
+  const explicitMax = finiteNumber(variables['MAXSCORE']);
+  if (explicitMax !== null) {
+    return explicitMax;
   }
 
   // 1b. Check for normal-maximum attribute on SCORE outcome declaration
@@ -152,13 +152,19 @@ export function inferExpressionMaxScore(
  * count, by its max-choices (its maxChoices hook): a selection of that many
  * of its identifiers (its selectable hook), or of that many points. For other
  * interactions how mapped values combine depends on the interaction (gaps,
- * match-max, ...), so no guess is made.
+ * match-max, ...), so no guess is made. Nor is one made when the result isn't
+ * finite, from a mapped value that is INF or isn't a number.
  *
  * @param itemDoc The QTI assessment item document
  * @param identifier The response identifier
  * @returns The inferred maximum, or null if it cannot be determined
  */
 export function inferResponseMaxScore(itemDoc: Document, identifier: string): number | null {
+  return finiteNumber(inferMappingMaximum(itemDoc, identifier));
+}
+
+/** The maximum inferResponseMaxScore infers, before checking that it is finite */
+function inferMappingMaximum(itemDoc: Document, identifier: string): number | null {
   const isSingle = getResponseCardinality(itemDoc, identifier) === 'single';
 
   const mapping = getResponseMapping(itemDoc, identifier);
@@ -233,8 +239,8 @@ function inferOutcomeMaxScore(
   const assignments = findOutcomeAssignments(scope, identifier);
   if (!declaration && assignments.length === 0) return null;
 
-  const initial = ignoreDefault || !declaration ? 0 : initialOutcomeValue(declaration);
-  if (typeof initial !== 'number' || !Number.isFinite(initial)) return null;
+  const initial = ignoreDefault || !declaration ? 0 : finiteNumber(initialOutcomeValue(declaration));
+  if (initial === null) return null;
   const values = [initial];
 
   for (const assignment of assignments) {

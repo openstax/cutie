@@ -188,3 +188,17 @@ response". A cleaner route: `MapEntryList` passes a row label base to
 **Possible direction:** make `cardinality` optional on `setCorrectValues`
 (`utils/responseDeclaration.ts`), leaving it unchanged when omitted. Have both
 panels call it, and delete `setCorrectPairValues`.
+
+## Mapping values the editor can't read are rewritten
+
+**Issue:** `getMapping` (`cutie-editor` `utils/mappingDeclaration.ts`) reads
+mapping values with `parseFloat`, and turns any it can't read into 0 or, for a
+bound, into no bound. When the author edits the mapping in a properties panel,
+the values it read are written back (`updateMapping`).
+
+**Impact:** author data is silently changed. `1.5abc` becomes 1.5, an `INF`
+mapped value or default becomes 0, and a bound `parseFloat` can't read, such as
+`INF`, is removed.
+
+**Suggested fix:** read the values in XSD double lexical form, as core does, and
+warn about one that can't be read rather than rewriting it.

@@ -411,7 +411,7 @@ describe('markKeyGrades', () => {
       cardinality: string,
       baseType: string,
       correct: string[],
-      entries: Record<string, number> | null,
+      entries: Record<string, number | string> | null,
       mappingAttributes = 'default-value="0"',
     ) => `
       <qti-response-declaration identifier="RESPONSE" cardinality="${cardinality}" base-type="${baseType}">
@@ -423,7 +423,7 @@ describe('markKeyGrades', () => {
     const choices = (ids = ['A', 'B', 'C', 'D']) => `<qti-choice-interaction response-identifier="RESPONSE" max-choices="0">
       ${ids.map((id) => `<qti-simple-choice identifier="${id}">${id}</qti-simple-choice>`).join('')}
     </qti-choice-interaction>`;
-    const choiceItem = (entries: Record<string, number> | null, correct = ['A', 'B'], mappingAttributes?: string, ids?: string[]) =>
+    const choiceItem = (entries: Record<string, number | string> | null, correct = ['A', 'B'], mappingAttributes?: string, ids?: string[]) =>
       wrap(declaration('multiple', 'identifier', correct, entries, mappingAttributes), choices(ids), entries ? mapScore() : '');
     const textItem = (entries: Record<string, number> | null, mappingAttributes?: string) => wrap(
       declaration('single', 'string', ['hydrogen'], entries, mappingAttributes),
@@ -602,6 +602,21 @@ describe('markKeyGrades', () => {
       test('grades only correct values when the correct values map to nothing positive', async () => {
         const doc = await finish(choiceItem({ A: 0, B: 0, C: -1 }, ['A']), ['A', 'B', 'C']);
         expect(graded(doc, 'qti-simple-choice')).toEqual(['A:correct']);
+      });
+
+      test('grades nothing that maps to a value that is not a number', async () => {
+        const doc = await finish(choiceItem({ A: 1 }, ['A'], 'default-value=""'), ['A', 'B']);
+        expect(graded(doc, 'qti-simple-choice')).toEqual(['A:correct']);
+      });
+
+      test('grades only correct values when the correct value maps to INF', async () => {
+        const doc = await finish(choiceItem({ A: 'INF', B: 1 }, ['A']), ['A', 'B']);
+        expect(graded(doc, 'qti-simple-choice')).toEqual(['A:correct']);
+      });
+
+      test('grades nothing below the key value when another choice maps to a value that is not a number', async () => {
+        const doc = await finish(choiceItem({ A: 1, B: 0.5, C: '1abc', D: 1 }, ['A']), ['B', 'D']);
+        expect(graded(doc, 'qti-simple-choice')).toEqual(['D:correct']);
       });
 
       test('never calls a value incorrect that earns more than the correct value', async () => {
