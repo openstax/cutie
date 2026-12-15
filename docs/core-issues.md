@@ -42,11 +42,12 @@ accept near answers once this is implemented.
 
 ## `qti-printed-variable` ignores formatting attributes
 
-**File:** `packages/cutie-core/src/lib/renderTemplate.ts:395` (`substituteVariables`)
+**File:** `packages/cutie-core/src/lib/renderTemplate.ts:347` (`substituteVariables`)
 
 **Spec:** Supports `format` (printf-style), `base`, `index`, `power-form`,
-`field`, and `delimiter`. Container values are printed using the delimiter
-(default `;`).
+`field`, `delimiter`, and `mapping-indicator`. Container values are printed
+using the delimiter (default `;`), and record fields as name/value pairs joined
+by the mapping indicator (default `=`, §7.30.13).
 
 **Cutie:** Prints `String(value)`, so arrays come out comma-joined, a record
 value comes out as `[object Object]`, and no formatting is applied.
