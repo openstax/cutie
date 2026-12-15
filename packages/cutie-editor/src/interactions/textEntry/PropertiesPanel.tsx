@@ -159,11 +159,10 @@ export function TextEntryPropertiesPanel({
 
       <PropertyField
         label="Expected Length"
-        type="number"
+        type="count"
         value={attrs['expected-length'] || ''}
         onChange={(val) => handleAttributeChange('expected-length', val)}
         placeholder="Number of characters"
-        min="1"
       />
 
       <PropertyField

@@ -88,20 +88,6 @@ follows document order would show the choices in the wrong place.
 **Suggested fix:** remember the node after the last choice (or the first choice's
 previous sibling) before removing the choices, and insert in front of it.
 
-## Order interaction choices aren't shuffled
-
-**Issue:** `qti-order-interaction` has no `shuffleGroups` hook
-(`packages/cutie-core/src/lib/interactions/order.ts`), so its `shuffle`
-attribute is ignored. QTI 3 has the delivery engine randomize the order of its
-choices when `shuffle` is true, subject to each choice's `fixed`.
-
-**Impact:** none while the client doesn't render order interactions; once it
-does, every learner sees the authored order, which for an ordering task is
-usually the answer or close to it.
-
-**Suggested fix:** add `shuffleGroups: (interaction) =>
-[childShuffleGroup(interaction, 'qti-simple-choice')]` when order support lands.
-
 ## match-min isn't checked on submission
 
 **Issue:** `pairingUseViolations`

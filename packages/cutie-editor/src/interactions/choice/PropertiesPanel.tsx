@@ -182,19 +182,18 @@ export function ChoicePropertiesPanel({
 
       <PropertyField
         label="Max Choices"
-        type="number"
-        value={attrs['max-choices']}
+        type="count"
+        value={attrs['max-choices'] ?? ''}
         onChange={(val) => handleAttributeChange('max-choices', val)}
         required
-        min="1"
+        description="0 means no limit."
       />
 
       <PropertyField
         label="Min Choices"
-        type="number"
+        type="count"
         value={attrs['min-choices'] || ''}
         onChange={(val) => handleAttributeChange('min-choices', val)}
-        min="0"
       />
 
       <ShuffleRadioGroup
