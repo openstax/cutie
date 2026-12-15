@@ -256,8 +256,9 @@ cardinality, and pass `String(value)` to `compareMathExpressions`. A multiple or
 ordered response is therefore compared as one comma-joined string, not member by
 member. With multiple cardinality, [x,y] doesn't match [y,x]. With either
 cardinality, the single member "1,2" matches the two members "1" and "2". The
-editor only declares formula responses `single`, and no sample or example item
-declares one otherwise.
+editor creates formula responses as `single` but keeps the cardinality of an
+imported declaration. No sample or example item declares one otherwise than
+`single`.
 
 **Suggested fix:** Compare members with `compareMathExpressions`: in any order,
 counting repeats, for multiple, and position by position for ordered. Share it
