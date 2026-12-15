@@ -111,12 +111,11 @@ export function keyGrades(itemDoc: Document, identifier: string, interaction: El
     if (!mapping) return 'incorrect';
     if (!alternativesOf) return null;
 
-    const text = String(value);
-    const alternatives = alternativesOf(interaction, text);
+    const alternatives = alternativesOf(interaction, String(value));
     const standsFor = alternatives === null
       ? correctValues
       : correctValues.filter((key) => alternatives.some((alternative) => compareResponseValues(itemDoc, identifier, alternative, key)));
-    return gradeMapped(text, standsFor, alternatives, mapping);
+    return gradeMapped(value, standsFor, alternatives, mapping);
   };
 }
 
@@ -153,7 +152,7 @@ export function keyCredits(itemDoc: Document, identifier: string, interaction: E
  * @param alternatives - Every value that could stand in the value's place
  *   (see InteractionHooks.alternatives), or null when any value could
  */
-function gradeMapped(value: string, standsFor: unknown[], alternatives: string[] | null, mapping: ResponseMapping): KeyGrade | null {
+function gradeMapped(value: unknown, standsFor: unknown[], alternatives: string[] | null, mapping: ResponseMapping): KeyGrade | null {
   const mapped = getMappedValue(value, mapping);
   if (standsFor.length === 0) return mapped <= 0 ? 'incorrect' : null;
 
