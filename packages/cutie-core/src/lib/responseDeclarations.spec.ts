@@ -1,6 +1,6 @@
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
-import { canMappingBeNegative, mapResponse } from './responseDeclarations.js';
+import { canMappingBeNegative, compareResponseValues, mapResponse } from './responseDeclarations.js';
 
 const parseXML = (xml: string): Document => new DOMParser().parseFromString(xml, 'text/xml');
 
@@ -87,5 +87,16 @@ describe('mapResponse: map key case', () => {
     const entries = '<qti-map-entry map-key="York" mapped-value="1" case-sensitive="true"/>';
     expect(scoreFor('string', 'single', entries, 'york')).toBe(0);
     expect(scoreFor('string', 'single', entries, 'York')).toBe(1);
+  });
+});
+
+describe('compareResponseValues: formula responses', () => {
+  test('an unrecognized data-comparison-mode compares as canonical', () => {
+    const itemDoc = parseXML(`
+      <qti-assessment-item>
+        <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"
+          data-response-type="formula" data-comparison-mode="bogus"/>
+      </qti-assessment-item>`);
+    expect(compareResponseValues(itemDoc, 'RESPONSE', 'x+1', '1+x')).toBe(true);
   });
 });

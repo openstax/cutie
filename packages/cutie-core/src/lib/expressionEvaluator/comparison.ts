@@ -4,55 +4,21 @@
 
 import { deepEqual, deepEqualUnordered } from '../../utils/equality.js';
 import { isNullValue } from '../../utils/nullValue.js';
+import { getFormulaMode } from '../responseDeclarations.js';
+import { operandsCardinality } from './cardinality.js';
 import { compareMathExpressions, type MathComparisonMode } from './math.js';
 import { evaluateOperands, operandElements, requireNumbers } from './operands.js';
 import type { SubEvaluate } from './types.js';
 
 /**
- * Helper to find a response identifier from qti-variable or qti-correct children
+ * The comparison mode of the first qti-variable or qti-correct operand that
+ * names a formula response; null when none does
  */
-function findResponseIdentifier(children: Element[]): string | null {
-  for (const child of children) {
-    const localName = child.localName;
-    if (localName === 'qti-variable' || localName === 'qti-correct') {
-      const identifier = child.getAttribute('identifier');
-      if (identifier) return identifier;
-    }
-  }
-  return null;
-}
-
-/**
- * Get the cardinality of a response declaration
- */
-function getResponseCardinality(itemDoc: Document, identifier: string): string {
-  const declarations = itemDoc.getElementsByTagName('qti-response-declaration');
-  for (let i = 0; i < declarations.length; i++) {
-    const decl = declarations[i];
-    if (decl.getAttribute('identifier') === identifier) {
-      return decl.getAttribute('cardinality') || 'single';
-    }
-  }
-  return 'single';
-}
-
-/**
- * Get formula comparison mode from response declaration if it's a formula response
- */
-function getFormulaMode(itemDoc: Document, identifier: string): MathComparisonMode | null {
-  const declarations = itemDoc.getElementsByTagName('qti-response-declaration');
-  for (let i = 0; i < declarations.length; i++) {
-    const decl = declarations[i];
-    if (decl.getAttribute('identifier') === identifier) {
-      const responseType = decl.getAttribute('data-response-type');
-      if (responseType === 'formula') {
-        const mode = decl.getAttribute('data-comparison-mode');
-        if (mode === 'strict' || mode === 'canonical' || mode === 'algebraic') {
-          return mode;
-        }
-        return 'canonical'; // Default mode
-      }
-      break;
+function operandsFormulaMode(operands: Element[], itemDoc: Document): MathComparisonMode | null {
+  for (const operand of operands) {
+    if (operand.localName === 'qti-variable' || operand.localName === 'qti-correct') {
+      const mode = getFormulaMode(itemDoc, operand.getAttribute('identifier') ?? '');
+      if (mode) return mode;
     }
   }
   return null;
@@ -148,12 +114,17 @@ export function evaluateEqual(
 /**
  * Evaluate qti-match element: NULL if either sub-expression is NULL
  *
- * This uses the enhanced version from responseProcessing that detects qti-multiple
- * containers and uses the appropriate equality function (ordered vs unordered).
- * Since qti-multiple is valid in both template and response contexts, this works for both.
+ * Per QTI 3 Information Model §2.11.3.28 the result is true when both
+ * sub-expressions represent the same value. Multiple containers are equal
+ * whatever their order, ordered ones only in the same order (§8.16). The
+ * cardinality comes from each operand's markup and declarations; a container
+ * whose cardinality can't be told takes the other operand's, and is compared in
+ * order when neither can be told.
  *
- * For formula responses (data-response-type="formula" on the response declaration),
- * uses Compute Engine for mathematical comparison based on data-comparison-mode.
+ * Cutie extension: when either operand is a qti-variable or qti-correct naming a
+ * formula response (data-response-type="formula"), the values are compared as
+ * math by Compute Engine, using its data-comparison-mode (the first operand's
+ * when both name one).
  */
 export function evaluateMatch(
   element: Element,
@@ -161,31 +132,17 @@ export function evaluateMatch(
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
 ): boolean | null {
-  const childElements = operandElements(element, 2);
-  const values = childElements.map((child) => subEvaluate(child, itemDoc, variables));
+  const operands = operandElements(element, 2);
+  const values = operands.map((operand) => subEvaluate(operand, itemDoc, variables));
   if (values.some(isNullValue)) return null;
 
-  // Check if either value comes from a qti-multiple container (unordered)
-  const isFirstMultiple = childElements[0].localName === 'qti-multiple';
-  const isSecondMultiple = childElements[1].localName === 'qti-multiple';
-
-  // If either is explicitly multiple (unordered), use unordered comparison
-  if (isFirstMultiple || isSecondMultiple) {
-    return deepEqualUnordered(values[0], values[1]);
+  const formulaMode = operandsFormulaMode(operands, itemDoc);
+  if (formulaMode) {
+    return compareMathExpressions(String(values[0]), String(values[1]), formulaMode);
   }
 
-  // Check if this is a formula response that needs math comparison
-  const responseId = findResponseIdentifier(childElements);
-  if (responseId) {
-    const formulaMode = getFormulaMode(itemDoc, responseId);
-    if (formulaMode) {
-      return compareMathExpressions(String(values[0]), String(values[1]), formulaMode);
-    }
-
-    // Multiple cardinality responses are unordered sets per QTI spec
-    if (getResponseCardinality(itemDoc, responseId) === 'multiple') {
-      return deepEqualUnordered(values[0], values[1]);
-    }
+  if (operandsCardinality(element, operands, itemDoc) === 'multiple') {
+    return deepEqualUnordered(values[0], values[1]);
   }
 
   return deepEqual(values[0], values[1]);

@@ -33,11 +33,31 @@ export function expressionCardinality(element: Element, itemDoc: Document): 'mul
     case 'qti-delete': // gives a container like its second operand
       return expressionCardinality(operandElements(element, 2)[1], itemDoc);
     case 'qti-variable':
-    case 'qti-correct': { // has its response declaration's cardinality, as in qti-match
+    case 'qti-correct': { // has its declared cardinality
       const cardinality = declarationOf(itemDoc, element.getAttribute('identifier') ?? '')?.getAttribute('cardinality');
       return cardinality === 'multiple' || cardinality === 'ordered' ? cardinality : undefined;
     }
     default:
       return undefined;
   }
+}
+
+/**
+ * The container cardinality two sub-expressions share: undefined when neither
+ * can be told, and the known one's when only one can
+ *
+ * Operators that compare containers require both of the same cardinality
+ * (QTI 3 Information Model §2.11.3.17 contains, §2.11.3.28 match), so a known
+ * mismatch throws.
+ */
+export function operandsCardinality(
+  element: Element,
+  operands: Element[],
+  itemDoc: Document
+): 'multiple' | 'ordered' | undefined {
+  const [first, second] = operands.map((operand) => expressionCardinality(operand, itemDoc));
+  if (first && second && first !== second) {
+    throw new Error(`<${element.localName}> requires sub-expressions of the same cardinality, got ${first} and ${second}`);
+  }
+  return first ?? second;
 }
