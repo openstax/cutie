@@ -22,6 +22,15 @@ export function trimXmlWhitespace(text: string): string {
 }
 
 /**
+ * The tokens in text separated by XML whitespace (see XML_WHITESPACE_RUN), as
+ * in an xs:list. Text that is empty or all whitespace has none.
+ */
+export function xmlTokens(text: string): string[] {
+  const trimmed = trimXmlWhitespace(text);
+  return trimmed ? trimmed.split(XML_WHITESPACE_RUN) : [];
+}
+
+/**
  * A pair or directedPair's two identifiers, in their written order, or null
  * unless the text holds exactly two. Identifiers are NCNames, which never
  * contain whitespace, so a pair written as text is two tokens separated by XML
@@ -29,10 +38,8 @@ export function trimXmlWhitespace(text: string): string {
  * them are accepted.
  */
 function pairTokens(text: string): [string, string] | null {
-  const tokens = trimXmlWhitespace(text).split(XML_WHITESPACE_RUN);
-  if (tokens.length !== 2) return null;
-  const [first, second] = tokens as [string, string];
-  return first && second ? [first, second] : null;
+  const tokens = xmlTokens(text);
+  return tokens.length === 2 ? (tokens as [string, string]) : null;
 }
 
 /**

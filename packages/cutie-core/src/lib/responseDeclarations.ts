@@ -432,6 +432,9 @@ export function getMaxSelectedAreasMappedValue(areaMapping: AreaMapping, maxPoin
  *
  * The spec defines the bounds for mapping a container, so for a single
  * response a lower-bound isn't relied on: any negative entry or default counts.
+ *
+ * Identifier attributes are read as written; pass a document from
+ * `parseQtiDocument` (as core's entry points do).
  */
 export function canMappingBeNegative(itemDoc: Document, identifier: string): boolean {
   const mapping = getResponseMapping(itemDoc, identifier) ?? getAreaMapping(itemDoc, identifier);

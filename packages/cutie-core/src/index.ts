@@ -1,5 +1,4 @@
 /* spell-checker: ignore inlines */
-import { DOMParser } from '@xmldom/xmldom';
 import { isAdaptive } from './lib/adaptive.js';
 import { AttemptResult, completeTurn, presentState } from './lib/attemptTurn.js';
 import {
@@ -31,6 +30,7 @@ import {
   ResponseData,
   StimulusDependencies,
 } from './types.js';
+import { parseQtiDocument } from './utils/dom.js';
 
 /**
  * Initializes a new attempt at a QTI assessment item.
@@ -55,7 +55,7 @@ export async function beginAttempt(
   processing?: ProcessingOptions,
   options?: DeliveryOptions
 ): Promise<AttemptResult> {
-  const itemDoc = parseItem(itemXml);
+  const itemDoc = parseQtiDocument(itemXml);
 
   // Initialize state by processing template declarations and template processing
   const state = initializeState(itemDoc, resolveDeliveryOptions(options));
@@ -81,7 +81,7 @@ export async function resumeAttempt(
   itemXml: string,
   processing?: ProcessingOptions
 ): Promise<AttemptResult> {
-  return presentState(instantiateTemplate(parseItem(itemXml), state), state, processing);
+  return presentState(instantiateTemplate(parseQtiDocument(itemXml), state), state, processing);
 }
 
 /**
@@ -126,7 +126,7 @@ export async function submitResponse(
     throw new Error('The attempt is complete; it takes no further submissions');
   }
 
-  const itemDoc = instantiateTemplate(parseItem(itemXml), state);
+  const itemDoc = instantiateTemplate(parseQtiDocument(itemXml), state);
 
   // Validate response constraints before processing
   validateSubmission(submission, itemDoc);
@@ -163,7 +163,7 @@ export async function setScore(
   itemXml: string,
   processing?: ProcessingOptions
 ): Promise<AttemptResult> {
-  const itemDoc = instantiateTemplate(parseItem(itemXml), state);
+  const itemDoc = instantiateTemplate(parseQtiDocument(itemXml), state);
 
   const maxScore = deriveMaxScore(itemDoc, state.variables);
   if (maxScore === null) {
@@ -217,7 +217,7 @@ export async function renderPreview(
   processing?: ProcessingOptions,
   options?: PreviewOptions
 ): Promise<string> {
-  const itemDoc = parseItem(itemXml);
+  const itemDoc = parseQtiDocument(itemXml);
   const state = initializeState(itemDoc, resolveDeliveryOptions({ shuffleOverride: 'never' }));
   const allFeedback = !options?.compact && !isAdaptive(itemDoc);
 
@@ -261,7 +261,7 @@ export async function renderPreview(
  * ```
  */
 export function listItemDependencies(itemXml: string): ItemDependencies {
-  const root = parseItem(itemXml).documentElement;
+  const root = parseQtiDocument(itemXml).documentElement;
   const dockedIdentifiers = new Set(
     findStimulusDocks(root).map((dock) => dock.getAttribute('data-stimulus-idref'))
   );
@@ -308,13 +308,6 @@ export function listStimulusDependencies(stimulusXml: string): StimulusDependenc
   return {
     assets: uniqueAssetUrls(collectAssetReferences(parseStimulus(stimulusXml).documentElement)),
   };
-}
-
-/**
- * Parses a QTI item definition
- */
-function parseItem(itemXml: string): Document {
-  return new DOMParser().parseFromString(itemXml.trim(), 'text/xml');
 }
 
 export { ResponseValidationError } from './lib/validateResponses.js';

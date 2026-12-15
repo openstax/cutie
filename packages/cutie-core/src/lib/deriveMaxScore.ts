@@ -22,6 +22,9 @@ import {
  * 1b. Check for normal-maximum attribute on SCORE outcome declaration
  * 2. Infer it from the response processing rules (see inferMaxScore)
  *
+ * Identifier attributes are read as written; pass a document from
+ * `parseQtiDocument` (as core's entry points do).
+ *
  * @param itemDoc The QTI assessment item document
  * @param variables The current variable state (used to check for explicit MAXSCORE)
  * @returns The derived maximum score, or null if it cannot be determined
@@ -106,6 +109,9 @@ export function inferMaxScore(itemDoc: Document): number | null {
  *
  * Anything else, or any operand that can't be inferred, gives null.
  *
+ * Identifier attributes are read as written; pass a document from
+ * `parseQtiDocument` (as core's entry points do).
+ *
  * @param itemDoc The QTI assessment item document
  * @param expression The expression element
  * @param options.ignoreOutcomeDefaults Treat outcome variables as starting at 0,
@@ -153,6 +159,9 @@ export function inferExpressionMaxScore(
  * of its identifiers (its selectable hook), or of that many points. For other
  * interactions how mapped values combine depends on the interaction (gaps,
  * match-max, ...), so no guess is made.
+ *
+ * Identifier attributes are read as written; pass a document from
+ * `parseQtiDocument` (as core's entry points do).
  *
  * @param itemDoc The QTI assessment item document
  * @param identifier The response identifier

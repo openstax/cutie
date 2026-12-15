@@ -62,6 +62,9 @@ export function evaluateResponse(
  *
  * This is a reference, not a bound: another response may map higher.
  *
+ * Identifier attributes are read as written; pass a document from
+ * `parseQtiDocument` (as core's entry points do).
+ *
  * @returns The full-credit value, or null when the response has no mapping
  *   (qti-mapping or qti-area-mapping) or neither of the above is above 0
  */

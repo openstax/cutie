@@ -1,6 +1,20 @@
 /**
- * DOM traversal utilities for QTI processing
+ * DOM parsing and traversal utilities for QTI processing
  */
+import { DOMParser } from '@xmldom/xmldom';
+import { normalizeIdentifierAttributes } from './identifiers.js';
+
+/**
+ * Parses a QTI definition: XML text, trimmed, into a document whose identifier
+ * attributes are in canonical form (see normalizeIdentifierAttributes). Every
+ * definition core processes is parsed here, so core and the templates it sends
+ * the client use the same identifiers.
+ */
+export function parseQtiDocument(xml: string): Document {
+  const doc = new DOMParser().parseFromString(xml.trim(), 'text/xml');
+  if (doc.documentElement) normalizeIdentifierAttributes(doc.documentElement);
+  return doc;
+}
 
 /**
  * Generator that yields child element nodes (lazy evaluation)

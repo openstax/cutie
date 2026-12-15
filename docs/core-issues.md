@@ -113,25 +113,24 @@ Related: attributes like `min` and `max` on `qti-random-integer` can't take
 variable references, which the spec allows. In QTI 3 these are bare
 identifiers, not the `{VAR}` syntax of QTI 2.x.
 
-## Identifier attributes written with spaces aren't found
+## Other attributes that collapse whitespace are read as written
 
-**File:** `packages/cutie-core/src/lib/expressionEvaluator/base.ts`
-(`evaluateVariable`) and the other places that read an identifier attribute
+**File:** `packages/cutie-core/src/utils/identifiers.ts`
+(`normalizeIdentifierAttributes`) and the places that read these attributes
 
-**Spec:** identifier attributes such as `identifier` on `qti-variable` are
-`IdentifierDType`, an `xs:NCName`, and NCName collapses whitespace. So ` I `
-is a valid spelling of `I`.
+**Spec:** besides identifiers, QTI 3 attributes typed as numbers or booleans in
+the XSD, such as `max-choices` and `shuffle`, collapse whitespace. So
+`shuffle=" true "` is a valid spelling of `true`. (Enumerations such as
+`base-type` restrict `xs:string`, which keeps whitespace, so a padded one is
+invalid.)
 
-**Cutie:** only `n`, `number-repeats`, `figures`, and `min` and `max` on
-`qti-any-n` (`resolveIntOrIdentifier`), and the list in `match-group`, ignore
-whitespace around an identifier. Other identifier attributes are used as
-written, so ` I ` doesn't refer to `I`. The effect depends on the element:
-`qti-variable` is NULL, `qti-map-response` and `qti-map-response-point` give 0,
-and `qti-set-outcome-value` and `qti-set-template-value` store the value under
-the padded name, leaving the real variable unchanged.
+**Cutie:** only identifier attributes are put in canonical form when an item is
+parsed. The others are read as written, so a padded boolean matches neither
+`true` nor `false`, and numeric attributes rely on each reader's own parsing
+(`resolveIntOrIdentifier` trims for itself).
 
-**Suggested fix:** read identifier attributes through one shared reader that
-trims XML whitespace, and use it everywhere an identifier attribute is read.
+**Suggested fix:** extend the parse-time normalizer to these attribute types.
+That would also make `resolveIntOrIdentifier`'s own trim unnecessary.
 
 ## Integer values parse more loosely than integer attributes
 
