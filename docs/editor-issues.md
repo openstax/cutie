@@ -200,8 +200,8 @@ item. The editor doesn't, which causes two separate problems:
 - The documents it passes to core's max-score and mapping helpers
   (`utils/responseProcessingGenerator.ts`: `inferResponseMaxScore`,
   `inferExpressionMaxScore`, `canMappingBeNegative`, `getResponseFullCredit`)
-  still hold padded identifiers, and those helpers read identifier attributes as
-  written.
+  still hold padded identifiers, and those helpers find declarations,
+  interactions and variables by their identifiers as written.
 
 **Impact:** only hand-edited XML with padded identifiers. An interaction whose
 `response-identifier` is padded differently from its declaration may not be

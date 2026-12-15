@@ -277,7 +277,10 @@ export function getMaxChoiceMappedValue(
   choiceIdentifiers: string[],
   maxChoices: number
 ): number {
-  return sumBestValues(choiceIdentifiers.map((identifier) => getMappedValue(identifier, mapping)), maxChoices, mapping);
+  // The identifiers stand in for response values, so they take the same form as
+  // map keys even when the document's attributes are still padded
+  const values = choiceIdentifiers.map((identifier) => getMappedValue(canonicalValue(identifier, 'identifier'), mapping));
+  return sumBestValues(values, maxChoices, mapping);
 }
 
 /**

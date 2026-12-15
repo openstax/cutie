@@ -78,9 +78,11 @@ export function normalizeDirectedPair(text: string): string {
 /**
  * The form a value takes for comparison: identifiers without XML whitespace
  * padding, which isn't part of an NCName; pairs and directedPairs normalized
- * (see normalizePair and normalizeDirectedPair); anything else unchanged, as
- * spaces in a string count. Authored values, map keys and submitted responses
- * all pass through here, so values from every source compare equal.
+ * (see normalizePair and normalizeDirectedPair); anything else unchanged.
+ * Authored values, map keys and submitted responses all pass through here, so
+ * identifiers and pairs from every source compare equal. Strings may not:
+ * parseValue trims authored ones first, while map keys and submitted responses
+ * keep their outer spaces.
  */
 export function canonicalValue(text: string, baseType: string): string {
   switch (baseType) {

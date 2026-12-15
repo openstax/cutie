@@ -120,21 +120,39 @@ identifiers, not the `{VAR}` syntax of QTI 2.x.
 
 **Spec:** besides identifiers, QTI 3 attributes typed in the XSD as numbers
 (`max-choices`), booleans (`shuffle`), URIs (`template` on
-`qti-response-processing`, `href` on `qti-assessment-stimulus-ref`) or an integer
-or identifier (`n`, `number-repeats`, `figures`, and `min` and `max` on
-`qti-any-n`) collapse whitespace. So `shuffle=" true "` is a valid spelling of
-`true`. (Enumerations such as `base-type` restrict `xs:string`, which keeps
-whitespace, so a padded one is invalid.)
+`qti-response-processing`, `href` on `qti-assessment-stimulus-ref`) or an
+`xs:int` or NCName (`n`, `number-repeats`) collapse whitespace. So
+`shuffle=" true "` is a valid spelling of `true`. `figures`, and `min` and `max`
+on `qti-any-n`, take an integer, which collapses, or a variable name typed as a
+restricted `xs:string`, which doesn't. (Enumerations such as `base-type` also
+restrict `xs:string`, so a padded one is invalid.)
 
 **Cutie:** only identifier attributes are put in canonical form when an item is
 parsed. The others are read as written. A padded boolean matches neither `true`
 nor `false`, a `template` URL with a trailing space makes `submitResponse` throw
 "Unknown response processing template", and numeric attributes rely on each
-reader's own parsing (`resolveIntOrIdentifier` trims for itself).
+reader's own parsing. `resolveIntOrIdentifier` trims for itself, so it also
+accepts a padded variable name in `figures`, `min` and `max`, as leniency.
 
 **Suggested fix:** extend the parse-time normalizer to these attribute types.
-Covering the integer-or-identifier ones would also make
-`resolveIntOrIdentifier`'s own trim unnecessary.
+If it also trims `figures`, `min` and `max` whatever they hold, which keeps that
+leniency, `resolveIntOrIdentifier`'s own trim becomes unnecessary.
+
+## Authored string values lose their outer spaces
+
+**File:** `packages/cutie-core/src/utils/typeParser.ts` (`parseValue`)
+
+**Spec:** `qti-value` extends `xs:normalizedString` and `qti-base-value` extends
+`xs:string`. Neither strips leading or trailing spaces, so they are part of a
+string value.
+
+**Cutie:** `parseValue` trims the text of every base type. String map keys and
+submitted strings aren't trimmed. So `<qti-value> x </qti-value>` never matches
+a submitted ` x `, while `map-key=" x "` does.
+
+**Suggested fix:** decide whether to stop trimming strings. Doing so follows the
+spec, but a string value pretty-printed on its own line would then include the
+surrounding whitespace and stop matching.
 
 ## Integer values parse more loosely than integer attributes
 
