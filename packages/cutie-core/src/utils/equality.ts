@@ -1,3 +1,4 @@
+/* spell-checker: ignore multiset */
 /**
  * Deep equality check for comparing values
  */
@@ -34,6 +35,22 @@ export function deepEqual(a: unknown, b: unknown): boolean {
 }
 
 /**
+ * Whether an unordered container has all the given values, counting repeats:
+ * each value needs a member of its own
+ */
+export function multisetContains(container: unknown[], values: unknown[]): boolean {
+  if (values.length > container.length) return false;
+
+  const unmatched = [...container];
+  for (const value of values) {
+    const index = unmatched.findIndex((member) => deepEqual(value, member));
+    if (index === -1) return false;
+    unmatched.splice(index, 1);
+  }
+  return true;
+}
+
+/**
  * Deep equality check for unordered containers (multiple cardinality)
  * Treats arrays as sets where order doesn't matter
  */
@@ -44,22 +61,7 @@ export function deepEqualUnordered(a: unknown, b: unknown): boolean {
   if (a === undefined || b === undefined) return a === b;
 
   if (Array.isArray(a) && Array.isArray(b)) {
-    if (a.length !== b.length) return false;
-
-    // For unordered comparison, check that every item in a has a match in b
-    const bCopy = [...b];
-    for (const aItem of a) {
-      let found = false;
-      for (let i = 0; i < bCopy.length; i++) {
-        if (deepEqual(aItem, bCopy[i])) {
-          bCopy.splice(i, 1); // Remove matched item
-          found = true;
-          break;
-        }
-      }
-      if (!found) return false;
-    }
-    return true;
+    return a.length === b.length && multisetContains(b, a);
   }
 
   if (typeof a === 'object' && typeof b === 'object') {

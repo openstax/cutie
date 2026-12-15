@@ -1,12 +1,14 @@
+/* spell-checker: ignore multiset */
 /**
  * Container operators
  */
 
 import { getChildElements } from '../../utils/dom.js';
-import { deepEqual } from '../../utils/equality.js';
+import { deepEqual, multisetContains } from '../../utils/equality.js';
 import { isNullValue } from '../../utils/nullValue.js';
 import { resolveIntOrIdentifier } from './base.js';
-import { evaluateOperands } from './operands.js';
+import { expressionCardinality } from './cardinality.js';
+import { evaluateOperands, operandElements } from './operands.js';
 import type { SubEvaluate } from './types.js';
 
 /**
@@ -143,7 +145,27 @@ export function evaluateMember(
 }
 
 /**
+ * Whether the values appear in the container one after another, in order.
+ *
+ * QTI 3 Information Model §2.11.3.17 calls this a "strict sub-sequence within
+ * the first". Following its examples, that is read as a contiguous run, which
+ * may be the whole container.
+ */
+function containsRun(container: unknown[], run: unknown[]): boolean {
+  for (let start = 0; start + run.length <= container.length; start++) {
+    if (run.every((value, i) => deepEqual(container[start + i], value))) return true;
+  }
+  return false;
+}
+
+/**
  * Evaluate qti-contains element: NULL if either sub-expression is NULL
+ *
+ * Per QTI 3 Information Model §2.11.3.17: both sub-expressions are containers
+ * of the same cardinality. A multiple container contains the second if it has
+ * all its members, counting repeats; an ordered one if it has them as a
+ * contiguous run. Containers whose cardinality can't be told are compared as
+ * multiple.
  */
 export function evaluateContains(
   element: Element,
@@ -151,15 +173,20 @@ export function evaluateContains(
   variables: Record<string, unknown>,
   subEvaluate: SubEvaluate
 ): boolean | null {
-  const operands = evaluateOperands(element, itemDoc, variables, subEvaluate, 2);
-  if (operands.some(isNullValue)) return null;
-  const [container, value] = operands;
+  const operands = operandElements(element, 2);
+  const [container, values] = operands.map((operand) => subEvaluate(operand, itemDoc, variables));
+  if (isNullValue(container) || isNullValue(values)) return null;
 
-  if (!Array.isArray(container)) {
-    throw new Error(`Expected array value in <qti-contains>, got ${typeof container}`);
+  if (!Array.isArray(container) || !Array.isArray(values)) {
+    throw new Error(`Expected container values in <qti-contains>, got ${typeof container} and ${typeof values}`);
   }
 
-  return container.some(item => deepEqual(item, value));
+  const [first, second] = operands.map((operand) => expressionCardinality(operand, itemDoc));
+  if (first && second && first !== second) {
+    throw new Error(`<qti-contains> requires sub-expressions of the same cardinality, got ${first} and ${second}`);
+  }
+
+  return (first ?? second) === 'ordered' ? containsRun(container, values) : multisetContains(container, values);
 }
 
 /**

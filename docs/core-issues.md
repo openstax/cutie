@@ -232,22 +232,24 @@ XML lexical forms (as for xs:float and xs:double) include `INF`, `-INF` and
 `parseNumber` is a starting point, but it deliberately rejects values that
 aren't finite.
 
-## `qti-contains` tests membership, not containment
+## `qti-match` compares multiple template and outcome containers in order
 
-**File:** `packages/cutie-core/src/lib/expressionEvaluator/containers.ts`
-(`evaluateContains`)
+**File:** `packages/cutie-core/src/lib/expressionEvaluator/comparison.ts`
+(`evaluateMatch`)
 
-**Spec:** QTI 3 Information Model §2.11.3.17: both sub-expressions are
-containers of the same cardinality. For multiple, the result is true if the
-first contains every member of the second, counting repeats ([A,B,B,C]
-contains [B,B], [A,B,C] doesn't). For ordered, the second must be a strict
-sub-sequence of the first ([A,B,C] contains [B,C] but not [C,A]).
+**Spec:** QTI 3 Information Model §2.11.3.28: the result is true if the two
+expressions represent the same value. §8.16 (CardinalityEnum): a multiple
+container [A,B,C] is equivalent to [C,B,A], while ordered containers with
+those values are distinct.
 
-**Cutie:** Compares each member of the first container with the whole second
-operand, so it's true only when the second operand equals one member.
+**Cutie:** Compares without regard to order only when an operand is a literal
+`qti-multiple`, or a response variable or `qti-correct` declared multiple
+(through its own copy of `getResponseCardinality`). Two multiple template or
+outcome variables, or a `qti-delete` of one, are compared in order.
 
-**Suggested fix:** Test containment counting repeats for multiple, and sub-sequence
-containment for ordered.
+**Suggested fix:** Decide order with `expressionCardinality`
+(`expressionEvaluator/cardinality.ts`) and drop the private declaration lookups
+in `comparison.ts`.
 
 ## A mapped match, gap match or associate response has no inferred maximum
 
