@@ -3,8 +3,8 @@ import { act, startTransition, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { createEditor, Node, Transforms, type Descendant, type Element, type Path } from 'slate';
 import { Slate, withReact } from 'slate-react';
-import { SimpleAssociableChoicePropertiesPanel } from './PropertiesPanel.js';
-import type { ElementAttributes, QtiSimpleAssociableChoice } from '../../types.js';
+import { MatchPropertiesPanel, SimpleAssociableChoicePropertiesPanel } from './PropertiesPanel.js';
+import type { ElementAttributes, QtiMatchInteraction, QtiSimpleAssociableChoice, XmlNode } from '../../types.js';
 
 // Tell React this environment supports act()
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -193,5 +193,66 @@ describe('SimpleAssociableChoicePropertiesPanel', () => {
       click(moveDown());
       expect(sourceOrder(editor)).toEqual(['S1', 'S2', 'S3']);
     });
+  });
+});
+
+describe('MatchPropertiesPanel', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  /** Render the panel for an interaction with source S1 and target T1 */
+  const render = (declarationChild: XmlNode) => {
+    const interaction = {
+      type: 'qti-match-interaction',
+      attributes: { 'response-identifier': 'RESPONSE' },
+      children: [
+        { type: 'match-source-set', children: [choice({ identifier: 'S1', 'match-max': '1' })] },
+        { type: 'match-target-set', children: [choice({ identifier: 'T1', 'match-max': '1' })] },
+      ],
+      responseDeclaration: {
+        tagName: 'qti-response-declaration',
+        attributes: { identifier: 'RESPONSE', cardinality: 'multiple', 'base-type': 'directedPair' },
+        children: [declarationChild],
+      },
+    } as unknown as QtiMatchInteraction;
+    const editor = withReact(createEditor());
+    act(() => root.render(
+      <Slate editor={editor} initialValue={[interaction] as unknown as Descendant[]}>
+        <MatchPropertiesPanel element={interaction} path={[0]} onUpdate={vi.fn()} />
+      </Slate>
+    ));
+  };
+  const labelled = (label: string) =>
+    container.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
+
+  it('reads a correct pair separated by more than one space', () => {
+    render({
+      tagName: 'qti-correct-response',
+      attributes: {},
+      children: [{ tagName: 'qti-value', attributes: {}, children: ['S1  T1'] }],
+    });
+    expect(labelled('Pairing 1 source').value).toBe('S1');
+    expect(labelled('Pairing 1 target').value).toBe('T1');
+  });
+
+  it('reads a mapping key separated by more than one space', () => {
+    render({
+      tagName: 'qti-mapping',
+      attributes: { 'default-value': '0' },
+      children: [{ tagName: 'qti-map-entry', attributes: { 'map-key': 'S1  T1', 'mapped-value': '1' }, children: [] }],
+    });
+    expect(labelled('Mapping 1 source').value).toBe('S1');
+    expect(labelled('Mapping 1 target').value).toBe('T1');
   });
 });
