@@ -117,7 +117,7 @@ state to the client.
 
 **Spec:** A response declaration may have record cardinality, with a
 `qti-correct-response` of per-field `qti-value` entries, each with
-`field-identifier` and `base-type` (§5.41, §7.46). Template processing may set
+`field-identifier` and `base-type` (§5.35, §7.46). Template processing may set
 one with `qti-set-correct-response` and a `qti-record` expression.
 
 **Cutie:** `getCorrectResponse` reads single, multiple and ordered correct

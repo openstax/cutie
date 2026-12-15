@@ -2989,6 +2989,7 @@ describe('initializeState template constraint retries', () => {
   });
 
   test('fall back for a nested constraint and continue within its branch', () => {
+    // §5.150's prose limits a constraint to qti-template-processing, but its class model (parent TemplateRuleGroup, §6.50) allows template-if/else; cutie accepts it
     const state = stateFor(
       declareX + declareYZ,
       `<qti-template-condition>

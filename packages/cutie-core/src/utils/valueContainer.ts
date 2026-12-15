@@ -1,4 +1,4 @@
-import { getChildElements } from './dom.js';
+import { childElementsNamed } from './dom.js';
 import { parseValue } from './typeParser.js';
 
 /**
@@ -28,12 +28,12 @@ export function createValueContainer(doc: Document, tagName: string, value: unkn
  * the declaration has no such container.
  */
 export function readValueContainer(declaration: Element, containerTag: string): unknown | undefined {
-  const container = childrenNamed(declaration, containerTag)[0];
+  const container = childElementsNamed(declaration, containerTag)[0];
   if (!container) return undefined;
 
   const cardinality = declaration.getAttribute('cardinality') || 'single';
   const baseType = declaration.getAttribute('base-type');
-  const valueElements = childrenNamed(container, 'qti-value');
+  const valueElements = childElementsNamed(container, 'qti-value');
 
   switch (cardinality) {
     case 'single':
@@ -55,8 +55,4 @@ export function readValueContainer(declaration: Element, containerTag: string): 
     default:
       return undefined;
   }
-}
-
-function childrenNamed(element: Element, localName: string): Element[] {
-  return [...getChildElements(element)].filter((child) => child.localName === localName);
 }

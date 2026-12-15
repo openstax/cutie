@@ -103,14 +103,12 @@ function freshTemplateRun(itemDoc: Document, finalRun: boolean): TemplateRun {
 }
 
 /**
- * Resets a run in place to the declared defaults, dropping the correct
- * responses and default values it set
+ * Resets a run to a fresh run's state (declared defaults, no correct responses
+ * or default values set), keeping its place in processing. Executors read
+ * run.variables and run.results through the run, so none holds a stale copy.
  */
 function resetToDeclaredDefaults(run: TemplateRun): void {
-  for (const key of Object.keys(run.variables)) delete run.variables[key];
-  Object.assign(run.variables, initialVariables(run.itemDoc));
-  run.results.correctResponses = {};
-  run.results.defaultValues = {};
+  Object.assign(run, freshTemplateRun(run.itemDoc, run.finalRun));
 }
 
 /**
