@@ -283,3 +283,20 @@ pronunciation.
 
 **Possible direction:** map `xml:lang` to `lang` in one shared step that every
 handler's output goes through, rather than in each handler.
+
+## The editor splits authored directedPairs on a single space
+
+**Issue:** the editor reads authored directedPair values with `value.split(' ')`
+(`cutie-editor` `interactions/gapMatch/Element.tsx`,
+`interactions/gapMatch/PropertiesPanel.tsx` (twice) and
+`interactions/match/PropertiesPanel.tsx` (twice)). Core's `pairTokens` and the
+client's `parseDirectedPair` accept runs of whitespace, so hand-edited XML such
+as `A  G1` (two spaces) scores correctly in core, but the editor reads it as
+source `A` with an empty target. This is an editor problem; it's logged here
+because there is no editor issues file yet.
+
+**Impact:** only hand-edited XML. The editor writes its own values with one
+space.
+
+**Possible direction:** share one directedPair splitter (exported from core)
+instead of splitting by hand.

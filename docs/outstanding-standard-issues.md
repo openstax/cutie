@@ -189,15 +189,3 @@ function runRules<C>(
 - TypeScript doesn't flag an ignored return value, so a caller can still drop
   `flow`. Every caller that runs nested rules should go through `runRules`
   rather than looping by hand.
-
-## qti-contains compares against the whole second container
-
-**Issue:** `evaluateContains`
-(`packages/cutie-core/src/lib/expressionEvaluator/containers.ts`) compares
-each member of the first container to the whole second operand. QTI 3 has
-`qti-contains` take two containers (multiple or ordered) of the same
-base-type, so a `<qti-multiple>` second operand always gives false. The
-existing spec only covers a single base value as the second operand.
-
-**Suggested fix:** check that the second container's members are all in the
-first, respecting counts for multiple and sequence for ordered.
