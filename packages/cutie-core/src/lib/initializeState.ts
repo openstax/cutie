@@ -1,6 +1,6 @@
 import { AttemptState, DeliveryOptions } from '../types.js';
 import { getChildElements, getFirstChildElement } from '../utils/dom.js';
-import { parseValue } from '../utils/typeParser.js';
+import { readValueContainer } from '../utils/valueContainer.js';
 import { resolveDeliveryOptions } from './deliveryOptions.js';
 import {
   conditionHolds,
@@ -17,8 +17,11 @@ import { extractStandardOutcomes } from './scoreUtils.js';
  * template processing rules from a QTI assessment item.
  *
  * This function:
- * 1. Parses qti-template-declaration elements to identify template variables
- * 2. Executes qti-template-processing rules to set initial values (randomization, etc.)
+ * 1. Starts template variables at their declared defaults
+ * 2. Executes qti-template-processing rules to set initial values (randomization, etc.),
+ *    restarting from the declared defaults whenever a qti-template-constraint
+ *    fails. When iterations run out, the declared defaults are used and
+ *    processing continues after the constraint.
  * 3. Initializes outcome variables to their default values, and the
  *    built-in numAttempts to 0
  * 4. Creates the initial AttemptState with all variables, and the tries the
@@ -35,27 +38,9 @@ export function initializeState(
   itemDoc: Document,
   options: Required<DeliveryOptions> = resolveDeliveryOptions()
 ): AttemptState {
-  const MAX_CONSTRAINT_RETRIES = 1000; // Prevent infinite loops
-
-  // Execute template processing with constraint retry logic. Each run starts
-  // afresh, so nothing a run that failed its constraint set carries over.
-  let variables = initialVariables(itemDoc);
-  let results: TemplateResults = { correctResponses: {}, defaultValues: {} };
-  let retryCount = 0;
-  while (retryCount < MAX_CONSTRAINT_RETRIES) {
-    try {
-      executeTemplateProcessing(itemDoc, variables, results);
-      break; // Success, exit retry loop
-    } catch (error) {
-      if (error instanceof ConstraintViolationError) {
-        retryCount++;
-        variables = initialVariables(itemDoc);
-        results = { correctResponses: {}, defaultValues: {} };
-      } else {
-        throw error;
-      }
-    }
-  }
+  // Each run starts afresh, so nothing a run that failed its constraint set
+  // carries over
+  const { variables, results } = runTemplateProcessing(itemDoc);
 
   const score = extractStandardOutcomes(variables, itemDoc);
 
@@ -85,6 +70,58 @@ export function initializeState(
 interface TemplateResults {
   correctResponses: Record<string, unknown>;
   defaultValues: Record<string, unknown>;
+}
+
+/**
+ * The most times template processing runs: the first run plus its restarts.
+ * The spec assumes implementations allow 100 iterations (QTI 3 Information
+ * Model §5.150), so items behave the same here as on other engines.
+ */
+const MAX_TEMPLATE_ITERATIONS = 100;
+
+/**
+ * One run of template processing: the variables and results it sets, and
+ * whether it is the final run, which may not restart.
+ */
+interface TemplateRun {
+  itemDoc: Document;
+  finalRun: boolean;
+  variables: Record<string, unknown>;
+  results: TemplateResults;
+}
+
+/** The result of a run: completed, or restarted by a failed constraint */
+type RunResult = { kind: 'completed'; run: TemplateRun } | { kind: 'restart' };
+
+function freshTemplateRun(itemDoc: Document, finalRun: boolean): TemplateRun {
+  return {
+    itemDoc,
+    finalRun,
+    variables: initialVariables(itemDoc),
+    results: { correctResponses: {}, defaultValues: {} },
+  };
+}
+
+/**
+ * Resets a run in place to the declared defaults, dropping the correct
+ * responses and default values it set
+ */
+function resetToDeclaredDefaults(run: TemplateRun): void {
+  for (const key of Object.keys(run.variables)) delete run.variables[key];
+  Object.assign(run.variables, initialVariables(run.itemDoc));
+  run.results.correctResponses = {};
+  run.results.defaultValues = {};
+}
+
+/**
+ * Runs template processing, restarting it each time a constraint fails, up to
+ * MAX_TEMPLATE_ITERATIONS runs. The final run never restarts, so this ends.
+ */
+function runTemplateProcessing(itemDoc: Document): TemplateRun {
+  for (let i = 1; ; i++) {
+    const result = executeTemplateProcessing(itemDoc, i === MAX_TEMPLATE_ITERATIONS);
+    if (result.kind === 'completed') return result.run;
+  }
 }
 
 /**
@@ -146,115 +183,98 @@ function initializeOutcomeVariables(itemDoc: Document, variables: Record<string,
     const identifier = declaration.getAttribute('identifier');
     if (!identifier) continue;
 
-    const defaultValueElement = declaration.getElementsByTagName('qti-default-value')[0];
+    const defaultValue = declaredDefault(declaration);
     const cardinality = declaration.getAttribute('cardinality') || 'single';
     const baseType = declaration.getAttribute('base-type');
-
-    if (!defaultValueElement) {
-      if (cardinality === 'single' && (baseType === 'integer' || baseType === 'float')) {
-        variables[identifier] = 0;
-      }
-    } else {
-      if (cardinality === 'single') {
-        const valueElement = defaultValueElement.getElementsByTagName('qti-value')[0];
-        if (valueElement && baseType) {
-          variables[identifier] = parseValue(valueElement.textContent || '', baseType);
-        }
-      } else if (cardinality === 'multiple' || cardinality === 'ordered') {
-        const valueElements = defaultValueElement.getElementsByTagName('qti-value');
-        const values: unknown[] = [];
-        for (let j = 0; j < valueElements.length; j++) {
-          if (baseType) {
-            values.push(parseValue(valueElements[j].textContent || '', baseType));
-          }
-        }
-        variables[identifier] = values;
-      } else if (cardinality === 'record') {
-        const fieldElements = defaultValueElement.getElementsByTagName('qti-field-value');
-        const record: Record<string, unknown> = {};
-        for (let j = 0; j < fieldElements.length; j++) {
-          const fieldIdentifier = fieldElements[j].getAttribute('field-identifier');
-          const valueElement = fieldElements[j].getElementsByTagName('qti-value')[0];
-          if (fieldIdentifier && valueElement) {
-            const fieldBaseType = fieldElements[j].getAttribute('base-type');
-            if (fieldBaseType) {
-              record[fieldIdentifier] = parseValue(valueElement.textContent || '', fieldBaseType);
-            }
-          }
-        }
-        variables[identifier] = record;
-      }
+    if (defaultValue !== undefined) {
+      variables[identifier] = defaultValue;
+    } else if (cardinality === 'single' && (baseType === 'integer' || baseType === 'float')) {
+      variables[identifier] = 0;
     }
   }
 }
 
 /**
- * The variables before template processing: outcome defaults, and the
- * built-in numAttempts at 0
+ * Initialize template variables with their declared default values. Those
+ * without one stay NULL.
+ */
+function initializeTemplateVariables(itemDoc: Document, variables: Record<string, unknown>): void {
+  const templateDeclarations = itemDoc.getElementsByTagName('qti-template-declaration');
+
+  for (let i = 0; i < templateDeclarations.length; i++) {
+    const declaration = templateDeclarations[i];
+    const identifier = declaration.getAttribute('identifier');
+    if (!identifier) continue;
+
+    const defaultValue = declaredDefault(declaration);
+    if (defaultValue !== undefined) variables[identifier] = defaultValue;
+  }
+}
+
+/** A declaration's qti-default-value, or undefined if it has none */
+function declaredDefault(declaration: Element): unknown | undefined {
+  return readValueContainer(declaration, 'qti-default-value');
+}
+
+/**
+ * The variables before template processing: outcome and template defaults,
+ * and the built-in numAttempts at 0
  */
 function initialVariables(itemDoc: Document): Record<string, unknown> {
   const variables: Record<string, unknown> = {};
   initializeOutcomeVariables(itemDoc, variables);
+  initializeTemplateVariables(itemDoc, variables);
   variables.numAttempts = 0;
   return variables;
 }
 
 /**
- * Execute template processing rules
+ * Execute template processing rules in a fresh run
  */
-function executeTemplateProcessing(
-  itemDoc: Document,
-  variables: Record<string, unknown>,
-  results: TemplateResults
-): void {
+function executeTemplateProcessing(itemDoc: Document, finalRun: boolean): RunResult {
+  const run = freshTemplateRun(itemDoc, finalRun);
   const templateProcessing = itemDoc.getElementsByTagName('qti-template-processing')[0];
 
   if (!templateProcessing) {
-    return; // No template processing to execute
+    return { kind: 'completed', run }; // No template processing to execute
   }
 
   try {
     // Execute each child rule in order
     for (const child of getChildElements(templateProcessing)) {
-      executeTemplateRule(child, itemDoc, variables, results);
+      executeTemplateRule(child, run);
     }
   } catch (error) {
-    if (error instanceof ExitTemplateError) {
-      // Normal exit, just return
-      return;
-    }
+    if (error instanceof ExitTemplateError) return { kind: 'completed', run };
+    if (error instanceof ConstraintViolationError) return { kind: 'restart' };
     throw error;
   }
+  return { kind: 'completed', run };
 }
 
 /**
  * Execute a single template rule
  */
-function executeTemplateRule(
-  rule: Element,
-  itemDoc: Document,
-  variables: Record<string, unknown>,
-  results: TemplateResults
-): void {
+function executeTemplateRule(rule: Element, run: TemplateRun): void {
   const localName = rule.localName;
 
   switch (localName) {
     case 'qti-set-template-value':
-      executeSetTemplateValue(rule, itemDoc, variables);
+      executeSetTemplateValue(rule, run);
       break;
     case 'qti-template-condition':
-      executeTemplateCondition(rule, itemDoc, variables, results);
+      executeTemplateCondition(rule, run);
       break;
     case 'qti-template-constraint':
-      executeTemplateConstraint(rule, itemDoc, variables);
+      executeTemplateConstraint(rule, run);
       break;
     case 'qti-exit-template':
       throw new ExitTemplateError();
     case 'qti-set-correct-response':
-      executeSetCorrectResponse(rule, itemDoc, variables, results);
+      executeSetCorrectResponse(rule, run);
       break;
     case 'qti-set-default-value':
-      executeSetDefaultValue(rule, itemDoc, variables, results);
+      executeSetDefaultValue(rule, run);
       break;
   }
 }
@@ -262,7 +282,7 @@ function executeTemplateRule(
 /**
  * Execute qti-set-template-value rule
  */
-function executeSetTemplateValue(rule: Element, itemDoc: Document, variables: Record<string, unknown>): void {
+function executeSetTemplateValue(rule: Element, run: TemplateRun): void {
   const identifier = rule.getAttribute('identifier');
   if (!identifier) return;
 
@@ -271,33 +291,27 @@ function executeSetTemplateValue(rule: Element, itemDoc: Document, variables: Re
   if (!child) {
     throw new Error('Expected child element in <qti-set-template-value>');
   }
-  const value = evaluateExpression(child, itemDoc, variables);
-  variables[identifier] = value;
+  run.variables[identifier] = evaluateExpression(child, run.itemDoc, run.variables);
 }
 
 /**
  * Execute qti-template-condition rule
  */
-function executeTemplateCondition(
-  rule: Element,
-  itemDoc: Document,
-  variables: Record<string, unknown>,
-  results: TemplateResults
-): void {
+function executeTemplateCondition(rule: Element, run: TemplateRun): void {
   // Find template-if, template-else-if, and template-else elements
   for (const child of getChildElements(rule)) {
     const localName = child.localName;
 
     if (localName === 'qti-template-if') {
-      if (evaluateTemplateIf(child, itemDoc, variables, results)) {
+      if (evaluateTemplateIf(child, run)) {
         return;
       }
     } else if (localName === 'qti-template-else-if') {
-      if (evaluateTemplateIf(child, itemDoc, variables, results)) {
+      if (evaluateTemplateIf(child, run)) {
         return;
       }
     } else if (localName === 'qti-template-else') {
-      executeTemplateBlock(child, itemDoc, variables, results);
+      executeTemplateBlock(child, run);
       return;
     }
   }
@@ -307,12 +321,7 @@ function executeTemplateCondition(
  * Evaluate a template-if or template-else-if block
  * Returns true if the condition was true and the block was executed
  */
-function evaluateTemplateIf(
-  element: Element,
-  itemDoc: Document,
-  variables: Record<string, unknown>,
-  results: TemplateResults
-): boolean {
+function evaluateTemplateIf(element: Element, run: TemplateRun): boolean {
   // First child is the condition expression
   // Remaining children are the rules to execute
   let conditionResult = false;
@@ -321,12 +330,12 @@ function evaluateTemplateIf(
   for (const child of getChildElements(element)) {
     if (!conditionEvaluated) {
       // This is the condition expression
-      conditionResult = conditionHolds(evaluateExpression(child, itemDoc, variables), element.localName);
+      conditionResult = conditionHolds(evaluateExpression(child, run.itemDoc, run.variables), element.localName);
       conditionEvaluated = true;
     } else {
       // These are the rules to execute if condition is true
       if (conditionResult) {
-        executeTemplateRule(child, itemDoc, variables, results);
+        executeTemplateRule(child, run);
       }
     }
   }
@@ -337,41 +346,37 @@ function evaluateTemplateIf(
 /**
  * Execute all rules in a template block (used for template-else)
  */
-function executeTemplateBlock(
-  element: Element,
-  itemDoc: Document,
-  variables: Record<string, unknown>,
-  results: TemplateResults
-): void {
+function executeTemplateBlock(element: Element, run: TemplateRun): void {
   for (const child of getChildElements(element)) {
-    executeTemplateRule(child, itemDoc, variables, results);
+    executeTemplateRule(child, run);
   }
 }
 
 /**
- * Execute qti-template-constraint rule
+ * Execute qti-template-constraint rule. A failed constraint restarts template
+ * processing, except on the final run.
  */
-function executeTemplateConstraint(rule: Element, itemDoc: Document, variables: Record<string, unknown>): void {
+function executeTemplateConstraint(rule: Element, run: TemplateRun): void {
   // Evaluate the constraint expression (first child element)
   const child = getFirstChildElement(rule);
   if (!child) {
     throw new Error('Expected child element in <qti-template-constraint>');
   }
-  // A NULL constraint counts as false, so it is retried like a false one
-  if (!conditionHolds(evaluateExpression(child, itemDoc, variables), rule.localName)) {
-    throw new ConstraintViolationError();
-  }
+  // A NULL constraint counts as false
+  if (conditionHolds(evaluateExpression(child, run.itemDoc, run.variables), rule.localName)) return;
+
+  if (!run.finalRun) throw new ConstraintViolationError();
+
+  // Out of iterations: the declared defaults are used and processing continues
+  // after the constraint (§5.150). Correct responses and defaults this run set
+  // are dropped too, since the spec doesn't say whether to keep them.
+  resetToDeclaredDefaults(run);
 }
 
 /**
  * Execute qti-set-correct-response rule
  */
-function executeSetCorrectResponse(
-  rule: Element,
-  itemDoc: Document,
-  variables: Record<string, unknown>,
-  results: TemplateResults
-): void {
+function executeSetCorrectResponse(rule: Element, run: TemplateRun): void {
   const identifier = rule.getAttribute('identifier');
   if (!identifier) return;
 
@@ -379,18 +384,13 @@ function executeSetCorrectResponse(
   if (!child) {
     throw new Error('Expected child element in <qti-set-correct-response>');
   }
-  results.correctResponses[identifier] = evaluateExpression(child, itemDoc, variables);
+  run.results.correctResponses[identifier] = evaluateExpression(child, run.itemDoc, run.variables);
 }
 
 /**
  * Execute qti-set-default-value rule
  */
-function executeSetDefaultValue(
-  rule: Element,
-  itemDoc: Document,
-  variables: Record<string, unknown>,
-  results: TemplateResults
-): void {
+function executeSetDefaultValue(rule: Element, run: TemplateRun): void {
   const identifier = rule.getAttribute('identifier');
   if (!identifier) return;
 
@@ -399,9 +399,9 @@ function executeSetDefaultValue(
   if (!child) {
     throw new Error('Expected child element in <qti-set-default-value>');
   }
-  const value = evaluateExpression(child, itemDoc, variables);
-  variables[identifier] = value;
-  results.defaultValues[identifier] = value;
+  const value = evaluateExpression(child, run.itemDoc, run.variables);
+  run.variables[identifier] = value;
+  run.results.defaultValues[identifier] = value;
 }
 
 /**
