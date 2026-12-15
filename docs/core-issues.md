@@ -1,4 +1,4 @@
-<!-- spell-checker: ignore gcd inlines HINTREQUEST SOLREQUEST hottext -->
+<!-- spell-checker: ignore gcd inlines HINTREQUEST SOLREQUEST hottext multiset -->
 # cutie-core issues
 
 Known problems in `@openstax/cutie-core` that haven't been fixed yet, including
@@ -27,7 +27,7 @@ can read them), and seed `completionStatus`.
 
 ## `qti-equal` ignores `tolerance-mode`
 
-**File:** `packages/cutie-core/src/lib/expressionEvaluator/comparison.ts:179`
+**File:** `packages/cutie-core/src/lib/expressionEvaluator/comparison.ts:140`
 
 **Spec:** `tolerance-mode` accepts `exact`, `absolute`, or `relative`, using
 the `tolerance`, `include-lower-bound`, and `include-upper-bound` attributes.
@@ -112,15 +112,16 @@ identifiers, not the `{VAR}` syntax of QTI 2.x.
 **File:** `packages/cutie-core/src/lib/expressionEvaluator/base.ts`
 (`resolveIntOrIdentifier`)
 
-**Spec:** `n` on `qti-index`, `number-repeats` on `qti-repeat` and `figures` on
-`qti-round-to` each take an integer or a variable identifier. The XSD types the
-integer as `xs:int` (`n`, `number-repeats`) or `xs:integer` (`figures`). Both
-allow a leading `+` and surrounding whitespace, so `+3` and ` 3 ` are valid
-spellings of 3.
+**Spec:** `n` on `qti-index`, `number-repeats` on `qti-repeat`, `figures` on
+`qti-round-to`, and `min` and `max` on `qti-any-n` each take an integer or a
+variable identifier. The XSD types the integer as `xs:int` (`n`,
+`number-repeats`) or `xs:integer` (`figures`, `min`, `max`). Both allow a
+leading `+` and surrounding whitespace, so `+3` and ` 3 ` are valid spellings
+of 3.
 
 **Cutie:** Only text matching `/^-?\d+$/` is read as an integer. Any other
 spelling is looked up as a variable name, isn't found, and silently makes the
-expression NULL. This affects all three attributes.
+expression NULL. This affects all five attributes.
 
 **Suggested fix:** Trim the value and accept an optional leading `+` or `-` in
 `resolveIntOrIdentifier`, so every attribute that uses it is fixed together.
@@ -239,6 +240,25 @@ and T (template) [B,A], matching R with T is true but T with R is false.
 `getResponseCardinality` in `comparison.ts`. `getFormulaMode` and
 `findResponseIdentifier` stay, since formula answers need them.
 
+## Comparing two large submitted containers takes quadratic time
+
+**Issue:** `multisetContains` (`packages/cutie-core/src/utils/equality.ts`),
+used by `qti-contains` and, through `deepEqualUnordered`, by `qti-match`,
+compares each member against every remaining member. `containsRun`
+(`expressionEvaluator/containers.ts`) has the same bound for ordered
+containers.
+
+**Impact:** only an item that compares two containers that both come from
+submitted responses. Through `submitResponse`, two multiple responses with the
+same members in opposite order took about 0.5 s at 10,000 members each and
+12 s at 50,000. One large response against a small authored key stays linear.
+`max-choices` rejects an oversized submission before processing, but
+`max-choices="0"` sets no limit. No sample or example item compares two
+responses this way.
+
+**Suggested fix:** bound the size of a submitted response rather than change
+the operators.
+
 ## A mapped match, gap match or associate response has no inferred maximum
 
 **Issue:** `inferResponseMaxScore`
@@ -266,6 +286,19 @@ best answer gets `_partial` feedback where the item has it.
 alongside `maxChoices` and `selectable` (`lib/interactions/<x>.ts`), not in
 `deriveMaxScore.ts`. Never bound it by the correct response's mapped value,
 which is a reference for full credit, not a maximum.
+
+## Max-score inference reads outcome defaults with its own parser
+
+**Issue:** `deriveMaxScore.ts` (`packages/cutie-core/src/lib/deriveMaxScore.ts`)
+reads an outcome declaration's default by taking the first `qti-value`
+descendant, instead of going through `readValueContainer`
+(`packages/cutie-core/src/utils/valueContainer.ts`), which `initializeState`
+uses.
+
+**Impact:** none for valid items today; it is a second copy of the default-value
+reading that can drift from the first.
+
+**Suggested fix:** read the default through `readValueContainer`.
 
 ## A full-credit answer can fall just short of its full-credit value
 
