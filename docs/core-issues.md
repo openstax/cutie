@@ -242,6 +242,27 @@ XML lexical forms (as for xs:float and xs:double) include `INF`, `-INF` and
 `parseNumber` is a starting point, but it deliberately rejects values that
 aren't finite.
 
+## Formula responses with several values are compared as one string
+
+**File:** `packages/cutie-core/src/lib/expressionEvaluator/comparison.ts`
+(`evaluateMatch`), `packages/cutie-core/src/lib/responseDeclarations.ts`
+(`compareResponseValues`)
+
+**Spec:** Not covered. Formula responses (`data-response-type="formula"`) are a
+Cutie extension.
+
+**Cutie:** Both functions check for a formula response before looking at
+cardinality, and pass `String(value)` to `compareMathExpressions`. A multiple or
+ordered response is therefore compared as one comma-joined string, not member by
+member. With multiple cardinality, [x,y] doesn't match [y,x]. With either
+cardinality, the single member "1,2" matches the two members "1" and "2". The
+editor only declares formula responses `single`, and no sample or example item
+declares one otherwise.
+
+**Suggested fix:** Compare members with `compareMathExpressions`: in any order,
+counting repeats, for multiple, and position by position for ordered. Share it
+between both functions.
+
 ## Comparing two large submitted containers takes quadratic time
 
 **Issue:** `multisetContains` (`packages/cutie-core/src/utils/equality.ts`),

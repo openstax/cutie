@@ -101,35 +101,3 @@ export function compareMathExpressions(
     return trimmedResponse === trimmedCorrect;
   }
 }
-
-/**
- * Get the formula comparison mode from a response declaration
- *
- * @param itemDoc - The item document
- * @param responseIdentifier - The response identifier to look up
- * @returns The comparison mode, or null if not a formula response
- */
-export function getFormulaComparisonMode(
-  itemDoc: Document,
-  responseIdentifier: string
-): MathComparisonMode | null {
-  const declarations = itemDoc.getElementsByTagName('qti-response-declaration');
-
-  for (let i = 0; i < declarations.length; i++) {
-    const decl = declarations[i];
-    if (decl.getAttribute('identifier') === responseIdentifier) {
-      const responseType = decl.getAttribute('data-response-type');
-      if (responseType === 'formula') {
-        const mode = decl.getAttribute('data-comparison-mode');
-        if (mode === 'strict' || mode === 'canonical' || mode === 'algebraic') {
-          return mode;
-        }
-        // Default to canonical if no mode specified
-        return 'canonical';
-      }
-      break;
-    }
-  }
-
-  return null;
-}

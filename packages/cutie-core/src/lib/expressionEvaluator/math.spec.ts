@@ -1,8 +1,5 @@
-import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
-import { compareMathExpressions, getFormulaComparisonMode } from './math.js';
-
-const parser = new DOMParser();
+import { compareMathExpressions } from './math.js';
 
 describe('compareMathExpressions', () => {
   describe('strict mode', () => {
@@ -113,70 +110,5 @@ describe('compareMathExpressions', () => {
     test('defaults to canonical mode', () => {
       expect(compareMathExpressions('x*5', '5x')).toBe(true);
     });
-  });
-});
-
-describe('getFormulaComparisonMode', () => {
-  test('returns mode from formula response declaration', () => {
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item>
-  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"
-    data-response-type="formula" data-comparison-mode="algebraic">
-  </qti-response-declaration>
-</qti-assessment-item>`;
-
-    const itemDoc = parser.parseFromString(xml, 'text/xml');
-    expect(getFormulaComparisonMode(itemDoc, 'RESPONSE')).toBe('algebraic');
-  });
-
-  test('returns canonical as default for formula without mode', () => {
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item>
-  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"
-    data-response-type="formula">
-  </qti-response-declaration>
-</qti-assessment-item>`;
-
-    const itemDoc = parser.parseFromString(xml, 'text/xml');
-    expect(getFormulaComparisonMode(itemDoc, 'RESPONSE')).toBe('canonical');
-  });
-
-  test('returns null for non-formula response', () => {
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item>
-  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string">
-  </qti-response-declaration>
-</qti-assessment-item>`;
-
-    const itemDoc = parser.parseFromString(xml, 'text/xml');
-    expect(getFormulaComparisonMode(itemDoc, 'RESPONSE')).toBe(null);
-  });
-
-  test('returns null for non-existent response', () => {
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item>
-  <qti-response-declaration identifier="OTHER" cardinality="single" base-type="string"
-    data-response-type="formula">
-  </qti-response-declaration>
-</qti-assessment-item>`;
-
-    const itemDoc = parser.parseFromString(xml, 'text/xml');
-    expect(getFormulaComparisonMode(itemDoc, 'RESPONSE')).toBe(null);
-  });
-
-  test('handles all valid modes', () => {
-    const modes = ['strict', 'canonical', 'algebraic'] as const;
-
-    for (const mode of modes) {
-      const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item>
-  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"
-    data-response-type="formula" data-comparison-mode="${mode}">
-  </qti-response-declaration>
-</qti-assessment-item>`;
-
-      const itemDoc = parser.parseFromString(xml, 'text/xml');
-      expect(getFormulaComparisonMode(itemDoc, 'RESPONSE')).toBe(mode);
-    }
   });
 });

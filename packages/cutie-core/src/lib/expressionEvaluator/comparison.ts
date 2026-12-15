@@ -124,7 +124,8 @@ export function evaluateEqual(
  * Cutie extension: when either operand is a qti-variable or qti-correct naming a
  * formula response (data-response-type="formula"), the values are compared as
  * math by Compute Engine, using its data-comparison-mode (the first operand's
- * when both name one).
+ * when both name one). This assumes single values: a container is compared as
+ * one comma-joined string.
  */
 export function evaluateMatch(
   element: Element,
