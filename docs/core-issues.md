@@ -321,6 +321,25 @@ from valid text (`INF`). No sample or example item does.
 encode non-finite floats, for example in their lexical form
 (`formatFloatLexical`).
 
+## A NaN score is judged partially correct when the item declares a maximum
+
+**Files:** `packages/cutie-core/src/lib/scoreUtils.ts`
+(`extractStandardOutcomes`) and `packages/cutie-core/src/lib/tries.ts`
+(`evaluateTry`)
+
+**Issue:** when an item declares its maximum (`MAXSCORE` or `normal-maximum`)
+and response processing sets `SCORE` to NaN, `state.score` holds NaN as its raw
+and scaled scores. `evaluateTry` compares the raw score with 0 and the maximum,
+and since NaN is neither, judges the try "partial".
+
+**Impact:** a wrong answer can be shown as partially correct, and the host gets
+a NaN score. A malformed mapped value or default causes it, for example
+`default-value=""` when the learner picks an unlisted choice. No sample or
+example item does.
+
+**Suggested fix:** have `extractStandardOutcomes` give no score when `SCORE`
+isn't finite. `evaluateTry` then uses the verdict on each response.
+
 ## Formula responses with several values are compared as one string
 
 **File:** `packages/cutie-core/src/lib/expressionEvaluator/comparison.ts`

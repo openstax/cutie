@@ -22,8 +22,8 @@ export type ResponseEvaluation = 'correct' | 'incorrect' | 'partial';
  * 1. A mapping (qti-mapping or qti-area-mapping) with a full-credit value (see
  *    getResponseFullCredit): a response mapped to at least that value is
  *    `correct`, one mapped to nothing is `incorrect`, anything between is
- *    `partial`. One mapped to NaN (a malformed mapped value or default) gets
- *    `null`: what it earns isn't known.
+ *    `partial`. One mapped to NaN (by a malformed mapped value or default)
+ *    can't be judged by the mapping, so the next rule applies.
  * 2. Otherwise a correct response: a match is `correct`, anything else `incorrect`.
  * 3. Neither: `null`, the response cannot be judged on its own.
  *
@@ -39,7 +39,8 @@ export function evaluateResponse(
 
   const fullCredit = getResponseFullCredit(itemDoc, identifier);
   if (fullCredit !== null) {
-    return evaluateMappedValue(mapResponseValue(itemDoc, identifier, variables), fullCredit);
+    const mapped = mapResponseValue(itemDoc, identifier, variables);
+    if (!Number.isNaN(mapped)) return evaluateMappedValue(mapped, fullCredit);
   }
 
   const correctValue = getCorrectResponse(itemDoc, identifier);
@@ -93,11 +94,9 @@ function mapResponseValue(itemDoc: Document, identifier: string, variables: Reco
 }
 
 /**
- * Turns a mapped value into a verdict relative to the full-credit value, or
- * null when it is NaN
+ * Turns a mapped value into a verdict relative to the full-credit value
  */
-function evaluateMappedValue(value: number, fullCredit: number): ResponseEvaluation | null {
-  if (Number.isNaN(value)) return null;
+function evaluateMappedValue(value: number, fullCredit: number): ResponseEvaluation {
   if (value >= fullCredit) return 'correct';
   if (value <= 0) return 'incorrect';
   return 'partial';
