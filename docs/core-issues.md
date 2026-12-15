@@ -118,19 +118,23 @@ identifiers, not the `{VAR}` syntax of QTI 2.x.
 **File:** `packages/cutie-core/src/utils/identifiers.ts`
 (`normalizeIdentifierAttributes`) and the places that read these attributes
 
-**Spec:** besides identifiers, QTI 3 attributes typed as numbers or booleans in
-the XSD, such as `max-choices` and `shuffle`, collapse whitespace. So
-`shuffle=" true "` is a valid spelling of `true`. (Enumerations such as
-`base-type` restrict `xs:string`, which keeps whitespace, so a padded one is
-invalid.)
+**Spec:** besides identifiers, QTI 3 attributes typed in the XSD as numbers
+(`max-choices`), booleans (`shuffle`), URIs (`template` on
+`qti-response-processing`, `href` on `qti-assessment-stimulus-ref`) or an integer
+or identifier (`n`, `number-repeats`, `figures`, and `min` and `max` on
+`qti-any-n`) collapse whitespace. So `shuffle=" true "` is a valid spelling of
+`true`. (Enumerations such as `base-type` restrict `xs:string`, which keeps
+whitespace, so a padded one is invalid.)
 
 **Cutie:** only identifier attributes are put in canonical form when an item is
-parsed. The others are read as written, so a padded boolean matches neither
-`true` nor `false`, and numeric attributes rely on each reader's own parsing
-(`resolveIntOrIdentifier` trims for itself).
+parsed. The others are read as written. A padded boolean matches neither `true`
+nor `false`, a `template` URL with a trailing space makes `submitResponse` throw
+"Unknown response processing template", and numeric attributes rely on each
+reader's own parsing (`resolveIntOrIdentifier` trims for itself).
 
 **Suggested fix:** extend the parse-time normalizer to these attribute types.
-That would also make `resolveIntOrIdentifier`'s own trim unnecessary.
+Covering the integer-or-identifier ones would also make
+`resolveIntOrIdentifier`'s own trim unnecessary.
 
 ## Integer values parse more loosely than integer attributes
 

@@ -5,8 +5,8 @@ import { beginAttempt, listItemDependencies, submitResponse } from './index.js';
 
 /**
  * Identifier attributes are NCNames, which collapse whitespace, so " A " is a
- * valid spelling of "A". Each item here pads one side of a comparison, which
- * fails unless both sides are read in the same form.
+ * valid spelling of "A". Each item here pads one or both sides of a comparison,
+ * which fails unless both sides are read in the same form.
  */
 
 const item = (content: string) => `
@@ -70,6 +70,33 @@ describe('scoring and feedback', () => {
 
   test('feedback with a padded outcome-identifier is withheld when its outcome hides it', async () => {
     expect((await submitA()).template).not.toContain('Hidden once answered');
+  });
+});
+
+describe('map keys', () => {
+  test.each([
+    ['a padded choice', ' A '],
+    ['a choice without padding', 'A'],
+  ])('a padded map-key maps %s', async (_, identifier) => {
+    const mapped = item(`
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+    <qti-mapping default-value="0"><qti-map-entry map-key=" A " mapped-value="2"/></qti-mapping>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
+      <qti-simple-choice identifier="${identifier}">A</qti-simple-choice>
+    </qti-choice-interaction>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="SCORE"><qti-map-response identifier="RESPONSE"/></qti-set-outcome-value>
+  </qti-response-processing>`);
+
+    const { state, template } = await beginAttempt(mapped);
+    // Submit the identifier as the template gives it, as the client does
+    const sent = /<qti-simple-choice identifier="([^"]*)"/.exec(template)?.[1] ?? '';
+    const result = await submitResponse({ RESPONSE: sent }, state, mapped);
+    expect(result.state.variables.SCORE).toBe(2);
   });
 });
 

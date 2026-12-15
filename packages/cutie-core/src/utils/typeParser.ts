@@ -76,13 +76,16 @@ export function normalizeDirectedPair(text: string): string {
 }
 
 /**
- * The form a value takes for comparison: pairs and directedPairs normalized
- * (see normalizePair and normalizeDirectedPair), anything else unchanged.
- * Authored values, map keys and submitted responses all pass through here, so
- * values from every source compare equal.
+ * The form a value takes for comparison: identifiers without XML whitespace
+ * padding, which isn't part of an NCName; pairs and directedPairs normalized
+ * (see normalizePair and normalizeDirectedPair); anything else unchanged, as
+ * spaces in a string count. Authored values, map keys and submitted responses
+ * all pass through here, so values from every source compare equal.
  */
 export function canonicalValue(text: string, baseType: string): string {
   switch (baseType) {
+    case 'identifier':
+      return trimXmlWhitespace(text);
     case 'pair':
       return normalizePair(text);
     case 'directedPair':
@@ -170,11 +173,11 @@ export function parseNumber(text: string): number | null {
  *
  * This version is used during template initialization and for qti-base-value,
  * where values should be parsed into their native types for processing. Point,
- * pair and directedPair values stay in their space-separated string form. Pair
- * and directedPair values take their normalized form through canonicalValue,
- * the same form submitted responses take in coerceResponseValue, so values from
- * both sources compare equal. Float and duration text that isn't an XSD float
- * (an authoring error) is NaN.
+ * pair and directedPair values stay in their space-separated string form.
+ * Identifier, pair and directedPair values take their canonical form through
+ * canonicalValue, the same form submitted responses take in coerceResponseValue,
+ * so values from both sources compare equal. Float and duration text that isn't
+ * an XSD float (an authoring error) is NaN.
  *
  * @param text - The string value to parse
  * @param baseType - The QTI base type

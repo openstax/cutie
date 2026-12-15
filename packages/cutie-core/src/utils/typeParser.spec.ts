@@ -186,6 +186,8 @@ describe('normalizeDirectedPair', () => {
 
 describe('canonicalValue', () => {
   it.each([
+    [' \t A\r\n', 'identifier', 'A'],
+    ['\u00a0A', 'identifier', '\u00a0A'],
     ['B  A', 'pair', 'A B'],
     ['B  A', 'directedPair', 'B A'],
     [' x  y ', 'string', ' x  y '],

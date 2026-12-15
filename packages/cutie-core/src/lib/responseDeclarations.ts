@@ -230,8 +230,8 @@ function applyMappingBounds(
  * A container sums the mapped values of its distinct values: "If a container
  * contains multiple instances of the same value then that value is counted
  * once only" (QTI 3 Information Model, mapResponse). Values are compared as
- * stored, so this relies on pair and directedPair values having been
- * normalized upstream (canonicalValue: parseResponseValue,
+ * stored, so this relies on identifier, pair and directedPair values having
+ * been put in canonical form upstream (canonicalValue: parseResponseValue,
  * coerceResponseValue, getResponseMapping).
  * Returns 0 when the response is null or the declaration has no mapping.
  */
