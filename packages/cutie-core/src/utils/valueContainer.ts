@@ -56,3 +56,17 @@ export function readValueContainer(declaration: Element, containerTag: string): 
       return undefined;
   }
 }
+
+/**
+ * An outcome variable's value before any processing: its qti-default-value
+ * (see readValueContainer), else 0 for a single integer or float outcome,
+ * else undefined (NULL) (QTI 3 Information Model §2.2.2.3)
+ */
+export function initialOutcomeValue(declaration: Element): unknown | undefined {
+  const defaultValue = readValueContainer(declaration, 'qti-default-value');
+  if (defaultValue !== undefined) return defaultValue;
+
+  const cardinality = declaration.getAttribute('cardinality') || 'single';
+  const baseType = declaration.getAttribute('base-type');
+  return cardinality === 'single' && (baseType === 'integer' || baseType === 'float') ? 0 : undefined;
+}

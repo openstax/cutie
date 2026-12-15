@@ -1,5 +1,6 @@
 import { findAncestor, getChildElements } from '../utils/dom.js';
 import { parseNumber } from '../utils/typeParser.js';
+import { initialOutcomeValue } from '../utils/valueContainer.js';
 import { findInteraction } from './interactions/index.js';
 import {
   getAreaMapping,
@@ -199,8 +200,11 @@ export function parseNumericBaseValue(element: Element): number | null {
 
 /**
  * The most an outcome variable can hold, when it only ever holds constants: its
- * initial value (its declared default, or 0) and the qti-base-value each
+ * value before processing, as initialOutcomeValue gives it (0 when defaults are
+ * ignored or the outcome is undeclared), and the qti-base-value each
  * qti-set-outcome-value in scope sets it to. Gives null when:
+ * - the outcome doesn't start as a finite number (NULL, or a default that isn't
+ *   a single number)
  * - an assignment sets anything other than a numeric qti-base-value
  * - the outcome is also set some other way (qti-lookup-outcome-value, or a
  *   template's qti-set-default-value), which isn't followed
@@ -229,8 +233,9 @@ function inferOutcomeMaxScore(
   const assignments = findOutcomeAssignments(scope, identifier);
   if (!declaration && assignments.length === 0) return null;
 
-  const declaredDefault = ignoreDefault ? null : parseNumber(declaration?.getElementsByTagName('qti-value')[0]?.textContent ?? '');
-  const values = [declaredDefault ?? 0];
+  const initial = ignoreDefault || !declaration ? 0 : initialOutcomeValue(declaration);
+  if (typeof initial !== 'number' || !Number.isFinite(initial)) return null;
+  const values = [initial];
 
   for (const assignment of assignments) {
     const operands = Array.from(getChildElements(assignment));
