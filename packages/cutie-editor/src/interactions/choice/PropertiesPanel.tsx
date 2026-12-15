@@ -15,7 +15,6 @@ import {
   removeCorrectResponse,
   addEmptyCorrectResponse,
   updateIdentifier,
-  updateCardinality,
 } from '../../utils/responseDeclaration.js';
 import {
   hasMapping,
@@ -27,7 +26,7 @@ import {
   type MapEntry,
 } from '../../utils/mappingDeclaration.js';
 import { minAboveMaxError } from '../../utils/countLimits.js';
-import { choiceCardinality } from './cardinality.js';
+import { choiceCardinality, withChoiceCardinality } from './cardinality.js';
 
 const TOO_MANY_CORRECT_WARNING =
   'Max Choices is 1, so learners can pick only one answer. Uncheck all but one correct answer.';
@@ -79,6 +78,8 @@ export function ChoicePropertiesPanel({
     ...choiceIdentifiers.map(identifier => ({ identifier, label: identifier })),
     ...orphanedValues.map(identifier => ({ identifier, label: `${identifier} (no matching choice)` })),
   ];
+  // Duplicate correct values (only from imported XML) count toward cardinality
+  // but share one control, so unchecking it clears every copy
   const isSingleCardinality = choiceCardinality(attrs['max-choices'], correctValues.length) === 'single';
   const tooManyCorrect = attrs['max-choices'] === '1' && !isSingleCardinality;
   const warningId = useId();
@@ -108,11 +109,7 @@ export function ChoicePropertiesPanel({
 
   /** Save, with the cardinality the attributes and correct values need */
   const save = (newAttrs: typeof attrs, decl: XmlNode) =>
-    onUpdate(
-      path,
-      newAttrs,
-      updateCardinality(decl, choiceCardinality(newAttrs['max-choices'], getCorrectValues(decl).length)),
-    );
+    onUpdate(path, newAttrs, withChoiceCardinality(decl, newAttrs['max-choices']));
 
   const handleAttributeChange = (key: string, value: string) => {
     const newAttrs = { ...attrs };

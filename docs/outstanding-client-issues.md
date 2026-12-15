@@ -240,7 +240,9 @@ fixes it by hand.
 **Possible direction:** when a choice is renamed, rewrite its identifier in the
 correct response and map entries. When one is deleted, decide with the user
 whether to remove its values or keep them flagged, given the never-lose-data
-rule.
+rule. The cleanup must write the declaration through `withChoiceCardinality`
+(`interactions/choice/cardinality.ts`), so cardinality stays in step with the
+correct values.
 
 
 ## The editor can lower a max below a hidden min
