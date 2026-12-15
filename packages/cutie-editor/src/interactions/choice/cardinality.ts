@@ -11,8 +11,8 @@ export function choiceCardinality(maxChoices: string, correctCount: number): 'si
 
 /**
  * The declaration with the cardinality its correct values and max-choices
- * need. Anything that writes a choice interaction's declaration goes through
- * this, so cardinality stays in step with the correct values.
+ * need. Anything that changes an existing choice interaction's declaration
+ * goes through this, so cardinality stays in step with the correct values.
  */
 export function withChoiceCardinality(decl: XmlNode, maxChoices: string): XmlNode {
   return updateCardinality(decl, choiceCardinality(maxChoices, getCorrectValues(decl).length));
