@@ -72,6 +72,7 @@ export function ChoicePropertiesPanel({
     min: attrs['min-choices'],
     max: attrs['max-choices'],
     maxDefault: 1,
+    minLabel: 'Min Choices',
     maxLabel: 'Max Choices',
   });
 

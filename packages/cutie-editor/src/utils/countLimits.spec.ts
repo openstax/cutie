@@ -22,7 +22,7 @@ describe('readSavedCount', () => {
 
 describe('minAboveMaxError', () => {
   const check = (min: string | undefined, max: string | undefined, maxDefault = 1) =>
-    minAboveMaxError({ min, max, maxDefault, maxLabel: 'Max Choices' });
+    minAboveMaxError({ min, max, maxDefault, minLabel: 'Min Choices', maxLabel: 'Max Choices' });
 
   it('gives no error when min is no more than max', () => {
     expect(check('2', '2')).toBeUndefined();
@@ -30,12 +30,12 @@ describe('minAboveMaxError', () => {
   });
 
   it('flags a min above max', () => {
-    expect(check('3', '2')).toBe('Must be no more than Max Choices (2).');
+    expect(check('3', '2')).toBe('Min Choices must be no more than Max Choices (2).');
   });
 
   it('uses maxDefault for a missing or empty max', () => {
-    expect(check('2', undefined)).toBe('Must be no more than Max Choices (1, the default).');
-    expect(check('2', '')).toBe('Must be no more than Max Choices (1, the default).');
+    expect(check('2', undefined)).toBe('Min Choices must be no more than Max Choices (1, the default).');
+    expect(check('2', '')).toBe('Min Choices must be no more than Max Choices (1, the default).');
     expect(check('2', undefined, 0)).toBeUndefined();
     expect(check('2', '', 0)).toBeUndefined();
   });

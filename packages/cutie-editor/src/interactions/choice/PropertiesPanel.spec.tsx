@@ -89,7 +89,7 @@ describe('ChoicePropertiesPanel', () => {
 
   it('flags Min Choices above Max Choices, and clears it when Max is raised', () => {
     render({ 'max-choices': '2', 'min-choices': '3' });
-    expect(fieldError(minChoices())).toBe('Must be no more than Max Choices (2).');
+    expect(fieldError(minChoices())).toBe('Min Choices must be no more than Max Choices (2).');
     expect(minChoices().getAttribute('aria-invalid')).toBe('true');
 
     setValue(maxChoices(), '3');
@@ -103,7 +103,7 @@ describe('ChoicePropertiesPanel', () => {
 
     setValue(maxChoices(), '1');
     expect(minChoices().getAttribute('aria-invalid')).toBe('true');
-    expect(fieldError(minChoices())).toBe('Must be no more than Max Choices (1).');
+    expect(fieldError(minChoices())).toBe('Min Choices must be no more than Max Choices (1).');
     expect(maxChoices().getAttribute('aria-invalid')).toBeNull();
     expect(fieldError(maxChoices())).toBe('');
     expect(savedAttributes(onUpdate)).toMatchObject({ 'max-choices': '1', 'min-choices': '2' });
@@ -112,7 +112,7 @@ describe('ChoicePropertiesPanel', () => {
   it('saves a Min Choices typed above Max Choices, and flags it', () => {
     const onUpdate = render({ 'max-choices': '1' });
     setValue(minChoices(), '3');
-    expect(fieldError(minChoices())).toBe('Must be no more than Max Choices (1).');
+    expect(fieldError(minChoices())).toBe('Min Choices must be no more than Max Choices (1).');
     expect(savedAttributes(onUpdate)).toMatchObject({ 'min-choices': '3' });
   });
 
@@ -124,7 +124,7 @@ describe('ChoicePropertiesPanel', () => {
 
   it('flags Min Choices against the default for a loaded empty Max Choices', () => {
     render({ 'max-choices': '', 'min-choices': '2' });
-    expect(fieldError(minChoices())).toBe('Must be no more than Max Choices (1, the default).');
+    expect(fieldError(minChoices())).toBe('Min Choices must be no more than Max Choices (1, the default).');
     expect(fieldError(maxChoices())).toBe('Required. Enter a whole number, 0 or more.');
   });
 });

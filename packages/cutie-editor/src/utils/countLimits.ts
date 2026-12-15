@@ -18,8 +18,15 @@ export function readSavedCount(value: string | undefined): number | null {
  * are skipped.
  */
 export function minAboveMaxError(
-  { min, max, maxDefault, maxLabel }:
-  { min: string | undefined; max: string | undefined; maxDefault: number; maxLabel: string },
+  { min, max, maxDefault, minLabel, maxLabel }:
+  {
+    min: string | undefined;
+    max: string | undefined;
+    maxDefault: number;
+    /** Names the min in the message, since a live region doesn't read the field's label */
+    minLabel: string;
+    maxLabel: string;
+  },
 ): string | undefined {
   const minCount = readSavedCount(min);
   if (minCount === null) return undefined;
@@ -29,6 +36,6 @@ export function minAboveMaxError(
   if (limit === null || limit === 0 || minCount <= limit) return undefined;
 
   return usesDefault
-    ? `Must be no more than ${maxLabel} (${limit}, the default).`
-    : `Must be no more than ${maxLabel} (${limit}).`;
+    ? `${minLabel} must be no more than ${maxLabel} (${limit}, the default).`
+    : `${minLabel} must be no more than ${maxLabel} (${limit}).`;
 }
