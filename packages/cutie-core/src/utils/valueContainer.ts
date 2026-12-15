@@ -1,5 +1,5 @@
 import { childElementsNamed } from './dom.js';
-import { formatFloatLexical, parseValue } from './typeParser.js';
+import { formatValue, parseValue } from './typeParser.js';
 
 /**
  * Creates a value container (e.g. qti-default-value, qti-correct-response)
@@ -13,7 +13,7 @@ export function createValueContainer(doc: Document, tagName: string, value: unkn
 
   for (const val of values) {
     const valueElement = doc.createElement('qti-value');
-    valueElement.textContent = typeof val === 'number' ? formatFloatLexical(val) : String(val);
+    valueElement.textContent = formatValue(val);
     container.appendChild(valueElement);
   }
 

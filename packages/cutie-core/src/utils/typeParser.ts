@@ -6,11 +6,19 @@ import { isNullValue } from './nullValue.js';
  * can't appear in an NCName either, so text holding one isn't an identifier.
  */
 const XML_WHITESPACE_RUN = /[ \t\r\n]+/;
-const XML_WHITESPACE_PADDING = /^[ \t\r\n]+|[ \t\r\n]+$/g;
+const XML_WHITESPACE = ' \t\r\n';
 
-/** Text with XML whitespace padding removed (see XML_WHITESPACE_RUN) */
+/**
+ * Text with XML whitespace padding removed (see XML_WHITESPACE_RUN). It scans
+ * in from each end because a pattern for trailing whitespace takes quadratic
+ * time on a long run of it inside the text, which a submission can hold.
+ */
 export function trimXmlWhitespace(text: string): string {
-  return text.replace(XML_WHITESPACE_PADDING, '');
+  let start = 0;
+  let end = text.length;
+  while (start < end && XML_WHITESPACE.includes(text[start])) start++;
+  while (end > start && XML_WHITESPACE.includes(text[end - 1])) end--;
+  return text.slice(start, end);
 }
 
 /**
@@ -94,9 +102,10 @@ export function toStringList(value: unknown): string[] {
 
 /**
  * A decimal number, optionally signed and with an exponent: the numeral part of
- * an XSD float or double (so not hex, binary, octal or Infinity)
+ * an XSD float or double (so not hex, binary, octal or Infinity). Each digit can
+ * match in only one place, so long malformed text is rejected in linear time.
  */
-const DECIMAL_NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+const DECIMAL_NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i;
 
 /**
  * The special values of an XSD float or double (XSD 1.0 Part 2 §3.2.4.1,
@@ -126,6 +135,17 @@ export function formatFloatLexical(value: number): string {
   if (Number.isNaN(value)) return 'NaN';
   if (value === Infinity) return 'INF';
   if (value === -Infinity) return '-INF';
+  return String(value);
+}
+
+/**
+ * Write a value as text, the inverse of parseValue: a number in XSD float
+ * lexical form (see formatFloatLexical), anything else as String gives it. A
+ * container's members are comma-joined, NULL ones as empty text.
+ */
+export function formatValue(value: unknown): string {
+  if (typeof value === 'number') return formatFloatLexical(value);
+  if (Array.isArray(value)) return value.map((member) => (member ?? null) === null ? '' : formatValue(member)).join(',');
   return String(value);
 }
 

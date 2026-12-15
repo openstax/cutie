@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canonicalValue,
   formatFloatLexical,
+  formatValue,
   normalizeDirectedPair,
   normalizePair,
   parseFloatLexical,
@@ -10,7 +11,20 @@ import {
   parseResponseValue,
   parseValue,
   splitDirectedPair,
+  trimXmlWhitespace,
 } from './typeParser.js';
+
+describe('trimXmlWhitespace', () => {
+  it.each([
+    ['', ''],
+    [' \t\r\n', ''],
+    ['a', 'a'],
+    ['\r\n a \t b \n', 'a \t b'],
+    [' a  ', ' a '],
+  ])('trims %j to %j', (text, expected) => {
+    expect(trimXmlWhitespace(text)).toBe(expected);
+  });
+});
 
 describe('parseFloatLexical', () => {
   it.each([
@@ -30,6 +44,14 @@ describe('parseFloatLexical', () => {
   it.each(['', '  ', 'inf', 'Infinity', '-NaN', '+NaN', '1.5abc', '0x10', '1e', '\u00a01'])('rejects %j', (text) => {
     expect(parseFloatLexical(text)).toBeNull();
   });
+
+  // A pattern that backtracks quadratically takes long enough on these to time out
+  it.each([
+    ['digits', '1'],
+    ['spaces', ' '],
+  ])('rejects long malformed text: a run of %s', (_name, character) => {
+    expect(parseFloatLexical(`1${character.repeat(200_000)}x`)).toBeNull();
+  });
 });
 
 describe('formatFloatLexical', () => {
@@ -45,6 +67,20 @@ describe('formatFloatLexical', () => {
 
   it.each([Infinity, -Infinity, NaN, 1.5, 1e21, 1e-7])('writes %d in a form parseFloatLexical reads back', (value) => {
     expect(parseFloatLexical(formatFloatLexical(value))).toBe(value);
+  });
+});
+
+describe('formatValue', () => {
+  it.each([
+    [1.5, '1.5'],
+    [-Infinity, '-INF'],
+    ['a', 'a'],
+    [true, 'true'],
+    [null, 'null'],
+    [[1, Infinity, NaN], '1,INF,NaN'],
+    [['a', null, 'b'], 'a,,b'],
+  ])('writes %o as %s', (value, expected) => {
+    expect(formatValue(value)).toBe(expected);
   });
 });
 

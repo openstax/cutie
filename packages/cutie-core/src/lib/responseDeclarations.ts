@@ -176,8 +176,9 @@ export function getMappedValue(value: unknown, mapping: ResponseMapping): number
 /**
  * The map entry a response value hits, or null when it hits none (and the
  * mapping's default value applies). A float or duration key matches by number,
- * whether the value is a number or float text, so 1.50 matches 1.5. Other keys
- * match as text, case-insensitively unless the entry is case-sensitive, which
+ * so 1.50 matches 1.5. A text value is parsed as a float for this, because
+ * duration responses are stored as text. Other keys match as text,
+ * case-insensitively unless the entry is case-sensitive, which
  * getResponseMapping sets for every non-string key.
  */
 export function findMapEntry(value: unknown, mapping: ResponseMapping): MapEntry | null {

@@ -42,15 +42,16 @@ accept near answers once this is implemented.
 
 ## `qti-printed-variable` ignores formatting attributes
 
-**File:** `packages/cutie-core/src/lib/renderTemplate.ts:347` (`substituteVariables`)
+**File:** `packages/cutie-core/src/lib/renderTemplate.ts:348` (`substituteVariables`)
 
 **Spec:** Supports `format` (printf-style), `base`, `index`, `power-form`,
 `field`, `delimiter`, and `mapping-indicator`. Container values are printed
 using the delimiter (default `;`), and record fields as name/value pairs joined
 by the mapping indicator (default `=`, §7.30.13).
 
-**Cutie:** Prints `String(value)`, so arrays come out comma-joined, a record
-value comes out as `[object Object]`, and no formatting is applied.
+**Cutie:** Prints the value as `formatValue` (`utils/typeParser.ts`) writes it,
+so arrays come out comma-joined, a record value comes out as `[object Object]`,
+and no formatting is applied.
 
 **Suggested fix:** Implement at least `format`, `index`, and `delimiter`.
 
@@ -148,10 +149,15 @@ through `parseNumericBaseValue` (`lib/deriveMaxScore.ts`), which uses the strict
 assignment, and `2.5` is 2 in one and 2.5 in the other. The cutie-editor
 response processing classifier relies on `parseNumericBaseValue` being strict.
 
+Integer map keys aren't parsed at all: `parseMapKey`
+(`lib/responseDeclarations.ts`) keeps them as text, so a `map-key` of `+3` or
+`03` never matches a response of 3.
+
 **Suggested fix:** read integer values with `parseInteger`, and decide what
 a value that isn't an integer becomes (NULL, or left as text for a
 submitted response, as `coerceResponseValue` does today for NaN). Have
-`parseNumericBaseValue` read integer base values the same way.
+`parseNumericBaseValue` read integer base values the same way, and
+`parseMapKey` read integer map keys with `parseInteger`.
 
 ## Correct responses set during template processing are stored in state
 
@@ -222,30 +228,42 @@ inserts as the item body's first child.
 `packages/cutie-core/src/lib/expressionEvaluator/utility.ts`
 (`evaluateRandomFloat`)
 
-**Spec:** these attributes are floats, whose XML lexical forms are decimal
-numerals, `INF`, `-INF` and `NaN`.
+**Spec:** `lower-bound`, `upper-bound`, `default-value` and `mapped-value` (on
+`qti-mapping`, `qti-area-mapping` and their entries) are doubles, whose XML
+lexical forms are decimal numerals, `INF`, `-INF` and `NaN`. `min` and `max` on
+`qti-random-float` are a double or a variable reference (Information Model
+§7.33.1, §7.33.2).
 
-**Cutie:** `lower-bound`, `upper-bound`, `default-value` and `mapped-value` (on
-`qti-mapping`, `qti-area-mapping` and their entries), and `min` and `max` on
-`qti-random-float`, are read with `parseFloat`. It ignores trailing characters,
-so `1.5abc` is read as 1.5, and it reads `INF` as NaN. Float values and float
-map keys use the strict `parseFloatLexical`.
+**Cutie:** all of these are read with `parseFloat`. It ignores trailing
+characters, so `1.5abc` is read as 1.5, and it reads `INF` as NaN. Float values
+and float map keys use the strict `parseFloatLexical`. `evaluateRandomFloat`
+doesn't resolve variable references either, so a `min` or `max` naming a
+variable is read as NaN.
 
 **Suggested fix:** read these attributes with `parseFloatLexical`, and decide
-what one that isn't a float becomes.
+what one that isn't a float becomes. For `qti-random-float`, resolve a variable
+reference before parsing.
 
-## A float response submitted as non-float text throws in response processing
+## A float response submitted as non-float text is marked wrong or throws
 
 **Issue:** `coerceResponseValue` (`packages/cutie-core/src/lib/responseProcessing.ts`)
-keeps text that isn't a float, such as `abc` or `1.5abc`, as a string. Numeric
-operators then throw `Expected number value`, so the submission fails with an
-error that doesn't say the response was invalid.
+keeps text that isn't a float, such as `9.8 m/s`, as a string, and nothing
+rejects it before processing. What happens next depends on the scoring:
+- `match_correct` marks it wrong, and `map_response` gives the mapping's default
+  value, with nothing to say the answer wasn't a number.
+- Numeric operators throw `Expected number value`, so the submission fails with
+  an error that doesn't say the response was invalid.
 
-**Impact:** only a host-built or tampered request can send such text, as the
-client's number inputs submit a valid number or nothing.
+**Impact:** a learner can reach this. A float response can be bound to
+`qti-extended-text-interaction` (Information Model §2.4.2.3), whose client
+control is a textarea that accepts any text, and whose `validate` hook doesn't
+check the base type. For `qti-text-entry-interaction`, the client's number
+input submits a valid number or nothing, so only a host-built or tampered
+request can send such text.
 
 **Suggested fix:** have `validateSubmission` reject it with
-`ResponseValidationError`, as it does for constraint violations.
+`ResponseValidationError`, as it does for constraint violations. The client
+needs a matching check, so the learner sees a useful message.
 
 ## Non-finite values don't survive a JSON round trip of `AttemptState`
 

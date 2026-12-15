@@ -5,6 +5,7 @@ import { beginAttempt, renderPreview, submitResponse } from '../index.js';
 import { resolveDeliveryOptions } from './deliveryOptions.js';
 import { initializeState } from './initializeState.js';
 import { buildPreviewDocument, renderTemplate } from './renderTemplate.js';
+import { processResponse } from './responseProcessing.js';
 
 /**
  * Normalizes XML string by parsing and re-serializing it.
@@ -208,6 +209,45 @@ describe('renderTemplate', () => {
       });
 
       expect(template).toContain('Number: 42.5 Text: hello');
+    });
+
+    describe('infinite floats', () => {
+      const printedItem = (declarations: string, processing = '') => parser.parseFromString(`<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="test">
+  ${declarations}
+  <qti-item-body><p>Value: <qti-printed-variable identifier="PRINTED"/></p></qti-item-body>
+  ${processing}
+</qti-assessment-item>`, 'text/xml');
+
+      test('prints a submitted INF copied to an outcome', async () => {
+        const itemDoc = printedItem(
+          `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="float"/>
+          <qti-outcome-declaration identifier="PRINTED" cardinality="single" base-type="float"/>`,
+          `<qti-response-processing>
+            <qti-set-outcome-value identifier="PRINTED"><qti-variable identifier="RESPONSE"/></qti-set-outcome-value>
+          </qti-response-processing>`
+        );
+        const state = processResponse(itemDoc, { RESPONSE: 'INF' }, initializeState(itemDoc));
+        expect(await renderTemplate(itemDoc, state)).toContain('<p>Value: INF</p>');
+      });
+
+      test('prints an authored INF', async () => {
+        const itemDoc = printedItem(
+          `<qti-outcome-declaration identifier="PRINTED" cardinality="single" base-type="float">
+            <qti-default-value><qti-value>-INF</qti-value></qti-default-value>
+          </qti-outcome-declaration>`
+        );
+        expect(await renderTemplate(itemDoc, initializeState(itemDoc))).toContain('<p>Value: -INF</p>');
+      });
+
+      test('prints a container with an INF member', async () => {
+        const itemDoc = printedItem(
+          `<qti-outcome-declaration identifier="PRINTED" cardinality="ordered" base-type="float">
+            <qti-default-value><qti-value>1.5</qti-value><qti-value>INF</qti-value></qti-default-value>
+          </qti-outcome-declaration>`
+        );
+        expect(await renderTemplate(itemDoc, initializeState(itemDoc))).toContain('<p>Value: 1.5,INF</p>');
+      });
     });
   });
 
@@ -1165,6 +1205,11 @@ describe('renderTemplate', () => {
       expect(template).toContain('<m:mo>+</m:mo>');
       expect(template).not.toContain('<m:mi>A</m:mi>');
       expect(template).not.toContain('<m:mi>B</m:mi>');
+    });
+
+    test('writes an infinite value as INF', async () => {
+      const template = await render(mathItem(mathVariable('A'), '<m:math><m:mi>A</m:mi></m:math>'), { A: Infinity });
+      expect(template).toContain('<m:mn>INF</m:mn>');
     });
 
     test('replaces a ci naming a math variable with a cn holding its value', async () => {
