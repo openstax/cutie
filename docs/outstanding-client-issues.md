@@ -1,4 +1,4 @@
-<!-- spell-checker: ignore hottext -->
+<!-- spell-checker: ignore hottext rearrangeable -->
 # Outstanding client issues
 
 Known problems in `@openstax/cutie-client` that haven't been fixed yet.
@@ -272,20 +272,22 @@ object, and let the author pick the image in the panel.
 three CSS class prefixes (`choice-action-btn`, `match-choice-action-btn`,
 `gap-text-action-btn`). The gap text and gap image panels also each carry
 their own copy of the position, move, delete, add and attribute-change code.
-The rule for which gap-match types are choices lives in three places:
+The rule for which gap-match types are choices lives in four places:
 `isGapChoice` in `interactions/gapMatch/PropertiesPanel.tsx`, `CHOICE_TYPES`
-in `interactions/gapMatch/matchGroups.ts`, and a literal type check in
-`interactions/gapMatch/insertion.ts`. This is an editor problem; it's logged
-here because there is no editor issues file yet.
+and the literal list in `getChoiceIdentifiers` in
+`interactions/gapMatch/matchGroups.ts`, and a literal type check in
+`interactions/gapMatch/insertion.ts`. (The tag-name check in
+`serialization.ts` is about XML parsing and isn't counted.) This is an editor
+problem; it's logged here because there is no editor issues file yet.
 
 **Impact:** a fix to one panel has to be repeated in the others, and the
-copies drift (the move-down bug was in three of them).
+copies drift (the move-down bug was in all four).
 
 **Possible direction:** a shared choice-actions component in
 `components/properties/` that owns the buttons, the `aria-disabled` behavior
 and the styles, leaving only the type-specific fields in each panel. Export
 one gap-choice predicate from `interactions/gapMatch/config.ts` and use it in
-all three places.
+all four places.
 
 
 ## Moving a choice isn't announced
@@ -293,7 +295,10 @@ all three places.
 **Issue:** after "Move up" or "Move down" (or left/right) in a choice
 properties panel (`cutie-editor`), nothing tells assistive technology where
 the choice ended up. Focus stays on the button and the reorder happens in the
-canvas. WCAG 2.2 SC 4.1.3 Status Messages may apply. This is an editor
+canvas. The WAI-ARIA APG rearrangeable listbox example
+(https://www.w3.org/WAI/ARIA/apg/patterns/listbox/examples/listbox-rearrangeable/)
+confirms completed moves through a live region; WCAG 2.2 SC 4.1.3 doesn't
+require one here because no status message is shown. This is an editor
 problem; it's logged here because there is no editor issues file yet.
 
 **Impact:** a screen reader user who moves a choice gets no confirmation of
@@ -301,7 +306,8 @@ its new position.
 
 **Possible direction:** a visually hidden `role="status"` region in the
 shared action bar announcing "Moved to position N of M", possibly with
-visible "Choice N of M" text.
+visible "Choice N of M" text. If that visible text is added, SC 4.1.3 then
+applies to it (`role="status"`).
 
 
 ## xml:lang isn't mapped to HTML lang
