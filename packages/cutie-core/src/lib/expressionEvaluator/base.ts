@@ -2,7 +2,7 @@
  * Base value and variable operators
  */
 
-import { parseValue } from '../../utils/typeParser.js';
+import { parseInteger, parseValue, trimXmlWhitespace } from '../../utils/typeParser.js';
 
 /**
  * Evaluate qti-base-value element
@@ -42,10 +42,12 @@ export function evaluateMathConstant(element: Element): number {
 
 /**
  * Resolve an IntOrIdentifier (Table 9.3.2) or IntegerOrVariableRef (Tables
- * 9.3.3, 7.49) attribute: an integer literal, or a bare variable identifier
- * whose value is used. Returns null when the result isn't an integer.
+ * 9.3.3, 7.49) attribute: an integer literal, which may have a sign, or a bare
+ * variable identifier whose value is used. XML whitespace padding is ignored
+ * around either. Returns null when the result isn't an integer.
  */
 export function resolveIntOrIdentifier(value: string, variables: Record<string, unknown>): number | null {
-  const resolved = /^-?\d+$/.test(value) ? parseInt(value, 10) : variables[value];
+  const text = trimXmlWhitespace(value);
+  const resolved = parseInteger(text) ?? variables[text];
   return Number.isInteger(resolved) ? (resolved as number) : null;
 }

@@ -107,24 +107,43 @@ Related: attributes like `min` and `max` on `qti-random-integer` can't take
 variable references, which the spec allows. In QTI 3 these are bare
 identifiers, not the `{VAR}` syntax of QTI 2.x.
 
-## Integer attributes written `+3` or with spaces are read as variable names
+## Identifier attributes written with spaces aren't found
 
 **File:** `packages/cutie-core/src/lib/expressionEvaluator/base.ts`
-(`resolveIntOrIdentifier`)
+(`evaluateVariable`) and the other places that read an identifier attribute
 
-**Spec:** `n` on `qti-index`, `number-repeats` on `qti-repeat`, `figures` on
-`qti-round-to`, and `min` and `max` on `qti-any-n` each take an integer or a
-variable identifier. The XSD types the integer as `xs:int` (`n`,
-`number-repeats`) or `xs:integer` (`figures`, `min`, `max`). Both allow a
-leading `+` and surrounding whitespace, so `+3` and ` 3 ` are valid spellings
-of 3.
+**Spec:** identifier attributes such as `identifier` on `qti-variable` are
+`IdentifierDType`, an `xs:NCName`, and NCName collapses whitespace. So ` I `
+is a valid spelling of `I`.
 
-**Cutie:** Only text matching `/^-?\d+$/` is read as an integer. Any other
-spelling is looked up as a variable name, isn't found, and silently makes the
-expression NULL. This affects all five attributes.
+**Cutie:** only `n`, `number-repeats`, `figures`, and `min` and `max` on
+`qti-any-n` (`resolveIntOrIdentifier`), and the list in `match-group`, ignore
+whitespace around an identifier. Other identifier attributes are used as
+written, so ` I ` doesn't refer to `I`. The effect depends on the element:
+`qti-variable` is NULL, `qti-map-response` and `qti-map-response-point` give 0,
+and `qti-set-outcome-value` and `qti-set-template-value` store the value under
+the padded name, leaving the real variable unchanged.
 
-**Suggested fix:** Trim the value and accept an optional leading `+` or `-` in
-`resolveIntOrIdentifier`, so every attribute that uses it is fixed together.
+**Suggested fix:** read identifier attributes through one shared reader that
+trims XML whitespace, and use it everywhere an identifier attribute is read.
+
+## Integer values parse more loosely than integer attributes
+
+**File:** `packages/cutie-core/src/utils/typeParser.ts` (`parseValue`,
+`parseResponseValue`) and `packages/cutie-core/src/lib/responseProcessing.ts`
+(`coerceResponseValue`)
+
+**Spec:** a value of base type integer has the XSD integer lexical form: an
+optional sign and digits.
+
+**Cutie:** these read integer values with `parseInt`, which ignores trailing
+characters, so `2.5` is read as 2 and `3abc` as 3. The attributes `n`,
+`number-repeats`, `figures`, and `min` and `max` on `qti-any-n` use the strict
+`parseInteger`.
+
+**Suggested fix:** read integer values with `parseInteger`, and decide what
+a value that isn't an integer becomes (NULL, or left as text for a
+submitted response, as `coerceResponseValue` does today for NaN).
 
 ## Correct responses set during template processing are stored in state
 

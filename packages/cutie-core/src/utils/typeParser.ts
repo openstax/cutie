@@ -8,6 +8,11 @@ import { isNullValue } from './nullValue.js';
 const XML_WHITESPACE_RUN = /[ \t\r\n]+/;
 const XML_WHITESPACE_PADDING = /^[ \t\r\n]+|[ \t\r\n]+$/g;
 
+/** Text with XML whitespace padding removed (see XML_WHITESPACE_RUN) */
+export function trimXmlWhitespace(text: string): string {
+  return text.replace(XML_WHITESPACE_PADDING, '');
+}
+
 /**
  * A pair or directedPair's two identifiers, in their written order, or null
  * unless the text holds exactly two. Identifiers are NCNames, which never
@@ -16,7 +21,7 @@ const XML_WHITESPACE_PADDING = /^[ \t\r\n]+|[ \t\r\n]+$/g;
  * them are accepted.
  */
 function pairTokens(text: string): [string, string] | null {
-  const tokens = text.replace(XML_WHITESPACE_PADDING, '').split(XML_WHITESPACE_RUN);
+  const tokens = trimXmlWhitespace(text).split(XML_WHITESPACE_RUN);
   if (tokens.length !== 2) return null;
   const [first, second] = tokens as [string, string];
   return first && second ? [first, second] : null;
@@ -162,4 +167,16 @@ export function parseNumber(text: string): number | null {
   if (!DECIMAL_NUMBER.test(trimmed)) return null;
   const value = Number(trimmed);
   return Number.isFinite(value) ? value : null;
+}
+
+/** The lexical form of an XSD integer or int: an optional sign and digits */
+const XSD_INTEGER = /^[+-]?\d+$/;
+
+/**
+ * Parse text as an XSD integer (optional sign, digits, XML whitespace padding
+ * allowed), or return null for anything else
+ */
+export function parseInteger(text: string): number | null {
+  const trimmed = trimXmlWhitespace(text);
+  return XSD_INTEGER.test(trimmed) ? Number(trimmed) : null;
 }

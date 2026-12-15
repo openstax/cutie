@@ -71,6 +71,18 @@ describe('qti-round-to', () => {
     expect(roundTo('rounding-mode="decimalPlaces" figures="F"', { V: 1.68572, F: 0 })).toBe(2);
   });
 
+  test.each(['+2', ' 2 '])('reads figures written %j as 2', (figures) => {
+    expect(roundTo(`rounding-mode="decimalPlaces" figures="${figures}"`, { V: 1.68572 })).toBe(1.69);
+  });
+
+  test('figures written +0 is in range for decimalPlaces', () => {
+    expect(roundTo('rounding-mode="decimalPlaces" figures="+0"', { V: 1.68572 })).toBe(2);
+  });
+
+  test('figures written +0 is out of range for significantFigures', () => {
+    expect(roundTo('rounding-mode="significantFigures" figures="+0"', { V: 1.68572 })).toBeNull();
+  });
+
   test('NaN is NULL', () => {
     expect(roundTo('rounding-mode="decimalPlaces" figures="2"', { V: NaN })).toBeNull();
   });
