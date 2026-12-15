@@ -7,7 +7,7 @@ places where it diverges from the QTI 3 spec
 
 ## Missing default values and built-in variables
 
-**File:** `packages/cutie-core/src/lib/initializeState.ts:223` (`initialVariables`)
+**File:** `packages/cutie-core/src/lib/initializeState.ts:221` (`initialVariables`)
 
 **Spec:**
 - Response variables start at their `qti-default-value`, or NULL if none.
@@ -48,8 +48,8 @@ accept near answers once this is implemented.
 `field`, and `delimiter`. Container values are printed using the delimiter
 (default `;`).
 
-**Cutie:** Prints `String(value)`, so arrays come out comma-joined and no
-formatting is applied.
+**Cutie:** Prints `String(value)`, so arrays come out comma-joined, a record
+value comes out as `[object Object]`, and no formatting is applied.
 
 **Suggested fix:** Implement at least `format`, `index`, and `delimiter`.
 
