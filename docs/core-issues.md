@@ -242,14 +242,17 @@ expressions represent the same value. §8.16 (CardinalityEnum): a multiple
 container [A,B,C] is equivalent to [C,B,A], while ordered containers with
 those values are distinct.
 
-**Cutie:** Compares without regard to order only when an operand is a literal
-`qti-multiple`, or a response variable or `qti-correct` declared multiple
-(through its own copy of `getResponseCardinality`). Two multiple template or
-outcome variables, or a `qti-delete` of one, are compared in order.
+**Cutie:** Ignores order only when an operand is a literal `qti-multiple`, or
+when the first `qti-variable` or `qti-correct` operand names a response
+declared multiple. Two multiple template or outcome variables, or a
+`qti-delete` of one, are compared in order. So is a multiple template or
+outcome variable placed before a multiple response: with R (response) [A,B]
+and T (template) [B,A], matching R with T is true but T with R is false.
 
 **Suggested fix:** Decide order with `expressionCardinality`
-(`expressionEvaluator/cardinality.ts`) and drop the private declaration lookups
-in `comparison.ts`.
+(`expressionEvaluator/cardinality.ts`) and drop the private
+`getResponseCardinality` in `comparison.ts`. `getFormulaMode` and
+`findResponseIdentifier` stay, since formula answers need them.
 
 ## A mapped match, gap match or associate response has no inferred maximum
 
