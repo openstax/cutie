@@ -379,3 +379,35 @@ unchanged, so a hand-authored correct value like `A`, a no-break space, then
 
 **Possible direction:** the client splits on XML whitespace and requires
 exactly two tokens, as core's `splitDirectedPair` does.
+
+## Some editor property controls have no accessible name
+
+**Issue:** two editor controls (`cutie-editor`) have no programmatic name
+(WCAG 1.3.1, 4.1.2):
+
+- The gap match correct-pairing selects (`interactions/gapMatch/PropertiesPanel.tsx`):
+  the visible "Gap {id} =" `<label>` has no `htmlFor`, and the select has no
+  `id` or `aria-label`.
+- The Points input in each mapping row (`components/properties/MapEntryList.tsx`),
+  next to selects that are now labelled "Mapping N …".
+
+This is an editor problem; it's logged here because there is no editor issues
+file yet.
+
+**Impact:** screen reader users hear an unnamed select or number field.
+
+**Possible direction:** tie the gap label to its select (`htmlFor` plus `id`,
+or wrap the select) so the name matches the visible label (WCAG 2.5.3), and give
+the Points input `aria-label={`Mapping ${index + 1} points`}`.
+
+## setCorrectPairValues is duplicated in two panels
+
+**Issue:** `setCorrectPairValues` is copied verbatim in
+`interactions/gapMatch/PropertiesPanel.tsx` and
+`interactions/match/PropertiesPanel.tsx` (`cutie-editor`). This is an editor
+problem; it's logged here because there is no editor issues file yet.
+
+**Impact:** a fix to one copy has to be repeated in the other.
+
+**Possible direction:** move it to `utils/responseDeclaration.ts`, beside
+`getCorrectValues` and `removeCorrectResponse`.
