@@ -828,12 +828,20 @@ describe('matchInteraction', () => {
     });
 
     describe('drag and drop', () => {
-      const drag = (el: HTMLElement, type: string, payload = ''): void => {
+      /** A fake drag data store that records what a dragstart puts in it. */
+      const fakeDataTransfer = () => {
+        const calls: { method: 'clearData' | 'setData'; type?: string; value?: string }[] = [];
+        return {
+          calls,
+          clearData(type?: string) { calls.push({ method: 'clearData', type }); },
+          setData(type: string, value: string) { calls.push({ method: 'setData', type, value }); },
+        };
+      };
+      const drag = (el: HTMLElement, type: string, dataTransfer: object = fakeDataTransfer()): Event => {
         const event = new Event(type, { bubbles: true, cancelable: true });
-        Object.defineProperty(event, 'dataTransfer', {
-          value: { types: ['text/plain'], setData: () => {}, getData: () => payload },
-        });
+        Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
         el.dispatchEvent(event);
+        return event;
       };
 
       it('places a source dragged from its own bank', () => {
@@ -864,12 +872,44 @@ describe('matchInteraction', () => {
         const [, second] = slotsFor(container, 'T_ACTIONS');
         place(container, 'ACT1', 'T_ACTIONS');
 
-        // Payloads another match interaction on the page could carry.
-        drag(second, 'drop', 'source:ACT2');
-        drag(second, 'drop', 'slot:0');
+        // A drop with no tracked drag
+        drag(second, 'drop');
 
         expect(isFilled(second)).toBe(false);
         expect(response()).toEqual(['ACT1 T_ACTIONS']);
+      });
+
+      it('puts no text, link or ids in the drag data', () => {
+        const container = render(COLUMN_BANKS_QTI);
+        const source = sourceEl(container, 'ACT1');
+        const fromBank = fakeDataTransfer();
+        drag(source, 'dragstart', fromBank);
+        drag(source, 'dragend');
+
+        place(container, 'ACT2', 'T_ACTIONS');
+        const slot = slotsFor(container, 'T_ACTIONS')[0];
+        const fromSlot = fakeDataTransfer();
+        drag(slot, 'dragstart', fromSlot);
+        drag(slot, 'dragend');
+
+        for (const { calls } of [fromBank, fromSlot]) {
+          expect(calls.length).toBeGreaterThan(0);
+          const types = calls.map((call) => call.type);
+          expect(types).not.toContain('text/plain');
+          expect(types).not.toContain('text/uri-list');
+          for (const { value = '' } of calls) {
+            expect(value).not.toMatch(/ACT1|ACT2|T_ACTIONS/);
+          }
+        }
+      });
+
+      it.each(['disabled', 'readonly'] as const)('cancels a drag from a filled slot while %s', (state) => {
+        const container = render(COLUMN_BANKS_QTI);
+        place(container, 'ACT1', 'T_ACTIONS');
+        const slot = slotsFor(container, 'T_ACTIONS')[0];
+        itemState.setInteractionState(state);
+
+        expect(drag(slot, 'dragstart').defaultPrevented).toBe(true);
       });
     });
 

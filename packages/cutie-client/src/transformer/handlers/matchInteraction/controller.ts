@@ -4,6 +4,7 @@ import {
   focusPrev,
   initializeRovingTabindex,
   reportResponseChanges,
+  startOwnDrag,
   updateRovingTabindex,
 } from '../../../utils/index.js';
 import type { TransformContext } from '../../types.js';
@@ -236,7 +237,7 @@ export class MatchController implements MatchView {
         e.preventDefault();
         return;
       }
-      e.dataTransfer?.setData('text/plain', `source:${id}`);
+      startOwnDrag(e);
       element.classList.add('cutie-match-choice--dragging');
       this.select(id, null);
       this.drag = { sourceId: id, fromSlot: null };
@@ -360,13 +361,16 @@ export class MatchController implements MatchView {
     }));
 
     slot.addEventListener('dragstart', (e) => {
-      if (!this.enabled) return;
+      if (!this.enabled) {
+        e.preventDefault();
+        return;
+      }
       const occupant = this.slotOccupant.get(slot);
       if (!occupant) {
         e.preventDefault();
         return;
       }
-      e.dataTransfer?.setData('text/plain', `source:${occupant}`);
+      startOwnDrag(e);
       slot.classList.add('cutie-match-slot--dragging');
       this.select(occupant, slot);
       this.drag = { sourceId: occupant, fromSlot: slot };

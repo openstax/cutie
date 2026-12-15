@@ -156,19 +156,6 @@ today, and each has a comment pointing to the other.
 **Possible direction:** share one implementation between the packages, or test both against the
 same cases.
 
-## Drag payloads paste as id strings
-
-**Issue:** gap match and match set `text/plain` drag data (`choice:<id>`, `gap:<id>`,
-`source:<id>`) only so Firefox starts the drag
-(`gapMatchInteraction/controller.ts`, `matchInteraction/controller.ts`). Nothing reads it; drops
-use the drag the controller tracked.
-
-**Impact:** dropping a dragged choice into a text field elsewhere on the page pastes the id
-string.
-
-**Possible direction:** set a neutral payload, such as the choice's text, in both controllers
-together.
-
 ## Invalid count attributes are read three ways
 
 **Issue:** count attributes that aren't a non-negative integer are read
