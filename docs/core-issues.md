@@ -453,6 +453,25 @@ hint but doesn't block submission either.
 `match-max`. That starts rejecting submissions the client allows today, so
 change it together with the client.
 
+## max-strings isn't checked on submission
+
+**File:** `packages/cutie-core/src/lib/interactions/extendedText.ts` (`validate`)
+
+**Spec:** A delivery engine "must use the value of this attribute to control the
+maximum number of separate strings accepted from the candidate" (QTI 3
+Information Model §5.48.6). It's required when the response is a container. The
+spec doesn't say what a value of 0 means.
+
+**Cutie:** `max-strings` is never read, so a multiple or ordered extended-text
+response with any number of strings is accepted.
+
+**Impact:** only a host-built or crafted submission can hold too many strings.
+cutie-client submits one. No sample or example item has an extended-text
+interaction bound to a container.
+
+**Suggested fix:** count the non-empty strings against `max-strings`, as
+`min-strings` does, and decide what 0 means.
+
 ## Choices and gaps hidden by template processing still pass pair validation
 
 **Issue:** `disallowedPairViolations`

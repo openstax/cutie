@@ -195,7 +195,8 @@ exactly two tokens, as core's `splitDirectedPair` does.
 response, where each string is its own value. All three entries, plain text,
 rich text and formula (`handlers/extendedText/plainText.ts`, `richText.ts`,
 `formula.ts`), render one field whatever the cardinality, and submit a
-container with that one value. `max-strings` is ignored.
+container with that one value. Of several default values, only the first is
+shown and submitted. `max-strings` is ignored.
 
 **Impact:**
 - With `min-strings` of 2 or more, the item can't be submitted: core rejects
@@ -223,10 +224,10 @@ No sample or example item has one.
 
 ## Interactions allow more selections than a single response holds
 
-**Issue:** when `max-choices` or `max-associations` is 0 or above 1, an
-interaction lets the learner make several selections or associations even if its
-response is single. That is an invalid item (QTI 3 Information Model §5.30.2,
-§5.57.3, §5.66.1, §5.89.2).
+**Issue:** when `max-choices` or `max-associations` is 0 or above 1, the choice,
+match and gap-match interactions let the learner make several selections or
+associations even if the response is single. That is an invalid item (QTI 3
+Information Model §5.30.2, §5.89.2, §5.57.3).
 
 **Impact:** several values are submitted (`toDeclaredShape` in
 `handlers/responseUtils.ts`), and core rejects them (`shape`), so the learner

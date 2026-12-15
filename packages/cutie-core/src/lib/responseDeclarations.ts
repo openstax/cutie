@@ -330,19 +330,12 @@ export function getAreaMapping(itemDoc: Document, identifier: string): AreaMappi
  * is in no area or cannot be parsed.
  */
 function findAreaIndex(point: unknown, areaMapping: AreaMapping): number {
-  // Parse point - can be string like "100 100" or array [100, 100]
-  let x: number, y: number;
+  if (typeof point !== 'string') return -1;
 
-  if (typeof point === 'string') {
-    const parts = point.trim().split(/\s+/);
-    x = parseFloat(parts[0]);
-    y = parseFloat(parts[1]);
-  } else if (Array.isArray(point) && point.length >= 2) {
-    x = Number(point[0]);
-    y = Number(point[1]);
-  } else {
-    return -1;
-  }
+  // A point is text like "100 100"
+  const parts = point.trim().split(/\s+/);
+  const x = parseFloat(parts[0]);
+  const y = parseFloat(parts[1]);
 
   return areaMapping.entries.findIndex((entry) => isPointInArea(x, y, entry.shape, entry.coords));
 }

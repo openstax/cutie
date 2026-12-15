@@ -9,10 +9,10 @@
 
 | attribute | cert | cutie | notes |
 |---|---|---|---|
-| response-identifier | basic | :white_check_mark: | |
+| response-identifier | basic | :white_check_mark: | record responses not supported |
 | expected-lines | basic | :white_check_mark: | sets minHeight in em units |
 | placeholder-text | not in checklist | :white_check_mark: | |
-| min-strings | not in checklist | :white_check_mark: | validated with constraint messages |
+| min-strings | not in checklist | :white_check_mark: | validated with constraint messages; 2 or more not supported (one field, so it can't be submitted) |
 | expected-length | not in checklist | :white_check_mark: | used with counter vocab classes for character counter |
 | format | advanced | :white_check_mark: | plain (textarea) and xhtml (Quill rich text editor) |
 | pattern-mask | advanced | :white_check_mark: | regex validation with constraint message |

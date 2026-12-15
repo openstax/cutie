@@ -5,6 +5,15 @@
 /** Value containers a response declaration can hold, each wrapping qti-value children */
 type DeclarationValueContainer = 'qti-default-value' | 'qti-correct-response';
 
+function getResponseDeclaration(doc: Document | null, responseIdentifier: string): Element | null {
+  return doc?.querySelector(`qti-response-declaration[identifier="${responseIdentifier}"]`) ?? null;
+}
+
+/** Whether a response of this cardinality holds a list of values */
+function isContainer(cardinality: string): boolean {
+  return cardinality === 'multiple' || cardinality === 'ordered';
+}
+
 /**
  * Reads the values held by one value container (qti-default-value or
  * qti-correct-response) of a response declaration.
@@ -20,14 +29,7 @@ function getDeclarationValue(
   responseIdentifier: string,
   containerTag: DeclarationValueContainer
 ): string | string[] | null {
-  if (!doc) return null;
-
-  const responseDeclaration = doc.querySelector(
-    `qti-response-declaration[identifier="${responseIdentifier}"]`
-  );
-  if (!responseDeclaration) return null;
-
-  const valueContainer = responseDeclaration.querySelector(containerTag);
+  const valueContainer = getResponseDeclaration(doc, responseIdentifier)?.querySelector(containerTag);
   if (!valueContainer) return null;
 
   const valueElements = valueContainer.querySelectorAll('qti-value');
@@ -35,14 +37,7 @@ function getDeclarationValue(
 
   const values = Array.from(valueElements).map((el) => el.textContent ?? '');
 
-  // Check cardinality to determine return type
-  const cardinality = responseDeclaration.getAttribute('cardinality');
-  if (cardinality === 'multiple' || cardinality === 'ordered') {
-    return values;
-  }
-
-  // Single cardinality - return first value
-  return values[0] ?? null;
+  return isContainer(getResponseCardinality(doc, responseIdentifier)) ? values : values[0] ?? null;
 }
 
 /**
@@ -81,10 +76,7 @@ export function getCorrectResponse(
  * the declaration or its attribute is absent, as cutie-core does.
  */
 export function getResponseCardinality(doc: Document | null, responseIdentifier: string): string {
-  const responseDeclaration = doc?.querySelector(
-    `qti-response-declaration[identifier="${responseIdentifier}"]`
-  );
-  return responseDeclaration?.getAttribute('cardinality') || 'single';
+  return getResponseDeclaration(doc, responseIdentifier)?.getAttribute('cardinality') || 'single';
 }
 
 /**
@@ -100,8 +92,7 @@ export function toDeclaredShape(
   values: string[]
 ): string | string[] | null {
   if (values.length === 0) return null;
-  const cardinality = getResponseCardinality(doc, responseIdentifier);
-  if (cardinality === 'multiple' || cardinality === 'ordered') return values;
+  if (isContainer(getResponseCardinality(doc, responseIdentifier))) return values;
   return values.length === 1 ? values[0]! : values;
 }
 

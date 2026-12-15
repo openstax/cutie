@@ -3,12 +3,13 @@ import { addAriaDescribedBy } from '../../../utils/aria.js';
 import { registry } from '../../registry.js';
 import type { ElementHandler, TransformContext } from '../../types.js';
 import { createCorrectAnswerSummary, readCorrectResponse } from '../evaluation/index.js';
-import { getDefaultValue, toDeclaredShape, toValueList } from '../responseUtils.js';
 import { loadMathLive } from './mathFieldLoader.js';
 import {
   createConstraintElements,
   createInteractionContainer,
   createReadOnlyResponse,
+  fieldResponse,
+  initialFieldText,
   parseConstraints,
   processPrompt,
   showConstraintError,
@@ -123,7 +124,7 @@ class FormulaInteractionHandler implements ElementHandler {
       ?? '\\text{Enter a formula (e.g., }5x\\text{ or }\\frac{1}{2}\\text{)}';
 
     // Get default value
-    const initialValue = toValueList(getDefaultValue(element.ownerDocument, responseIdentifier))[0] ?? '';
+    const initialValue = initialFieldText(element, responseIdentifier);
 
     // Track current value for response accessor
     let currentValue = initialValue;
@@ -169,7 +170,7 @@ class FormulaInteractionHandler implements ElementHandler {
     if (context.itemState) {
       context.itemState.registerResponse(responseIdentifier, (options) => {
         const trimmed = currentValue.trim();
-        const value = toDeclaredShape(element.ownerDocument, responseIdentifier, trimmed === '' ? [] : [trimmed]);
+        const value = fieldResponse(element, responseIdentifier, trimmed === '' ? null : trimmed);
         const isValid = constraints.minStrings <= 0 || trimmed.length > 0;
 
         if (options?.silent) {

@@ -2,7 +2,7 @@ import type { ResponseData } from '../types.js';
 import { isNullValue, isPlainObject } from '../utils/nullValue.js';
 import { isNCName } from '../utils/typeParser.js';
 import { interactionsIn } from './interactions/index.js';
-import { getResponseDeclaration } from './responseDeclarations.js';
+import { getResponseCardinality, getResponseDeclaration } from './responseDeclarations.js';
 
 interface ValidationError {
   responseIdentifier: string;
@@ -13,20 +13,12 @@ interface ValidationError {
 /**
  * Thrown when a submission doesn't fit the item: a key that names no declared
  * response, a value whose shape doesn't fit its declared cardinality, or a
- * value that breaks its interaction's constraints. cutie-client checks the
- * constraints and submits each response in its declared shape, with three
- * exceptions where a learner can trigger this error:
+ * value that breaks its interaction's constraints. It's thrown before any
+ * processing, so the attempt state is unchanged.
  *
- * - a text-entry or extended-text interaction bound to a record response, which
- *   the client doesn't support: it submits a string.
- * - an extended-text interaction with `min-strings` of 2 or more: the client has
- *   one field.
- * - an invalid item that lets the learner make a response it can't accept, such
- *   as more than one selection or association while the response is single
- *   (`max-choices` or `max-associations` of 0 or above 1).
- *
- * Otherwise it fires for a client bug, a host-built response or a tampered
- * request. It's thrown before any processing, so the attempt state is unchanged.
+ * A client should prevent all of these before submitting, so it usually means a
+ * client bug, an interaction the client doesn't fully support, an invalid item,
+ * a host-built response or a tampered request.
  *
  * `errors` (responseIdentifier, constraint, message) are diagnostics for
  * logging, not an API for hosts to interpret or show to learners; the
@@ -77,20 +69,17 @@ function declarationViolations(submission: ResponseData, itemDoc: Document): Val
   const errors: ValidationError[] = [];
 
   for (const [responseIdentifier, value] of Object.entries(submission)) {
-    const declaration = getResponseDeclaration(itemDoc, responseIdentifier);
-    if (!declaration) {
+    if (!getResponseDeclaration(itemDoc, responseIdentifier)) {
       errors.push({ responseIdentifier, constraint: 'shape', message: 'names no declared response' });
       continue;
     }
 
     if (isNullValue(value)) continue;
 
-    const cardinality = declaration.getAttribute('cardinality') || 'single';
+    const cardinality = getResponseCardinality(itemDoc, responseIdentifier);
     if (!fitsCardinality(value, cardinality)) {
       errors.push({ responseIdentifier, constraint: 'shape', message: `Expected a value of ${cardinality} cardinality` });
-      continue;
     }
-    // From here on the value has its declared shape, so its members can be checked
   }
 
   return errors;

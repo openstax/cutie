@@ -5,6 +5,7 @@ import {
 import { addAriaDescribedBy } from '../../../utils/aria.js';
 import { announce } from '../../../utils/liveRegion.js';
 import type { StyleManager, TransformContext } from '../../types.js';
+import { getDefaultValue, toDeclaredShape, toValueList } from '../responseUtils.js';
 
 /**
  * Create the outer container div for an extended-text interaction variant.
@@ -22,6 +23,26 @@ export function createInteractionContainer(
     : className;
   container.setAttribute('data-response-identifier', responseIdentifier);
   return container;
+}
+
+/**
+ * The text the one field starts with: the response's default value, or the first
+ * of them for a multiple or ordered response
+ */
+export function initialFieldText(element: Element, responseIdentifier: string): string {
+  return toValueList(getDefaultValue(element.ownerDocument, responseIdentifier))[0] ?? '';
+}
+
+/**
+ * The value to submit for the one field's text, in the response's declared
+ * shape. Text is null when the field counts as empty.
+ */
+export function fieldResponse(
+  element: Element,
+  responseIdentifier: string,
+  text: string | null
+): string | string[] | null {
+  return toDeclaredShape(element.ownerDocument, responseIdentifier, text === null ? [] : [text]);
 }
 
 export interface PromptResult {
