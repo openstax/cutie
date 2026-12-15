@@ -1870,7 +1870,7 @@ describe('initializeState', () => {
       expect(state.variables.RESULT).toBe('second');
     });
 
-    describe('qti-index with n as a variable identifier', () => {
+    describe('qti-index n attribute', () => {
       const indexItem = (rules: string) => `<?xml version="1.0" encoding="UTF-8"?>
         <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
           identifier="index-variable" title="Index Variable">
@@ -1895,9 +1895,9 @@ describe('initializeState', () => {
           <qti-base-value base-type="integer">${value}</qti-base-value>
         </qti-set-template-value>`;
 
-      const indexResult = (container: string) => `
+      const indexResult = (container: string, n = 'I') => `
         <qti-set-template-value identifier="RESULT">
-          <qti-index n="I">${container}</qti-index>
+          <qti-index n="${n}">${container}</qti-index>
         </qti-set-template-value>`;
 
       const listResult = indexResult('<qti-variable identifier="LIST"/>');
@@ -1906,6 +1906,11 @@ describe('initializeState', () => {
 
       test('uses the value of the variable', () => {
         expect(run(setIndex(3) + listResult).variables.RESULT).toBe('third');
+      });
+
+      test.each([' 2 ', ' I '])('ignores whitespace padding in %j', (n) => {
+        const result = indexResult('<qti-variable identifier="LIST"/>', n);
+        expect(run(setIndex(2) + result).variables.RESULT).toBe('second');
       });
 
       test('returns NULL when the variable is out of range', () => {
@@ -2066,8 +2071,8 @@ describe('initializeState', () => {
       expect(state.variables.RESULT).toEqual(['hello', 'hello', 'hello']);
     });
 
-    describe('qti-repeat with number-repeats as a variable identifier', () => {
-      const repeatItem = (count: number) => `<?xml version="1.0" encoding="UTF-8"?>
+    describe('qti-repeat number-repeats attribute', () => {
+      const repeatItem = (count: number, numberRepeats: string) => `<?xml version="1.0" encoding="UTF-8"?>
         <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
           identifier="repeat-variable" title="Repeat Variable">
           <qti-template-declaration identifier="COUNT" cardinality="single" base-type="integer"/>
@@ -2077,7 +2082,7 @@ describe('initializeState', () => {
               <qti-base-value base-type="integer">${count}</qti-base-value>
             </qti-set-template-value>
             <qti-set-template-value identifier="RESULT">
-              <qti-repeat number-repeats="COUNT">
+              <qti-repeat number-repeats="${numberRepeats}">
                 <qti-base-value base-type="string">hello</qti-base-value>
               </qti-repeat>
             </qti-set-template-value>
@@ -2085,10 +2090,15 @@ describe('initializeState', () => {
           <qti-item-body><p>Test</p></qti-item-body>
         </qti-assessment-item>`;
 
-      const run = (count: number) => initializeState(parser.parseFromString(repeatItem(count), 'text/xml'));
+      const run = (count: number, numberRepeats = 'COUNT') =>
+        initializeState(parser.parseFromString(repeatItem(count, numberRepeats), 'text/xml'));
 
       test('uses the value of the variable', () => {
         expect(run(2).variables.RESULT).toEqual(['hello', 'hello']);
+      });
+
+      test('accepts an integer with a leading +', () => {
+        expect(run(1, '+2').variables.RESULT).toEqual(['hello', 'hello']);
       });
 
       test('returns NULL when the variable is less than 1', () => {

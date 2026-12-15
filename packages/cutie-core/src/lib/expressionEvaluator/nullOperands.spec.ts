@@ -394,6 +394,14 @@ describe('qti-any-n', () => {
     expect(evaluate(anyN('min="1" max="2"', T, T, T), null)).toBe(false);
   });
 
+  test('min can have a leading +', () => {
+    expect(evaluate(anyN('min="+3" max="4"', T, T, T), null)).toBe(true);
+  });
+
+  test('max can have whitespace padding', () => {
+    expect(evaluate(anyN('min="1" max=" 1 "', T, T), null)).toBe(false);
+  });
+
   describe('min and max as variable identifiers', () => {
     const withBounds = (min: unknown, max: unknown) =>
       evaluateWith(anyN('min="M" max="X"', T, F), { M: min, X: max, T: true, F: false });

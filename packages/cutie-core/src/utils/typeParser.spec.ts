@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalValue, normalizeDirectedPair, normalizePair, parseNumber, splitDirectedPair } from './typeParser.js';
+import {
+  canonicalValue,
+  normalizeDirectedPair,
+  normalizePair,
+  parseInteger,
+  parseNumber,
+  splitDirectedPair,
+} from './typeParser.js';
 
 describe('parseNumber', () => {
   it.each([
@@ -19,6 +26,23 @@ describe('parseNumber', () => {
       expect(parseNumber(text)).toBeNull();
     }
   );
+});
+
+describe('parseInteger', () => {
+  it.each([
+    ['3', 3],
+    ['+3', 3],
+    ['-3', -3],
+    [' 3 ', 3],
+    ['\t-2\n', -2],
+    ['007', 7],
+  ])('parses the integer %j', (text, expected) => {
+    expect(parseInteger(text)).toBe(expected);
+  });
+
+  it.each(['', '  ', '+', '-', '3.0', '1e2', '3 4', '+-3', '\u00a03', 'I'])('rejects %j', (text) => {
+    expect(parseInteger(text)).toBeNull();
+  });
 });
 
 describe('splitDirectedPair', () => {
