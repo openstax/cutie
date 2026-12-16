@@ -2,7 +2,7 @@ import { useSelected, useFocused } from 'slate-react';
 import type { RenderElementProps } from 'slate-react';
 import type { QtiTextEntryInteraction } from '../../types.js';
 import { getCorrectValue } from '../../utils/responseDeclaration.js';
-import { getMapping, readMappingValue } from '../../utils/mappingDeclaration.js';
+import { getHighestEntry, getMapping } from '../../utils/mappingDeclaration.js';
 
 /**
  * Get the display value for a text entry interaction.
@@ -13,13 +13,9 @@ function getDisplayValue(element: QtiTextEntryInteraction) {
 
   // Check for mapping first - find the entry with highest mapped value
   const mappingData = getMapping(responseDecl);
-  if (mappingData && mappingData.entries.length > 0) {
-    const highestEntry = mappingData.entries.reduce((best, entry) =>
-      (readMappingValue(entry.mappedValue) ?? -Infinity) > (readMappingValue(best.mappedValue) ?? -Infinity) ? entry : best
-    );
-    if (highestEntry.mapKey) {
-      return highestEntry.mapKey;
-    }
+  const highestEntry = mappingData && getHighestEntry(mappingData.entries);
+  if (highestEntry?.mapKey) {
+    return highestEntry.mapKey;
   }
 
   // Fall back to correct value

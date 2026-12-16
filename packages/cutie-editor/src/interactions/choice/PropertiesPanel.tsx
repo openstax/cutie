@@ -289,7 +289,7 @@ export function ChoicePropertiesPanel({
         <MapEntryList
           entries={mappingEntries}
           onEntriesChange={handleMappingEntriesChange}
-          responseDisplay={(response, onChange, _index, row) => (
+          responseDisplay={(response, onChange, row) => (
             <select
               value={response}
               onChange={(e) => onChange(e.target.value)}

@@ -30,7 +30,7 @@ describe('MapEntryList', () => {
         onEntriesChange={onEntriesChange}
         onAddEntry={() => undefined}
         keyName={keyName}
-        responseDisplay={(response, onChange, _index, row) => (
+        responseDisplay={(response, onChange, row) => (
           <input
             value={response}
             onChange={(e) => onChange(e.target.value)}
@@ -60,6 +60,7 @@ describe('MapEntryList', () => {
     expect(labelled('Mapping 1 points').value).toBe('1.50');
     expect(labelled('Mapping 2 points').value).toBe('1e2');
     expect(labelled('Mapping 1 response').value).toBe('a');
+    expect(row(1).querySelector('button')!.getAttribute('aria-label')).toBe('Remove Mapping 1');
     expect(container.querySelector('[aria-invalid]')).toBeNull();
     expect(error(1).textContent).toBe('');
     expect(error(2).textContent).toBe('');

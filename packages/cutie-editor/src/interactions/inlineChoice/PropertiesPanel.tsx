@@ -351,7 +351,7 @@ export function InlineChoicePropertiesPanel({
         <MapEntryList
           entries={mappingEntries}
           onEntriesChange={handleMappingEntriesChange}
-          responseDisplay={(response, onChange, _index, row) => (
+          responseDisplay={(response, onChange, row) => (
             <select
               className="property-select"
               value={response}

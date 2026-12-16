@@ -305,7 +305,7 @@ export function GapMatchPropertiesPanel({
           entries={mappingEntries}
           onEntriesChange={handleMappingEntriesChange}
           keyName="pair"
-          responseDisplay={(response, onChange, _index, row) => (
+          responseDisplay={(response, onChange, row) => (
             // "CHOICE GAP" format (e.g., "A G1")
             <DirectedPairSelects
               value={response}

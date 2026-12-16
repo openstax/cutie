@@ -242,16 +242,3 @@ on that response is then invalid.
 
 **Possible direction:** keep a declared multiple cardinality when the edit doesn't
 call for changing it.
-
-## Editing a mapping drops content the editor doesn't expect in it
-
-**Issue:** `setMapEntries` (`cutie-editor` `utils/mappingDeclaration.ts`)
-rebuilds a mapping's children from its map entries on any mapping edit. It
-leaves out any child that isn't a `qti-map-entry`, and any entry attribute other
-than `map-key`, `mapped-value` and `case-sensitive`.
-
-**Impact:** only an invalid mapping has such content, such as a misspelled
-attribute, but the editor removes it without telling the author.
-
-**Possible direction:** keep each entry's own node, and change only the
-attributes the author edits, as `updateMappingMetadata` does for the mapping.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { XmlNode } from '../serialization/xmlNode.js';
-import { getMapping, readMappingValue, updateMapping, updateMappingMetadata } from './mappingDeclaration.js';
+import { getHighestEntry, getMapping, readMappingValue, updateMapping, updateMappingMetadata } from './mappingDeclaration.js';
 
 const declaration = (
   mappingAttributes: Record<string, string>,
@@ -90,5 +90,21 @@ describe('readMappingValue', () => {
     expect(readMappingValue('1.5abc')).toBeNull();
     expect(readMappingValue('')).toBeNull();
     expect(readMappingValue(undefined)).toBeNull();
+  });
+});
+
+describe('getHighestEntry', () => {
+  it.each([
+    { name: 'ranks NaN lowest', values: ['NaN', '1', '3'], highest: 2 },
+    { name: 'ranks unreadable values lowest', values: ['1.5abc', undefined, '-INF'], highest: 2 },
+    { name: 'keeps the first of a tie', values: ['1', '3', '3.0'], highest: 1 },
+    { name: 'gives the first when none is a number', values: ['NaN', '1.5abc'], highest: 0 },
+  ])('$name', ({ values, highest }) => {
+    const entries = values.map((mappedValue, i) => ({ mapKey: `key${i}`, mappedValue }));
+    expect(getHighestEntry(entries)).toBe(entries[highest]);
+  });
+
+  it('gives undefined for no entries', () => {
+    expect(getHighestEntry([])).toBeUndefined();
   });
 });

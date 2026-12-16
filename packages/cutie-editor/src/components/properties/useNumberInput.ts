@@ -31,7 +31,8 @@ interface NumberInput extends SavedMessages {
  * The state of a `type="number"` input that keeps its saved text apart from
  * what the input shows. Saves only valid input, flags the rest, and resets to
  * the saved value on blur. Saved text the input can't show is described, and
- * stays as it is until the author edits the field.
+ * stays as it is until the author edits the field. Typing and then deleting
+ * counts as an edit, and saves it as empty.
  *
  * The caller renders the input, with `value ?? ''` as its `defaultValue`, and
  * the warning and note. The input is uncontrolled, though the hook's API is

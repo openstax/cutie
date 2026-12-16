@@ -329,7 +329,7 @@ export function MatchPropertiesPanel({
           entries={mappingEntries}
           onEntriesChange={handleMappingEntriesChange}
           keyName="pair"
-          responseDisplay={(response, onChange, _index, row) => (
+          responseDisplay={(response, onChange, row) => (
             <DirectedPairSelects
               value={response}
               onChange={onChange}

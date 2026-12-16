@@ -218,7 +218,7 @@ export function ExtendedTextPropertiesPanel({
         <MapEntryList
           entries={mappingEntries}
           onEntriesChange={handleMappingEntriesChange}
-          responseDisplay={(response, onChange, _index, row) => (
+          responseDisplay={(response, onChange, row) => (
             <input
               type="text"
               value={response}

@@ -222,7 +222,7 @@ export function TextEntryPropertiesPanel({
         <MapEntryList
           entries={mappingEntries}
           onEntriesChange={handleMappingEntriesChange}
-          responseDisplay={(response, onChange, _index, row) => (
+          responseDisplay={(response, onChange, row) => (
             <input
               type={getInputType(baseType)}
               step={getInputStep(baseType)}

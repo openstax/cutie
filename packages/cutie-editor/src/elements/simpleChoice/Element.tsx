@@ -58,9 +58,9 @@ export function SimpleChoiceElement({
   let pointsBadge: React.JSX.Element | null = null;
   if (scoringInfo?.hasMapping) {
     const entry = scoringInfo.mappingByKey.get(identifier);
-    // An entry with no mapped-value has no points of its own, so show the
-    // default; the panel flags the entry.
-    const points = entry?.mappedValue ?? scoringInfo.defaultMappedValue;
+    // An entry whose mapped-value is absent or empty has no points of its own,
+    // so show the default; the panel flags the entry.
+    const points = entry?.mappedValue || scoringInfo.defaultMappedValue;
     const positive = (readMappingValue(points) ?? 0) > 0;
     pointsBadge = (
       <span

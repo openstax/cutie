@@ -2,7 +2,8 @@ import { useId } from 'react';
 import { useStyle } from '../../hooks/useStyle.js';
 import type { MapEntry } from '../../utils/mappingDeclaration.js';
 import { PropertyError } from './PropertyError.js';
-import { describeSavedDouble, doubleMessages, PROPERTY_FIELD_STYLES, readDouble } from './PropertyField.js';
+import { describeSavedDouble, doubleMessages, readDouble } from './PropertyField.js';
+import { PropertyHint } from './PropertyHint.js';
 import { useNumberInput } from './useNumberInput.js';
 
 /** What a row's response control needs for its name and its warning */
@@ -18,7 +19,6 @@ interface MapEntryRowInfo {
 type ResponseDisplay = (
   response: string,
   onChange: (value: string) => void,
-  index: number,
   row: MapEntryRowInfo
 ) => React.JSX.Element;
 
@@ -49,7 +49,6 @@ export function MapEntryList({
   keyName = 'response',
 }: MapEntryListProps): React.JSX.Element {
   useStyle('map-entry-list', MAP_ENTRY_LIST_STYLES);
-  useStyle('property-field', PROPERTY_FIELD_STYLES); // .property-hint
 
   const handleResponseChange = (index: number, mapKey: string) => {
     const newEntries = [...entries];
@@ -144,7 +143,7 @@ function MapEntryRow({
   return (
     <div className="map-entry-row">
       <div className="map-entry-response">
-        {responseDisplay(entry.mapKey ?? '', onResponseChange, index, {
+        {responseDisplay(entry.mapKey ?? '', onResponseChange, {
           labelBase,
           describedBy: keyWarning ? rowErrorId : undefined,
           invalid: keyWarning !== undefined,
@@ -171,6 +170,7 @@ function MapEntryRow({
           type="button"
           className="map-entry-remove-btn"
           onClick={onRemove}
+          aria-label={`Remove ${labelBase}`}
           title="Remove entry"
         >
           &times;
@@ -178,7 +178,7 @@ function MapEntryRow({
       </div>
 
       <PropertyError id={rowErrorId} message={message} />
-      {points.note && <p id={noteId} className="property-hint">{points.note}</p>}
+      <PropertyHint id={noteId} text={points.note} />
     </div>
   );
 }
@@ -223,6 +223,7 @@ const MAP_ENTRY_LIST_STYLES = `
     grid-column: 1 / -1;
   }
 
+  .map-entry-response [aria-invalid="true"],
   .map-entry-points-input[aria-invalid="true"] {
     border-color: #d32f2f;
   }

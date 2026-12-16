@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { parseFloatLexical } from '@openstax/cutie-core';
 import { useStyle } from '../../hooks/useStyle.js';
 import { PropertyError } from './PropertyError.js';
+import { PropertyHint } from './PropertyHint.js';
 import { useNumberInput, type NumberRead, type SavedMessages } from './useNumberInput.js';
 
 interface BaseProps {
@@ -96,7 +97,7 @@ export function PropertyField(props: PropertyFieldProps): React.JSX.Element {
           aria-describedby={describedBy}
         />
       )}
-      {description && <p id={hintId} className="property-hint">{description}</p>}
+      <PropertyHint id={hintId} text={description} />
     </div>
   );
 }
@@ -260,12 +261,12 @@ function DoubleInput({ id, label, value, onChange, placeholder, hintId, error, b
         aria-describedby={[hintId, message && errorId, field.note && noteId].filter(Boolean).join(' ') || undefined}
       />
       <PropertyError id={errorId} message={message} />
-      {field.note && <p id={noteId} className="property-hint">{field.note}</p>}
+      <PropertyHint id={noteId} text={field.note} />
     </>
   );
 }
 
-export const PROPERTY_FIELD_STYLES = `
+const PROPERTY_FIELD_STYLES = `
   .property-field {
     margin-bottom: 16px;
   }
@@ -276,12 +277,6 @@ export const PROPERTY_FIELD_STYLES = `
     font-weight: 500;
     color: #333;
     margin-bottom: 6px;
-  }
-
-  .property-hint {
-    margin: 4px 0 0 0;
-    font-size: 12px;
-    color: #666;
   }
 
   .required-indicator {
@@ -299,14 +294,14 @@ export const PROPERTY_FIELD_STYLES = `
     box-sizing: border-box;
   }
 
+  .property-input[aria-invalid="true"] {
+    border-color: #d32f2f;
+  }
+
   .property-input:focus {
     outline: none;
     border-color: #2196f3;
     box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.1);
-  }
-
-  .property-input[aria-invalid="true"] {
-    border-color: #d32f2f;
   }
 
   .property-input:disabled {

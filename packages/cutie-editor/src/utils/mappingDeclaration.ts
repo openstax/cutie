@@ -42,6 +42,24 @@ export function readMappingValue(text?: string): number | null {
 }
 
 /**
+ * The entry with the highest mapped value, the first of any that tie.
+ * Unreadable and NaN values rank below every number.
+ */
+export function getHighestEntry(entries: MapEntry[]): MapEntry | undefined {
+  let best = entries[0] as MapEntry | undefined;
+  let bestValue: number | null = null;
+  for (const entry of entries) {
+    const value = readMappingValue(entry.mappedValue);
+    if (value === null || Number.isNaN(value)) continue;
+    if (bestValue === null || value > bestValue) {
+      best = entry;
+      bestValue = value;
+    }
+  }
+  return best;
+}
+
+/**
  * A copy of some attributes with each of the updates set to its text, or
  * removed when that is undefined
  */
