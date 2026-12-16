@@ -1,113 +1,12 @@
-<!-- spell-checker: ignore gcd inlines HINTREQUEST SOLREQUEST hottext multiset -->
+<!-- spell-checker: ignore hottext multiset -->
 # cutie-core issues
 
 Known problems in `@openstax/cutie-core` that haven't been fixed yet, including
 places where it diverges from the QTI 3 spec
 (https://www.imsglobal.org/spec/qti/v3p0/impl). Fixed issues are removed.
 
-## Missing default values and built-in variables
-
-**File:** `packages/cutie-core/src/lib/initializeState.ts:215` (`initialVariables`)
-
-**Spec:**
-- Response variables start at their `qti-default-value`, or NULL if none.
-- The built-in response variables `numAttempts` and `duration` exist.
-  `numAttempts` goes up by one on each submission.
-- The built-in outcome `completionStatus` starts as `not_attempted`.
-
-**Cutie:** Outcomes start at their default, or at 0 if single-cardinality
-numeric with none (QTI 3 Information Model §2.2.2.3). Response defaults are
-ignored. `duration` isn't maintained, so rules that read it get NULL.
-`completionStatus` exists only on `AttemptState`, not as a variable, until
-response processing sets it. (`numAttempts` is maintained: it starts at 0, goes
-up by one on each submission, and starts over with each try.)
-
-**Suggested fix:** Load response defaults in `initializeState` (`readValueContainer`
-can read them), and seed `completionStatus`.
-
-## `qti-equal` ignores `tolerance-mode`
-
-**File:** `packages/cutie-core/src/lib/expressionEvaluator/comparison.ts:140`
-
-**Spec:** `tolerance-mode` accepts `exact`, `absolute`, or `relative`, using
-the `tolerance`, `include-lower-bound`, and `include-upper-bound` attributes.
-
-**Cutie:** Always compares exactly (there's a TODO in the code).
-
-**Suggested fix:** Implement absolute and relative tolerance.
-
-The example item `template-simple-interest` (cutie-example) already uses
-`tolerance-mode="absolute"`; it scores exact answers correctly today and will
-accept near answers once this is implemented.
-
-## `qti-printed-variable` ignores formatting attributes
-
-**File:** `packages/cutie-core/src/lib/renderTemplate.ts:348` (`substituteVariables`)
-
-**Spec:** Supports `format` (printf-style), `base`, `index`, `power-form`,
-`field`, `delimiter`, and `mapping-indicator`. Container values are printed
-using the delimiter (default `;`), and record fields as name/value pairs joined
-by the mapping indicator (default `=`, §7.30.13).
-
-**Cutie:** Prints the value as `formatValue` (`utils/typeParser.ts`) writes it,
-so arrays come out comma-joined, a record value comes out as `[object Object]`,
-and no formatting is applied.
-
-**Suggested fix:** Implement at least `format`, `index`, and `delimiter`.
-
-MathML substitution of a `math-variable` template variable (`substituteMathVariables`)
-writes its value the same way, so a container value comes out as one
-comma-joined `mn` or `cn` (`<mn>1,2</mn>`). QTI 3 doesn't say how a container
-fills an `mn` or `cn`, so settle that when this is done.
-
-`substituteVariables` also prints response variables, which PrintedVariable
-disallows (Information Model §7.30.6: "The values of response variables cannot
-be printed directly"). This is a conformance gap only, as the client already
-has the response, so restrict printing to outcome and template declarations
-when this is done.
-
-## Unimplemented operators
-
-**File:** `packages/cutie-core/src/lib/expressionEvaluator/index.ts` (`evaluateExpression`)
-
-Any unrecognized expression throws `Unsupported expression type`. Notable
-gaps include `qti-lookup-outcome-value`, `qti-default`, `qti-inside`,
-`qti-math-operator`, `qti-equal-rounded`, `qti-stats-operator`,
-`qti-duration-lt`, `qti-duration-gte`, and `qti-custom-operator`. The
-response processing rule `qti-response-processing-fragment` isn't supported,
-and response processing silently skips any other rule it doesn't recognize.
-
-`qti-min` and `qti-max` are implemented (`expressionEvaluator/arithmetic.ts`),
-following the QTI 3 Information Model §2.11.3.13 and §2.11.3.14: values of
-multiple and ordered containers are included, and the result is NULL when any
-sub-expression is NULL or not numeric. `qti-gcd`, `qti-lcm`,
-`qti-math-constant` and `qti-round-to` are implemented too: gcd and lcm follow
-§2.11.3.11 and §2.11.3.12, and round-to follows §2.11.3.43, rounding on decimal
-digits. The spec doesn't cover a numeric gcd or lcm operand that isn't an
-integer, an lcm too large to hold exactly, or a `figures` that can't be
-resolved or is out of range; giving NULL for these is Cutie's choice.
-
-When `qti-default` is implemented, `expressionCardinality`
-(`expressionEvaluator/cardinality.ts`) needs a case for it, since it yields its
-declaration's cardinality. Without one, `qti-match` compares two `qti-default`s
-of multiple variables in order.
-
-**Spec example these block:** the 1EdTech
-[`Example04-feedbackBlock-templateBlock.xml`](https://github.com/1EdTech/qti-examples/blob/master/qtiv3-examples/packaging/items/Example04-feedbackBlock-templateBlock.xml)
-("Find side, directly or sine rule - with solution"), an adaptive item that
-uses template blocks to show one of two worked solutions. Beginning an attempt
-fails with `Unsupported expression type: qti-math-operator`. To support it,
-cutie-core needs:
-
-- `qti-math-operator` (sin), in template processing
-- `qti-equal-rounded`, in response processing; it can reuse the figures handling
-  and digit rule in `expressionEvaluator/rounding.ts`, but its `rounding-mode`
-  is optional and defaults to `significantFigures` (Table 5.47.1), where
-  `parseRoundingMode` throws when it's missing
-
-and cutie-client needs `qti-end-attempt-interaction`, which the item uses for
-its hint and solution requests (`HINTREQUEST`, `SOLREQUEST`). With those, it
-belongs with the spec examples in the example app, next to `template_image.xml`.
+Features cutie doesn't support yet aren't issues: they're listed in the
+[QTI support tables](qti/README.md).
 
 ## Other attributes that collapse whitespace are read as written
 
@@ -196,29 +95,6 @@ variables). The template sent to the client is sanitized properly, but anyone
 with the `AttemptState` can read the correct answer. Hosts must never send the
 state to the client.
 
-## Record-cardinality correct responses are not supported
-
-**Files:** `packages/cutie-core/src/lib/responseDeclarations.ts` (`getCorrectResponse`),
-`packages/cutie-core/src/utils/valueContainer.ts` (`createValueContainer`, `readValueContainer`)
-
-**Spec:** A response declaration may have record cardinality, with a
-`qti-correct-response` of per-field `qti-value` entries, each with
-`field-identifier` and `base-type` (§5.35, §7.46). Template processing may set
-one with `qti-set-correct-response` and a `qti-record` expression.
-
-**Cutie:** `getCorrectResponse` reads single, multiple and ordered correct
-responses only, so a record correct response (authored or set by template
-processing) is never read. A record set by template processing is also written
-into the attempt's declaration as a single `qti-value` (`[object Object]`),
-since `createValueContainer` doesn't write per-field `qti-value` entries.
-
-**When this matters:** Record responses come from custom interactions and PCIs,
-which cutie doesn't support, so no supported interaction produces one today.
-
-**Suggested fix:** `getCorrectResponse` reads through `readValueContainer`, which
-already reads record values, and `createValueContainer` writes record values as
-per-field `qti-value` entries (`field-identifier`, `base-type`).
-
 ## Template markup puts `data-cutie-*` attributes on `qti-item-body`
 
 **Files:** `packages/cutie-core/src/lib/renderTemplate.ts` (`markItemVerdict`,
@@ -288,22 +164,6 @@ produce any of these.
 **Suggested fix:** use the absolute value of `step`, and give NULL for a `step`
 of 0 and for `min` greater than `max`, as for an operator attribute that doesn't
 resolve.
-
-## Percentage area coordinates are read as pixels
-
-**File:** `packages/cutie-core/src/lib/responseDeclarations.ts` (`getAreaMapping`)
-
-**Spec:** `coords` is a list of integers, each with an optional `%`
-(`CoordsDType`).
-
-**Cutie:** each one is read with `parseFloat`, so `50%` is read as 50 pixels.
-Decimals and trailing text are accepted too.
-
-**Impact:** low. The client doesn't support select point or hotspot
-interactions.
-
-**Suggested fix:** read them with `parseInteger`, and resolve `%` against the
-image size, or reject it.
 
 ## A float response submitted as non-float text is marked wrong or throws
 
@@ -458,37 +318,17 @@ and feedback. This predates the shared full-credit value: the old
 
 **Issue:** `pairingUseViolations`
 (`packages/cutie-core/src/lib/interactionHelpers/constraints.ts`) checks each
-choice's `match-max` on submission, but nothing checks its `match-min`. QTI 3
-gives `match-min` (GapText, GapImg, SimpleAssociableChoice) as "the minimum
-number of gaps this choice must be associated with to form a valid response",
-so a response that leaves a choice under it is invalid.
+choice's `match-max` on submission, but nothing checks the `match-min` of a
+match interaction's choices, though the client does. QTI 3 gives `match-min`
+(SimpleAssociableChoice) as the fewest associations the choice needs for a
+valid response.
 
-**Impact:** a gap match or match item that requires a choice to be used is
-accepted, and scored, without it. It can't raise a score. The client shows a
-hint but doesn't block submission either.
+**Impact:** a host-built or crafted submission that leaves a choice under its
+`match-min` is accepted and scored. It can't raise a score.
 
-**Suggested fix:** count each choice's uses against its `match-min` alongside
-`match-max`. That starts rejecting submissions the client allows today, so
-change it together with the client.
-
-## max-strings isn't checked on submission
-
-**File:** `packages/cutie-core/src/lib/interactions/extendedText.ts` (`validate`)
-
-**Spec:** A delivery engine "must use the value of this attribute to control the
-maximum number of separate strings accepted from the candidate" (QTI 3
-Information Model §5.48.6). It's required when the response is a container. The
-spec doesn't say what a value of 0 means.
-
-**Cutie:** `max-strings` is never read, so a multiple or ordered extended-text
-response with any number of strings is accepted.
-
-**Impact:** only a host-built or crafted submission can hold too many strings.
-cutie-client submits one. No sample or example item has an extended-text
-interaction bound to a container.
-
-**Suggested fix:** count the non-empty strings against `max-strings`, as
-`min-strings` does, and decide what 0 means.
+**Suggested fix:** count each match choice's uses against its `match-min`
+alongside `match-max`. Gap match shares this check but doesn't support
+`match-min` in the client, so leave it out until it does.
 
 ## Choices and gaps hidden by template processing still pass pair validation
 
@@ -505,16 +345,6 @@ check is too loose here, never too strict.
 
 **Suggested fix:** validate against the template-processed item, with hidden
 choices and gaps removed.
-
-## Associate interactions aren't validated on submission
-
-**Issue:** `qti-associate-interaction` has no hooks in
-`packages/cutie-core/src/lib/interactions/index.ts`, so none of its
-constraints (`min-associations`, `max-associations`, `match-max`,
-`match-group`, unknown choices) are checked on submission. Pair values with
-other than two tokens aren't rejected either. Validation should reject values
-that `pairTokens` (`packages/cutie-core/src/utils/typeParser.ts`) can't parse,
-by exporting it or adding a `splitPair` alongside `splitDirectedPair`.
 
 ## Choice-based interactions don't reject identifiers they don't declare
 
@@ -597,3 +427,28 @@ function runRules<C>(
 - TypeScript doesn't flag an ignored return value, so a caller can still drop
   `flow`. Every caller that runs nested rules should go through `runRules`
   rather than looping by hand.
+
+## Malformed XML doesn't show the required error
+
+**File:** `packages/cutie-core/src/utils/dom.ts` (`parseQtiDocument`)
+
+**Spec:** an application must show an XML validation error for an item file that
+isn't well-formed. The conformance spec (§3) expects delivery applications to
+identify invalid content and display notifications for it, and 1EdTech's
+certification checklist tests this at basic level with malformed choice and text
+entry items (Q2-L1-D56, Q20-L1-I11).
+
+**Cutie:** core shows no error for either item. Its parser, `@xmldom/xmldom` 0.8,
+repairs malformed XML as it reads it, and reports nothing for these two files. For
+some other mistakes it only logs a warning. The client does throw on malformed XML
+("XML parsing failed", `parser/xmlParser.ts`), but it never sees any: core has
+already repaired the item by the time the client gets the template.
+
+**Impact:** a damaged item is delivered as if it were valid, and the repair can
+change it. With a missing `</qti-prompt>`, the prompt comes out empty and its text
+moves after it. Text that isn't XML at all fails with an unrelated `TypeError`.
+
+**Suggested fix:** have `parseQtiDocument` throw an error that says the XML is
+malformed. `@xmldom/xmldom` 0.9 detects both items: it throws a `ParseError` for
+the choice item, but only reports the text entry one to its `onError` callback, so
+core has to throw for that level too.

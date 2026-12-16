@@ -4,6 +4,9 @@
 Known problems in `@openstax/cutie-editor` that haven't been fixed yet. Fixed
 issues are removed.
 
+Features cutie doesn't support yet aren't issues: they're listed in the
+[QTI support tables](qti/README.md).
+
 ## The editor's full-credit check ignores a correct response set by template processing
 
 **Issue:** the editor writes a mapped response's full-credit value into its

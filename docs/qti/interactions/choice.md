@@ -4,6 +4,7 @@
 - spec: https://www.imsglobal.org/spec/qti/v3p0/impl#h.j9nu1oa1tu3b
 - vocab: https://www.imsglobal.org/spec/qti/v3p0/vocab#choice-interaction
 - conf: https://www.imsglobal.org/spec/qti/v3p0/conf
+- cert levels: see [Cert levels](../README.md#cert-levels)
 
 ## choice interaction attributes
 
@@ -12,7 +13,7 @@
 | response-identifier | basic | :white_check_mark: | |
 | max-choices | basic | :white_check_mark: | 1 (default when unset)=radio, 0=unlimited checkboxes |
 | min-choices | advanced | :white_check_mark: | |
-| shuffle | none | :white_check_mark: | server-side in cutie-core |
+| shuffle | elective | :white_check_mark: | server-side in cutie-core |
 | orientation | advanced (via vocab) | :white_check_mark: | `orientation` attr handled; vocab classes are advanced |
 
 ## simple choice attributes
@@ -20,9 +21,9 @@
 | attribute | cert | cutie | notes |
 |---|---|---|---|
 | identifier | basic | :white_check_mark: | |
-| fixed | none | :white_check_mark: | respected during shuffle |
-| show-hide | none | :white_check_mark: | processed in processTemplateConditionals |
-| template-identifier | none | :white_check_mark: | processed in processTemplateConditionals |
+| fixed | elective | :white_check_mark: | respected during shuffle |
+| show-hide | elective | :white_check_mark: | processed in processTemplateConditionals |
+| template-identifier | elective | :white_check_mark: | processed in processTemplateConditionals |
 
 ## vocabulary classes
 
@@ -61,18 +62,18 @@
 
 | attribute | cutie | notes |
 |---|---|---|
-| data-max-selections-message | :white_check_mark: | probably not implemented correctly |
-| data-min-selections-message | :white_check_mark: | probably not implemented correctly |
+| data-max-selections-message | :white_check_mark: | |
+| data-min-selections-message | :white_check_mark: | |
 
-### writing mode — not in cert checklist
+### writing mode — unspecified
 
 | class | cutie | notes |
 |---|---|---|
 | qti-writing-mode-vertical-rl | :x: | CJK vertical text |
 | qti-writing-mode-vertical-lr | :x: | |
 
-### uncertain
+### CJK labels — unspecified
 
 | class | cutie | notes |
 |---|---|---|
-| qti-labels-cjk-ideographic | :x: | in vocab but not in cert checklist |
+| qti-labels-cjk-ideographic | :x: | |

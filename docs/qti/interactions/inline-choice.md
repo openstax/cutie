@@ -4,6 +4,7 @@
 - spec: https://www.imsglobal.org/spec/qti/v3p0/impl#h.8zaq47h31112
 - vocab: https://www.imsglobal.org/spec/qti/v3p0/vocab#inline-choice-interaction
 - conf: https://www.imsglobal.org/spec/qti/v3p0/conf
+- cert levels: see [Cert levels](../README.md#cert-levels)
 
 Note: inline-choice is entirely **advanced** cert (Q12 is Level 2).
 
@@ -13,7 +14,7 @@ Note: inline-choice is entirely **advanced** cert (Q12 is Level 2).
 |---|---|---|---|
 | response-identifier | advanced | :white_check_mark: | |
 | required | advanced | :white_check_mark: | |
-| shuffle | not in checklist | :white_check_mark: | server-side in cutie-core |
+| shuffle | elective | :white_check_mark: | server-side in cutie-core |
 | min-choices | advanced | :white_check_mark: | |
 | data-min-selections-message | advanced | :white_check_mark: | tooltip on required indicator |
 
@@ -22,9 +23,10 @@ Note: inline-choice is entirely **advanced** cert (Q12 is Level 2).
 | attribute | cert | cutie | notes |
 |---|---|---|---|
 | identifier | advanced | :white_check_mark: | |
-| fixed | not in checklist | :white_check_mark: | respected during shuffle |
-| show-hide | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
-| template-identifier | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
+| MathML or image content | advanced | :x: | the drop-down shows text only, so math and images are lost |
+| fixed | elective | :white_check_mark: | respected during shuffle |
+| show-hide | elective | :white_check_mark: | processed in processTemplateConditionals |
+| template-identifier | elective | :white_check_mark: | processed in processTemplateConditionals |
 
 ## vocabulary classes
 
@@ -40,7 +42,7 @@ Note: inline-choice is entirely **advanced** cert (Q12 is Level 2).
 |---|---|---|
 | data-prompt | :white_check_mark: | custom placeholder text for the dropdown |
 
-### writing mode — not in cert checklist
+### writing mode — unspecified
 
 | class | cutie | notes |
 |---|---|---|
