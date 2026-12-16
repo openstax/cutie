@@ -148,29 +148,6 @@ and `min` and `max` on `qti-any-n` get a default.
 **Suggested fix:** decide between throwing and skipping. Throwing breaks the
 whole item, but no sample or example item has such an entry.
 
-## Random operators mishandle a zero or negative step and a reversed range
-
-**File:** `packages/cutie-core/src/lib/expressionEvaluator/utility.ts`
-(`evaluateRandomInteger`, `evaluateRandomFloat`)
-
-**Spec:** both select a value from [`min`, `max`] (Information Model §7.33,
-§7.34). For `qti-random-integer`, it is `min` + `step` × n for some integer n,
-so a negative `step` allows the same values as its absolute value.
-
-**Cutie:**
-- A `step` of 0 divides by zero, so the result is NaN.
-- A negative `step` stays in range but almost never picks the values at either
-  end. With `min="2" max="11" step="-3"`, the result is 5 or 8, and never 11.
-- `min` greater than `max` leaves no value to select, but gives one between
-  `max` and `min`.
-
-`min`, `max` and `step` can come from variables, so template processing can
-produce any of these.
-
-**Suggested fix:** use the absolute value of `step`, and give NULL for a `step`
-of 0 and for `min` greater than `max`, as for an operator attribute that doesn't
-resolve.
-
 ## A float response submitted as non-float text is marked wrong or throws
 
 **Issue:** `coerceResponseValue` (`packages/cutie-core/src/lib/responseProcessing.ts`)

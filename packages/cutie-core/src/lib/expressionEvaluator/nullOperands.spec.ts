@@ -480,6 +480,15 @@ describe('qti-random-float', () => {
     expect(randomFloat(`min="${value}" max="3"`, variables)).toBeNull();
   });
 
+  test('min equal to max gives min', () => {
+    expect(randomFloat('min="1.5" max="1.5"')).toBe(1.5);
+  });
+
+  test('is NULL when min is greater than max', () => {
+    expect(randomFloat('min="3" max="1"')).toBeNull();
+    expect(randomFloat('min="LO" max="HI"', { LO: 3, HI: 1 })).toBeNull();
+  });
+
   test('is NULL when the result is not finite', () => {
     expect(randomFloat('max="INF"')).toBeNull();
     expect(randomFloat('min="NaN" max="3"')).toBeNull();
@@ -533,6 +542,35 @@ describe('qti-random-integer', () => {
     expect(randomInteger(`max="${value}"`, variables)).toBeNull();
     expect(randomInteger(`min="${value}" max="9"`, variables)).toBeNull();
     expect(randomInteger(`max="9" step="${value}"`, variables)).toBeNull();
+  });
+
+  test('may not reach max', () => {
+    // 2, 5 and 8
+    vi.mocked(Math.random).mockReturnValue(0.99);
+    expect(randomInteger('min="2" max="10" step="3"')).toBe(8);
+  });
+
+  test('a negative step allows the same values as its absolute value', () => {
+    expect(randomInteger('min="2" max="11" step="-3"')).toBe(8);
+    vi.mocked(Math.random).mockReturnValue(0);
+    expect(randomInteger('min="2" max="11" step="-3"')).toBe(2);
+    vi.mocked(Math.random).mockReturnValue(0.99);
+    expect(randomInteger('min="2" max="11" step="-3"')).toBe(11);
+  });
+
+  test('a step of 0 allows only min', () => {
+    expect(randomInteger('min="2" max="11" step="0"')).toBe(2);
+    vi.mocked(Math.random).mockReturnValue(0.99);
+    expect(randomInteger('min="2" max="11" step="S"', { S: 0 })).toBe(2);
+  });
+
+  test('min equal to max gives min', () => {
+    expect(randomInteger('min="5" max="5" step="3"')).toBe(5);
+  });
+
+  test('is NULL when min is greater than max', () => {
+    expect(randomInteger('min="3" max="2"')).toBeNull();
+    expect(randomInteger('min="LO" max="HI"', { LO: 3, HI: 2 })).toBeNull();
   });
 });
 
