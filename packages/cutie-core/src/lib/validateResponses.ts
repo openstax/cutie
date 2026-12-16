@@ -1,6 +1,5 @@
 import type { ResponseData } from '../types.js';
 import { isNullValue, isPlainObject } from '../utils/nullValue.js';
-import { isNCName } from '../utils/typeParser.js';
 import { interactionsIn } from './interactions/index.js';
 import { getResponseCardinality, getResponseDeclaration } from './responseDeclarations.js';
 
@@ -88,7 +87,7 @@ function declarationViolations(submission: ResponseData, itemDoc: Document): Val
 /**
  * Whether a value that isn't NULL has the shape of a cardinality: an array of
  * single values for multiple and ordered, a plain object of single values or
- * nulls keyed by NCName for a record, otherwise one single value
+ * nulls for a record, otherwise one single value
  */
 function fitsCardinality(value: unknown, cardinality: string): boolean {
   switch (cardinality) {
@@ -96,8 +95,8 @@ function fitsCardinality(value: unknown, cardinality: string): boolean {
     case 'ordered':
       return Array.isArray(value) && value.every(isSingleValue);
     case 'record':
-      return isPlainObject(value) && Object.entries(value)
-        .every(([field, member]) => isNCName(field) && (member === null || isSingleValue(member)));
+      return isPlainObject(value)
+        && Object.values(value).every((member) => member === null || isSingleValue(member));
     default:
       return isSingleValue(value);
   }

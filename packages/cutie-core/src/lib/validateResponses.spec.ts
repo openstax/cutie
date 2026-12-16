@@ -1087,8 +1087,6 @@ describe('response shape', () => {
     ['single', 'an object', { a: 1 }],
     ['record', 'a string', 'A'],
     ['record', 'an array', ['A']],
-    ['record', 'an object with a $float key', { $float: 'INF' }],
-    ['record', 'an object with a key holding a space', { 'a b': 1 }],
     ['record', 'an object with an array field', { a: [1] }],
   ])('rejects for a %s response %s', (cardinality, _, value) => {
     expect(constraints(declared(cardinality), { RESPONSE: value })).toEqual(['RESPONSE shape']);
