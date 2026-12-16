@@ -219,7 +219,7 @@ describe('what is refused', () => {
   });
 
   test('says which value and type it refused', () => {
-    expect(() => encodeValue('INF', { cardinality: 'single', baseType: 'float' })).toThrow(`"INF" isn't a valid float`);
+    expect(() => encodeValue('INF', { cardinality: 'single', baseType: 'float' })).toThrow('"INF" isn\'t a valid float');
   });
 });
 

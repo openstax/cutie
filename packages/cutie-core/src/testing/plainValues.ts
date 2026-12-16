@@ -13,9 +13,9 @@ import { encodeValue } from '../utils/typedValue.js';
 /** Plain values as the typed responses a client sends. Text stands for a value of any base type. */
 export function typedResponses(itemDoc: Document, values: Record<string, unknown>): ResponseData {
   return Object.fromEntries(Object.entries(values).map(([identifier, value]) => {
-    const type = getResponseDeclaration(itemDoc, identifier)
-      ? getVariableType(itemDoc, identifier)
-      : { cardinality: 'single', baseType: 'string' };
+    // A value for an undeclared response is sent as the text it is
+    if (!getResponseDeclaration(itemDoc, identifier)) return [identifier, encodeValue(String(value), { cardinality: 'single', baseType: 'string' })];
+    const type = getVariableType(itemDoc, identifier);
     const parse = (member: unknown) => (typeof member === 'string' && member !== ''
       ? parseLexical(member, type.baseType ?? '') ?? member
       : member);
