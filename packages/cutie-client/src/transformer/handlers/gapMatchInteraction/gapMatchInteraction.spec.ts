@@ -13,7 +13,11 @@ vi.mock('../../../utils/liveRegion.js', async (importOriginal) => {
 // Side-effect import to register the handlers (includes gap handler)
 import './index.js';
 
-function createQtiDocument(interactionHtml: string): Document {
+/**
+ * Declares every response the fixture binds, with the given cardinality. The
+ * declarations go last, so one the fixture writes itself is the one read.
+ */
+function createQtiDocument(interactionHtml: string, cardinality = 'multiple'): Document {
   const html = `
     <html>
       <body>
@@ -21,8 +25,15 @@ function createQtiDocument(interactionHtml: string): Document {
       </body>
     </html>
   `;
-  const parser = new DOMParser();
-  return parser.parseFromString(html, 'text/html');
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  for (const interaction of doc.querySelectorAll('[response-identifier]')) {
+    const declaration = doc.createElement('qti-response-declaration');
+    declaration.setAttribute('identifier', interaction.getAttribute('response-identifier')!);
+    declaration.setAttribute('cardinality', cardinality);
+    declaration.setAttribute('base-type', 'directedPair');
+    doc.body.appendChild(declaration);
+  }
+  return doc;
 }
 
 function transformInteraction(
@@ -1330,8 +1341,8 @@ describe('gapMatchInteraction', () => {
       </qti-gap-match-interaction>
     `;
 
-    function transformToContainer(qti: string): HTMLElement {
-      const doc = createQtiDocument(qti);
+    function transformToContainer(qti: string, cardinality?: string): HTMLElement {
+      const doc = createQtiDocument(qti, cardinality);
       const fragment = transformInteraction(doc, itemState);
       const container = document.createElement('div');
       container.appendChild(fragment);
@@ -1343,12 +1354,24 @@ describe('gapMatchInteraction', () => {
       container.querySelector<HTMLElement>(`.cutie-gap[data-identifier="${gapId}"]`)!.click();
     }
 
-    it('collects null when no gaps are filled', () => {
-      const container = transformToContainer(MULTI_GAP_QTI);
+    it.each(['single', 'multiple'])('collects null when no gaps are filled, for a %s response', (cardinality) => {
+      const container = transformToContainer(MULTI_GAP_QTI, cardinality);
       document.body.appendChild(container);
 
       try {
         expect(itemState.collectAll().responses.R1).toBeNull();
+      } finally {
+        container.remove();
+      }
+    });
+
+    it('collects the one pair as a string for a single response', () => {
+      const container = transformToContainer(MULTI_GAP_QTI.replace('max-associations="0"', 'max-associations="1"'), 'single');
+      document.body.appendChild(container);
+
+      try {
+        place(container, 'ACT1', 'GA1');
+        expect(itemState.collectAll().responses.R1).toBe('ACT1 GA1');
       } finally {
         container.remove();
       }

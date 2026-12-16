@@ -8,7 +8,7 @@
 
 | attribute | cert | cutie | notes |
 |---|---|---|---|
-| response-identifier | basic | :white_check_mark: | |
+| response-identifier | basic | :white_check_mark: | record responses not supported |
 | expected-length | basic | :white_check_mark: | used as sizing hint (width in ch units) |
 | pattern-mask | basic | :white_check_mark: | regex validation with aria-invalid feedback |
 | placeholder-text | not in checklist | :white_check_mark: | |

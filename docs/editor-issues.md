@@ -226,3 +226,17 @@ mapped value or default becomes 0, and a bound `parseFloat` can't read, such as
 
 **Suggested fix:** read the values in XSD double lexical form, as core does, and
 warn about one that can't be read rather than rewriting it.
+
+## Editing a Max Choices 1 choice item rewrites its multiple response as single
+
+**Issue:** QTI 3 lets `max-choices="1"` bind to a single or a multiple response.
+On any edit of such an item with 0 or 1 correct values, the choice properties
+panel writes single cardinality (`withChoiceCardinality`,
+`interactions/choice/cardinality.ts`).
+
+**Impact:** an imported item with a multiple response can lose its valid
+cardinality. Custom response processing that uses `qti-member` or `qti-contains`
+on that response is then invalid.
+
+**Possible direction:** keep a declared multiple cardinality when the edit doesn't
+call for changing it.

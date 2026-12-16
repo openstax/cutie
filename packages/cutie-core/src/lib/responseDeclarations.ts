@@ -1,6 +1,6 @@
-import { deepEqual, deepEqualUnordered, sameFloat } from '../utils/equality.js';
+import { sameFloat, valuesEqual } from '../utils/equality.js';
 import { canonicalValue, parseFloatLexical, parseResponseValue } from '../utils/typeParser.js';
-import { compareMathExpressions, type MathComparisonMode } from './expressionEvaluator/math.js';
+import { type MathComparisonMode, mathEquals } from './expressionEvaluator/math.js';
 
 /**
  * Reads and applies the scoring data carried by qti-response-declaration elements:
@@ -61,8 +61,8 @@ export function getFormulaMode(itemDoc: Document, identifier: string): MathCompa
  * Compare response values, using formula comparison when appropriate
  *
  * This is the single source of truth for response comparison. It detects
- * formula responses via data-response-type="formula" and routes to
- * Compute Engine comparison with the specified mode.
+ * formula responses via data-response-type="formula" and compares their
+ * values, or each member of a container, as math with the specified mode.
  */
 export function compareResponseValues(
   itemDoc: Document,
@@ -71,21 +71,12 @@ export function compareResponseValues(
   correctValue: unknown
 ): boolean {
   const formulaMode = getFormulaMode(itemDoc, responseIdentifier);
-  if (formulaMode) {
-    return compareMathExpressions(
-      String(responseValue ?? ''),
-      String(correctValue ?? ''),
-      formulaMode
-    );
-  }
-
-  // Multiple cardinality responses are unordered sets; order should not matter
-  const cardinality = getResponseCardinality(itemDoc, responseIdentifier);
-  if (cardinality === 'multiple') {
-    return deepEqualUnordered(responseValue, correctValue);
-  }
-
-  return deepEqual(responseValue, correctValue);
+  return valuesEqual(
+    responseValue,
+    correctValue,
+    getResponseCardinality(itemDoc, responseIdentifier),
+    formulaMode ? mathEquals(formulaMode) : undefined
+  );
 }
 
 /**
@@ -342,19 +333,12 @@ export function getAreaMapping(itemDoc: Document, identifier: string): AreaMappi
  * is in no area or cannot be parsed.
  */
 function findAreaIndex(point: unknown, areaMapping: AreaMapping): number {
-  // Parse point - can be string like "100 100" or array [100, 100]
-  let x: number, y: number;
+  if (typeof point !== 'string') return -1;
 
-  if (typeof point === 'string') {
-    const parts = point.trim().split(/\s+/);
-    x = parseFloat(parts[0]);
-    y = parseFloat(parts[1]);
-  } else if (Array.isArray(point) && point.length >= 2) {
-    x = Number(point[0]);
-    y = Number(point[1]);
-  } else {
-    return -1;
-  }
+  // A point is text like "100 100"
+  const parts = point.trim().split(/\s+/);
+  const x = parseFloat(parts[0]);
+  const y = parseFloat(parts[1]);
 
   return areaMapping.entries.findIndex((entry) => isPointInArea(x, y, entry.shape, entry.coords));
 }

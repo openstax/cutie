@@ -308,6 +308,43 @@ describe('formulaInteraction', () => {
     });
   });
 
+  describe('response shape', () => {
+    const render = async (cardinality: string, defaultValue = '') => {
+      const doc = new DOMParser().parseFromString(`
+        <html><body>
+          <qti-response-declaration identifier="R1" base-type="string" cardinality="${cardinality}" data-response-type="formula">
+            ${defaultValue}
+          </qti-response-declaration>
+          <qti-item-body>
+            <qti-extended-text-interaction response-identifier="R1"></qti-extended-text-interaction>
+          </qti-item-body>
+        </body></html>
+      `, 'text/html');
+      const container = document.createElement('div');
+      container.appendChild(transformInteraction(doc, itemState));
+      await waitForMathField();
+      return container.querySelector('.cutie-formula-field') as HTMLElement & { value: string };
+    };
+
+    it.each([
+      ['single', 'x+1'],
+      ['multiple', ['x+1']],
+      ['ordered', ['x+1']],
+    ])('submits the formula in the shape of a %s response', async (cardinality, expected) => {
+      const mathField = await render(cardinality);
+      expect(itemState.collectAll().responses).toEqual({ R1: null });
+      mathField.value = 'x+1';
+      mathField.dispatchEvent(new Event('input'));
+      expect(itemState.collectAll().responses).toEqual({ R1: expected });
+    });
+
+    it.each(['multiple', 'ordered'])('restores the default of a %s response into the field', async (cardinality) => {
+      const mathField = await render(cardinality, '<qti-default-value><qti-value>x+1</qti-value></qti-default-value>');
+      expect(mathField.value).toBe('x+1');
+      expect(itemState.collectAll().responses).toEqual({ R1: ['x+1'] });
+    });
+  });
+
   describe('response change reporting', () => {
     it('reports every input with the raw value and no validation UI', async () => {
       const onResponseChange = vi.fn();

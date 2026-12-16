@@ -16,7 +16,7 @@ import {
   readCorrectResponse,
 } from '../evaluation/index.js';
 import { type MatchGroupMember, parseMatchGroup } from '../matchGroup.js';
-import { getDefaultValue } from '../responseUtils.js';
+import { getDefaultValue, toDeclaredShape } from '../responseUtils.js';
 import { GapMatchController } from './controller.js';
 import { GAP_MATCH_INTERACTION_STYLES } from './styles.js';
 import { type BankGap, parseBankLabel, planWordBanks } from './wordBanks.js';
@@ -355,24 +355,25 @@ export class GapMatchInteractionHandler implements ElementHandler {
     if (context.itemState) {
       context.itemState.registerResponse(responseIdentifier, (options) => {
         const response = controller.getResponse();
+        const value = toDeclaredShape(element.ownerDocument, responseIdentifier, response);
         const isValid =
           (minAssociations <= 0 || response.length >= minAssociations) &&
           (maxAssociations <= 0 || response.length <= maxAssociations);
 
         if (options?.silent) {
-          return { value: response.length > 0 ? response : null, valid: isValid };
+          return { value, valid: isValid };
         }
 
         if (!isValid) {
           container.setAttribute('aria-invalid', 'true');
           constraint?.setError(true);
           if (constraintText) announce(context, constraintText, 'assertive');
-          return { value: response.length > 0 ? response : null, valid: false };
+          return { value, valid: false };
         }
 
         container.removeAttribute('aria-invalid');
         constraint?.setError(false);
-        return { value: response.length > 0 ? response : null, valid: true };
+        return { value, valid: true };
       });
 
       // Observe interaction enabled state

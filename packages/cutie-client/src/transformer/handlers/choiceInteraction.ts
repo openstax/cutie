@@ -14,7 +14,7 @@ import { registry } from '../registry.js';
 import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext } from '../types.js';
 import { applyChoiceLayout, CHOICE_GAP_EM } from './choiceLayout.js';
 import { answerMarkParts, keyAnswerOf, markAnswer, optionAnswerFacts, readCorrectResponse } from './evaluation/index.js';
-import { getDefaultValue } from './responseUtils.js';
+import { getDefaultValue, toDeclaredShape } from './responseUtils.js';
 
 /**
  * Build constraint text describing the selection requirements.
@@ -431,17 +431,11 @@ class ChoiceInteractionHandler implements ElementHandler {
 
     // Register response accessor with itemState
     if (context.itemState) {
-      const getResponse = (): string | string[] | null => {
-        const checked = inputElements.filter((input) => input.checked);
-        if (checked.length === 0) {
-          return null;
-        }
-        if (isSingleSelect) {
-          return checked[0]?.value ?? null;
-        } else {
-          return checked.map((input) => input.value);
-        }
-      };
+      const getResponse = (): string | string[] | null => toDeclaredShape(
+        element.ownerDocument,
+        responseIdentifier,
+        inputElements.filter((input) => input.checked).map((input) => input.value)
+      );
 
       const checkValidity = () => {
         const checkedCount = inputElements.filter((input) => input.checked).length;

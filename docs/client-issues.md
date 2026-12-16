@@ -188,3 +188,49 @@ unchanged, so a hand-authored correct value like `A`, a no-break space, then
 
 **Possible direction:** the client splits on XML whitespace and requires
 exactly two tokens, as core's `splitDirectedPair` does.
+
+## Extended-text entries show one field for a multiple or ordered response
+
+**Issue:** `qti-extended-text-interaction` can be bound to a multiple or ordered
+response, where each string is its own value. All three entries, plain text,
+rich text and formula (`handlers/extendedText/plainText.ts`, `richText.ts`,
+`formula.ts`), render one field whatever the cardinality, and submit a
+container with that one value. Of several default values, only the first is
+shown and submitted. `max-strings` is ignored.
+
+**Impact:**
+- With `min-strings` of 2 or more, the item can't be submitted: core rejects
+  the single string (`min-strings`).
+- With a lower `min-strings` it can be submitted, but a key that needs more than
+  one value can't be fully answered. This includes a formula response with
+  several values.
+
+A single response with `min-strings` above 1 is an invalid item (QTI 3
+Information Model §5.48.7). No sample or example item has any of these.
+
+**Possible direction:** render several fields, up to `max-strings`, in all three
+entries, and submit each field's text as its own value.
+
+## Record-bound text-entry and extended text aren't supported
+
+**Issue:** `qti-text-entry-interaction` and `qti-extended-text-interaction` can be
+bound to a record response (QTI 3 Information Model §2.4.2.2, §2.4.2.3). The
+client submits the typed text as a string, which isn't a record.
+
+**Impact:** such an item can't be submitted: core rejects the string (`shape`).
+No sample or example item has one.
+
+**Possible direction:** build the record §2.4.2.2 describes in the client.
+
+## Interactions allow more selections than a single response holds
+
+**Issue:** when `max-choices` or `max-associations` is 0 or above 1, the choice,
+match and gap-match interactions let the learner make several selections or
+associations even if the response is single. That is an invalid item (QTI 3
+Information Model §5.30.2, §5.89.2, §5.57.3).
+
+**Impact:** several values are submitted (`toDeclaredShape` in
+`handlers/responseUtils.ts`), and core rejects them (`shape`), so the learner
+sees a failed submission.
+
+**Possible direction:** cap the selections at 1 for a single response.

@@ -339,6 +339,45 @@ describe('choiceInteraction validation', () => {
     });
   });
 
+  describe('response shape', () => {
+    const select = (cardinality: string, maxChoices: string, selected: string[]) => {
+      const doc = createQtiDocument(`
+        <qti-response-declaration identifier="R1" cardinality="${cardinality}" base-type="identifier"></qti-response-declaration>
+        <qti-choice-interaction response-identifier="R1" max-choices="${maxChoices}">
+          <qti-simple-choice identifier="A">A</qti-simple-choice>
+          <qti-simple-choice identifier="B">B</qti-simple-choice>
+        </qti-choice-interaction>
+      `);
+      const container = document.createElement('div');
+      container.appendChild(transformInteraction(doc, itemState));
+      for (const value of selected) {
+        container.querySelector<HTMLInputElement>(`input[value="${value}"]`)!.checked = true;
+      }
+      return { container, response: itemState.collectAll().responses.R1 };
+    };
+
+    it('submits an array from radios bound to a multiple response', () => {
+      const { container, response } = select('multiple', '1', ['A']);
+      expect(container.querySelectorAll('input[type="radio"]')).toHaveLength(2);
+      expect(response).toEqual(['A']);
+    });
+
+    it('submits one identifier for a single response', () => {
+      expect(select('single', '1', ['A']).response).toBe('A');
+    });
+
+    it('submits an array from checkboxes', () => {
+      expect(select('multiple', '0', ['A', 'B']).response).toEqual(['A', 'B']);
+    });
+
+    it.each([['single', '1'], ['multiple', '1'], ['multiple', '0']])(
+      'submits null when nothing is checked (%s response, max-choices %s)',
+      (cardinality, maxChoices) => {
+        expect(select(cardinality, maxChoices, []).response).toBeNull();
+      }
+    );
+  });
+
   describe('interactive validation clearing', () => {
     it('clears error on radio selection', () => {
       const doc = createQtiDocument(`

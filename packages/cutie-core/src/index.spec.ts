@@ -115,6 +115,15 @@ describe('submitResponse - response validation', () => {
     );
     expect(result.state).toBeDefined();
   });
+
+  test('rejects a submission that sets an outcome, leaving the attempt state unchanged', async () => {
+    const { state } = await beginAttempt(minChoicesItem);
+    const before = structuredClone(state);
+    await expect(
+      submitResponse({ RESPONSE: ['B', 'C'], SCORE: 1 }, state, minChoicesItem)
+    ).rejects.toThrow(ResponseValidationError);
+    expect(state).toEqual(before);
+  });
 });
 
 describe('setScore', () => {

@@ -8,6 +8,10 @@
 export function isNullValue(value: unknown): boolean {
   if (value === null || value === undefined || value === '') return true;
   if (Array.isArray(value)) return value.length === 0;
-  return typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype
-    && Object.keys(value).length === 0;
+  return isPlainObject(value) && Object.keys(value).length === 0;
+}
+
+/** Whether a value is a plain object, the form a record value takes */
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
 }

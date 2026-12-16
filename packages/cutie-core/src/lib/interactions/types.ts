@@ -16,7 +16,10 @@ export interface InteractionHooks {
    */
   guessableOptions?(interaction: Element, itemDoc: Document): number | null;
 
-  /** The constraints a submitted response breaks (see validateSubmission) */
+  /**
+   * The constraints a submitted response breaks (see validateSubmission). The
+   * response has its declared shape, or is NULL.
+   */
   validate?(interaction: Element, response: unknown): ConstraintViolation[];
 
   /** The groups of choices it shuffles (see initializeState and renderTemplate) */

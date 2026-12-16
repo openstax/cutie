@@ -4,7 +4,6 @@ import { addAriaDescribedBy } from '../../../utils/aria.js';
 import { registry } from '../../registry.js';
 import type { ElementHandler, TransformContext } from '../../types.js';
 import { createCorrectAnswerSummary, readCorrectResponse } from '../evaluation/index.js';
-import { getDefaultValue } from '../responseUtils.js';
 import { loadQuill } from './quillLoader.js';
 import {
   type CharacterCounter,
@@ -13,6 +12,8 @@ import {
   createInteractionContainer,
   createInteractionFooter,
   createReadOnlyResponse,
+  fieldResponse,
+  initialFieldText,
   isPreview,
   parseConstraints,
   parseCounterDirection,
@@ -164,8 +165,7 @@ class RichTextInteractionHandler implements ElementHandler {
     fragment.appendChild(container);
 
     // Get default value
-    const defaultValue = getDefaultValue(element.ownerDocument, responseIdentifier);
-    const initialHtml = typeof defaultValue === 'string' ? defaultValue : '';
+    const initialHtml = initialFieldText(element, responseIdentifier);
 
     // Track current HTML value for response accessor
     let currentHtml = initialHtml;
@@ -236,7 +236,8 @@ class RichTextInteractionHandler implements ElementHandler {
       context.itemState.registerResponse(responseIdentifier, (options) => {
         const isEmpty = stripHtml(currentHtml).trim().length === 0;
         const valid = options?.silent ? findViolation() === null : validate();
-        return { value: isEmpty ? null : currentHtml, valid };
+        const value = fieldResponse(element, responseIdentifier, isEmpty ? null : currentHtml);
+        return { value, valid };
       });
     }
 

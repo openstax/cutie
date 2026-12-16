@@ -1,5 +1,6 @@
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, it } from 'vitest';
+import type { ResponseData } from '../types.js';
 import { ResponseValidationError, validateSubmission } from './validateResponses.js';
 
 function parseItem(xml: string): Document {
@@ -8,8 +9,12 @@ function parseItem(xml: string): Document {
 
 const NS = 'http://www.imsglobal.org/xsd/imsqtiasi_v3p0';
 
-const makeItem = (interactionAttrs: string) => `
+const declare = (cardinality: string) =>
+  `<qti-response-declaration identifier="RESPONSE" cardinality="${cardinality}" base-type="identifier"/>`;
+
+const makeItem = (interactionAttrs: string, cardinality = 'multiple') => `
   <qti-assessment-item xmlns="${NS}">
+    ${declare(cardinality)}
     <qti-item-body>
       <qti-choice-interaction response-identifier="RESPONSE" ${interactionAttrs}>
         <qti-simple-choice identifier="A">A</qti-simple-choice>
@@ -21,8 +26,9 @@ const makeItem = (interactionAttrs: string) => `
 `;
 
 // spell-checker: ignore hottext
-const makeHottextItem = (attrs: string) => `
+const makeHottextItem = (attrs: string, cardinality = 'multiple') => `
   <qti-assessment-item xmlns="${NS}">
+    ${declare(cardinality)}
     <qti-item-body>
       <qti-hottext-interaction response-identifier="RESPONSE" ${attrs}>
         <p>
@@ -35,8 +41,9 @@ const makeHottextItem = (attrs: string) => `
   </qti-assessment-item>
 `;
 
-const makeHotspotItem = (attrs: string) => `
+const makeHotspotItem = (attrs: string, cardinality = 'multiple') => `
   <qti-assessment-item xmlns="${NS}">
+    ${declare(cardinality)}
     <qti-item-body>
       <qti-hotspot-interaction response-identifier="RESPONSE" ${attrs}>
         <object type="image/png" data="map.png" width="300" height="100"></object>
@@ -48,24 +55,27 @@ const makeHotspotItem = (attrs: string) => `
   </qti-assessment-item>
 `;
 
-const makeTextEntryItem = (attrs: string) => `
+const makeTextEntryItem = (attrs: string, cardinality = 'single') => `
   <qti-assessment-item xmlns="${NS}">
+    ${declare(cardinality)}
     <qti-item-body>
       <qti-text-entry-interaction response-identifier="RESPONSE" ${attrs} />
     </qti-item-body>
   </qti-assessment-item>
 `;
 
-const makeExtendedTextItem = (attrs: string) => `
+const makeExtendedTextItem = (attrs: string, cardinality = 'single') => `
   <qti-assessment-item xmlns="${NS}">
+    ${declare(cardinality)}
     <qti-item-body>
       <qti-extended-text-interaction response-identifier="RESPONSE" ${attrs} />
     </qti-item-body>
   </qti-assessment-item>
 `;
 
-const makeInlineChoiceItem = (attrs: string) => `
+const makeInlineChoiceItem = (attrs: string, cardinality = 'single') => `
   <qti-assessment-item xmlns="${NS}">
+    ${declare(cardinality)}
     <qti-item-body>
       <p>
         <qti-inline-choice-interaction response-identifier="RESPONSE" ${attrs}>
@@ -77,8 +87,9 @@ const makeInlineChoiceItem = (attrs: string) => `
   </qti-assessment-item>
 `;
 
-const makeGapMatchItem = (attrs: string) => `
+const makeGapMatchItem = (attrs: string, cardinality = 'multiple') => `
   <qti-assessment-item xmlns="${NS}">
+    ${declare(cardinality)}
     <qti-item-body>
       <qti-gap-match-interaction response-identifier="RESPONSE" ${attrs}>
         <qti-gap-text identifier="G1" match-max="1">Word1</qti-gap-text>
@@ -89,8 +100,9 @@ const makeGapMatchItem = (attrs: string) => `
   </qti-assessment-item>
 `;
 
-const makeMatchItem = (attrs: string) => `
+const makeMatchItem = (attrs: string, cardinality = 'multiple') => `
   <qti-assessment-item xmlns="${NS}">
+    ${declare(cardinality)}
     <qti-item-body>
       <qti-match-interaction response-identifier="RESPONSE" ${attrs}>
         <qti-simple-match-set>
@@ -107,7 +119,7 @@ const makeMatchItem = (attrs: string) => `
 
 describe('validateSubmission', () => {
   it('does not throw when no constraints are set', () => {
-    const doc = parseItem(makeItem('max-choices="0"'));
+    const doc = parseItem(makeItem('max-choices="0"', 'single'));
     expect(() => validateSubmission({ RESPONSE: 'A' }, doc)).not.toThrow();
   });
 
@@ -157,6 +169,8 @@ describe('validateSubmission', () => {
   it('validates multiple interactions independently', () => {
     const xml = `
       <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0">
+        <qti-response-declaration identifier="R1" cardinality="multiple" base-type="identifier"/>
+        <qti-response-declaration identifier="R2" cardinality="single" base-type="identifier"/>
         <qti-item-body>
           <qti-choice-interaction response-identifier="R1" max-choices="3" min-choices="2">
             <qti-simple-choice identifier="A">A</qti-simple-choice>
@@ -183,7 +197,7 @@ describe('validateSubmission', () => {
   });
 
   it('passes when single-select max-choices="1" with one selection', () => {
-    const doc = parseItem(makeItem('max-choices="1"'));
+    const doc = parseItem(makeItem('max-choices="1"', 'single'));
     expect(() => validateSubmission({ RESPONSE: 'A' }, doc)).not.toThrow();
   });
 });
@@ -227,7 +241,7 @@ describe('validateHottextInteractions', () => {
   });
 
   it('passes for single-select scalar response within max-choices="1"', () => {
-    const doc = parseItem(makeHottextItem('max-choices="1"'));
+    const doc = parseItem(makeHottextItem('max-choices="1"', 'single'));
     expect(() => validateSubmission({ RESPONSE: 'B' }, doc)).not.toThrow();
   });
 
@@ -244,7 +258,7 @@ describe('validateHotspotInteractions', () => {
   });
 
   it('passes a single scalar response with no attributes', () => {
-    const doc = parseItem(makeHotspotItem(''));
+    const doc = parseItem(makeHotspotItem('', 'single'));
     expect(() => validateSubmission({ RESPONSE: 'A' }, doc)).not.toThrow();
   });
 
@@ -703,6 +717,7 @@ function violatedConstraints(xml: string, response: unknown): string[] {
 describe('validateGapMatchInteractions match-max and gap capacity', () => {
   const gapItem = (choiceTag: string, matchMax: string) => `
     <qti-assessment-item xmlns="${NS}">
+      ${declare('multiple')}
       <qti-item-body>
         <qti-gap-match-interaction response-identifier="RESPONSE" max-associations="0">
           <${choiceTag} identifier="A" ${matchMax}>A</${choiceTag}>
@@ -763,6 +778,7 @@ describe('validateGapMatchInteractions match-max and gap capacity', () => {
 describe('validateMatchInteractions match-max', () => {
   const matchItem = (sourceMax: string, targetMax: string) => `
     <qti-assessment-item xmlns="${NS}">
+      ${declare('multiple')}
       <qti-item-body>
         <qti-match-interaction response-identifier="RESPONSE" max-associations="0">
           <qti-simple-match-set>
@@ -801,6 +817,7 @@ describe('validateGapMatchInteractions and validateMatchInteractions pairings', 
   describe('gap match', () => {
     const gapItem = (choiceTag: string, { choiceGroups = ['', ''], gapGroups = ['', ''] } = {}) => `
       <qti-assessment-item xmlns="${NS}">
+        ${declare('multiple')}
         <qti-item-body>
           <qti-gap-match-interaction response-identifier="RESPONSE" max-associations="0">
             <${choiceTag} identifier="A" match-max="0" ${choiceGroups[0]}>A</${choiceTag}>
@@ -887,6 +904,7 @@ describe('validateGapMatchInteractions and validateMatchInteractions pairings', 
   describe('match', () => {
     const matchItem = ({ sourceGroups = ['', ''], targetGroups = ['', ''] } = {}) => `
       <qti-assessment-item xmlns="${NS}">
+        ${declare('multiple')}
         <qti-item-body>
           <qti-match-interaction response-identifier="RESPONSE" max-associations="0">
             <qti-simple-match-set>
@@ -1038,5 +1056,100 @@ describe('blank responses count as unanswered', () => {
     const doc = parseItem(makeExtendedTextItem('min-strings="1" data-min-characters="5"'));
     expect(violations(doc, '')).toEqual(violations(doc, null));
     expect(violations(doc, '')).toHaveLength(2);
+  });
+});
+
+describe('response shape', () => {
+  const declared = (cardinality: string) =>
+    parseItem(`<qti-assessment-item xmlns="${NS}">${declare(cardinality)}<qti-item-body/></qti-assessment-item>`);
+
+  function constraints(doc: Document, submission: ResponseData): string[] {
+    try {
+      validateSubmission(submission, doc);
+    } catch (e) {
+      if (!(e instanceof ResponseValidationError)) throw e;
+      return e.errors.map(({ responseIdentifier, constraint }) => `${responseIdentifier} ${constraint}`);
+    }
+    return [];
+  }
+
+  it.each(['SCORE', 'OTHER'])('rejects %s, a key that names no declared response', (key) => {
+    expect(constraints(declared('single'), { RESPONSE: 'A', [key]: 1 })).toEqual([`${key} shape`]);
+    expect(constraints(declared('single'), { [key]: null })).toEqual([`${key} shape`]);
+  });
+
+  it.each<[string, string, unknown]>([
+    ['multiple', 'a string', 'A'],
+    ['ordered', 'a string', 'A'],
+    ['multiple', 'a nested array', [['A']]],
+    ['multiple', 'an array with an object', [{ a: 1 }]],
+    ['single', 'an array', ['A']],
+    ['single', 'an object', { a: 1 }],
+    ['record', 'a string', 'A'],
+    ['record', 'an array', ['A']],
+    ['record', 'an object with an array field', { a: [1] }],
+  ])('rejects for a %s response %s', (cardinality, _, value) => {
+    expect(constraints(declared(cardinality), { RESPONSE: value })).toEqual(['RESPONSE shape']);
+  });
+
+  it.each(['single', 'multiple', 'ordered', 'record'])('accepts every NULL value for a %s response', (cardinality) => {
+    for (const value of [null, '', [], {}]) {
+      expect(constraints(declared(cardinality), { RESPONSE: value })).toEqual([]);
+    }
+  });
+
+  it.each<[string, unknown]>([
+    ['single', 'A'],
+    ['single', 1],
+    ['single', false],
+    ['multiple', [1, 2]],
+    ['ordered', ['B', 'A']],
+    ['record', { stringValue: '1.5', floatValue: 1.5, integerValue: null }],
+  ])('accepts for a %s response %j', (cardinality, value) => {
+    expect(constraints(declared(cardinality), { RESPONSE: value })).toEqual([]);
+  });
+
+  it('treats a response without a cardinality as single', () => {
+    const doc = parseItem(`<qti-assessment-item xmlns="${NS}"><qti-response-declaration identifier="RESPONSE"/></qti-assessment-item>`);
+    expect(constraints(doc, { RESPONSE: 'A' })).toEqual([]);
+    expect(constraints(doc, { RESPONSE: ['A'] })).toEqual(['RESPONSE shape']);
+  });
+
+  it('rejects a string for a text entry bound to a record', () => {
+    expect(constraints(parseItem(makeTextEntryItem('', 'record')), { RESPONSE: '12' })).toEqual(['RESPONSE shape']);
+  });
+
+  it('doesn\'t check a misshapen value against its interaction\'s constraints', () => {
+    const doc = parseItem(makeExtendedTextItem('min-strings="2" pattern-mask="\\d+"', 'multiple'));
+    expect(constraints(doc, { RESPONSE: 'ab' })).toEqual(['RESPONSE shape']);
+  });
+});
+
+describe('extended text with a multiple response', () => {
+  const constraints = (attrs: string, response: string[]): string[] => {
+    try {
+      validateSubmission({ RESPONSE: response }, parseItem(makeExtendedTextItem(attrs, 'multiple')));
+    } catch (e) {
+      if (!(e instanceof ResponseValidationError)) throw e;
+      return e.errors.map((error) => error.constraint);
+    }
+    return [];
+  };
+
+  it('checks each string against pattern-mask', () => {
+    expect(constraints('pattern-mask="\\d+"', ['12', '34'])).toEqual([]);
+    expect(constraints('pattern-mask="\\d+"', ['12', 'ab'])).toEqual(['pattern-mask']);
+  });
+
+  it('counts the non-empty strings for min-strings', () => {
+    expect(constraints('min-strings="2"', ['hello'])).toEqual(['min-strings']);
+    expect(constraints('min-strings="2"', ['hello', ' '])).toEqual(['min-strings']);
+    expect(constraints('min-strings="2"', ['hello', 'world'])).toEqual([]);
+  });
+
+  it('checks the length of each string', () => {
+    expect(constraints('data-max-characters="3"', ['abc', 'def'])).toEqual([]);
+    expect(constraints('data-max-characters="3"', ['abc', 'four'])).toEqual(['data-max-characters']);
+    expect(constraints('data-min-characters="3"', ['abc', 'd'])).toEqual(['data-min-characters']);
   });
 });

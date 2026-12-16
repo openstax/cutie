@@ -73,6 +73,33 @@ describe('scoring and feedback', () => {
   });
 });
 
+describe('submission', () => {
+  test.each([
+    ['declaration', ' RESPONSE ', 'RESPONSE'],
+    ['interaction', 'RESPONSE', ' RESPONSE '],
+    ['declaration and the interaction, differently,', ' RESPONSE', 'RESPONSE  '],
+  ])('a response is accepted and scored when the %s is padded', async (_, declared, bound) => {
+    const bothWays = item(`
+  <qti-response-declaration identifier="${declared}" cardinality="multiple" base-type="identifier">
+    <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="${bound}" max-choices="0" min-choices="1">
+      <qti-simple-choice identifier="A">A</qti-simple-choice>
+      <qti-simple-choice identifier="B">B</qti-simple-choice>
+    </qti-choice-interaction>
+  </qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct"/>`);
+
+    const { state, template } = await beginAttempt(bothWays);
+    // Submit under the identifier the template gives the interaction, as the client does
+    const key = /<qti-choice-interaction response-identifier="([^"]*)"/.exec(template)?.[1] ?? '';
+    const result = await submitResponse({ [key]: ['A'] }, state, bothWays);
+    expect(result.state.variables.SCORE).toBe(1);
+  });
+});
+
 describe('map keys', () => {
   test.each([
     ['a padded choice', ' A '],

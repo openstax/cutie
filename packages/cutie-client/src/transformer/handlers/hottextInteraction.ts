@@ -26,7 +26,7 @@ import {
   placeInText,
   readCorrectResponse,
 } from './evaluation/index.js';
-import { getDefaultValue } from './responseUtils.js';
+import { getDefaultValue, getResponseCardinality, toDeclaredShape } from './responseUtils.js';
 
 /**
  * Build constraint text describing the selection requirements.
@@ -50,22 +50,6 @@ function buildConstraintText(minChoices: number, maxChoices: number, isSingleSel
     return `Select up to ${maxChoices} item${maxChoices === 1 ? '' : 's'}.`;
   }
   return null;
-}
-
-/**
- * Read the cardinality of a response declaration.
- * Mirrors the lookup used by getDefaultValue (queries the owning document for
- * the qti-response-declaration with the given identifier).
- */
-function getResponseCardinality(
-  doc: Document | null,
-  responseIdentifier: string
-): string | null {
-  if (!doc) return null;
-  const responseDeclaration = doc.querySelector(
-    `qti-response-declaration[identifier="${responseIdentifier}"]`
-  );
-  return responseDeclaration?.getAttribute('cardinality') ?? null;
 }
 
 /**
@@ -263,11 +247,11 @@ class HottextInteractionHandler implements ElementHandler {
     };
     const selectedCount = (): number => buttons.filter(isSelected).length;
 
-    const getResponse = (): string | string[] | null => {
-      const selected = buttons.filter(isSelected).map(getIdentifier);
-      if (selected.length === 0) return null;
-      return isSingleSelect ? (selected[0] ?? null) : selected;
-    };
+    const getResponse = (): string | string[] | null => toDeclaredShape(
+      element.ownerDocument,
+      responseIdentifier,
+      buttons.filter(isSelected).map(getIdentifier)
+    );
 
     const isDisabled = (button: HTMLElement): boolean =>
       button.getAttribute('aria-disabled') === 'true';

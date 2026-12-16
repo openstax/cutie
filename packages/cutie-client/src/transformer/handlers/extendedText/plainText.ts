@@ -4,13 +4,14 @@ import { matchesPatternMask } from '../../../utils/patternMask.js';
 import { registry } from '../../registry.js';
 import type { ElementHandler, TransformContext } from '../../types.js';
 import { createCorrectAnswerSummary, readCorrectResponse } from '../evaluation/index.js';
-import { getDefaultValue } from '../responseUtils.js';
 import {
   createCharacterCounter,
   createConstraintElements,
   createInteractionContainer,
   createInteractionFooter,
   createReadOnlyResponse,
+  fieldResponse,
+  initialFieldText,
   isPreview,
   parseConstraints,
   parseCounterDirection,
@@ -98,10 +99,7 @@ class ExtendedTextInteractionHandler implements ElementHandler {
     }
 
     // Initialize with default value from response declaration if present
-    const defaultValue = getDefaultValue(element.ownerDocument, responseIdentifier);
-    if (defaultValue !== null && typeof defaultValue === 'string') {
-      textarea.value = defaultValue;
-    }
+    textarea.value = initialFieldText(element, responseIdentifier);
 
     container.appendChild(textarea);
 
@@ -224,9 +222,9 @@ class ExtendedTextInteractionHandler implements ElementHandler {
       };
 
       context.itemState.registerResponse(responseIdentifier, (options) => {
-        const value = textarea.value.trim();
+        const text = textarea.value.trim();
         const valid = options?.silent ? findViolation() === null : validate();
-        return { value: value === '' ? null : value, valid };
+        return { value: fieldResponse(element, responseIdentifier, text === '' ? null : text), valid };
       });
 
       // Re-validate on input so errors clear as soon as the value becomes valid
