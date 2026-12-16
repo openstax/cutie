@@ -75,32 +75,39 @@ export function evaluateRandom(
  * Evaluate qti-random-integer: a random integer min + step * n in [min, max]
  * (QTI 3 Information Model §7.34). min, max and step are integers or variable
  * identifiers; min defaults to 0, step to 1, and max is required, so a missing
- * max throws. NULL when any of them doesn't resolve to an integer.
+ * max throws. NULL when any of them doesn't resolve to an integer. A negative
+ * step allows the same values as its absolute value, and a step of 0 allows
+ * only min. The spec gives no result for an empty range (min greater than max),
+ * so this gives NULL, as its operators do when there's no result (division by
+ * 0, for example).
  */
 export function evaluateRandomInteger(element: Element, variables: Record<string, unknown>): number | null {
   const min = optionalAttribute(element, 'min', 0, resolveIntOrIdentifier, variables);
   const max = requiredAttribute(element, 'max', resolveIntOrIdentifier, variables);
   const step = optionalAttribute(element, 'step', 1, resolveIntOrIdentifier, variables);
   if (min === null || max === null || step === null) return null;
+  if (min > max) return null;
 
-  const range = Math.floor((max - min) / step) + 1;
-  const randomStep = Math.floor(Math.random() * range);
-
-  return min + randomStep * step;
+  const stride = Math.abs(step);
+  const count = stride === 0 ? 1 : Math.floor((max - min) / stride) + 1;
+  return min + Math.floor(Math.random() * count) * stride;
 }
 
 /**
  * Evaluate qti-random-float: a random float in [min, max] (QTI 3 Information
  * Model §7.33). min and max are doubles or variable identifiers; min defaults
  * to 0 and max is required, so a missing max throws. NULL when either doesn't
- * resolve to a number. The spec doesn't cover a non-finite result (an INF or
- * NaN bound); giving NULL for it, as for other float-valued operators
+ * resolve to a number. The spec gives no result for an empty range (min greater
+ * than max), so this gives NULL, as its operators do when there's no result
+ * (division by 0, for example). Nor does it cover a non-finite result (an INF
+ * or NaN bound); giving NULL for it, as for other float-valued operators
  * (floatResult), is Cutie's choice.
  */
 export function evaluateRandomFloat(element: Element, variables: Record<string, unknown>): number | null {
   const min = optionalAttribute(element, 'min', 0, resolveFloatOrIdentifier, variables);
   const max = requiredAttribute(element, 'max', resolveFloatOrIdentifier, variables);
   if (min === null || max === null) return null;
+  if (min > max) return null;
 
   return floatResult(min + Math.random() * (max - min));
 }
