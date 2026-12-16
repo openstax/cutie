@@ -346,6 +346,23 @@ check is too loose here, never too strict.
 **Suggested fix:** validate against the template-processed item, with hidden
 choices and gaps removed.
 
+## Choices hidden by template processing still count toward the maximum score
+
+**File:** `packages/cutie-core/src/lib/deriveMaxScore.ts` (`inferMappingMaximum`)
+
+**Issue:** for a mapped response, the inferred maximum counts every choice and
+map entry, including those whose choice template processing hides
+(`template-identifier` with `show-hide`).
+
+**Impact:** the maximum can be more than a learner can score. With a hidden
+choice worth 2 and a visible best choice worth 1, the best possible answer
+scores 1 out of 2 and is judged partially correct.
+
+**Suggested fix:** infer the maximum from the template-processed item, as for
+the entry above. Rendering, `endTry` and the smart number of tries each remove
+hidden content for themselves. Removing it once, in `instantiateTemplate`, would
+cover all of them, but `initializeState` works out a score before that step.
+
 ## Choice-based interactions don't reject identifiers they don't declare
 
 **Issue:** choice, hottext, hotspot, inline choice and order
@@ -452,3 +469,61 @@ moves after it. Text that isn't XML at all fails with an unrelated `TypeError`.
 malformed. `@xmldom/xmldom` 0.9 detects both items: it throws a `ParseError` for
 the choice item, but only reports the text entry one to its `onError` callback, so
 core has to throw for that level too.
+
+## Feedback without `show-hide` is always shown
+
+**File:** `packages/cutie-core/src/lib/visibility.ts`
+(`processFeedbackVisibility`)
+
+**Spec:** `show-hide` is optional on `qti-feedback-block` and
+`qti-feedback-inline`, and the XSD defaults it to `show`: the feedback is hidden
+until its outcome matches its identifier. (`qti-modal-feedback` requires it.)
+
+**Cutie:** the outcome is only checked when `show-hide` is `show` or `hide`.
+Without the attribute, the feedback is never removed.
+
+**Impact:** the feedback is sent to the learner before they answer, and stays
+after a wrong answer, so it can give the answer away. No sample or example item
+leaves the attribute out.
+
+**Suggested fix:** treat anything other than `hide` as `show`, as
+`processTemplateConditionals` in the same file does, with one check shared by
+both.
+
+## `match_correct` gives credit when there is no correct response
+
+**File:** `packages/cutie-core/src/lib/responseProcessing.ts`
+(`executeMatchCorrectTemplate`)
+
+**Spec:** the published `match_correct` template is a `qti-match` of the response
+and its `qti-correct`, setting `SCORE` to 1 if true and otherwise 0. `qti-correct`
+is "NULL if no correct value was declared" (Information Model §2.11.1.4), and
+`qti-match` is NULL if either side is (§2.11.3.28), so `SCORE` is 0. Empty
+strings and empty containers are NULL too (§2.2.2).
+
+**Cutie:** the template has its own implementation, which compares the two values
+without the NULL rule. A NULL response to an item with no correct response scores
+1, as does `""` or `[]` against an empty correct response. The same rules written
+inline score 0, though the verdict on the response is still "correct" for an empty
+correct response, because `evaluateResponse` skips the NULL rule too.
+
+**Suggested fix:** run the template's published rules through the normal
+evaluator, or share one NULL-aware match between the template, `qti-match` and
+`evaluateResponse`. A blank submission is still valid, so this doesn't belong in
+`validateSubmission`.
+
+## An authored response default keeps its whitespace padding
+
+**File:** `packages/cutie-core/src/lib/renderTemplate.ts`
+(`sanitizeResponseDeclarations`)
+
+**Issue:** core sends an authored response `qti-default-value` to the client as
+written, though it puts choice identifiers, and the values it writes itself, in
+canonical form. A default of ` A ` is sent beside a choice `A`, and the client
+compares the two exactly.
+
+**Impact:** the default isn't selected when the learner starts. Only hand-edited
+XML with padded values is affected.
+
+**Suggested fix:** read the authored default with `readValueContainer` and write
+it back with `createValueContainer`, as for a value from the attempt.
