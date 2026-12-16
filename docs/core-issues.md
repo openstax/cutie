@@ -70,11 +70,28 @@ optional sign and digits.
 **Cutie:** authored integer values and map keys are read strictly, and text that
 isn't an integer throws. A submitted integer is still read with `parseInt`, which
 ignores trailing characters, so a learner's `2.5` is stored and scored as 2, and
-`3abc` as 3. Text entry can send such text.
+`3abc` as 3. Text entry can send `2.5`, and extended text can send either.
 
 **Suggested fix:** reject a submitted integer that isn't in integer form. Which
 submissions are accepted is a separate decision from how authored values are
 read.
+
+## A blank response is mapped to the default value
+
+**File:** `packages/cutie-core/src/lib/responseDeclarations.ts` (`mapResponse`,
+`mapResponsePoint`)
+
+**Spec:** empty strings and empty containers are NULL (Information Model
+§2.2.2), and the `map_response` template gives 0 for a NULL response
+(`qti-is-null` is tested first).
+
+**Cutie:** both return 0 only for null or undefined. A submitted `""` gets the
+mapping's `default-value` (0.5 with a default of 0.5), and `[]` is clamped to a
+positive `lower-bound` (2 with a lower bound of 2), for both a mapping and an
+area mapping. cutie-client sends null for a blank text entry, so the text comes
+from another host or a direct API call.
+
+**Suggested fix:** treat an empty string or container as NULL in both.
 
 ## Correct responses set during template processing are stored in state
 

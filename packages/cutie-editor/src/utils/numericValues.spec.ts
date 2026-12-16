@@ -17,6 +17,13 @@ describe('numericWarning', () => {
     for (const text of ['', '2.5', '1e3', 'INF']) expect(numericWarning('float', text, 'Correct value')).toBeUndefined();
   });
 
+  it('warns about no-break space, which is not whitespace to XML', () => {
+    for (const baseType of ['integer', 'float']) {
+      expect(numericWarning(baseType, '\u00a0', 'Correct value')).toMatch(/^Correct value must be /);
+      expect(numericWarning(baseType, '2\u00a0', 'Correct value')).toMatch(/^Correct value must be /);
+    }
+  });
+
   it('never warns for a string', () => {
     expect(numericWarning('string', '2.5abc', 'Correct value')).toBeUndefined();
   });

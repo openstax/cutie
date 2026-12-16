@@ -84,6 +84,11 @@ describe('scoring by base type', () => {
     expect(result.template).not.toContain('qti-correct-response');
   });
 
+  test('an empty multiple key scores 0 for an empty answer', async () => {
+    const xml = item({ response: '<qti-correct-response/>' }).replace('cardinality="single" base-type="integer"', 'cardinality="multiple" base-type="integer"');
+    expect(await score(xml, [])).toBe(0);
+  });
+
   test('an empty value in a default is left out, so operators can read it', async () => {
     const other = '<qti-outcome-declaration identifier="N" cardinality="multiple" base-type="integer"><qti-default-value><qti-value>1</qti-value><qti-value/></qti-default-value></qti-outcome-declaration>';
     const processing = '<qti-response-processing><qti-set-outcome-value identifier="SCORE"><qti-sum><qti-variable identifier="N"/></qti-sum></qti-set-outcome-value></qti-response-processing>';
@@ -111,16 +116,30 @@ describe('an authored response default', () => {
   ])('reaches the client in canonical form: the %s %j as %j', async (baseType, text, expected) => {
     expect(await sentDefault(baseType, text)).toBe(expected);
   });
+
+  test('reaches the client with each field of a record in canonical form, by its own base-type', async () => {
+    const xml = item({ processing: '' }).replace('<qti-response-declaration', `<qti-response-declaration identifier="R" cardinality="record"><qti-default-value>
+      <qti-value field-identifier="a" base-type="identifier"> A </qti-value>
+      <qti-value field-identifier="b" base-type="float">1.50</qti-value>
+      <qti-value field-identifier="c" base-type="string"> x </qti-value>
+    </qti-default-value></qti-response-declaration><qti-response-declaration`)
+      .replace('<p>x</p>', '<p><qti-text-entry-interaction response-identifier="R"/></p>');
+    const { template } = await beginAttempt(xml);
+    expect(Array.from(template.matchAll(/<qti-value[^>]*>([^<]*)/g), (match) => match[1])).toEqual(['A', '1.50', ' x ']);
+  });
 });
 
 describe('evaluateResponse', () => {
-  test.each(['<qti-correct-response/>', '<qti-correct-response><qti-value/></qti-correct-response>', ''])(
-    'judges nothing against the empty correct response %j',
-    (response) => {
-      for (const baseType of ['string', 'integer']) {
-        const doc = parseQtiDocument(item({ baseType, response }));
-        expect(evaluateResponse(doc, 'RESPONSE', { RESPONSE: '' })).toBeNull();
-      }
+  test.each([
+    ['single', '', '<qti-correct-response/>'],
+    ['single', '', '<qti-correct-response><qti-value/></qti-correct-response>'],
+    ['single', '', ''],
+    ['multiple', [], '<qti-correct-response/>'],
+    ['multiple', [], '<qti-correct-response><qti-value/></qti-correct-response>'],
+  ])('judges nothing against the empty %s correct response %j', (cardinality, answer, response) => {
+    for (const baseType of ['string', 'integer']) {
+      const xml = item({ baseType, response }).replace('cardinality="single"', `cardinality="${cardinality}"`);
+      expect(evaluateResponse(parseQtiDocument(xml), 'RESPONSE', { RESPONSE: answer })).toBeNull();
     }
-  );
+  });
 });

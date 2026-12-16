@@ -64,3 +64,26 @@ describe('an item with an integer value core can\'t read', () => {
     expect((parseXmlToSlate(fixed)[0] as DocumentMetadata).responseProcessing.mode).toBe('sumScores');
   });
 });
+
+describe('a match item with half a pair in its mapping', () => {
+  const matchItem = (baseType: string, key: string) => `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t">
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="${baseType}">
+    <qti-correct-response><qti-value>A X</qti-value></qti-correct-response>
+    <qti-mapping default-value="0"><qti-map-entry map-key="${key}" mapped-value="1"/></qti-mapping>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-item-body><qti-match-interaction response-identifier="RESPONSE" max-associations="0">
+    <qti-simple-match-set><qti-simple-associable-choice identifier="A" match-max="1">A</qti-simple-associable-choice></qti-simple-match-set>
+    <qti-simple-match-set><qti-simple-associable-choice identifier="X" match-max="1">X</qti-simple-associable-choice></qti-simple-match-set>
+  </qti-match-interaction></qti-item-body>
+  ${template('map_response')}</qti-assessment-item>`;
+
+  it.each(['pair', 'directedPair'])('opens in Custom mode and saves the %s key as written', (baseType) => {
+    const xml = matchItem(baseType, 'A');
+    const nodes = parseXmlToSlate(xml);
+    expect((nodes[0] as DocumentMetadata).responseProcessing.mode).toBe('custom');
+    const result = serializeSlateToQti(nodes, xml);
+    expect(result.errors).toBeUndefined();
+    expect(result.xml).toContain('map-key="A"');
+  });
+});

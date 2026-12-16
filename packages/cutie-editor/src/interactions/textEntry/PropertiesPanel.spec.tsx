@@ -78,7 +78,7 @@ describe('TextEntryPropertiesPanel', () => {
 describe.each([
   ['text entry', 'qti-text-entry-interaction', TextEntryPropertiesPanel],
   ['extended text', 'qti-extended-text-interaction', ExtendedTextPropertiesPanel],
-] as const)('integer warnings in the %s panel', (_name, type, Panel) => {
+] as const)('numeric warnings in the %s panel', (_name, type, Panel) => {
   let container: HTMLDivElement;
   let root: Root;
 
@@ -127,5 +127,11 @@ describe.each([
   it('doesn\'t flag blank or decimal text', () => {
     expect(render('integer', '', '')).toEqual([null, null]);
     expect(render('float', '2.5', '1e3')).toEqual([null, null]);
+  });
+
+  it('flags a float that isn\'t one', () => {
+    const [value, key] = render('float', '9.8 m/s', '1.5abc');
+    expect(value).toMatch(/^Correct value must be a number/);
+    expect(key).toMatch(/^Mapping 1 response must be a number/);
   });
 });

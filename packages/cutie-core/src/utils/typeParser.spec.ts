@@ -3,6 +3,7 @@ import {
   canonicalValue,
   formatFloatLexical,
   formatValue,
+  isReadableValue,
   parseFloatLexical,
   parseInteger,
   parseLexical,
@@ -124,6 +125,11 @@ describe('parseValue', () => {
     expect(() => parseValue(text, baseType)).toThrow(`"${text}" isn't a valid ${baseType}`);
   });
 
+  it('quotes the text without XML whitespace padding, keeping a no-break space', () => {
+    expect(() => parseValue(' \n2\u00a0 ', 'integer')).toThrow('"2\u00a0" isn\'t a valid integer');
+    expect(() => parseValue('\u00a0', 'float')).toThrow('"\u00a0" isn\'t a valid float');
+  });
+
   it.each(['pair', 'directedPair'])('throws for a %s that isn\'t one', (baseType) => {
     expect(() => parseValue(' A ', baseType)).toThrow(`"A" isn't a valid ${baseType}`);
   });
@@ -240,5 +246,19 @@ describe('canonicalValue', () => {
     [' x  y ', 'string', ' x  y '],
   ])('gives %j as a %s the form %j', (text, baseType, expected) => {
     expect(canonicalValue(text, baseType)).toBe(expected);
+  });
+});
+
+describe('isReadableValue', () => {
+  it.each([
+    ['integer', '+02'], ['integer', ''], ['integer', ' '], ['float', 'INF'], ['boolean', '1'], ['point', '1  2'], ['string', '\u00a0'],
+  ])('accepts the %s %j', (baseType, text) => {
+    expect(isReadableValue(text, baseType)).toBe(true);
+  });
+
+  it.each([
+    ['integer', '2.5'], ['integer', '\u00a0'], ['integer', '2\u00a0'], ['float', '\u00a0'], ['boolean', 'yes'], ['point', '10'],
+  ])('rejects the %s %j', (baseType, text) => {
+    expect(isReadableValue(text, baseType)).toBe(false);
   });
 });

@@ -204,6 +204,14 @@ export function isNullText(text: string, baseType: string): boolean {
 }
 
 /**
+ * Whether authored text is NULL or a value of its base type, so that parseValue
+ * reads it without throwing
+ */
+export function isReadableValue(text: string, baseType: string): boolean {
+  return isNullText(text, baseType) || parseLexical(text, baseType) !== null;
+}
+
+/**
  * Parse an authored value (a qti-value or qti-base-value, or a map-key other
  * than a string's) as its base type.
  *
@@ -222,7 +230,7 @@ export function parseValue(text: string, baseType: string, source?: Element): un
   const value = parseLexical(text, baseType);
   if (value !== null) return typeof value === 'string' ? value.trim() : value;
 
-  throw new Error(`"${text.trim()}" isn't a valid ${baseType}${source ? ` (${elementPath(source)})` : ''}`);
+  throw new Error(`"${trimXmlWhitespace(text)}" isn't a valid ${baseType}${source ? ` (${elementPath(source)})` : ''}`);
 }
 
 /** The lexical form of an XSD integer or int: an optional sign and digits */

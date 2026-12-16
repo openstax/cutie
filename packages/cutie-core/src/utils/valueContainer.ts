@@ -1,6 +1,6 @@
 import { childElementsNamed } from './dom.js';
 import { isNullValue } from './nullValue.js';
-import { formatValue, parseValue } from './typeParser.js';
+import { canonicalValue, formatValue, parseValue } from './typeParser.js';
 
 /**
  * Creates a value container (e.g. qti-default-value, qti-correct-response)
@@ -19,6 +19,25 @@ export function createValueContainer(doc: Document, tagName: string, value: unkn
   }
 
   return container;
+}
+
+/**
+ * Rewrites the text of a declaration's value container in place, in canonical
+ * form (see canonicalValue), as everything else the client compares it with is.
+ * The base-type of each qti-value is the one readValueContainer reads it with.
+ * Types canonicalValue leaves alone stay as written: reading and rewriting
+ * would trim strings, turn 1.50 into 1.5 and break records.
+ */
+export function normalizeValueContainer(declaration: Element, containerTag: string): void {
+  const container = childElementsNamed(declaration, containerTag)[0];
+  if (!container) return;
+
+  const isRecord = declaration.getAttribute('cardinality') === 'record';
+  const declaredBaseType = declaration.getAttribute('base-type');
+  for (const value of childElementsNamed(container, 'qti-value')) {
+    const baseType = isRecord ? value.getAttribute('base-type') : declaredBaseType;
+    if (baseType) value.textContent = canonicalValue(value.textContent ?? '', baseType);
+  }
 }
 
 /**

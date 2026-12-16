@@ -1222,6 +1222,10 @@ describe('deriveMaxScore', () => {
       expect(inferMaxScore(variableItem(declaration, conditional(float('1'), float('0'))))).toBe(expected);
     });
 
+    test('makes no guess when an integer constant assigned is not an integer', () => {
+      expect(inferMaxScore(variableItem('', conditional('<qti-base-value base-type="integer">2.5</qti-base-value>', float('0'))))).toBeNull();
+    });
+
     test('makes no guess when the outcome is also set by a lookup table', () => {
       const lookup = `
         <qti-lookup-outcome-value identifier="B_SCORE">
