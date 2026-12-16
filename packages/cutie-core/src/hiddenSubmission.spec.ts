@@ -106,9 +106,8 @@ describe('an interaction in feedback', () => {
     await rejects(submitAll(twoSteps, [{ FIRST: 'A' }, { FIRST: null, SECOND: 'B' }]));
   });
 
-  test('accepts NULL for a hidden one that has no response', async () => {
-    const { state } = await submitAll(twoSteps, [{ FIRST: 'A', SECOND: null }]);
-    expect(state.variables.STEP).toBe('two');
+  test.each([null, '', []])('takes no response of %j while it is hidden, though it holds none', async (empty) => {
+    await rejects(submitAll(twoSteps, [{ FIRST: 'A', SECOND: empty }]));
   });
 
   test('keeps its declared default until it is shown', async () => {
@@ -118,7 +117,6 @@ describe('an interaction in feedback', () => {
         <qti-default-value><qti-value>B</qti-value></qti-default-value>
       </qti-response-declaration>`
     );
-    await rejects(submitAll(withDefault, [{ FIRST: 'A', SECOND: null }]));
     const { template } = await submitAll(withDefault, [{ FIRST: 'A' }]);
     expect(template).toMatch(/<qti-default-value[^>]*>\s*<qti-value[^>]*>B</);
   });
@@ -171,6 +169,7 @@ describe('an interaction in a template block', () => {
     const { state } = await submitAll(withBlock('off'), [{ FIRST: 'A' }]);
     expect(state.completionStatus).toBe('completed');
     await rejects(submitAll(withBlock('off'), [{ FIRST: 'A', SECOND: 'A' }]));
+    await rejects(submitAll(withBlock('off'), [{ FIRST: 'A', SECOND: null }]));
   });
 
   test('is held to its constraints when shown', async () => {

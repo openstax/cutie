@@ -1,6 +1,5 @@
 import type { AttemptState, ResponseData } from '../types.js';
 import { isNullValue, isPlainObject } from '../utils/nullValue.js';
-import { readValueContainer } from '../utils/valueContainer.js';
 import { interactionsIn } from './interactions/index.js';
 import { getResponseCardinality, getResponseDeclaration } from './responseDeclarations.js';
 import { shownItem } from './visibility.js';
@@ -14,9 +13,9 @@ interface ValidationError {
 /**
  * Thrown when a submission doesn't fit the item: a key that names no declared
  * response, a value whose shape doesn't fit its declared cardinality, a value
- * that breaks its interaction's constraints, or one given for the response of
- * an interaction that isn't shown (or NULL, clearing it). It's thrown before
- * any processing, so the attempt state is unchanged.
+ * that breaks its interaction's constraints, or a key, even a NULL one, for an
+ * interaction that isn't shown. It's thrown before any processing, so the
+ * attempt state is unchanged.
  *
  * A client should prevent all of these before submitting, so it usually means a
  * client bug, an interaction the client doesn't fully support, an invalid item,
@@ -63,7 +62,7 @@ export function validateSubmission(submission: ResponseData, itemDoc: Document, 
     }
   }
 
-  errors.push(...hiddenResponseViolations(submission, itemDoc, shownDoc, priorState.variables));
+  errors.push(...hiddenResponseViolations(submission, itemDoc, shownDoc));
 
   if (errors.length > 0) {
     throw new ResponseValidationError(errors);
@@ -96,24 +95,19 @@ function declarationViolations(submission: ResponseData, itemDoc: Document): Val
 }
 
 /**
- * The submitted values given for the response of an interaction that isn't
- * shown, even the value it holds, or NULL where it holds one: "When an
- * interaction is contained in a hidden feedback element it must also be hidden.
- * The candidate must not be able to set or update the value of the associated
- * response variables" (QTI 3 Information Model §5.49; §5.52 says the same of
- * inline feedback). Interactions hidden any other way are treated the same.
- * NULL is accepted for a response that holds no value (see heldValue).
+ * The keys submitted for the response of an interaction that isn't shown: "When
+ * an interaction is contained in a hidden feedback element it must also be
+ * hidden. The candidate must not be able to set or update the value of the
+ * associated response variables" (QTI 3 Information Model §5.49; §5.52 says the
+ * same of inline feedback). Interactions hidden any other way are treated the
+ * same. The spec doesn't say what a submission may hold for one, so any key is
+ * rejected, whatever its value: a client only submits what it was shown.
  *
  * Core doesn't check the response of an interaction it has no hooks for. A
  * hidden end-attempt interaction couldn't be rejected outright anyway: its
  * response is set to false when the attempt ends another way (§2.4.5).
  */
-function hiddenResponseViolations(
-  submission: ResponseData,
-  itemDoc: Document,
-  shownDoc: Document,
-  variables: Record<string, unknown>
-): ValidationError[] {
+function hiddenResponseViolations(submission: ResponseData, itemDoc: Document, shownDoc: Document): ValidationError[] {
   const shown = new Set(interactionsIn(shownDoc).map(({ responseIdentifier }) => responseIdentifier));
   const hidden = new Set(
     interactionsIn(itemDoc)
@@ -121,27 +115,13 @@ function hiddenResponseViolations(
       .filter((identifier) => !shown.has(identifier))
   );
 
-  return Object.entries(submission)
-    .filter(([identifier, value]) =>
-      hidden.has(identifier) && !(isNullValue(value) && isNullValue(heldValue(itemDoc, identifier, variables)))
-    )
-    .map(([responseIdentifier]) => ({
+  return Object.keys(submission)
+    .filter((identifier) => hidden.has(identifier))
+    .map((responseIdentifier) => ({
       responseIdentifier,
       constraint: 'hidden',
       message: 'its interaction is not shown to the learner',
     }));
-}
-
-/**
- * The value a response holds: the one in the attempt's variables, or its
- * declared default if nothing has set it yet. One set to NULL holds no value.
- */
-function heldValue(itemDoc: Document, identifier: string, variables: Record<string, unknown>): unknown {
-  const value = variables[identifier];
-  if (value !== undefined) return value;
-
-  const declaration = getResponseDeclaration(itemDoc, identifier);
-  return declaration ? readValueContainer(declaration, 'qti-default-value') : undefined;
 }
 
 /**

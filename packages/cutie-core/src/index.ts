@@ -103,8 +103,8 @@ export async function resumeAttempt(
  * @throws When the attempt is complete (terminal), unless its response awaits
  *   manual scoring; and a ResponseValidationError when the submission names an
  *   undeclared response, gives a value in the wrong shape for its cardinality,
- *   breaks the constraints of an interaction shown, or gives a value for, or
- *   clears, the response of one that isn't (a backstop to the client's own checks)
+ *   breaks the constraints of an interaction shown, or has a key, even a NULL
+ *   one, for one that isn't (a backstop to the client's own checks)
  *
  * @example
  * ```typescript
