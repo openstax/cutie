@@ -22,23 +22,25 @@ export interface RecordField {
 }
 
 interface BaseTypeFormat {
-  /** A value as JSON data. Only a value of the base type gives JSON that decode accepts. */
+  /** What typeof gives for the plain form of a value of the base type */
+  plain: 'boolean' | 'number' | 'string';
+  /** A value of the plain form as JSON data. Only a value of the base type gives JSON that decode accepts. */
   encode(value: unknown): unknown;
   /** The value JSON data holds, or null when it isn't one of the base type */
   decode(json: unknown): unknown;
 }
 
 const BASE_TYPES = new Map<string | null, BaseTypeFormat>([
-  ['boolean', { encode: asIs, decode: (json) => (typeof json === 'boolean' ? json : null) }],
-  ['integer', { encode: encodeNumber, decode: decodeInteger }],
-  ['float', { encode: encodeNumber, decode: decodeFloat }],
-  ['duration', { encode: encodeDuration, decode: decodeDuration }],
-  ['string', { encode: asIs, decode: decodeText('string') }],
-  ['identifier', { encode: asIs, decode: decodeText('identifier') }],
-  ['uri', { encode: asIs, decode: decodeText('uri') }],
-  ['pair', { encode: (value) => String(value).split(' '), decode: decodePair('pair') }],
-  ['directedPair', { encode: (value) => String(value).split(' '), decode: decodePair('directedPair') }],
-  ['point', { encode: (value) => String(value).split(' ').map(Number), decode: decodePoint }],
+  ['boolean', { plain: 'boolean', encode: asIs, decode: (json) => (typeof json === 'boolean' ? json : null) }],
+  ['integer', { plain: 'number', encode: encodeNumber, decode: decodeInteger }],
+  ['float', { plain: 'number', encode: encodeNumber, decode: decodeFloat }],
+  ['duration', { plain: 'number', encode: encodeDuration, decode: decodeDuration }],
+  ['string', { plain: 'string', encode: asIs, decode: decodeText('string') }],
+  ['identifier', { plain: 'string', encode: asIs, decode: decodeText('identifier') }],
+  ['uri', { plain: 'string', encode: asIs, decode: decodeText('uri') }],
+  ['pair', { plain: 'string', encode: (value) => String(value).split(' '), decode: decodePair('pair') }],
+  ['directedPair', { plain: 'string', encode: (value) => String(value).split(' '), decode: decodePair('directedPair') }],
+  ['point', { plain: 'string', encode: (value) => String(value).split(' ').map(Number), decode: decodePoint }],
 ]);
 
 /**
@@ -95,9 +97,9 @@ function plainDecimal(value: number): string {
 
 /**
  * An ISO 8601 duration, with a sign as in xs:duration. Years and months aren't a fixed number of
- * seconds, so a duration holding them isn't accepted.
+ * seconds, so a duration holding them isn't accepted. Weeks aren't either: xs:duration has none.
  */
-const ISO_DURATION = /^(-?)P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/;
+const ISO_DURATION = /^(-?)P(?:(\d+)D)?(?:T(?=\d)(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/;
 
 function decodeDuration(json: unknown): number | null {
   if (typeof json !== 'string') return null;
@@ -124,8 +126,11 @@ function decodePoint(json: unknown): string | null {
 }
 
 /**
- * A plain value in its typed form. It doesn't check that the value is one of
- * the type: decodeValue refuses what this gives for one that isn't.
+ * A plain value in its typed form. Throws TypedValueError for a value that isn't
+ * in the plain form of its base type: text for a number, a number for a record.
+ * Beyond that it doesn't check that the value is one of the type: decodeValue
+ * refuses what this gives for one that isn't. Types that share a plain form,
+ * such as pair and directedPair, can't be told apart.
  */
 export function encodeValue(value: unknown, { cardinality, baseType }: VariableType): TypedValue {
   const key = typedKey(cardinality);
@@ -135,6 +140,7 @@ export function encodeValue(value: unknown, { cardinality, baseType }: VariableT
 function encodeContent(value: unknown, key: TypedKey, baseType: string | null): unknown {
   switch (key) {
     case 'record':
+      if (typeof value !== 'object' || Array.isArray(value)) throw new TypedValueError(`${showValue(value)} isn't a valid record`);
       return Object.entries(value as Record<string, RecordField | null>).map(([name, field]) => ({
         name,
         base: isNullValue(field?.value) ? null : encodeSingle(field?.value, field?.baseType ?? null),
@@ -154,8 +160,16 @@ function encodeSingle(value: unknown, baseType: string | null): unknown {
   return { [String(baseType)]: encodeMember(value, baseType) };
 }
 
+/** Throws TypedValueError for a value that isn't in the plain form of the base type */
 function encodeMember(value: unknown, baseType: string | null): unknown {
-  return BASE_TYPES.get(baseType)?.encode(value);
+  const format = BASE_TYPES.get(baseType);
+  if (format === undefined) return undefined;
+  if (typeof value !== format.plain) throw new TypedValueError(`${showValue(value)} isn't a valid ${baseType}`);
+  return format.encode(value);
+}
+
+function showValue(value: unknown): string {
+  return typeof value === 'number' ? formatFloatLexical(value) : JSON.stringify(value);
 }
 
 /**
@@ -217,8 +231,7 @@ function baseTypeMember(content: unknown, baseType: string | null): unknown {
 function decodeMember(json: unknown, baseType: string | null): unknown {
   const value = BASE_TYPES.get(baseType)?.decode(json) ?? null;
   if (value === null) {
-    const shown = typeof json === 'number' ? formatFloatLexical(json) : JSON.stringify(json);
-    throw new TypedValueError(`${shown} isn't a valid ${baseType}`);
+    throw new TypedValueError(`${showValue(json)} isn't a valid ${baseType}`);
   }
   return value;
 }
