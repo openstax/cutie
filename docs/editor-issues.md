@@ -266,8 +266,8 @@ when an item loaded in a managed mode is switched to Custom.
 
 **Impact:** the panel says the rules "will be preserved", but they're lost. It
 happens on working items too. It's worst when regeneration fails: the author
-sees the error and clicks back to Custom. Only undoing to the original state
-recovers the rules.
+sees the error and clicks back to Custom. Rules loaded as Custom can only be
+recovered by undoing to the original state.
 
 **Possible direction:** carry `customXml` through mode switches (the panel's
 "Switching from custom mode will replace" warning already expects it, but it
