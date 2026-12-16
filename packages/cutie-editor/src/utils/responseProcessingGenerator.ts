@@ -35,6 +35,8 @@ export interface GeneratedResponseProcessing {
    * any maximum set by the author, or null when it can't be calculated
    */
   calculatedMaximumScore?: number | null;
+  /** For sumScores: the declarations of the intermediate score variables it sets */
+  intermediateOutcomeDeclarations?: Map<string, XmlNode>;
 }
 
 /**
@@ -42,7 +44,6 @@ export interface GeneratedResponseProcessing {
  *
  * @param config - The response processing configuration
  * @param responseIdentifiers - List of response identifiers in the item
- * @param outcomeDeclarations - Map to populate with intermediate score outcome declarations
  * @param doc - The item document, with its response declarations and item body
  *   up to date (the maximum score is inferred from them)
  * @param feedbackIdentifiersUsed - Set of feedback identifiers used by feedback elements
@@ -51,7 +52,6 @@ export interface GeneratedResponseProcessing {
 export function generateResponseProcessingXml(
   config: ResponseProcessingConfig,
   responseIdentifiers: string[],
-  outcomeDeclarations: Map<string, XmlNode>,
   doc: Document,
   feedbackIdentifiersUsed?: Set<string>
 ): GeneratedResponseProcessing {
@@ -75,7 +75,7 @@ export function generateResponseProcessingXml(
         declaredMaximumScore: { value: responseIdentifiers.length > 0 ? 1 : null },
       };
     case 'sumScores':
-      return generateSumScoresXml(config, responseIdentifiers, outcomeDeclarations, doc, feedbackIdentifiersUsed);
+      return generateSumScoresXml(config, responseIdentifiers, doc, feedbackIdentifiersUsed);
     case 'manual':
       // SCORE is set by a person, not by response processing
       return { responseProcessing: null };
@@ -205,7 +205,6 @@ function createOutcomeDeclaration(identifier: string): XmlNode {
 function generateSumScoresXml(
   config: ResponseProcessingConfig,
   responseIdentifiers: string[],
-  outcomeDeclarations: Map<string, XmlNode>,
   doc: Document,
   feedbackIdentifiersUsed?: Set<string>
 ): GeneratedResponseProcessing {
@@ -238,10 +237,11 @@ function generateSumScoresXml(
 
   // For responses without mapping, we need to create intermediate score variables
   // and condition blocks to set them
+  const intermediateOutcomeDeclarations = new Map<string, XmlNode>();
   for (const id of withoutMapping) {
     // Create outcome declaration for the intermediate score variable
     const scoreId = `${id}_SCORE`;
-    outcomeDeclarations.set(scoreId, createOutcomeDeclaration(scoreId));
+    intermediateOutcomeDeclarations.set(scoreId, createOutcomeDeclaration(scoreId));
 
     responseProcessing.appendChild(createScoreConditionForUnmapped(id, doc));
   }
@@ -269,6 +269,7 @@ function generateSumScoresXml(
       value: hasScoreRule ? effectiveMaximumScore(maximumScore, inferredMaximumScore, floored) : null,
     },
     calculatedMaximumScore: effectiveMaximumScore(undefined, inferredMaximumScore, floored),
+    intermediateOutcomeDeclarations,
   };
 }
 

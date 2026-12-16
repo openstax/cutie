@@ -1,6 +1,24 @@
 import type { Descendant } from 'slate';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { DocumentMetadata, ResponseProcessingConfig } from '../types.js';
 import { serializeSlateToQti, serializeSlateToXml } from './slateToXml.js';
+import { parseXmlToSlate } from './xmlToSlate.js';
+
+// Core throws on an item it can't score. Stand in for that with an entry without a map-key.
+vi.mock('@openstax/cutie-core', async (importOriginal) => {
+  const core = await importOriginal<typeof import('@openstax/cutie-core')>();
+  const failing = <A extends unknown[], R>(read: (doc: Document, ...args: A) => R) => (doc: Document, ...args: A): R => {
+    if (doc.querySelector('qti-map-entry:not([map-key])')) throw new Error('unreadable mapping');
+    return read(doc, ...args);
+  };
+  return {
+    ...core,
+    inferExpressionMaxScore: failing(core.inferExpressionMaxScore),
+    inferResponseMaxScore: failing(core.inferResponseMaxScore),
+    getResponseFullCredit: failing(core.getResponseFullCredit),
+    canMappingBeNegative: failing(core.canMappingBeNegative),
+  };
+});
 
 describe('serializeSlateToQti', () => {
   describe('new document creation', () => {
@@ -511,5 +529,71 @@ describe('serializeSlateToXml', () => {
       expect(xml).toContain('xmlns=');
       expect(xml).toContain('</qti-item-body>');
     });
+  });
+});
+
+describe('serializeSlateToQti: response processing that cannot be regenerated', () => {
+  const NS = 'http://www.imsglobal.org/xsd/imsqtiasi_v3p0';
+  const LOADED_RP = '<qti-response-processing><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">7</qti-base-value></qti-set-outcome-value></qti-response-processing>';
+  const item = (entry: string, extra = '') => `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="${NS}" identifier="i" title="t">
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier">
+    <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
+    <qti-mapping default-value="0">${entry}<qti-map-entry map-key="B" mapped-value="1"/></qti-mapping>
+  </qti-response-declaration>
+  ${extra ? '<qti-response-declaration identifier="OTHER" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>A</qti-value></qti-correct-response></qti-response-declaration>' : ''}
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="2">
+    <qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice>
+  </qti-choice-interaction>${extra ? '<qti-choice-interaction response-identifier="OTHER" max-choices="1"><qti-simple-choice identifier="A">A</qti-simple-choice></qti-choice-interaction>' : ''}</qti-item-body>
+  ${LOADED_RP}
+</qti-assessment-item>`;
+  const BAD = '<qti-map-entry mapped-value="1"/>';
+  const serializeIn = (xml: string, config: ResponseProcessingConfig) => {
+    const nodes = parseXmlToSlate(xml);
+    (nodes[0] as DocumentMetadata).responseProcessing = config;
+    return serializeSlateToQti(nodes, xml);
+  };
+
+  it.each(['sumScores', 'allCorrect'] as const)('keeps the loaded response processing in %s mode', (mode) => {
+    const result = serializeIn(item(BAD), { mode });
+    expect(result.errors?.map((e) => e.message)).toContain(
+      'Couldn\'t regenerate response processing: unreadable mapping');
+    expect(result.xml).toContain('<qti-base-value base-type="float">7</qti-base-value>');
+    expect(result.xml).toContain(BAD);
+    expect(result.xml).not.toMatch(/_SCORE/);
+  });
+
+  it('adds no intermediate score declaration when the throw comes after it is made', () => {
+    const result = serializeIn(item(BAD, 'other'), { mode: 'sumScores', scoreOffset: -1 });
+    expect(result.errors?.length).toBe(1);
+    expect(result.xml).not.toMatch(/OTHER_SCORE/);
+  });
+
+  it('reports no errors for a valid mapping', () => {
+    const good = item('<qti-map-entry map-key="A" mapped-value="1"/>');
+    expect(serializeIn(good, { mode: 'sumScores' }).errors).toBeUndefined();
+    expect(serializeIn(good, { mode: 'allCorrect' }).errors).toBeUndefined();
+    const two = serializeIn(item('<qti-map-entry map-key="A" mapped-value="1"/>', 'other'), { mode: 'sumScores', scoreOffset: -1 });
+    expect(two.errors).toBeUndefined();
+    expect(two.xml).toMatch(/OTHER_SCORE/);
+  });
+
+  it('keeps the declarations saved with the response processing it keeps', () => {
+    const loaded = item('<qti-map-entry map-key="A" mapped-value="1"/>', 'other');
+    const nodes = parseXmlToSlate(loaded);
+    (nodes[0] as DocumentMetadata).responseProcessing = { mode: 'sumScores' };
+    const saved = serializeSlateToQti(nodes, loaded);
+    expect(saved.xml).toMatch(/OTHER_SCORE/);
+
+    // The next edit breaks the mapping
+    const broken = parseXmlToSlate(item(BAD, 'other'));
+    (broken[0] as DocumentMetadata).responseProcessing = { mode: 'sumScores' };
+    const result = serializeSlateToQti(broken, saved.xml);
+    expect(result.errors?.length).toBe(1);
+    const part = (xml: string, tag: string) => xml.match(new RegExp(`<${tag}[\\s\\S]*?</${tag}>`, 'g'));
+    expect(part(result.xml, 'qti-outcome-declaration')).toEqual(part(saved.xml, 'qti-outcome-declaration'));
+    expect(part(result.xml, 'qti-outcome-declaration')!.join()).toMatch(/MAXSCORE[\s\S]*OTHER_SCORE|OTHER_SCORE[\s\S]*MAXSCORE/);
+    expect(part(result.xml, 'qti-response-processing')).toEqual(part(saved.xml, 'qti-response-processing'));
   });
 });
