@@ -145,6 +145,15 @@ describe('processing that gives a variable a value of another type or cardinalit
     await expect(submitValues({ RESPONSE: 'x' }, state, xml)).rejects.toThrow('Variable "N": expected a value of multiple cardinality');
   });
 
+  test.each([[['A B']], [['A B', 'C D']]])('throws when a single directedPair outcome is given the multiple directedPair response %j', async (members) => {
+    const xml = item(
+      response('directedPair', '', 'multiple') + outcome('N', 'directedPair'),
+      processing(set('outcome-value', 'N', '<qti-variable identifier="RESPONSE"/>'))
+    );
+    const { state } = await beginAttempt(xml);
+    await expect(submitValues({ RESPONSE: members }, state, xml)).rejects.toThrow(/Variable "N": .* isn't a valid directedPair/);
+  });
+
   test('throws where a file variable is given a value, which is not supported', async () => {
     const value = 'values of base type file aren\'t supported';
     const defaulted = item(outcome('F', 'file', 'x'), '');
