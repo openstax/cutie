@@ -104,7 +104,8 @@ describe('responseProcessingGenerator', () => {
       identifier: string,
       mappedValue: string,
       mappingAttributes: Record<string, string> = {},
-      cardinality = 'single'
+      cardinality = 'single',
+      mapKey = 'correct'
     ): XmlNode => ({
       tagName: 'qti-response-declaration',
       attributes: { identifier, cardinality, 'base-type': 'identifier' },
@@ -113,7 +114,7 @@ describe('responseProcessingGenerator', () => {
         attributes: { 'default-value': '0', ...mappingAttributes },
         children: [{
           tagName: 'qti-map-entry',
-          attributes: { 'map-key': 'correct', 'mapped-value': mappedValue },
+          attributes: { 'map-key': mapKey, 'mapped-value': mappedValue },
           children: [],
         }],
       }],
@@ -186,7 +187,7 @@ describe('responseProcessingGenerator', () => {
     it('should leave the maximum unknown when it cannot be inferred', () => {
       // A pairing response: its maximum depends on the interaction, so isn't inferred
       const pairs: XmlNode = {
-        ...mapped('A', '1', {}, 'multiple'),
+        ...mapped('A', '1', {}, 'multiple', 'C1 G1'),
         attributes: { identifier: 'A', cardinality: 'multiple', 'base-type': 'directedPair' },
       };
       const { generated } = generateSumScores({ mode: 'sumScores', scoreOffset: 1 }, [pairs]);

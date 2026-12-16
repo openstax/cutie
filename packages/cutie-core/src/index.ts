@@ -1,6 +1,7 @@
 /* spell-checker: ignore inlines */
 import { isAdaptive } from './lib/adaptive.js';
 import { AttemptResult, completeTurn, presentState } from './lib/attemptTurn.js';
+import { checkAuthoredValues } from './lib/checkAuthoredValues.js';
 import {
   collectAssetReferences,
   uniqueAssetUrls,
@@ -43,7 +44,7 @@ import { parseQtiDocument } from './utils/dom.js';
  * @param options - Delivery options the attempt is fixed to for its life;
  *   recorded, defaults filled in, in `state.options`
  * @returns Promise resolving to initial state and sanitized template XML
- * @throws When the item has an invalid `show-hide`, or feedback missing a required attribute
+ * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, or authored text that isn't a value of its type
  *
  * @example
  * ```typescript
@@ -61,7 +62,10 @@ export async function beginAttempt(
   // Initialize state by processing template declarations and template processing
   const state = initializeState(itemDoc, resolveDeliveryOptions(options));
 
-  return presentState(instantiateTemplate(itemDoc, state), state, processing);
+  const instance = instantiateTemplate(itemDoc, state);
+  checkAuthoredValues(instance);
+
+  return presentState(instance, state, processing);
 }
 
 /**
@@ -208,7 +212,7 @@ export async function setScore(
  * @param processing - Optional processing options (e.g., asset resolver)
  * @param options - Preview options
  * @returns Promise resolving to the sanitized preview XML
- * @throws When the item has an invalid `show-hide`, or feedback missing a required attribute
+ * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, or authored text that isn't a value of its type
  *
  * @example
  * ```typescript
@@ -223,10 +227,12 @@ export async function renderPreview(
 ): Promise<string> {
   const itemDoc = parseQtiDocument(itemXml);
   const state = initializeState(itemDoc, resolveDeliveryOptions({ shuffleOverride: 'never' }));
+  const instance = instantiateTemplate(itemDoc, state);
+  checkAuthoredValues(instance);
   const allFeedback = !options?.compact && !isAdaptive(itemDoc);
 
   return serializeTemplate(
-    buildPreviewDocument(instantiateTemplate(itemDoc, state), state, allFeedback),
+    buildPreviewDocument(instance, state, allFeedback),
     processing
   );
 }
@@ -319,7 +325,7 @@ export { deriveMaxScore, inferExpressionMaxScore, inferResponseMaxScore, parseNu
 export { getResponseFullCredit } from './lib/evaluateResponses.js';
 export { canMappingBeNegative } from './lib/responseDeclarations.js';
 export { roundScore } from './lib/scoreUtils.js';
-export { parseFloatLexical, parseNumber, splitDirectedPair } from './utils/typeParser.js';
+export { isReadableValue, parseFloatLexical, parseNumber, splitDirectedPair } from './utils/typeParser.js';
 
 // Re-export types for convenience
 export type { AttemptResult } from './lib/attemptTurn.js';

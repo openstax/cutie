@@ -1,4 +1,6 @@
+import { useId } from 'react';
 import type { Path } from 'slate';
+import { PropertyError } from '../../components/properties/PropertyError.js';
 import { PropertyField } from '../../components/properties/PropertyField.js';
 import { ToggleableFormSection } from '../../components/properties/ToggleableFormSection.js';
 import { MappingMetadataFields } from '../../components/properties/MappingMetadataFields.js';
@@ -11,6 +13,7 @@ import {
   removeCorrectResponse,
   addEmptyCorrectResponse,
   updateIdentifier,
+  getBaseType,
   getResponseDeclAttribute,
   updateDeclAttribute,
   removeDeclAttribute,
@@ -24,6 +27,7 @@ import {
   type MappingMetadata,
   type MapEntry,
 } from '../../utils/mappingDeclaration.js';
+import { numericWarning } from '../../utils/numericValues.js';
 
 const COMPARISON_MODE_OPTIONS = [
   { value: 'canonical', label: "Canonical (default) - order doesn't matter" },
@@ -48,8 +52,12 @@ export function ExtendedTextPropertiesPanel({
   const attrs = element.attributes;
   const responseDecl = element.responseDeclaration;
 
+  const baseType = getBaseType(responseDecl);
   const correctValue = getCorrectValue(responseDecl);
   const hasCorrectAnswer = hasCorrectResponse(responseDecl);
+  const correctValueId = useId();
+  const correctValueErrorId = useId();
+  const correctValueWarning = numericWarning(baseType, correctValue, 'Correct value');
 
   // Formula mode state
   const isFormulaMode = getResponseDeclAttribute(responseDecl, 'data-response-type') === 'formula';
@@ -176,14 +184,18 @@ export function ExtendedTextPropertiesPanel({
         onToggle={handleToggleCorrectAnswer}
       >
         <div className="property-field">
-          <label className="property-label">Correct value</label>
+          <label className="property-label" htmlFor={correctValueId}>Correct value</label>
           <textarea
+            id={correctValueId}
             className="property-textarea"
             value={correctValue}
             onChange={(e) => handleCorrectValueChange(e.target.value)}
             placeholder="Enter correct answer"
             rows={4}
+            aria-invalid={correctValueWarning ? true : undefined}
+            aria-describedby={correctValueWarning && correctValueErrorId}
           />
+          <PropertyError id={correctValueErrorId} message={correctValueWarning} />
         </div>
       </ToggleableFormSection>
 
@@ -229,6 +241,7 @@ export function ExtendedTextPropertiesPanel({
               placeholder="Response value"
             />
           )}
+          keyWarning={(mapKey, label) => numericWarning(baseType, mapKey, label)}
           onAddEntry={handleAddMappingEntry}
           addButtonLabel="Add response mapping"
         />

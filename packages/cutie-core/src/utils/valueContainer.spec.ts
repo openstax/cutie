@@ -24,6 +24,14 @@ describe('readValueContainer', () => {
     expect(roundTrip('single', 'integer', 4)).toBe(4);
     expect(roundTrip('multiple', 'identifier', ['A', 'B'])).toEqual(['A', 'B']);
     expect(roundTrip('ordered', 'float', [2.5, 1])).toEqual([2.5, 1]);
+    expect(roundTrip('multiple', 'boolean', [true, false])).toEqual([true, false]);
+    expect(roundTrip('single', 'point', '10 20')).toBe('10 20');
+  });
+
+  test('reads NULL members as none', () => {
+    expect(roundTrip('single', 'integer', null)).toBeNull();
+    expect(roundTrip('multiple', 'integer', [1, null])).toEqual([1]);
+    expect(roundTrip('ordered', 'string', [''])).toEqual([]);
   });
 
   test('returns undefined without the container', () => {

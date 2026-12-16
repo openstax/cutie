@@ -33,6 +33,8 @@ interface MapEntryListProps {
   addButtonLabel?: string;
   /** What a row's key is called in its warnings */
   keyName?: string;
+  /** Gives the warning for a key that isn't valid, naming it with the label */
+  keyWarning?: (mapKey: string, label: string) => string | undefined;
 }
 
 /**
@@ -47,6 +49,7 @@ export function MapEntryList({
   onAddEntry,
   addButtonLabel = 'Add entry',
   keyName = 'response',
+  keyWarning,
 }: MapEntryListProps): React.JSX.Element {
   useStyle('map-entry-list', MAP_ENTRY_LIST_STYLES);
 
@@ -83,6 +86,7 @@ export function MapEntryList({
           entry={entry}
           index={index}
           keyName={keyName}
+          keyWarning={keyWarning}
           responseDisplay={responseDisplay}
           onResponseChange={(value) => handleResponseChange(index, value)}
           onPointsChange={(value) => handlePointsChange(index, value)}
@@ -105,6 +109,7 @@ interface MapEntryRowProps {
   entry: MapEntry;
   index: number;
   keyName: string;
+  keyWarning: MapEntryListProps['keyWarning'];
   responseDisplay: ResponseDisplay;
   onResponseChange: (value: string) => void;
   onPointsChange: (value: string) => void;
@@ -119,6 +124,7 @@ function MapEntryRow({
   entry,
   index,
   keyName,
+  keyWarning: warnKey,
   responseDisplay,
   onResponseChange,
   onPointsChange,
@@ -134,8 +140,9 @@ function MapEntryRow({
     read: (input) => readDouble(input, pointsLabel),
     describeSaved: (saved) => describeSavedDouble(pointsLabel, saved),
   });
-  // Only an absent key is flagged: an empty one is a valid xs:normalizedString
-  const keyWarning = entry.mapKey === undefined ? `${labelBase} ${keyName} is missing.` : undefined;
+  // An empty key isn't flagged as missing: it's a valid xs:normalizedString
+  const keyLabel = `${labelBase} ${keyName}`;
+  const keyWarning = entry.mapKey === undefined ? `${keyLabel} is missing.` : warnKey?.(entry.mapKey, keyLabel);
   const pointsWarning = points.warning
     ?? (entry.mappedValue === undefined ? doubleMessages(pointsLabel).missing : undefined);
   const message = [keyWarning, pointsWarning].filter(Boolean).join(' ');

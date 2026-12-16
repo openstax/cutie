@@ -3,7 +3,7 @@ import { AttemptState, FeedbackIdentity, ProcessingOptions } from '../types.js';
 import { copyAttributes } from '../utils/dom.js';
 import { isNullValue } from '../utils/nullValue.js';
 import { formatValue } from '../utils/typeParser.js';
-import { createValueContainer } from '../utils/valueContainer.js';
+import { createValueContainer, normalizeValueContainer } from '../utils/valueContainer.js';
 import {
   finishContent,
   PREVIEW_ATTRIBUTE,
@@ -550,7 +550,10 @@ function sanitizeResponseDeclarations(
     // processing set to NULL) leaves no default. A response with no value yet
     // (nothing submitted, or an adaptive item's fresh try) keeps the authored one.
     const responseValue = variables[identifier];
-    if (responseValue === undefined) continue;
+    if (responseValue === undefined) {
+      normalizeValueContainer(declaration, 'qti-default-value');
+      continue;
+    }
 
     for (const existing of Array.from(declaration.getElementsByTagName('qti-default-value'))) {
       existing.parentNode?.removeChild(existing);

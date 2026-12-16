@@ -1208,19 +1208,22 @@ describe('deriveMaxScore', () => {
     // B_SCORE is set to at most 1, so a starting value d gives 3 + max(d, 1)
     test.each([
       ['trims whitespace around the default', 'cardinality="single" base-type="float"', '<qti-value> 2 </qti-value>', 5],
-      ['reads an integer default as an integer', 'cardinality="single" base-type="integer"', '<qti-value>2.5</qti-value>', 5],
-      ['makes no guess for a default with trailing junk', 'cardinality="single" base-type="float"', '<qti-value>3abc</qti-value>', null],
+      ['reads an integer default as an integer', 'cardinality="single" base-type="integer"', '<qti-value>+02</qti-value>', 5],
+      ['makes no guess for an empty default', 'cardinality="single" base-type="integer"', '<qti-value/>', null],
       ['makes no guess without a base-type', 'cardinality="single"', '<qti-value>9</qti-value>', null],
       ['makes no guess for an unknown cardinality', 'cardinality="Single" base-type="float"', '<qti-value>9</qti-value>', null],
       ['makes no guess for a non-numeric outcome without a default', 'cardinality="single" base-type="identifier"', '', null],
       ['makes no guess for multiple cardinality', 'cardinality="multiple" base-type="float"', '<qti-value>9</qti-value><qti-value>1</qti-value>', null],
       ['makes no guess for record cardinality', 'cardinality="record"', '<qti-value field-identifier="x" base-type="float">9</qti-value>', null],
       ['makes no guess for a non-numeric base-type', 'cardinality="single" base-type="identifier"', '<qti-value>7</qti-value>', null],
-      ['makes no guess for a default that is not a number', 'cardinality="single" base-type="float"', '<qti-value>abc</qti-value>', null],
     ])('starting value: %s', (_name, attributes, values, expected) => {
       const defaultValue = values && `<qti-default-value>${values}</qti-default-value>`;
       const declaration = `<qti-outcome-declaration identifier="B_SCORE" ${attributes}>${defaultValue}</qti-outcome-declaration>`;
       expect(inferMaxScore(variableItem(declaration, conditional(float('1'), float('0'))))).toBe(expected);
+    });
+
+    test('makes no guess when an integer constant assigned is not an integer', () => {
+      expect(inferMaxScore(variableItem('', conditional('<qti-base-value base-type="integer">2.5</qti-base-value>', float('0'))))).toBeNull();
     });
 
     test('makes no guess when the outcome is also set by a lookup table', () => {

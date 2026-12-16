@@ -165,8 +165,8 @@ doesn't wrap them:
 
 - The gap match correct-pairing selects, labelled "Gap {id} ="
   (`interactions/gapMatch/PropertiesPanel.tsx`).
-- Text entry's Response type and Correct value, and extended text's Correct
-  value and Comparison mode (`interactions/*/PropertiesPanel.tsx`).
+- Text entry's Response type, and extended text's Comparison mode
+  (`interactions/*/PropertiesPanel.tsx`).
 - Each inline choice's ID and Text (`interactions/inlineChoice/PropertiesPanel.tsx`).
 - The feedback condition, "Show this feedback when:"
   (`elements/feedback/IdentifierSelector.tsx`), and the image panel's Replace
@@ -222,7 +222,10 @@ are controlled `type="number"` inputs. A number input shows text it can't read
 as a number, such as `INF` or `1.5abc`, as empty.
 
 **Impact:** the author sees an empty field for a value the item has, and isn't
-told why. Typing into it replaces the value.
+told why. Typing into it replaces the value. An integer or float that isn't a
+number now gets a warning, but its text still isn't shown. A valid value the input
+can't show, such as `+2` for an integer or `INF` for a float, still looks empty
+with no note.
 
 **Suggested fix:** use the mapping fields' pattern (`useNumberInput` in
 `components/properties/`). Keep the saved text apart from the input, show a note

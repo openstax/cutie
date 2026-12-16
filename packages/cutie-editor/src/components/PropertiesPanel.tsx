@@ -220,6 +220,10 @@ const PROPERTIES_PANEL_FORM_STYLES = `
     box-sizing: border-box;
   }
 
+  .property-textarea[aria-invalid="true"] {
+    border-color: #d32f2f;
+  }
+
   .property-input:focus,
   .property-select:focus,
   .property-textarea:focus {

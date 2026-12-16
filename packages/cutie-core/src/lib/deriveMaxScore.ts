@@ -1,5 +1,5 @@
 import { findAncestor, getChildElements } from '../utils/dom.js';
-import { finiteNumber, parseNumber } from '../utils/typeParser.js';
+import { finiteNumber, parseLexical, parseNumber } from '../utils/typeParser.js';
 import { initialOutcomeValue } from '../utils/valueContainer.js';
 import { findInteraction } from './interactions/index.js';
 import {
@@ -204,13 +204,14 @@ function inferMappingMaximum(itemDoc: Document, identifier: string): number | nu
 }
 
 /**
- * Parse a float or integer qti-base-value, or return null if the element isn't one
+ * Parse a float or integer qti-base-value, or return null if the element isn't
+ * one, or doesn't hold a finite value of its type. Never throws.
  */
 export function parseNumericBaseValue(element: Element): number | null {
   if (element.localName !== 'qti-base-value') return null;
   const baseType = element.getAttribute('base-type');
   if (baseType !== 'float' && baseType !== 'integer') return null;
-  return parseNumber(element.textContent ?? '');
+  return finiteNumber(parseLexical(element.textContent ?? '', baseType));
 }
 
 /**

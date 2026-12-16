@@ -1,9 +1,7 @@
 /* spell-checker: ignore multiset */
 /**
  * Whether two floats are the same value, counting NaN as the same as NaN (and 0
- * as -0). deepEqual deliberately differs on NaN: malformed authored text is also
- * stored as NaN, so treating NaN as equal there would let a submitted NaN match
- * a broken answer key.
+ * as -0). deepEqual differs on NaN, as == does.
  */
 export function sameFloat(a: number, b: number): boolean {
   return a === b || (Number.isNaN(a) && Number.isNaN(b));

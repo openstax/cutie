@@ -1,11 +1,12 @@
 import { childElementsNamed } from './dom.js';
-import { formatValue, parseValue } from './typeParser.js';
+import { isNullValue } from './nullValue.js';
+import { canonicalValue, formatValue, parseValue } from './typeParser.js';
 
 /**
  * Creates a value container (e.g. qti-default-value, qti-correct-response)
  * holding one qti-value per value: one for single cardinality, one per member
- * for multiple or ordered. Numbers are written in XSD lexical form, so
- * readValueContainer reads them back.
+ * for multiple or ordered. Numbers are written in XSD lexical form and NULL as
+ * empty text, so readValueContainer reads them back.
  */
 export function createValueContainer(doc: Document, tagName: string, value: unknown): Element {
   const container = doc.createElement(tagName);
@@ -13,11 +14,30 @@ export function createValueContainer(doc: Document, tagName: string, value: unkn
 
   for (const val of values) {
     const valueElement = doc.createElement('qti-value');
-    valueElement.textContent = formatValue(val);
+    valueElement.textContent = isNullValue(val) ? '' : formatValue(val);
     container.appendChild(valueElement);
   }
 
   return container;
+}
+
+/**
+ * Rewrites the text of a declaration's value container in place, in canonical
+ * form (see canonicalValue), as everything else the client compares it with is.
+ * The base-type of each qti-value is the one readValueContainer reads it with.
+ * Types canonicalValue leaves alone stay as written: reading and rewriting
+ * would trim strings, turn 1.50 into 1.5 and break records.
+ */
+export function normalizeValueContainer(declaration: Element, containerTag: string): void {
+  const container = childElementsNamed(declaration, containerTag)[0];
+  if (!container) return;
+
+  const isRecord = declaration.getAttribute('cardinality') === 'record';
+  const declaredBaseType = declaration.getAttribute('base-type');
+  for (const value of childElementsNamed(container, 'qti-value')) {
+    const baseType = isRecord ? value.getAttribute('base-type') : declaredBaseType;
+    if (baseType) value.textContent = canonicalValue(value.textContent ?? '', baseType);
+  }
 }
 
 /**
@@ -26,29 +46,38 @@ export function createValueContainer(doc: Document, tagName: string, value: unkn
  * one value for single, an array for multiple or ordered, and for record an
  * object keyed by each qti-value's field-identifier, parsed with its own
  * base-type (QTI 3 Information Model §5.41, §7.46). Returns undefined when
- * the declaration has no such container.
+ * the declaration has no such container, or no base-type and no fallback for it.
  */
-export function readValueContainer(declaration: Element, containerTag: string): unknown | undefined {
+export function readValueContainer(
+  declaration: Element,
+  containerTag: string,
+  fallbackBaseType?: string
+): unknown | undefined {
   const container = childElementsNamed(declaration, containerTag)[0];
   if (!container) return undefined;
 
   const cardinality = declaration.getAttribute('cardinality') || 'single';
-  const baseType = declaration.getAttribute('base-type');
+  const baseType = declaration.getAttribute('base-type') || fallbackBaseType;
   const valueElements = childElementsNamed(container, 'qti-value');
+
+  const parse = (element: Element, type: string) => parseValue(element.textContent || '', type, element);
 
   switch (cardinality) {
     case 'single':
-      return valueElements[0] && baseType ? parseValue(valueElements[0].textContent || '', baseType) : undefined;
+      return valueElements[0] && baseType ? parse(valueElements[0], baseType) : undefined;
     case 'multiple':
     case 'ordered':
-      return baseType ? valueElements.map((element) => parseValue(element.textContent || '', baseType)) : [];
+      // A container holds no NULL members
+      return baseType
+        ? valueElements.map((element) => parse(element, baseType)).filter((member) => !isNullValue(member))
+        : [];
     case 'record': {
       const record: Record<string, unknown> = {};
       for (const element of valueElements) {
         const fieldIdentifier = element.getAttribute('field-identifier');
         const fieldBaseType = element.getAttribute('base-type');
         if (fieldIdentifier && fieldBaseType) {
-          record[fieldIdentifier] = parseValue(element.textContent || '', fieldBaseType);
+          record[fieldIdentifier] = parse(element, fieldBaseType);
         }
       }
       return record;
