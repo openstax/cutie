@@ -43,6 +43,7 @@ import { parseQtiDocument } from './utils/dom.js';
  * @param options - Delivery options the attempt is fixed to for its life;
  *   recorded, defaults filled in, in `state.options`
  * @returns Promise resolving to initial state and sanitized template XML
+ * @throws When the item has an invalid `show-hide`, or feedback missing a required attribute
  *
  * @example
  * ```typescript
@@ -207,6 +208,7 @@ export async function setScore(
  * @param processing - Optional processing options (e.g., asset resolver)
  * @param options - Preview options
  * @returns Promise resolving to the sanitized preview XML
+ * @throws When the item has an invalid `show-hide`, or feedback missing a required attribute
  *
  * @example
  * ```typescript

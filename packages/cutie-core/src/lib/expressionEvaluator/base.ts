@@ -2,6 +2,7 @@
  * Base value and variable operators
  */
 
+import { requireAttribute } from '../../utils/dom.js';
 import { parseFloatLexical, parseInteger, parseValue, trimXmlWhitespace } from '../../utils/typeParser.js';
 
 /**
@@ -91,10 +92,7 @@ export function requiredAttribute(
   resolve: AttributeResolver,
   variables: Record<string, unknown>
 ): number | null {
-  if (!element.hasAttribute(name)) {
-    throw new Error(`<${element.localName}> requires a ${name} attribute`);
-  }
-  return resolve(element.getAttribute(name)!, variables);
+  return resolve(requireAttribute(element, name), variables);
 }
 
 /**

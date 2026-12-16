@@ -3,6 +3,8 @@
  * content (fixed for the attempt) and feedback (driven by outcomes).
  */
 
+import { requireAttribute } from '../utils/dom.js';
+
 /**
  * Applies template-controlled visibility (QTI 3 Information Model: TemplateBlock
  * §5.145, TemplateInline §5.155, and the choices, gaps and hotspot choices that carry
@@ -104,9 +106,7 @@ export function checkVisibilityAttributes(root: Element): void {
     if (element.localName === 'qti-modal-feedback') required.push('show-hide');
 
     for (const name of required) {
-      if (!element.hasAttribute(name)) {
-        throw new Error(`<${element.localName}> requires a ${name} attribute`);
-      }
+      requireAttribute(element, name);
     }
   }
 

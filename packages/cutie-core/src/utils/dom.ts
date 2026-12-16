@@ -17,6 +17,16 @@ export function parseQtiDocument(xml: string): Document {
 }
 
 /**
+ * An attribute the spec requires: its text, or a throw when the element doesn't have it
+ */
+export function requireAttribute(element: Element, name: string): string {
+  if (!element.hasAttribute(name)) {
+    throw new Error(`<${element.localName}> requires a ${name} attribute`);
+  }
+  return element.getAttribute(name)!;
+}
+
+/**
  * Generator that yields child element nodes (lazy evaluation)
  * More efficient than creating arrays for iteration
  *

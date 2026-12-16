@@ -21,17 +21,6 @@ export function parseRoundingMode(element: Element): RoundingMode {
 }
 
 /**
- * The element's raw figures attribute: an integer or a variable identifier
- * (Table 5.119.2). It is required, so a missing attribute throws.
- */
-export function requireFiguresAttribute(element: Element): string {
-  if (!element.hasAttribute('figures')) {
-    throw new Error(`<${element.localName}> requires a figures attribute`);
-  }
-  return element.getAttribute('figures') ?? '';
-}
-
-/**
  * The number of figures to round to, or null when it can't be used: a
  * variable that is unbound, NULL or not an integer, or a value out of range
  * for the mode. significantFigures needs a positive integer, decimalPlaces an
