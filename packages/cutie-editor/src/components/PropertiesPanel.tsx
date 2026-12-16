@@ -220,16 +220,16 @@ const PROPERTIES_PANEL_FORM_STYLES = `
     box-sizing: border-box;
   }
 
+  .property-textarea[aria-invalid="true"] {
+    border-color: #d32f2f;
+  }
+
   .property-input:focus,
   .property-select:focus,
   .property-textarea:focus {
     outline: none;
     border-color: #2196f3;
     box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.2);
-  }
-
-  .property-textarea[aria-invalid="true"] {
-    border-color: #d32f2f;
   }
 
   .property-select {
