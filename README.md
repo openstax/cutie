@@ -49,6 +49,22 @@ Response and template processing are separated from the presentational layer usi
   and `qti-set-default-value`, kept apart from `variables`. They make the attempt its own clone of an item
   template, taking the place of the declared values
 
+**Typed values**: Each response says what type it is, as `collectResponses()` and `onResponseChange` give it and
+`submitResponse` takes it. The format is that of the QTI 3 Implementation Guide, Appendix C ("JSON Binding
+for QTI variables in PCI"):
+
+| Cardinality | Form | NULL |
+|---|---|---|
+| single | `{ "base": { "float": 2.5 } }` | `{ "base": null }` |
+| multiple, ordered | `{ "list": { "identifier": ["A", "B"] } }` | `{ "list": null }` |
+| record | `{ "record": [{ "name": "x", "base": { "integer": 4 } }] }` | `{ "record": null }` |
+
+- Points and pairs are arrays of two: `{ "base": { "point": [10, 20] } }`, `{ "base": { "directedPair": ["A", "G1"] } }`.
+- JSON has no number for `INF`, `-INF` or `NaN`, so cutie writes them as that text: `{ "base": { "float": "INF" } }`. Floats
+  and durations can be any of them, and integers `INF` or `-INF`.
+- A duration is ISO 8601 text, such as `PT90.5S`. Years and months aren't accepted: they aren't a fixed number of seconds.
+- `submitResponse` throws a `ResponseValidationError` for a value that doesn't have the type its response declares.
+
 ### Benefits
 
 - **Platform flexibility**: XML intermediate format enables alternative renderers (native mobile apps, PDF generation, accessibility tools)
@@ -358,9 +374,9 @@ its own, so the client only ever sees what core computed:
 
 ### Response changes (`onResponseChange`)
 
-`mountItem` accepts an `onResponseChange` callback, called with the current raw responses, before validation, on
+`mountItem` accepts an `onResponseChange` callback, called with the current responses, before validation, on
 every learner edit (including each keystroke), and never when values are restored or re-rendered. It shows no
-validation messages. Hosts that want debouncing do it themselves.
+validation messages. For a numeric response, text that isn't a number yet reads as NULL. Hosts that want debouncing do it themselves.
 
 ### Interaction state (`interactionState`)
 

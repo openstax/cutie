@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ItemStateImpl } from '../../../state/itemState.js';
+import { plainResponses } from '../../../testing/plainValues.js';
 import { announce } from '../../../utils/liveRegion.js';
 import { createIdScope } from '../../idScope.js';
 import { registry } from '../../registry.js';
@@ -672,7 +673,7 @@ describe('gapMatchInteraction', () => {
       target.dispatchEvent(event);
       return event.defaultPrevented;
     };
-    const response = (id = 'R1') => itemState.collectAll().responses[id];
+    const response = (id = 'R1') => plainResponses(itemState.collectAll().responses)[id];
 
     afterEach(() => {
       containers.splice(0).forEach((el) => el.remove());
@@ -779,7 +780,7 @@ describe('gapMatchInteraction', () => {
     const press = (element: HTMLElement, key: string) => {
       element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
     };
-    const response = () => itemState.collectAll().responses.R1;
+    const response = () => plainResponses(itemState.collectAll().responses).R1;
 
     afterEach(() => {
       container.remove();
@@ -937,7 +938,7 @@ describe('gapMatchInteraction', () => {
       `;
       const container = document.createElement('div');
       container.appendChild(transformInteraction(createQtiDocument(qti), itemState));
-      expect(itemState.collectAll().responses.R1).toEqual(['A G2']);
+      expect(plainResponses(itemState.collectAll().responses).R1).toEqual(['A G2']);
     });
 
     it('drops a click selection\'s highlights when another choice is dragged', () => {
@@ -1150,7 +1151,7 @@ describe('gapMatchInteraction', () => {
         container.querySelector<HTMLElement>('.cutie-gap-text[data-identifier="AB"]')!.click();
         container.querySelector<HTMLElement>('.cutie-gap[data-identifier="GE"]')!.click();
 
-        expect(itemState.collectAll().responses.R1).toEqual(['AB GE']);
+        expect(plainResponses(itemState.collectAll().responses).R1).toEqual(['AB GE']);
       } finally {
         container.remove();
       }
@@ -1359,7 +1360,7 @@ describe('gapMatchInteraction', () => {
       document.body.appendChild(container);
 
       try {
-        expect(itemState.collectAll().responses.R1).toBeNull();
+        expect(plainResponses(itemState.collectAll().responses).R1).toBeNull();
       } finally {
         container.remove();
       }
@@ -1371,7 +1372,7 @@ describe('gapMatchInteraction', () => {
 
       try {
         place(container, 'ACT1', 'GA1');
-        expect(itemState.collectAll().responses.R1).toBe('ACT1 GA1');
+        expect(plainResponses(itemState.collectAll().responses).R1).toBe('ACT1 GA1');
       } finally {
         container.remove();
       }
@@ -1387,7 +1388,7 @@ describe('gapMatchInteraction', () => {
         place(container, 'PAR1', 'GP1');
 
         // Order follows placement order; scoring treats it as an unordered set.
-        expect(itemState.collectAll().responses.R1).toEqual(['ACT1 GA1', 'ACT2 GA2', 'PAR1 GP1']);
+        expect(plainResponses(itemState.collectAll().responses).R1).toEqual(['ACT1 GA1', 'ACT2 GA2', 'PAR1 GP1']);
       } finally {
         container.remove();
       }
@@ -1400,13 +1401,13 @@ describe('gapMatchInteraction', () => {
       try {
         place(container, 'ACT1', 'GA1');
         place(container, 'PAR1', 'GP1');
-        expect(itemState.collectAll().responses.R1).toEqual(['ACT1 GA1', 'PAR1 GP1']);
+        expect(plainResponses(itemState.collectAll().responses).R1).toEqual(['ACT1 GA1', 'PAR1 GP1']);
 
         // Pick the choice back up and return it to its bank.
         const gap = container.querySelector<HTMLElement>('.cutie-gap[data-identifier="GA1"]')!;
         gap.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
 
-        expect(itemState.collectAll().responses.R1).toEqual(['PAR1 GP1']);
+        expect(plainResponses(itemState.collectAll().responses).R1).toEqual(['PAR1 GP1']);
       } finally {
         container.remove();
       }
@@ -1418,13 +1419,13 @@ describe('gapMatchInteraction', () => {
 
       try {
         place(container, 'ACT1', 'GA1');
-        expect(itemState.collectAll().responses.R1).toEqual(['ACT1 GA1']);
+        expect(plainResponses(itemState.collectAll().responses).R1).toEqual(['ACT1 GA1']);
 
         // Pick up from GA1 and drop into GA2 (same match-group).
         container.querySelector<HTMLElement>('.cutie-gap[data-identifier="GA1"]')!.click();
         container.querySelector<HTMLElement>('.cutie-gap[data-identifier="GA2"]')!.click();
 
-        expect(itemState.collectAll().responses.R1).toEqual(['ACT1 GA2']);
+        expect(plainResponses(itemState.collectAll().responses).R1).toEqual(['ACT1 GA2']);
       } finally {
         container.remove();
       }
@@ -1440,7 +1441,7 @@ describe('gapMatchInteraction', () => {
         try {
           place(container, 'ACT1', 'GA1');
           place(container, 'PAR1', 'GP1');
-          expect(itemState.collectAll().responses.R1).toEqual(['ACT1 GA1']);
+          expect(plainResponses(itemState.collectAll().responses).R1).toEqual(['ACT1 GA1']);
         } finally {
           container.remove();
         }

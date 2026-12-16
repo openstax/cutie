@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { beginAttempt, renderPreview, submitResponse } from '../index.js';
+import { beginAttempt, renderPreview } from '../index.js';
+import { submitValues } from '../testing/plainValues.js';
 import { parseQtiDocument } from '../utils/dom.js';
 import { evaluateResponse } from './evaluateResponses.js';
 
@@ -21,7 +22,7 @@ const float = (text: string) => `<qti-base-value base-type="float">${text}</qti-
 
 async function score(xml: string, response: unknown): Promise<unknown> {
   const { state } = await beginAttempt(xml);
-  return (await submitResponse({ RESPONSE: response } as never, state, xml)).state.variables.SCORE;
+  return (await submitValues({ RESPONSE: response }, state, xml)).state.variables.SCORE;
 }
 
 describe('an authored value that is not of its base type', () => {
@@ -52,6 +53,23 @@ describe('an authored value that is not of its base type', () => {
   });
 });
 
+describe('a declaration\'s base type', () => {
+  const declaring = (baseType: string) => item({ other: `<qti-outcome-declaration identifier="X" cardinality="single"${baseType}/>` });
+
+  test.each([
+    ['', 'The declaration of the variable "X" has no base-type'],
+    [' base-type="Float"', 'The declaration of the variable "X" has the base-type "Float", which isn\'t a QTI base type'],
+  ])('%j stops an attempt and a preview from starting', async (baseType, message) => {
+    await expect(beginAttempt(declaring(baseType))).rejects.toThrow(message);
+    await expect(renderPreview(declaring(baseType))).rejects.toThrow(message);
+  });
+
+  test('can be file, though its values are not supported', async () => {
+    await expect(beginAttempt(declaring(' base-type="file"'))).resolves.toBeDefined();
+    await expect(renderPreview(declaring(' base-type="file"'))).resolves.toBeDefined();
+  });
+});
+
 describe('scoring by base type', () => {
   test.each([
     ['integer', '+02', '2', 1],
@@ -79,7 +97,7 @@ describe('scoring by base type', () => {
     const xml = item({ response: correct('') }).replace('cardinality="single" base-type="integer"', 'cardinality="multiple" base-type="integer"')
       .replace('<p>x</p>', '<p><qti-text-entry-interaction response-identifier="RESPONSE"/></p>');
     const { state } = await beginAttempt(xml, undefined, { showEvaluation: 'correctResponse' });
-    const result = await submitResponse({ RESPONSE: [] } as never, state, xml);
+    const result = await submitValues({ RESPONSE: [] } as never, state, xml);
     expect(result.state.variables.SCORE).toBe(0);
     expect(result.template).not.toContain('qti-correct-response');
   });
@@ -97,7 +115,7 @@ describe('scoring by base type', () => {
 
   test('an empty map key of a type other than string matches nothing', async () => {
     const xml = item({ response: mapping(' '), processing: template('map_response') });
-    expect(await score(xml, ' ')).toBe(0);
+    expect(await score(xml, '')).toBe(0);
   });
 });
 

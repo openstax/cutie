@@ -4,7 +4,7 @@ import type { IdScope } from './idScope.js';
  * Result returned by a response accessor, including the value and validation state
  */
 export interface ResponseAccessorResult {
-  value: unknown;
+  value: TypedValue;
   valid: boolean;
 }
 
@@ -35,14 +35,43 @@ export interface ResponseAccessorOptions {
 export type ResponseAccessor = (options?: ResponseAccessorOptions) => ResponseAccessorResult;
 
 /**
- * Listener invoked with the current raw value of every response, valid or not
+ * Listener invoked with the current value of every response, valid or not
  */
 export type ResponseChangeListener = (responses: ResponseData) => void;
 
 /**
- * Response data format expected by cutie-core
+ * How a value of each QTI base type an interaction collects is written in a
+ * TypedValue
  */
-export type ResponseData = Record<string, unknown>;
+export interface BaseTypeValues {
+  integer: number;
+  float: number;
+  string: string;
+  identifier: string;
+  pair: [string, string];
+  directedPair: [string, string];
+}
+
+/**
+ * A response's value with its type, the form cutie-core takes: `base` for
+ * single cardinality, `list` for multiple and ordered, each holding the value
+ * under its base type, such as `{ base: { float: 2.5 } }` or
+ * `{ list: { identifier: ['A', 'B'] } }`. null is NULL, the only value
+ * interactions give a record response.
+ *
+ * The format is that of QTI 3 Implementation Guide Appendix C, "JSON Binding
+ * for QTI variables in PCI".
+ */
+export type TypedValue =
+  | { base: { [Type in keyof BaseTypeValues]: { [Key in Type]: BaseTypeValues[Type] } }[keyof BaseTypeValues] | null }
+  | { list: { [Type in keyof BaseTypeValues]: { [Key in Type]: BaseTypeValues[Type][] } }[keyof BaseTypeValues] | null }
+  | { record: null };
+
+/**
+ * The learner's responses, by response identifier, as cutie-core's
+ * submitResponse takes them
+ */
+export type ResponseData = Record<string, TypedValue>;
 
 /**
  * What the learner can do with the interactions:
@@ -89,7 +118,7 @@ export interface StyleManager {
 export interface ItemState {
   // Response collection
   registerResponse(responseIdentifier: string, accessor: ResponseAccessor): void;
-  getResponse(responseIdentifier: string): unknown;
+  getResponse(responseIdentifier: string): TypedValue | undefined;
   collectAll(): CollectResult;
   getResponseIdentifiers(): string[];
   unregisterResponse(responseIdentifier: string): void;

@@ -2,6 +2,8 @@
  * Utility functions for working with QTI response declarations
  */
 
+import type { BaseTypeValues, TypedValue } from '../types.js';
+
 /** Value containers a response declaration can hold, each wrapping qti-value children */
 type DeclarationValueContainer = 'qti-default-value' | 'qti-correct-response';
 
@@ -79,21 +81,80 @@ export function getResponseCardinality(doc: Document | null, responseIdentifier:
   return getResponseDeclaration(doc, responseIdentifier)?.getAttribute('cardinality') || 'single';
 }
 
+function getResponseBaseType(doc: Document | null, responseIdentifier: string): string | null {
+  return getResponseDeclaration(doc, responseIdentifier)?.getAttribute('base-type') ?? null;
+}
+
 /**
- * Shapes an interaction's values as its response declaration holds them, for
- * submission: null for no values, the array for multiple or ordered
- * cardinality, otherwise the one value. Several values for a single response,
- * which only an invalid item allows, stay an array, so cutie-core rejects them
- * rather than the client dropping a selection.
+ * An interaction's values as its response declaration types them, for
+ * submission: a list for multiple or ordered cardinality, otherwise one value.
+ * No values is NULL, the only value sent for a record. Text that isn't a value of a numeric response has no typed
+ * form, so it is left out: the interaction has to report it as invalid (see
+ * numberConstraint).
+ *
+ * Several values for a single response, which only an invalid item allows, stay
+ * a list, so cutie-core rejects them rather than the client dropping a
+ * selection.
  */
-export function toDeclaredShape(
-  doc: Document | null,
-  responseIdentifier: string,
-  values: string[]
-): string | string[] | null {
-  if (values.length === 0) return null;
-  if (isContainer(getResponseCardinality(doc, responseIdentifier))) return values;
-  return values.length === 1 ? values[0]! : values;
+export function typedResponse(doc: Document | null, responseIdentifier: string, values: string[]): TypedValue {
+  const baseType = getResponseBaseType(doc, responseIdentifier);
+  const cardinality = getResponseCardinality(doc, responseIdentifier);
+  if (cardinality === 'record' && values.length === 0) return { record: null };
+  const isList = isContainer(cardinality) || values.length > 1;
+
+  switch (baseType) {
+    case 'integer':
+    case 'float': {
+      const numbers = values.map((text) => parseNumber(text, baseType)).filter((number) => number !== null);
+      return typed(isList, baseType, numbers);
+    }
+    case 'pair':
+    case 'directedPair':
+      return typed(isList, baseType, values.map((pair) => pair.split(' ')));
+    case 'identifier':
+      return typed(isList, baseType, values);
+    default:
+      // A type no interaction collects is sent as the text it is, for cutie-core to reject
+      return typed(isList, 'string', values);
+  }
+}
+
+function typed(isList: boolean, baseType: keyof BaseTypeValues, values: unknown[]): TypedValue {
+  const key = isList ? 'list' : 'base';
+  if (values.length === 0) return { [key]: null } as TypedValue;
+  return { [key]: { [baseType]: isList ? values : values[0] } } as TypedValue;
+}
+
+const DECIMAL_NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i;
+
+/**
+ * The number a learner typed, or null when the text isn't one. For an integer
+ * response any way of writing a whole number is accepted, such as 150.0, as a
+ * number input's own step check does.
+ */
+function parseNumber(text: string, baseType: 'integer' | 'float'): number | null {
+  const number = DECIMAL_NUMBER.test(text) ? Number(text) : NaN;
+  return Number.isFinite(number) && (baseType === 'float' || Number.isInteger(number)) ? number : null;
+}
+
+/** What a typed entry for a numeric response has to be */
+export interface NumberConstraint {
+  baseType: 'integer' | 'float';
+  /** What to tell the learner */
+  text: string;
+  /** Whether trimmed text is such a number, or blank */
+  isMet: (text: string) => boolean;
+}
+
+/** The constraint a response's base type puts on typed text, or null when it isn't numeric */
+export function numberConstraint(doc: Document | null, responseIdentifier: string): NumberConstraint | null {
+  const baseType = getResponseBaseType(doc, responseIdentifier);
+  if (baseType !== 'integer' && baseType !== 'float') return null;
+  return {
+    baseType,
+    text: baseType === 'integer' ? 'Enter a whole number.' : 'Enter a number.',
+    isMet: (text) => text === '' || parseNumber(text, baseType) !== null,
+  };
 }
 
 /**

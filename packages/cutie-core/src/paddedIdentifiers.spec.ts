@@ -1,7 +1,8 @@
 // spell-checker: ignore HIDEME
 import { describe, expect, test } from 'vitest';
+import { submitValues } from './testing/plainValues.js';
 import type { StimulusResolver } from './types.js';
-import { beginAttempt, listItemDependencies, submitResponse } from './index.js';
+import { beginAttempt, listItemDependencies } from './index.js';
 
 /**
  * Identifier attributes are NCNames, which collapse whitespace, so " A " is a
@@ -46,7 +47,7 @@ describe('scoring and feedback', () => {
 
   async function submitA() {
     const { state } = await beginAttempt(scored);
-    return submitResponse({ RESPONSE: 'A' }, state, scored);
+    return submitValues({ RESPONSE: 'A' }, state, scored);
   }
 
   test('a padded qti-set-outcome-value sets the declared outcome', async () => {
@@ -95,7 +96,7 @@ describe('submission', () => {
     const { state, template } = await beginAttempt(bothWays);
     // Submit under the identifier the template gives the interaction, as the client does
     const key = /<qti-choice-interaction response-identifier="([^"]*)"/.exec(template)?.[1] ?? '';
-    const result = await submitResponse({ [key]: ['A'] }, state, bothWays);
+    const result = await submitValues({ [key]: ['A'] }, state, bothWays);
     expect(result.state.variables.SCORE).toBe(1);
   });
 });
@@ -122,7 +123,7 @@ describe('map keys', () => {
     const { state, template } = await beginAttempt(mapped);
     // Submit the identifier as the template gives it, as the client does
     const sent = /<qti-simple-choice identifier="([^"]*)"/.exec(template)?.[1] ?? '';
-    const result = await submitResponse({ RESPONSE: sent }, state, mapped);
+    const result = await submitValues({ RESPONSE: sent }, state, mapped);
     expect(result.state.variables.SCORE).toBe(2);
   });
 });

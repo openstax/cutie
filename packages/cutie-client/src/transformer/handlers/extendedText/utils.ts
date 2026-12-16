@@ -4,8 +4,8 @@ import {
 } from '../../../errors/validationDisplay.js';
 import { addAriaDescribedBy } from '../../../utils/aria.js';
 import { announce } from '../../../utils/liveRegion.js';
-import type { StyleManager, TransformContext } from '../../types.js';
-import { getDefaultValue, toDeclaredShape, toValueList } from '../responseUtils.js';
+import type { StyleManager, TransformContext, TypedValue } from '../../types.js';
+import { getDefaultValue, type NumberConstraint, numberConstraint, toValueList, typedResponse } from '../responseUtils.js';
 
 /**
  * Create the outer container div for an extended-text interaction variant.
@@ -34,15 +34,15 @@ export function initialFieldText(element: Element, responseIdentifier: string): 
 }
 
 /**
- * The value to submit for the one field's text, in the response's declared
- * shape. Text is null when the field counts as empty.
+ * The value to submit for the one field's text, typed as the response is
+ * declared. Text is null when the field counts as empty.
  */
 export function fieldResponse(
   element: Element,
   responseIdentifier: string,
   text: string | null
-): string | string[] | null {
-  return toDeclaredShape(element.ownerDocument, responseIdentifier, text === null ? [] : [text]);
+): TypedValue {
+  return typedResponse(element.ownerDocument, responseIdentifier, text === null ? [] : [text]);
 }
 
 export interface PromptResult {
@@ -72,7 +72,21 @@ export function processPrompt(
   return { element: promptContainer, id: promptId };
 }
 
+/**
+ * Whether the interaction collects a number. Its format and response type are
+ * then beside the point: it is typed as plain text, which is checked.
+ */
+export function isNumeric(element: Element): boolean {
+  return readNumberConstraint(element) !== null;
+}
+
+function readNumberConstraint(element: Element): NumberConstraint | null {
+  return numberConstraint(element.ownerDocument, element.getAttribute('response-identifier') ?? '');
+}
+
 export interface ParsedConstraints {
+  /** What the text of a numeric response has to be, or null when it isn't one */
+  numberFormat: NumberConstraint | null;
   minStrings: number;
   patternMask: string | null;
   patternMessage: string | null;
@@ -84,12 +98,13 @@ export interface ParsedConstraints {
  * Parse constraint attributes from an extended-text interaction element.
  */
 export function parseConstraints(element: Element): ParsedConstraints {
+  const numberFormat = readNumberConstraint(element);
   const minStrings = parseInt(element.getAttribute('min-strings') ?? '0', 10) || 0;
   const patternMask = element.getAttribute('pattern-mask');
   const patternMessage = element.getAttribute('data-patternmask-message');
   const minCharacters = parseMinCharacters(element);
   const maxCharacters = parseMaxCharacters(element);
-  return { minStrings, patternMask, patternMessage, minCharacters, maxCharacters };
+  return { numberFormat, minStrings, patternMask, patternMessage, minCharacters, maxCharacters };
 }
 
 /**
@@ -133,7 +148,7 @@ export interface ConstraintResult {
 }
 
 /**
- * Create constraint message element if min-strings > 0 or pattern-mask is present.
+ * Create constraint message element if the response is numeric or any constraint is present.
  * Returns the constraint message and derived text, or null if no constraints apply.
  */
 export function createConstraintElements(
@@ -141,16 +156,17 @@ export function createConstraintElements(
   id: string,
   styleManager?: StyleManager,
 ): ConstraintResult | null {
-  const { minStrings, patternMask, patternMessage, minCharacters, maxCharacters } = constraints;
+  const { numberFormat, minStrings, patternMask, patternMessage, minCharacters, maxCharacters } = constraints;
   const minStringsText = getMinStringsText(minStrings);
   const minCharactersText = getMinCharactersText(minCharacters);
   const patternText = getPatternText(patternMask, patternMessage);
   const maxCharactersText = getMaxCharactersText(maxCharacters);
 
-  const hasConstraints = minStrings > 0 || !!patternMask || minCharacters !== null || maxCharacters !== null;
+  const hasConstraints = numberFormat !== null || minStrings > 0 || !!patternMask || minCharacters !== null || maxCharacters !== null;
   if (!hasConstraints) return null;
 
-  const initialText = (minCharactersText ?? minStringsText ?? patternText ?? maxCharactersText)!;
+  // The author's own constraints say more than that the response is a number
+  const initialText = (minCharactersText ?? minStringsText ?? patternText ?? maxCharactersText ?? numberFormat?.text)!;
 
   const constraint = createConstraintMessage(
     id,

@@ -42,7 +42,7 @@ import {
   evaluateRepeat,
 } from './containers.js';
 import { evaluateAnd, evaluateAnyN, evaluateNot, evaluateOr } from './logical.js';
-import { evaluateFieldValue, evaluateRecord } from './record.js';
+import { evaluateFieldValue } from './record.js';
 import { evaluatePatternMatch, evaluateStringMatch, evaluateSubstring } from './string.js';
 import type { SubEvaluate } from './types.js';
 import {
@@ -172,8 +172,6 @@ export function evaluateExpression(
       return evaluatePatternMatch(element, itemDoc, variables, subEvaluate);
 
     // Record operators
-    case 'qti-record':
-      return evaluateRecord(element, itemDoc, variables, subEvaluate);
     case 'qti-field-value':
       return evaluateFieldValue(element, itemDoc, variables, subEvaluate);
 

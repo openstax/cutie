@@ -1,4 +1,4 @@
-import { beginAttempt, submitResponse } from '@openstax/cutie-core';
+import { beginAttempt, submitResponse, type TypedValue } from '@openstax/cutie-core';
 import { describe, expect, it } from 'vitest';
 import { xmlNodeToDom } from '../serialization/xmlNode.js';
 import { parseXmlToSlate } from '../serialization/xmlToSlate.js';
@@ -343,10 +343,13 @@ describe('responseProcessingGenerator', () => {
     }
 
     /** Score a submission through cutie-core, as delivery does */
-    async function submit(doc: Document, response: unknown): Promise<Record<string, unknown>> {
+    async function submit(doc: Document, response: string[]): Promise<Record<string, unknown>> {
       const xml = new XMLSerializer().serializeToString(doc);
       const begun = await beginAttempt(xml);
-      const { state } = await submitResponse({ RESPONSE: response }, begun.state, xml);
+      const typed: TypedValue = response[0].includes(' ')
+        ? { list: { directedPair: response.map((pair) => pair.split(' ') as [string, string]) } }
+        : { list: { identifier: response } };
+      const { state } = await submitResponse({ RESPONSE: typed }, begun.state, xml);
       return state.variables;
     }
 

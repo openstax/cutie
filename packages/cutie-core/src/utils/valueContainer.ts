@@ -1,6 +1,7 @@
 import { childElementsNamed } from './dom.js';
 import { isNullValue } from './nullValue.js';
 import { canonicalValue, formatValue, parseValue } from './typeParser.js';
+import type { RecordField } from './typedValue.js';
 
 /**
  * Creates a value container (e.g. qti-default-value, qti-correct-response)
@@ -44,20 +45,20 @@ export function normalizeValueContainer(declaration: Element, containerTag: stri
  * Reads a declaration's value container (e.g. qti-default-value,
  * qti-correct-response) using the declaration's cardinality and base-type:
  * one value for single, an array for multiple or ordered, and for record an
- * object keyed by each qti-value's field-identifier, parsed with its own
- * base-type (QTI 3 Information Model §5.41, §7.46). Returns undefined when
- * the declaration has no such container, or no base-type and no fallback for it.
+ * object of fields keyed by each qti-value's field-identifier, parsed with its
+ * own base-type (QTI 3 Information Model §5.41, §7.46) and keeping it, since
+ * nothing else declares a field's type. Returns undefined when
+ * the declaration has no such container, or no base-type.
  */
 export function readValueContainer(
   declaration: Element,
-  containerTag: string,
-  fallbackBaseType?: string
+  containerTag: string
 ): unknown | undefined {
   const container = childElementsNamed(declaration, containerTag)[0];
   if (!container) return undefined;
 
   const cardinality = declaration.getAttribute('cardinality') || 'single';
-  const baseType = declaration.getAttribute('base-type') || fallbackBaseType;
+  const baseType = declaration.getAttribute('base-type');
   const valueElements = childElementsNamed(container, 'qti-value');
 
   const parse = (element: Element, type: string) => parseValue(element.textContent || '', type, element);
@@ -72,12 +73,13 @@ export function readValueContainer(
         ? valueElements.map((element) => parse(element, baseType)).filter((member) => !isNullValue(member))
         : [];
     case 'record': {
-      const record: Record<string, unknown> = {};
+      const record: Record<string, RecordField | null> = {};
       for (const element of valueElements) {
         const fieldIdentifier = element.getAttribute('field-identifier');
         const fieldBaseType = element.getAttribute('base-type');
         if (fieldIdentifier && fieldBaseType) {
-          record[fieldIdentifier] = parse(element, fieldBaseType);
+          const value = parse(element, fieldBaseType);
+          record[fieldIdentifier] = isNullValue(value) ? null : { baseType: fieldBaseType, value };
         }
       }
       return record;

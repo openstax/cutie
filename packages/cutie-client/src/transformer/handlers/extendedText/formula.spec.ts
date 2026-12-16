@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ItemStateImpl } from '../../../state/itemState.js';
+import { plainResponses } from '../../../testing/plainValues.js';
 import { createIdScope } from '../../idScope.js';
 import { registry } from '../../registry.js';
 import type { TransformContext } from '../../types.js';
@@ -332,16 +333,16 @@ describe('formulaInteraction', () => {
       ['ordered', ['x+1']],
     ])('submits the formula in the shape of a %s response', async (cardinality, expected) => {
       const mathField = await render(cardinality);
-      expect(itemState.collectAll().responses).toEqual({ R1: null });
+      expect(plainResponses(itemState.collectAll().responses)).toEqual({ R1: null });
       mathField.value = 'x+1';
       mathField.dispatchEvent(new Event('input'));
-      expect(itemState.collectAll().responses).toEqual({ R1: expected });
+      expect(plainResponses(itemState.collectAll().responses)).toEqual({ R1: expected });
     });
 
     it.each(['multiple', 'ordered'])('restores the default of a %s response into the field', async (cardinality) => {
       const mathField = await render(cardinality, '<qti-default-value><qti-value>x+1</qti-value></qti-default-value>');
       expect(mathField.value).toBe('x+1');
-      expect(itemState.collectAll().responses).toEqual({ R1: ['x+1'] });
+      expect(plainResponses(itemState.collectAll().responses)).toEqual({ R1: ['x+1'] });
     });
   });
 
@@ -366,7 +367,7 @@ describe('formulaInteraction', () => {
       mathField.dispatchEvent(new Event('input'));
 
       expect(onResponseChange).toHaveBeenCalledTimes(2);
-      expect(onResponseChange.mock.calls.map((c) => c[0])).toEqual([{ R1: 'x' }, { R1: null }]);
+      expect(onResponseChange.mock.calls.map((c) => plainResponses(c[0]))).toEqual([{ R1: 'x' }, { R1: null }]);
       expect(mathField.hasAttribute('aria-invalid')).toBe(false);
       expect(container.querySelector('.cutie-constraint-error')).toBeNull();
     });

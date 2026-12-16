@@ -1,6 +1,7 @@
 /* spell-checker: ignore textbox */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ItemStateImpl } from '../../state/itemState.js';
+import { plainResponses } from '../../testing/plainValues.js';
 import { createIdScope } from '../idScope.js';
 import { registry } from '../registry.js';
 import type { TransformContext } from '../types.js';
@@ -283,7 +284,7 @@ describe('inlineChoiceInteraction', () => {
 
       const result = itemState.collectAll();
       expect(result.valid).toBe(true);
-      expect(result.responses).toEqual({ R1: null });
+      expect(plainResponses(result.responses)).toEqual({ R1: null });
     });
 
     it('returns valid:false when constrained and no selection', () => {
@@ -320,7 +321,7 @@ describe('inlineChoiceInteraction', () => {
 
       const result = itemState.collectAll();
       expect(result.valid).toBe(true);
-      expect(result.responses).toEqual({ R1: 'A' });
+      expect(plainResponses(result.responses)).toEqual({ R1: 'A' });
     });
 
     it('sets aria-invalid on select when invalid', () => {

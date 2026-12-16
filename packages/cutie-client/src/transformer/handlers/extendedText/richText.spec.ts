@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ItemStateImpl } from '../../../state/itemState.js';
+import { plainResponses } from '../../../testing/plainValues.js';
 import { createIdScope } from '../../idScope.js';
 import { registry } from '../../registry.js';
 import type { StyleManager, TransformContext } from '../../types.js';
@@ -288,7 +289,7 @@ describe('richTextInteraction', () => {
 
       // currentHtml starts as empty string, so response should be null
       const result = itemState.collectAll();
-      expect(result.responses).toEqual({ R1: null });
+      expect(plainResponses(result.responses)).toEqual({ R1: null });
     });
 
     it('returns HTML string for non-empty content', async () => {
@@ -307,7 +308,7 @@ describe('richTextInteraction', () => {
       simulateTextChange();
 
       const result = itemState.collectAll();
-      expect(result.responses).toEqual({ R1: '<p>Hello world</p>' });
+      expect(plainResponses(result.responses)).toEqual({ R1: '<p>Hello world</p>' });
     });
   });
 
@@ -329,10 +330,10 @@ describe('richTextInteraction', () => {
       ['ordered', ['<p>Hello</p>']],
     ])('submits the text in the shape of a %s response', async (cardinality, expected) => {
       await render(cardinality);
-      expect(itemState.collectAll().responses).toEqual({ R1: null });
+      expect(plainResponses(itemState.collectAll().responses)).toEqual({ R1: null });
       mockQuillInstance.root.innerHTML = '<p>Hello</p>';
       simulateTextChange();
-      expect(itemState.collectAll().responses).toEqual({ R1: expected });
+      expect(plainResponses(itemState.collectAll().responses)).toEqual({ R1: expected });
     });
 
     it.each(['multiple', 'ordered'])('restores the default of a %s response into the editor', async (cardinality) => {
@@ -507,7 +508,7 @@ describe('richTextInteraction', () => {
 
       const result = itemState.collectAll();
       expect(result.valid).toBe(true);
-      expect(result.responses).toEqual({ R1: null });
+      expect(plainResponses(result.responses)).toEqual({ R1: null });
     });
 
     it('returns valid:false when min-strings constraint is not met', () => {
@@ -1004,7 +1005,7 @@ describe('richTextInteraction', () => {
       simulateTextChange();
 
       expect(onResponseChange).toHaveBeenCalledTimes(2);
-      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: '<p>so</p>' });
+      expect(plainResponses(onResponseChange.mock.lastCall![0])).toEqual({ R1: '<p>so</p>' });
       expect(mockQuillInstance.root.hasAttribute('aria-invalid')).toBe(false);
       expect(container.querySelector('.cutie-constraint-error')).toBeNull();
     });

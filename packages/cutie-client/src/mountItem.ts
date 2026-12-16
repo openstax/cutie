@@ -18,7 +18,8 @@ import { acquireLiveRegions, announce } from './utils/liveRegion.js';
 export interface MountItemOptions extends ThemeOptions {
   /**
    * Called after every learner edit, with the current value of every interaction —
-   * whether or not the response is valid to submit.
+   * whether or not the response is valid to submit. Text that isn't a number
+   * yet, for a numeric response, reads as NULL.
    */
   onResponseChange?: (responses: ResponseData) => void;
   /**

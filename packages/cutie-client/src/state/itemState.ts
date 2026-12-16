@@ -6,10 +6,11 @@ import type {
   ResponseChangeListener,
   ResponseData,
   StateObserver,
+  TypedValue,
 } from '../transformer/types.js';
 
 export interface ItemStateOptions {
-  /** Called with the current raw responses whenever a handler reports a learner edit */
+  /** Called with the current responses whenever a handler reports a learner edit */
   onResponseChange?: ResponseChangeListener;
   /** The interaction state to start in, when there is no previous state to carry over (default `'enabled'`) */
   interactionState?: InteractionState;
@@ -45,7 +46,7 @@ export class ItemStateImpl implements ItemState {
   /**
    * Get the current response value for a specific identifier
    */
-  getResponse(responseIdentifier: string): unknown {
+  getResponse(responseIdentifier: string): TypedValue | undefined {
     const accessor = this.responseAccessors.get(responseIdentifier);
     if (!accessor) {
       return undefined;

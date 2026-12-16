@@ -5,7 +5,7 @@ import { allowsPairing, type Target, targetById, usesOf } from './pairings.js';
 
 /**
  * Checks of a submitted response against the constraints its interaction
- * declares (see validateSubmission).
+ * declares (see readSubmission).
  */
 
 /** A constraint a submitted response breaks, named by the attribute or rule that declares it */

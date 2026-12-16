@@ -1,12 +1,13 @@
 import { describe, expect, test } from 'vitest';
 // Test fixture only: the spec's Legend item scores RESPONSE3 with qti-substring
 import * as multiInput from '../../cutie-example/src/example-items/multi-input.js';
-import { beginAttempt, submitResponse } from './index.js';
+import { submitValues } from './testing/plainValues.js';
+import { beginAttempt } from './index.js';
 
 /** Submits a RESPONSE3 answer to a fresh attempt and returns its outcomes */
 async function submitResponse3(answer: string): Promise<Record<string, unknown>> {
   const { state } = await beginAttempt(multiInput.item);
-  const result = await submitResponse({ RESPONSE3: answer }, state, multiInput.item);
+  const result = await submitValues({ RESPONSE3: answer }, state, multiInput.item);
   return result.state.variables;
 }
 

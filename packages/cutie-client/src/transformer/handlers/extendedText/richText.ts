@@ -14,6 +14,7 @@ import {
   createReadOnlyResponse,
   fieldResponse,
   initialFieldText,
+  isNumeric,
   isPreview,
   parseConstraints,
   parseCounterDirection,
@@ -70,7 +71,7 @@ class RichTextInteractionHandler implements ElementHandler {
     if (element.tagName.toLowerCase() !== 'qti-extended-text-interaction') {
       return false;
     }
-    return element.getAttribute('format') === 'xhtml';
+    return element.getAttribute('format') === 'xhtml' && !isNumeric(element);
   }
 
   transform(element: Element, context: TransformContext): DocumentFragment {
@@ -135,7 +136,7 @@ class RichTextInteractionHandler implements ElementHandler {
     const correctResponse = readCorrectResponse(element, responseIdentifier, context.styleManager);
 
     const constraintResult = createConstraintElements(
-      { minStrings: constraints.minStrings, patternMask: null, patternMessage: null, minCharacters, maxCharacters },
+      { ...constraints, patternMask: null, patternMessage: null },
       context.ids.id('constraint', responseIdentifier),
       context.styleManager,
     );

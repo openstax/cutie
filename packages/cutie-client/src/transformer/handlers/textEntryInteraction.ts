@@ -16,7 +16,7 @@ import {
   readCorrectResponse,
 } from './evaluation/index.js';
 import { createInlineValueBox } from './inlineValueBox.js';
-import { getDefaultValue } from './responseUtils.js';
+import { getDefaultValue, numberConstraint, typedResponse } from './responseUtils.js';
 
 /**
  * Handler for qti-text-entry-interaction elements.
@@ -58,18 +58,15 @@ class TextEntryInteractionHandler implements ElementHandler {
       return fragment;
     }
 
-    // Find the response declaration to get base-type
-    const responseDeclaration = element.ownerDocument?.querySelector(
-      `qti-response-declaration[identifier="${responseIdentifier}"]`
-    );
-    const baseType = responseDeclaration?.getAttribute('base-type');
+    // What a numeric response has to be, if it is one
+    const numberFormat = numberConstraint(element.ownerDocument, responseIdentifier);
 
     // Create inline text input element
     const input = document.createElement('input');
 
-    if (baseType === 'integer' || baseType === 'float') {
+    if (numberFormat) {
       input.type = 'number';
-      input.step = baseType === 'integer' ? '1' : 'any';
+      input.step = numberFormat.baseType === 'integer' ? '1' : 'any';
     } else {
       input.type = 'text';
     }
@@ -109,25 +106,24 @@ class TextEntryInteractionHandler implements ElementHandler {
 
     // Read pattern-mask constraint
     const patternMask = element.getAttribute('pattern-mask');
-    const patternMessage = element.getAttribute('data-patternmask-message');
-    const hasConstraint = patternMask !== null;
+    const patternMessage = element.getAttribute('data-patternmask-message') ?? 'Required format';
+    const hasPattern = patternMask !== null;
 
-    // Add inline indicator if pattern-mask is present
+    // A pattern-mask has an inline indicator from the start. A number's shows
+    // only while the entry isn't one: the input itself says it takes a number.
+    const hint = hasPattern ? patternMessage : numberFormat?.text;
     let indicator: ConstraintMessage | undefined;
     const constraintId = context.ids.id('constraint', responseIdentifier);
-    if (hasConstraint) {
-      indicator = createInlineRequiredIndicator(
-        constraintId,
-        patternMessage ?? 'Required format',
-        context.styleManager,
-      );
+    if (hint !== undefined) {
+      indicator = createInlineRequiredIndicator(constraintId, hint, context.styleManager);
+      indicator.element.hidden = !hasPattern;
       input.setAttribute('aria-describedby', constraintId);
     }
 
     // Once the response is final, the input gives way to a read-only value
     // box, as a drop-down does (see createInlineValueBox)
     const valueBox = createInlineValueBox(input, context.ids.id('input', responseIdentifier, 'value'), 'textbox', context.styleManager);
-    if (hasConstraint) valueBox.setAttribute('aria-describedby', constraintId);
+    if (hasPattern) valueBox.setAttribute('aria-describedby', constraintId);
     const showValue = () => {
       valueBox.textContent = input.value.trim();
     };
@@ -148,49 +144,40 @@ class TextEntryInteractionHandler implements ElementHandler {
 
     // Register response accessor with itemState if available
     if (context.itemState) {
-      // The value is submitted trimmed, so pattern-mask checks it trimmed
-      const matchesPattern = (): boolean =>
-        patternMask === null || matchesPatternMask(patternMask, input.value.trim());
+      // The message for the first constraint the entry breaks, or null. The
+      // value is submitted trimmed, so it is checked trimmed. A number input
+      // gives no value for text it can't read, so that isn't a blank entry.
+      const findViolation = (): string | null => {
+        const text = input.value.trim();
+        if (numberFormat && (input.validity.badInput || !numberFormat.isMet(text))) return numberFormat.text;
+        if (patternMask !== null && !matchesPatternMask(patternMask, text)) return patternMessage;
+        return null;
+      };
 
-      // Check the pattern-mask constraint and decorate the input's error state.
-      const validate = (): boolean => {
-        if (!hasConstraint) return true;
-
-        const isValid = matchesPattern();
-        if (isValid) {
+      // Check the constraints and decorate the input's error state.
+      const validate = (): string | null => {
+        const violation = findViolation();
+        if (violation === null) {
           input.removeAttribute('aria-invalid');
         } else {
           input.setAttribute('aria-invalid', 'true');
         }
-        indicator?.setError(!isValid);
-        return isValid;
+        if (indicator && hint !== undefined) {
+          indicator.setText(violation ?? hint);
+          indicator.setError(violation !== null);
+          indicator.element.hidden = violation === null && !hasPattern;
+        }
+        return violation;
       };
 
       const responseAccessor = (options?: ResponseAccessorOptions) => {
-        const value = input.value.trim();
+        const text = input.value.trim();
+        const value = typedResponse(element.ownerDocument, responseIdentifier, text === '' ? [] : [text]);
+        if (options?.silent) return { value, valid: findViolation() === null };
 
-        if (options?.silent) {
-          const valid = matchesPattern();
-          return { value: value === '' ? null : value, valid };
-        }
-
-        if (hasConstraint) {
-          const isValid = matchesPattern();
-
-          if (!isValid) {
-            input.setAttribute('aria-invalid', 'true');
-            indicator?.setError(true);
-            announce(context, patternMessage ?? 'Required format', 'assertive');
-            return { value: value === '' ? null : value, valid: false };
-          }
-
-          input.removeAttribute('aria-invalid');
-          indicator?.setError(false);
-        }
-
-        const valid = validate();
-
-        return { value: value === '' ? null : value, valid };
+        const violation = validate();
+        if (violation !== null) announce(context, violation, 'assertive');
+        return { value, valid: violation === null };
       };
 
       context.itemState.registerResponse(responseIdentifier, responseAccessor);

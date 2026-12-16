@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { beginAttempt, type DeliveryOptions, setScore, submitResponse } from './index.js';
+import { submitValues } from './testing/plainValues.js';
+import { beginAttempt, type DeliveryOptions, setScore } from './index.js';
 
 const NS = 'http://www.imsglobal.org/xsd/imsqtiasi_v3p0';
 const response = (baseType: string, content = '', cardinality = 'single') =>
@@ -23,7 +24,7 @@ describe('a score that is not finite', () => {
     item(response('string', correct) + outcome('SCORE', 'float') + max, processing(set('outcome-value', 'SCORE', base('float', value))));
   const submit = async (xml: string, options?: DeliveryOptions) => {
     const { state } = await beginAttempt(xml, undefined, options);
-    return submitResponse({ RESPONSE: 'B' }, state, xml);
+    return submitValues({ RESPONSE: 'B' }, state, xml);
   };
 
   test.each(['NaN', 'INF', '-INF'])('SCORE of %s gives no score, and the response decides the verdict', async (value) => {

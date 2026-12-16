@@ -93,7 +93,7 @@ export function compareResponseValues(
 export function getCorrectResponse(itemDoc: Document, identifier: string): unknown {
   const declaration = getResponseDeclaration(itemDoc, identifier);
   if (!declaration || declaration.getAttribute('cardinality') === 'record') return null;
-  const value = readValueContainer(declaration, 'qti-correct-response', 'identifier');
+  const value = readValueContainer(declaration, 'qti-correct-response');
   return isNullValue(value) ? null : value;
 }
 
@@ -120,16 +120,17 @@ function parseMapKey(entry: Element, baseType: string): string | number | null {
 }
 
 /**
- * Get the response mapping from a response declaration
+ * Get the response mapping from a response declaration. Null when it has none,
+ * or has no base type to read the keys as.
  */
 export function getResponseMapping(itemDoc: Document, identifier: string): ResponseMapping | null {
   const declaration = getResponseDeclaration(itemDoc, identifier);
+  const baseType = declaration?.getAttribute('base-type');
   const mappingElement = declaration?.getElementsByTagName('qti-mapping')[0];
-  if (!declaration || !mappingElement) return null;
+  if (!baseType || !mappingElement) return null;
 
   const defaultValue = readDoubleAttribute(mappingElement, 'default-value') ?? 0;
 
-  const baseType = declaration.getAttribute('base-type') || 'identifier';
   // case-sensitive applies to string matching only; identifiers (and the pairs
   // made of them) are always compared case-sensitively
   const isString = baseType === 'string';
@@ -171,27 +172,18 @@ export function getMappedValue(value: unknown, mapping: ResponseMapping): number
 /**
  * The map entry a response value hits, or null when it hits none (and the
  * mapping's default value applies). An integer, float or duration key matches by number,
- * so 1.50 matches 1.5. A text value is parsed as a float for this, because
- * duration responses are stored as text. Other keys match as text,
+ * so 1.50 matches 1.5. Other keys match as text,
  * case-insensitively unless the entry is case-sensitive, which
  * getResponseMapping sets for every non-string key.
  */
 export function findMapEntry(value: unknown, mapping: ResponseMapping): MapEntry | null {
-  const text = String(value);
-  const number = typeof value === 'number' ? value : parseFloatLexical(text);
-
-  for (const entry of mapping.entries) {
-    if (mapKeyMatches(entry, text, number)) {
-      return entry;
-    }
-  }
-
-  return null;
+  return mapping.entries.find((entry) => mapKeyMatches(entry, value)) ?? null;
 }
 
-/** Whether a value, given as text and as a number (null if it isn't one), matches an entry's key */
-function mapKeyMatches({ mapKey, caseSensitive }: MapEntry, text: string, number: number | null): boolean {
-  if (typeof mapKey === 'number') return number !== null && sameFloat(number, mapKey);
+/** Whether a response value matches an entry's key */
+function mapKeyMatches({ mapKey, caseSensitive }: MapEntry, value: unknown): boolean {
+  if (typeof mapKey === 'number') return typeof value === 'number' && sameFloat(value, mapKey);
+  const text = String(value);
   return caseSensitive ? text === mapKey : text.toLowerCase() === mapKey.toLowerCase();
 }
 
@@ -217,8 +209,8 @@ function applyMappingBounds(
  * contains multiple instances of the same value then that value is counted
  * once only" (QTI 3 Information Model, mapResponse). Values are compared as
  * stored, so this relies on identifier, pair and directedPair values having
- * been put in canonical form upstream (canonicalValue: parseValue,
- * coerceResponseValue, getResponseMapping).
+ * been put in canonical form upstream (parseLexical: parseValue,
+ * decodeValue, getResponseMapping).
  * Returns 0 when the response is null or the declaration has no mapping.
  */
 export function mapResponse(

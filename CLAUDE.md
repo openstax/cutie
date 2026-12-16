@@ -29,6 +29,7 @@ The architecture separates response and template processing from the presentatio
   - Only presentation-ready content that is safe to expose to the client
 - **Response processing** (server-side): A reducer function that accepts current state, item definition, and response submission, then produces a new state
 - **Learner state**: A serializable object (`AttemptState`) representing a learner's attempt at an item, containing opaque variables and standardized completion status
+- **Typed values**: Responses carry their QTI types (`TypedValue`, after the QTI 3 Implementation Guide's Appendix C). Never work out a type from a JSON value
 - **Client rendering**: Client-side library parses sanitized QTI XML and converts it to HTML, wiring up interaction handlers and serializing responses back to QTI format
 
 **Benefits of XML intermediate format:**

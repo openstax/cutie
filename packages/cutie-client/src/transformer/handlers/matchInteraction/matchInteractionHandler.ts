@@ -7,7 +7,7 @@ import { announce } from '../../../utils/liveRegion.js';
 import type { ElementHandler, InteractionState, TransformContext } from '../../types.js';
 import { parseCount } from '../countAttributes.js';
 import { gradeOf, keyAnswerOf, parseDirectedPair, readCorrectResponse } from '../evaluation/index.js';
-import { getDefaultValue, toDeclaredShape } from '../responseUtils.js';
+import { getDefaultValue, typedResponse } from '../responseUtils.js';
 import { type MatchChoice, readMatchSet, warnDuplicateIdentifiers } from './choices.js';
 import { createColumns } from './columnsPresentation.js';
 import type { DirectedPair, MatchKey } from './presentation.js';
@@ -195,7 +195,7 @@ export class MatchInteractionHandler implements ElementHandler {
     if (context.itemState) {
       context.itemState.registerResponse(responseIdentifier, (options) => {
         const response = controller.getResponse();
-        const value = toDeclaredShape(element.ownerDocument, responseIdentifier, response);
+        const value = typedResponse(element.ownerDocument, responseIdentifier, response);
         const unmet = constraintSentences.filter((sentence) =>
           (sentence.choiceId ? controller.associationCount(sentence.choiceId) : response.length) < sentence.min
         );

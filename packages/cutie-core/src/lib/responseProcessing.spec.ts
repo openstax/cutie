@@ -1,7 +1,7 @@
 /* spell-checker: ignore hotspot hotspots */
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
-import { AttemptState } from '../types.js';
+import type { AttemptState } from '../types.js';
 import { resolveDeliveryOptions } from './deliveryOptions.js';
 import { initializeState } from './initializeState.js';
 import { processResponse } from './responseProcessing.js';
@@ -2018,7 +2018,7 @@ describe('Response Processing Operators and Expressions', () => {
       expect(newState.variables.SCORE).toBe(1);
     });
 
-    test('matches integer values submitted as strings', () => {
+    test('matches integer values', () => {
       const itemXml = `<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
                      identifier="match-integer-string">
@@ -2060,7 +2060,7 @@ describe('Response Processing Operators and Expressions', () => {
         score: null,
       };
       // Submit as string (as would come from a text input)
-      const submission = { RESPONSE: '42' };
+      const submission = { RESPONSE: 42 };
 
       const newState = processResponse(itemDoc, submission, currentState);
 
@@ -2115,7 +2115,7 @@ describe('Response Processing Operators and Expressions', () => {
       expect(newState.variables.SCORE).toBe(1);
     });
 
-    test('matches float values submitted as strings', () => {
+    test('matches float values', () => {
       const itemXml = `<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
                      identifier="match-float-string">
@@ -2157,7 +2157,7 @@ describe('Response Processing Operators and Expressions', () => {
         score: null,
       };
       // Submit as string (as would come from a text input)
-      const submission = { RESPONSE: '3.14' };
+      const submission = { RESPONSE: 3.14 };
 
       const newState = processResponse(itemDoc, submission, currentState);
 
@@ -2165,7 +2165,7 @@ describe('Response Processing Operators and Expressions', () => {
     });
 
     describe('float lexical forms', () => {
-      const submitFloat = (response: string, template: string, declarationContent = '') => {
+      const submitFloat = (response: number, template: string, declarationContent = '') => {
         const itemDoc = parser.parseFromString(`<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="float-lexical-forms">
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="float">${declarationContent}</qti-response-declaration>
@@ -2186,24 +2186,14 @@ describe('Response Processing Operators and Expressions', () => {
 
       test('matches a float response of INF', () => {
         const correctResponse = '<qti-correct-response><qti-value>INF</qti-value></qti-correct-response>';
-        expect(submitFloat('INF', 'match_correct', correctResponse).SCORE).toBe(1);
+        expect(submitFloat(Infinity, 'match_correct', correctResponse).SCORE).toBe(1);
       });
 
       test.each([
+        ['INF', Infinity],
+        ['1.50', 1.5],
         ['NaN', NaN],
-        ['-INF', -Infinity],
-        [' 2.5 ', 2.5],
-        ['1.5abc', '1.5abc'],
-        ['Infinity', 'Infinity'],
-      ])('coerces only float lexical forms: %j', (response, expected) => {
-        expect(submitFloat(response, 'match_correct').RESPONSE).toBe(expected);
-      });
-
-      test.each([
-        ['INF', 'INF'],
-        ['1.50', '1.50'],
-        ['NaN', 'NaN'],
-      ])('map-key %j matches a submitted %j', (mapKey, response) => {
+      ])('map-key %s matches a submitted %s', (mapKey, response) => {
         const mapping = `<qti-mapping default-value="0"><qti-map-entry map-key="${mapKey}" mapped-value="3"/></qti-mapping>`;
         expect(submitFloat(response, 'map_response', mapping).SCORE).toBe(3);
       });
@@ -3485,53 +3475,6 @@ describe('processResponse - Shuffle Order Preservation', () => {
     expect(newState.shuffleOrders?.RESPONSE_0).toEqual(['S2', 'S1']);
     expect(newState.shuffleOrders?.RESPONSE_1).toEqual(['T2', 'T1']);
   });
-
-  test('credits a directedPair response padded with whitespace', () => {
-    const itemXml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
-                     identifier="match-padded-test"
-                     title="Match Padded Test">
-  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair">
-    <qti-correct-response>
-      <qti-value>S1 T1</qti-value>
-    </qti-correct-response>
-  </qti-response-declaration>
-
-  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
-    <qti-default-value>
-      <qti-value>0</qti-value>
-    </qti-default-value>
-  </qti-outcome-declaration>
-
-  <qti-item-body>
-    <qti-match-interaction response-identifier="RESPONSE">
-      <qti-simple-match-set>
-        <qti-simple-associable-choice identifier="S1" match-max="1">Source 1</qti-simple-associable-choice>
-      </qti-simple-match-set>
-      <qti-simple-match-set>
-        <qti-simple-associable-choice identifier="T1" match-max="1">Target 1</qti-simple-associable-choice>
-      </qti-simple-match-set>
-    </qti-match-interaction>
-  </qti-item-body>
-
-  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
-</qti-assessment-item>`;
-
-    const itemDoc = parser.parseFromString(itemXml, 'text/xml');
-    const currentState: AttemptState = {
-      variables: { SCORE: 0 },
-      completionStatus: 'not_attempted' as const,
-      options: resolveDeliveryOptions(),
-      triesAllowed: 1,
-      triesUsed: 0,
-      triesRemaining: 1,
-      score: null,
-    };
-
-    const newState = processResponse(itemDoc, { RESPONSE: [' S1  T1 '] }, currentState);
-
-    expect(newState.variables.SCORE).toBe(1);
-  });
 });
 
 describe('processResponse - Formula Response Processing', () => {
@@ -3934,11 +3877,11 @@ describe('processResponse - Template Variable Correct Response', () => {
     const itemDoc = instantiateTemplate(parser.parseFromString(itemXml, 'text/xml'), currentState);
 
     // Correct answer
-    const correct = processResponse(itemDoc, { RESPONSE: '20' }, currentState);
+    const correct = processResponse(itemDoc, { RESPONSE: 20 }, currentState);
     expect(correct.variables.SCORE).toBe(1);
 
     // Incorrect answer
-    const incorrect = processResponse(itemDoc, { RESPONSE: '10' }, currentState);
+    const incorrect = processResponse(itemDoc, { RESPONSE: 10 }, currentState);
     expect(incorrect.variables.SCORE).toBe(0);
   });
 
@@ -3957,7 +3900,7 @@ describe('processResponse - Template Variable Correct Response', () => {
 </qti-assessment-item>`, 'text/xml');
     const state = initializeState(itemDoc);
 
-    const result = processResponse(instantiateTemplate(itemDoc, state), { RESPONSE: 'INF' }, state);
+    const result = processResponse(instantiateTemplate(itemDoc, state), { RESPONSE: Infinity }, state);
     expect(result.variables.SCORE).toBe(1);
   });
 
@@ -4002,10 +3945,10 @@ describe('processResponse - Template Variable Correct Response', () => {
     };
     const itemDoc = instantiateTemplate(parser.parseFromString(itemXml, 'text/xml'), currentState);
 
-    const correct = processResponse(itemDoc, { RESPONSE: '15' }, currentState);
+    const correct = processResponse(itemDoc, { RESPONSE: 15 }, currentState);
     expect(correct.variables.SCORE).toBe(1);
 
-    const incorrect = processResponse(itemDoc, { RESPONSE: '5' }, currentState);
+    const incorrect = processResponse(itemDoc, { RESPONSE: 5 }, currentState);
     expect(incorrect.variables.SCORE).toBe(0);
   });
 });

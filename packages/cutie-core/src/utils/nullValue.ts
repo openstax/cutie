@@ -12,6 +12,6 @@ export function isNullValue(value: unknown): boolean {
 }
 
 /** Whether a value is a plain object, the form a record value takes */
-export function isPlainObject(value: unknown): value is Record<string, unknown> {
+function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
 }

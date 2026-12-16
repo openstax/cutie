@@ -2,12 +2,12 @@
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
 import { deriveSmartMaxTries, SMART_MAX_TRIES_CAP } from './lib/maxTries.js';
+import { submitValues } from './testing/plainValues.js';
 import {
   type AttemptResult,
   beginAttempt,
   type DeliveryOptions,
   resumeAttempt,
-  submitResponse,
 } from './index.js';
 
 const parser = new DOMParser();
@@ -222,7 +222,7 @@ describe('tries', () => {
       expect(begun.state.triesRemaining).toBe(1);
       expect(begun.tryConsumed).toBe(false);
 
-      const result = await submitResponse({ RESPONSE: 'B' }, begun.state, choiceItem);
+      const result = await submitValues({ RESPONSE: 'B' }, begun.state, choiceItem);
       expect(result.tryConsumed).toBe(true);
       expect(result.state.completionStatus).toBe('completed');
       expect(result.state.triesRemaining).toBe(0);
@@ -241,12 +241,12 @@ describe('tries', () => {
       expect(begun.state.triesAllowed).toBe(3);
       expect(begun.state.triesUsed).toBe(0);
 
-      const retry = await submitResponse({ RESPONSE: 'B' }, begun.state, choiceItem);
+      const retry = await submitValues({ RESPONSE: 'B' }, begun.state, choiceItem);
       expect(retry.state.triesAllowed).toBe(3);
       expect(retry.state.triesUsed).toBe(1);
 
       // Once terminal, triesRemaining is 0 but triesUsed is the try it ended on
-      const result = await submitResponse({ RESPONSE: 'A' }, retry.state, choiceItem);
+      const result = await submitValues({ RESPONSE: 'A' }, retry.state, choiceItem);
       expect(result.state.completionStatus).toBe('completed');
       expect(result.state.triesAllowed).toBe(3);
       expect(result.state.triesUsed).toBe(2);
@@ -261,7 +261,7 @@ describe('tries', () => {
       const begun = await begin(choiceItem, { maxTries: 2 });
       expect(begun.state.triesRemaining).toBe(2);
 
-      const result = await submitResponse({ RESPONSE: 'B' }, begun.state, choiceItem);
+      const result = await submitValues({ RESPONSE: 'B' }, begun.state, choiceItem);
       expect(result.tryConsumed).toBe(true);
       expect(result.hasNewFeedback).toBe(true);
       expect(result.state.completionStatus).toBe('incomplete');
@@ -291,7 +291,7 @@ describe('tries', () => {
       expect(begun.state.defaultValues).toEqual({ BONUS: 7 });
       expect(begun.state.variables.numAttempts).toBe(0);
 
-      const result = await submitResponse({ RESPONSE: 'B' }, begun.state, choiceItem);
+      const result = await submitValues({ RESPONSE: 'B' }, begun.state, choiceItem);
       expect(result.state.variables.BONUS).toBe(7);
       expect(result.state.variables.FEEDBACK).toBeUndefined();
       expect(result.state.variables.SCORE).toBe(0);
@@ -300,8 +300,8 @@ describe('tries', () => {
 
     test('ends the attempt on a correct try, with feedback', async () => {
       const begun = await begin(choiceItem, { maxTries: 3 });
-      const retry = await submitResponse({ RESPONSE: 'B' }, begun.state, choiceItem);
-      const result = await submitResponse({ RESPONSE: 'A' }, retry.state, choiceItem);
+      const retry = await submitValues({ RESPONSE: 'B' }, begun.state, choiceItem);
+      const result = await submitValues({ RESPONSE: 'A' }, retry.state, choiceItem);
 
       expect(result.tryConsumed).toBe(true);
       expect(result.state.completionStatus).toBe('completed');
@@ -316,8 +316,8 @@ describe('tries', () => {
 
     test('ends the attempt when the tries run out', async () => {
       const begun = await begin(choiceItem, { maxTries: 2 });
-      const retry = await submitResponse({ RESPONSE: 'B' }, begun.state, choiceItem);
-      const result = await submitResponse({ RESPONSE: 'C' }, retry.state, choiceItem);
+      const retry = await submitValues({ RESPONSE: 'B' }, begun.state, choiceItem);
+      const result = await submitValues({ RESPONSE: 'C' }, retry.state, choiceItem);
 
       expect(result.tryConsumed).toBe(true);
       expect(result.state.completionStatus).toBe('completed');
@@ -329,8 +329,8 @@ describe('tries', () => {
     test('withholds terminal feedback under showFeedback: false after a retry', async () => {
       const options = { maxTries: 2, showFeedback: false, showEvaluation: 'correctness' } as const;
       const begun = await begin(choiceItem, options);
-      const retry = await submitResponse({ RESPONSE: 'B' }, begun.state, choiceItem);
-      const result = await submitResponse({ RESPONSE: 'A' }, retry.state, choiceItem);
+      const retry = await submitValues({ RESPONSE: 'B' }, begun.state, choiceItem);
+      const result = await submitValues({ RESPONSE: 'A' }, retry.state, choiceItem);
 
       expect(feedbackIdentifiers(result.template)).toEqual([]);
       expect(evaluationOf(result.template, 'RESPONSE')).toBeNull();
@@ -340,7 +340,7 @@ describe('tries', () => {
 
     test('gives partial credit a fresh try, as partial', async () => {
       const begun = await begin(mappedItem, { maxTries: 2 });
-      const result = await submitResponse({ RESPONSE: ['A'] }, begun.state, mappedItem);
+      const result = await submitValues({ RESPONSE: ['A'] }, begun.state, mappedItem);
 
       expect(result.state.completionStatus).toBe('incomplete');
       expect(result.state.retryVerdict).toBe('partial');
@@ -355,19 +355,19 @@ describe('tries', () => {
     <qti-set-outcome-value identifier="completionStatus"><qti-base-value base-type="identifier">incomplete</qti-base-value></qti-set-outcome-value>`
       );
       const begun = await begin(item, { maxTries: 2 });
-      const retry = await submitResponse({ RESPONSE: 'B' }, begun.state, item);
+      const retry = await submitValues({ RESPONSE: 'B' }, begun.state, item);
       expect(retry.tryConsumed).toBe(true);
       expect(retry.state.triesRemaining).toBe(1);
 
-      const result = await submitResponse({ RESPONSE: 'C' }, retry.state, item);
+      const result = await submitValues({ RESPONSE: 'C' }, retry.state, item);
       expect(result.tryConsumed).toBe(true);
       expect(result.state.completionStatus).toBe('completed');
     });
 
     test('starts another fresh try after another try that falls short', async () => {
       const begun = await begin(choiceItem, { maxTries: 3 });
-      const first = await submitResponse({ RESPONSE: 'B' }, begun.state, choiceItem);
-      const second = await submitResponse({ RESPONSE: 'C' }, first.state, choiceItem);
+      const first = await submitValues({ RESPONSE: 'B' }, begun.state, choiceItem);
+      const second = await submitValues({ RESPONSE: 'C' }, first.state, choiceItem);
 
       // A second fresh try: still new feedback, though the marks look the same
       expect(second.state.retryVerdict).toBe('incorrect');
@@ -378,8 +378,8 @@ describe('tries', () => {
 
     test('reports the last try\'s verdict as new, even when it repeats the fresh try\'s', async () => {
       const begun = await begin(mappedItem, { maxTries: 2, showEvaluation: 'correctness' });
-      const retry = await submitResponse({ RESPONSE: ['A'] }, begun.state, mappedItem);
-      const result = await submitResponse({ RESPONSE: ['A'] }, retry.state, mappedItem);
+      const retry = await submitValues({ RESPONSE: ['A'] }, begun.state, mappedItem);
+      const result = await submitValues({ RESPONSE: ['A'] }, retry.state, mappedItem);
 
       // The same verdict, and nothing else new: the attempt has ended
       expect(itemVerdictOf(retry.template)).toBe('partial');
@@ -402,19 +402,19 @@ describe('tries', () => {
     const begun = await beginAttempt(item, undefined, { maxTries: 3 });
     expect(defaultValueOf(begun.template, 'RESPONSE')).toEqual(['dog']);
 
-    const blanked = await submitResponse({ RESPONSE: null }, begun.state, item);
+    const blanked = await submitValues({ RESPONSE: null }, begun.state, item);
     expect(blanked.state.triesRemaining).toBe(2);
     expect(defaultValueOf(blanked.template, 'RESPONSE')).toEqual([]);
     await expectResumable(blanked, item);
 
-    const answered = await submitResponse({ RESPONSE: wrong }, blanked.state, item);
+    const answered = await submitValues({ RESPONSE: wrong }, blanked.state, item);
     expect(defaultValueOf(answered.template, 'RESPONSE')).toEqual(['cow']);
   });
 
   describe('an adaptive item', () => {
     test('ends a try only when the item completes itself', async () => {
       const begun = await begin(adaptiveItem, { maxTries: 2 });
-      const hinted = await submitResponse({ RESPONSE: 'B' }, begun.state, adaptiveItem);
+      const hinted = await submitValues({ RESPONSE: 'B' }, begun.state, adaptiveItem);
 
       expect(hinted.tryConsumed).toBe(false);
       expect(hinted.state.triesRemaining).toBe(2);
@@ -424,8 +424,8 @@ describe('tries', () => {
 
     test('starts over with the retry message after a try that falls short', async () => {
       const begun = await begin(adaptiveItem, { maxTries: 2 });
-      const hinted = await submitResponse({ RESPONSE: 'B' }, begun.state, adaptiveItem);
-      const result = await submitResponse({ RESPONSE: 'B' }, hinted.state, adaptiveItem);
+      const hinted = await submitValues({ RESPONSE: 'B' }, begun.state, adaptiveItem);
+      const result = await submitValues({ RESPONSE: 'B' }, hinted.state, adaptiveItem);
 
       expect(result.tryConsumed).toBe(true);
       expect(result.hasNewFeedback).toBe(true);
@@ -450,9 +450,9 @@ describe('tries', () => {
 
     test('runs the fresh try from the start, keeping the last try\'s verdict and score until it ends', async () => {
       const begun = await begin(adaptiveItem, { maxTries: 2 });
-      const hinted = await submitResponse({ RESPONSE: 'B' }, begun.state, adaptiveItem);
-      const retry = await submitResponse({ RESPONSE: 'B' }, hinted.state, adaptiveItem);
-      const result = await submitResponse({ RESPONSE: 'B' }, retry.state, adaptiveItem);
+      const hinted = await submitValues({ RESPONSE: 'B' }, begun.state, adaptiveItem);
+      const retry = await submitValues({ RESPONSE: 'B' }, hinted.state, adaptiveItem);
+      const result = await submitValues({ RESPONSE: 'B' }, retry.state, adaptiveItem);
 
       // numAttempts started over, so the item hints again rather than completing
       expect(result.tryConsumed).toBe(false);
@@ -468,7 +468,7 @@ describe('tries', () => {
       expect(result.state.triesRemaining).toBe(1);
 
       // The fresh try's end replaces both
-      const ended = await submitResponse({ RESPONSE: 'A' }, result.state, adaptiveItem);
+      const ended = await submitValues({ RESPONSE: 'A' }, result.state, adaptiveItem);
       expect(ended.state.completionStatus).toBe('completed');
       expect(ended.state.retryVerdict).toBeUndefined();
       expect(ended.state.score?.raw).toBe(1);
@@ -477,7 +477,7 @@ describe('tries', () => {
     test('recognizes adaptive="1"', async () => {
       const item = adaptiveItem.replace('adaptive="true"', 'adaptive="1"');
       const begun = await begin(item, { maxTries: 2 });
-      const hinted = await submitResponse({ RESPONSE: 'B' }, begun.state, item);
+      const hinted = await submitValues({ RESPONSE: 'B' }, begun.state, item);
 
       expect(hinted.tryConsumed).toBe(false);
       expect(hinted.state.completionStatus).toBe('incomplete');
@@ -490,7 +490,7 @@ describe('tries', () => {
         '<qti-response-processing><qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">0</qti-base-value></qti-set-outcome-value></qti-response-processing>'
       );
       const begun = await begin(item, { maxTries: 2 });
-      const result = await submitResponse({ RESPONSE: 'B' }, begun.state, item);
+      const result = await submitValues({ RESPONSE: 'B' }, begun.state, item);
 
       expect(result.state.completionStatus).toBe('incomplete');
       expect(result.tryConsumed).toBe(false);
@@ -507,8 +507,8 @@ describe('tries', () => {
       );
       const begun = await begin(item, { maxTries: 2 });
       expect(begun.state.variables.RESPONSE).toBe('B');
-      const hinted = await submitResponse({ RESPONSE: 'B' }, begun.state, item);
-      const retry = await submitResponse({ RESPONSE: 'B' }, hinted.state, item);
+      const hinted = await submitValues({ RESPONSE: 'B' }, begun.state, item);
+      const retry = await submitValues({ RESPONSE: 'B' }, hinted.state, item);
 
       expect(retry.state.retryVerdict).toBeDefined();
       expect(retry.state.variables.RESPONSE).toBe('B');
@@ -517,15 +517,15 @@ describe('tries', () => {
 
     test('uses the retryMessage given', async () => {
       const begun = await begin(adaptiveItem, { maxTries: 3, retryMessage: '{n} left. {n}!' });
-      const hinted = await submitResponse({ RESPONSE: 'B' }, begun.state, adaptiveItem);
-      const result = await submitResponse({ RESPONSE: 'B' }, hinted.state, adaptiveItem);
+      const hinted = await submitValues({ RESPONSE: 'B' }, begun.state, adaptiveItem);
+      const result = await submitValues({ RESPONSE: 'B' }, hinted.state, adaptiveItem);
 
       expect(retryMessageOf(result.template)?.text).toBe('2 left. 2!');
     });
 
     test('ends the attempt on a correct try', async () => {
       const begun = await begin(adaptiveItem, { maxTries: 2 });
-      const result = await submitResponse({ RESPONSE: 'A' }, begun.state, adaptiveItem);
+      const result = await submitValues({ RESPONSE: 'A' }, begun.state, adaptiveItem);
 
       expect(result.tryConsumed).toBe(true);
       expect(result.state.completionStatus).toBe('completed');
@@ -570,8 +570,8 @@ describe('tries', () => {
   describe('a finished attempt', () => {
     test('takes no further submissions', async () => {
       const begun = await beginAttempt(choiceItem);
-      const result = await submitResponse({ RESPONSE: 'B' }, begun.state, choiceItem);
-      await expect(submitResponse({ RESPONSE: 'A' }, result.state, choiceItem)).rejects.toThrow(/complete/);
+      const result = await submitValues({ RESPONSE: 'B' }, begun.state, choiceItem);
+      await expect(submitValues({ RESPONSE: 'A' }, result.state, choiceItem)).rejects.toThrow(/complete/);
     });
   });
 
@@ -598,7 +598,7 @@ describe('tries', () => {
         '<qti-response-declaration identifier="ESSAY" cardinality="single" base-type="string"/>'
       );
       const begun = await begin(item, { maxTries: 2, showEvaluation: 'correctness' });
-      const result = await submitResponse({ CHOICE: 'A', ESSAY: 'Words' }, begun.state, item);
+      const result = await submitValues({ CHOICE: 'A', ESSAY: 'Words' }, begun.state, item);
 
       // Unknown, so the attempt ends, without claiming the response is correct
       expect(result.state.completionStatus).toBe('completed');
@@ -626,14 +626,14 @@ describe('tries', () => {
   </qti-response-processing>
 </qti-assessment-item>`;
       const begun = await begin(item, { maxTries: 3, showEvaluation: 'correctness' });
-      const wrong = await submitResponse({ RESPONSE: 'B' }, begun.state, item);
+      const wrong = await submitValues({ RESPONSE: 'B' }, begun.state, item);
 
       expect(wrong.state.score).toBeNull();
       expect(wrong.state.completionStatus).not.toBe('completed');
       expect(wrong.state.triesRemaining).toBe(2);
       expect(wrong.state.retryVerdict).toBe('incorrect');
 
-      const right = await submitResponse({ RESPONSE: 'A' }, wrong.state, item);
+      const right = await submitValues({ RESPONSE: 'A' }, wrong.state, item);
       expect(right.state.completionStatus).toBe('completed');
       expect(itemVerdictOf(right.template)).toBe('correct');
     });
@@ -649,7 +649,7 @@ describe('tries', () => {
         <qti-outcome-declaration identifier="STEP" cardinality="single" base-type="identifier"/>`
       );
       const begun = await begin(item, { maxTries: 2, showEvaluation: 'correctness' });
-      const result = await submitResponse({ CHOICE: 'A' }, begun.state, item);
+      const result = await submitValues({ CHOICE: 'A' }, begun.state, item);
 
       expect(result.state.completionStatus).toBe('completed');
       expect(itemVerdictOf(result.template)).toBe('correct');
@@ -663,7 +663,7 @@ describe('tries', () => {
         </qti-response-declaration>`
       );
       const begun = await begin(item, { maxTries: 2, showEvaluation: 'correctness' });
-      const result = await submitResponse({ CHOICE: 'A' }, begun.state, item);
+      const result = await submitValues({ CHOICE: 'A' }, begun.state, item);
 
       expect(result.state.completionStatus).toBe('completed');
       expect(itemVerdictOf(result.template)).toBe('correct');
@@ -688,13 +688,13 @@ describe('tries', () => {
   </qti-response-processing>
 </qti-assessment-item>`;
       const begun = await begin(item, { maxTries: 2 });
-      const step = await submitResponse({ ESSAY: 'Draft' }, begun.state, item);
+      const step = await submitValues({ ESSAY: 'Draft' }, begun.state, item);
       expect(step.state.completionStatus).toBe('incomplete');
       expect(step.state.pendingManualScoring).toBeUndefined();
 
       expect(step.state.triesUsed).toBe(0);
 
-      const done = await submitResponse({ ESSAY: 'Final' }, step.state, item);
+      const done = await submitValues({ ESSAY: 'Final' }, step.state, item);
       expect(done.state.triesUsed).toBe(1);
       expect(done.state.completionStatus).toBe('completed');
       expect(done.state.pendingManualScoring).toBeDefined();
@@ -704,13 +704,13 @@ describe('tries', () => {
 
     test('ends the attempt on the first try, and resubmissions edit it', async () => {
       const begun = await begin(essayItem, { maxTries: 3 });
-      const submitted = await submitResponse({ ESSAY: 'Draft' }, begun.state, essayItem);
+      const submitted = await submitValues({ ESSAY: 'Draft' }, begun.state, essayItem);
 
       expect(submitted.tryConsumed).toBe(true);
       expect(submitted.state.pendingManualScoring).toBeDefined();
       expect(submitted.state.triesRemaining).toBe(0);
 
-      const edited = await submitResponse({ ESSAY: 'Final' }, submitted.state, essayItem);
+      const edited = await submitValues({ ESSAY: 'Final' }, submitted.state, essayItem);
       expect(edited.tryConsumed).toBe(false);
       expect(edited.state.triesRemaining).toBe(0);
       expect(edited.state.triesUsed).toBe(1);

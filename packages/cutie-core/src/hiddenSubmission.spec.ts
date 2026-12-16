@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { beginAttempt, type DeliveryOptions, ResponseValidationError, submitResponse } from './index.js';
+import { submitValues } from './testing/plainValues.js';
+import { beginAttempt, type DeliveryOptions, ResponseValidationError } from './index.js';
 
 const NS = 'http://www.imsglobal.org/xsd/imsqtiasi_v3p0';
 
@@ -75,7 +76,7 @@ const withCorrectResponses = (itemXml: string) => itemXml.replace(
 async function submitAll(itemXml: string, submissions: Record<string, unknown>[], options?: DeliveryOptions) {
   let result = await beginAttempt(itemXml, undefined, options);
   for (const submission of submissions) {
-    result = await submitResponse(submission, result.state, itemXml);
+    result = await submitValues(submission, result.state, itemXml);
   }
   return result;
 }
@@ -124,7 +125,8 @@ describe('an interaction in feedback', () => {
   test('is hidden again on a fresh try', async () => {
     const firstTry = [{ FIRST: 'A' }, { SECOND: 'B' }];
     const { state } = await submitAll(twoSteps, [...firstTry, { FIRST: 'B' }], { maxTries: 2 });
-    expect(state).toMatchObject({ triesUsed: 1, variables: { FIRST: 'B', STEP: 'two' } });
+    expect(state.triesUsed).toBe(1);
+    expect(state.variables).toMatchObject({ FIRST: 'B', STEP: 'two' });
     await rejects(submitAll(twoSteps, [...firstTry, { FIRST: 'B', SECOND: 'B' }], { maxTries: 2 }));
   });
 });
@@ -146,7 +148,8 @@ describe('an interaction in withheld feedback', () => {
     );
     const edit = [{ FIRST: 'A' }, { FIRST: 'B' }];
     const { state } = await submitAll(essay, edit, { showFeedback: false });
-    expect(state).toMatchObject({ pendingManualScoring: { maxScore: 1 }, variables: { FIRST: 'B' } });
+    expect(state.pendingManualScoring).toEqual({ maxScore: 1 });
+    expect(state.variables).toMatchObject({ FIRST: 'B' });
     await rejects(submitAll(essay, edit, { showFeedback: true }));
   });
 

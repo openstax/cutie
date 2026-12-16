@@ -1,9 +1,12 @@
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
+import { inferResponseMaxScore } from './deriveMaxScore.js';
+import { getResponseFullCredit } from './evaluateResponses.js';
 import {
   canMappingBeNegative,
   compareResponseValues,
   getAreaMapping,
+  getCorrectResponse,
   getFormulaMode,
   getResponseMapping,
   mapResponse,
@@ -278,4 +281,18 @@ describe('compareResponseValues: formula responses', () => {
       expect(compare('multiple', ['x'], 'x')).toBe(false);
     });
   });
+});
+
+// Attempts refuse such an item, but the editor asks about ones it has only loaded
+test('a declaration without a base type has no correct response or mapping to read', () => {
+  const doc = new DOMParser().parseFromString(`<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0">
+    <qti-response-declaration identifier="RESPONSE" cardinality="multiple">
+      <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
+      <qti-mapping default-value="0"><qti-map-entry map-key="A" mapped-value="1"/></qti-mapping>
+    </qti-response-declaration>
+  </qti-assessment-item>`, 'text/xml');
+  expect(getCorrectResponse(doc, 'RESPONSE')).toBeNull();
+  expect(getResponseMapping(doc, 'RESPONSE')).toBeNull();
+  expect(getResponseFullCredit(doc, 'RESPONSE')).toBeNull();
+  expect(inferResponseMaxScore(doc, 'RESPONSE')).toBeNull();
 });

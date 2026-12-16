@@ -1,5 +1,5 @@
 /* spell-checker: ignore parsererror canonicalize enoxaparin */
-import { beginAttempt, submitResponse } from '@openstax/cutie-core';
+import { beginAttempt, type ResponseData, submitResponse } from '@openstax/cutie-core';
 import { createQtiEditor } from '@openstax/cutie-editor/editor/createQtiEditor';
 import { serializeSlateToQti } from '@openstax/cutie-editor/serialization/slateToXml';
 import { parseXmlToSlate } from '@openstax/cutie-editor/serialization/xmlToSlate';
@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { Sample } from './types.js';
 import { samples } from './index.js';
 
+/* responses as text, which typedResponses gives their declared types */
 type Submission = Record<string, string | string[]>;
 
 /* one incorrect submission per automatically scored sample */
@@ -141,10 +142,24 @@ const feedbackIdentifiers = (root: Document | Element): string[] =>
   Array.from(root.querySelectorAll(FEEDBACK_ELEMENTS))
     .map(element => element.getAttribute('identifier') ?? '');
 
+const typedResponses = (doc: Document, submission: Submission): ResponseData => Object.fromEntries(
+  Object.entries(submission).map(([identifier, response]) => {
+    const declaration = responseDeclarations(doc).find(decl => decl.getAttribute('identifier') === identifier);
+    const baseType = declaration?.getAttribute('base-type') ?? '';
+    const typed = (text: string) => {
+      if (baseType === 'float' || baseType === 'integer') return Number(text);
+      return baseType === 'directedPair' ? text.split(' ') : text;
+    };
+    return [identifier, Array.isArray(response)
+      ? { list: { [baseType]: response.map(typed) } }
+      : { base: { [baseType]: typed(response) } }];
+  })
+) as unknown as ResponseData;
+
 /* sanitized templates only include feedback that is currently shown */
 const submitAndListFeedback = async (sample: Sample, submission: Submission) => {
   const { state } = await beginAttempt(sample.item);
-  const result = await submitResponse(submission, state, sample.item);
+  const result = await submitResponse(typedResponses(parse(sample.item), submission), state, sample.item);
   return { state: result.state, shownFeedback: feedbackIdentifiers(parse(result.template)) };
 };
 

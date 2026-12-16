@@ -16,7 +16,7 @@ import {
   readCorrectResponse,
 } from './evaluation/index.js';
 import { createInlineValueBox } from './inlineValueBox.js';
-import { getDefaultValue } from './responseUtils.js';
+import { getDefaultValue, typedResponse } from './responseUtils.js';
 
 /**
  * Handler for qti-inline-choice-interaction elements.
@@ -161,23 +161,23 @@ class InlineChoiceInteractionHandler implements ElementHandler {
     // Register response accessor with itemState if available
     if (context.itemState) {
       const responseAccessor = (options?: ResponseAccessorOptions) => {
-        const value = select.value;
-        const isValid = !isConstrained || value !== '';
+        const value = typedResponse(element.ownerDocument, responseIdentifier, select.value === '' ? [] : [select.value]);
+        const isValid = !isConstrained || select.value !== '';
 
         if (options?.silent) {
-          return { value: value === '' ? null : value, valid: isValid };
+          return { value, valid: isValid };
         }
 
         if (!isValid) {
           select.setAttribute('aria-invalid', 'true');
           indicator?.setError(true);
           announce(context, requiredMessage, 'assertive');
-          return { value: null, valid: false };
+          return { value, valid: false };
         }
 
         select.removeAttribute('aria-invalid');
         indicator?.setError(false);
-        return { value: value === '' ? null : value, valid: true };
+        return { value, valid: true };
       };
 
       context.itemState.registerResponse(responseIdentifier, responseAccessor);

@@ -1,12 +1,13 @@
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, it } from 'vitest';
+import { typedResponses } from '../testing/plainValues.js';
 import type { ResponseData } from '../types.js';
 import { initializeState } from './initializeState.js';
-import { ResponseValidationError, validateSubmission as validateAgainstState } from './validateResponses.js';
+import { readSubmission, ResponseValidationError } from './validateResponses.js';
 
 /** Validates a first submission, made as an attempt at the item begins */
-function validateSubmission(submission: ResponseData, itemDoc: Document): void {
-  validateAgainstState(submission, itemDoc, initializeState(itemDoc));
+function validateSubmission(values: Record<string, unknown>, itemDoc: Document): void {
+  readSubmission(typedResponses(itemDoc, values), itemDoc, initializeState(itemDoc));
 }
 
 function parseItem(xml: string): Document {
@@ -1065,69 +1066,76 @@ describe('blank responses count as unanswered', () => {
   });
 });
 
-describe('response shape', () => {
+describe('response type', () => {
   const declared = (cardinality: string) =>
     parseItem(`<qti-assessment-item xmlns="${NS}">${declare(cardinality)}<qti-item-body/></qti-assessment-item>`);
 
-  function constraints(doc: Document, submission: ResponseData): string[] {
+  function errors(doc: Document, submission: Record<string, unknown>): string[] {
     try {
-      validateSubmission(submission, doc);
+      readSubmission(submission as ResponseData, doc, initializeState(doc));
     } catch (e) {
       if (!(e instanceof ResponseValidationError)) throw e;
-      return e.errors.map(({ responseIdentifier, constraint }) => `${responseIdentifier} ${constraint}`);
+      return e.errors.map(({ responseIdentifier, message }) => `${responseIdentifier}: ${message}`);
     }
     return [];
   }
 
+  it('gives the values in plain form', () => {
+    const doc = declared('multiple');
+    expect(readSubmission({ RESPONSE: { list: { identifier: ['A', 'B'] } } }, doc, initializeState(doc)))
+      .toEqual({ RESPONSE: ['A', 'B'] });
+  });
+
   it.each(['SCORE', 'OTHER'])('rejects %s, a key that names no declared response', (key) => {
-    expect(constraints(declared('single'), { RESPONSE: 'A', [key]: 1 })).toEqual([`${key} shape`]);
-    expect(constraints(declared('single'), { [key]: null })).toEqual([`${key} shape`]);
+    const expected = [`${key}: names no declared response`];
+    expect(errors(declared('single'), { RESPONSE: { base: { identifier: 'A' } }, [key]: { base: { float: 1 } } })).toEqual(expected);
+    expect(errors(declared('single'), { [key]: { base: null } })).toEqual(expected);
   });
 
-  it.each<[string, string, unknown]>([
-    ['multiple', 'a string', 'A'],
-    ['ordered', 'a string', 'A'],
-    ['multiple', 'a nested array', [['A']]],
-    ['multiple', 'an array with an object', [{ a: 1 }]],
-    ['single', 'an array', ['A']],
-    ['single', 'an object', { a: 1 }],
-    ['record', 'a string', 'A'],
-    ['record', 'an array', ['A']],
-    ['record', 'an object with an array field', { a: [1] }],
-  ])('rejects for a %s response %s', (cardinality, _, value) => {
-    expect(constraints(declared(cardinality), { RESPONSE: value })).toEqual(['RESPONSE shape']);
+  it('names each response that does not have its declared type', () => {
+    expect(errors(declared('single'), { RESPONSE: { base: { string: 'A' } }, OTHER: { base: null } })).toEqual([
+      'RESPONSE: expected a value of base type identifier, as {"identifier": ...}',
+      'OTHER: names no declared response',
+    ]);
+    expect(errors(declared('multiple'), { RESPONSE: { base: { identifier: 'A' } } })).toEqual([
+      'RESPONSE: expected a value of multiple cardinality, as {"list": ...}',
+    ]);
   });
 
-  it.each(['single', 'multiple', 'ordered', 'record'])('accepts every NULL value for a %s response', (cardinality) => {
-    for (const value of [null, '', [], {}]) {
-      expect(constraints(declared(cardinality), { RESPONSE: value })).toEqual([]);
-    }
-  });
-
-  it.each<[string, unknown]>([
-    ['single', 'A'],
-    ['single', 1],
-    ['single', false],
-    ['multiple', [1, 2]],
-    ['ordered', ['B', 'A']],
-    ['record', { stringValue: '1.5', floatValue: 1.5, integerValue: null }],
-  ])('accepts for a %s response %j', (cardinality, value) => {
-    expect(constraints(declared(cardinality), { RESPONSE: value })).toEqual([]);
+  it.each([['a plain value', 'A'], ['a plain null', null], ['no value', undefined]])('rejects %s', (_, value) => {
+    expect(errors(declared('single'), { RESPONSE: value })).toHaveLength(1);
   });
 
   it('treats a response without a cardinality as single', () => {
-    const doc = parseItem(`<qti-assessment-item xmlns="${NS}"><qti-response-declaration identifier="RESPONSE"/></qti-assessment-item>`);
-    expect(constraints(doc, { RESPONSE: 'A' })).toEqual([]);
-    expect(constraints(doc, { RESPONSE: ['A'] })).toEqual(['RESPONSE shape']);
+    const doc = parseItem(`<qti-assessment-item xmlns="${NS}"><qti-response-declaration identifier="RESPONSE" base-type="identifier"/></qti-assessment-item>`);
+    expect(errors(doc, { RESPONSE: { base: { identifier: 'A' } } })).toEqual([]);
+    expect(errors(doc, { RESPONSE: { list: { identifier: ['A'] } } })).toHaveLength(1);
   });
 
-  it('rejects a string for a text entry bound to a record', () => {
-    expect(constraints(parseItem(makeTextEntryItem('', 'record')), { RESPONSE: '12' })).toEqual(['RESPONSE shape']);
-  });
-
-  it('doesn\'t check a misshapen value against its interaction\'s constraints', () => {
+  it('doesn\'t check a value of the wrong type against its interaction\'s constraints', () => {
     const doc = parseItem(makeExtendedTextItem('min-strings="2" pattern-mask="\\d+"', 'multiple'));
-    expect(constraints(doc, { RESPONSE: 'ab' })).toEqual(['RESPONSE shape']);
+    expect(errors(doc, { RESPONSE: { base: { string: 'ab' } } })).toHaveLength(1);
+  });
+});
+
+describe('a numeric response', () => {
+  const accepts = (interaction: string, response: unknown) => () => {
+    const doc = parseItem(`<qti-assessment-item xmlns="${NS}">
+      <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="float"/>
+      <qti-item-body>${interaction}</qti-item-body>
+    </qti-assessment-item>`);
+    validateSubmission({ RESPONSE: response }, doc);
+  };
+  const textEntry = '<p><qti-text-entry-interaction response-identifier="RESPONSE" pattern-mask="[0-9]\\.[0-9]{2}"/></p>';
+  const extendedText = '<qti-extended-text-interaction response-identifier="RESPONSE" min-strings="1" data-min-characters="4" pattern-mask="[0-9]\\.[0-9]{2}"/>';
+
+  // The learner typed 1.50, which the client checked
+  it.each([['text entry', textEntry], ['extended text', extendedText]])('isn\'t checked as text in %s', (_, interaction) => {
+    expect(accepts(interaction, 1.5)).not.toThrow();
+  });
+
+  it.each([['text entry', textEntry], ['extended text', extendedText]])('still has to be given in %s', (_, interaction) => {
+    expect(accepts(interaction, null)).toThrow(ResponseValidationError);
   });
 });
 

@@ -1,0 +1,253 @@
+/**
+ * The typed form values take outside core (see TypedValue), and the plain form
+ * core works on: text, numbers and booleans, arrays for containers and objects
+ * for records. A value's type is never worked out from either form: it comes
+ * from the variable's declaration, or for a record's field from the field.
+ */
+
+import type { TypedValue } from '../types.js';
+import { isNullValue } from './nullValue.js';
+import { formatFloatLexical, parseFloatLexical, parseLexical, toValueList, xmlTokens } from './typeParser.js';
+
+/** The cardinality and base type a variable is declared with; a record has no base type */
+export interface VariableType {
+  cardinality: string;
+  baseType: string | null;
+}
+
+/** A field of a record in its plain form, keyed by the field's name. A NULL field is null. */
+export interface RecordField {
+  baseType: string;
+  value: unknown;
+}
+
+interface BaseTypeFormat {
+  /** A value as JSON data. Only a value of the base type gives JSON that decode accepts. */
+  encode(value: unknown): unknown;
+  /** The value JSON data holds, or null when it isn't one of the base type */
+  decode(json: unknown): unknown;
+}
+
+const BASE_TYPES = new Map<string | null, BaseTypeFormat>([
+  ['boolean', { encode: asIs, decode: (json) => (typeof json === 'boolean' ? json : null) }],
+  ['integer', { encode: encodeNumber, decode: decodeInteger }],
+  ['float', { encode: encodeNumber, decode: decodeFloat }],
+  ['duration', { encode: encodeDuration, decode: decodeDuration }],
+  ['string', { encode: asIs, decode: decodeText('string') }],
+  ['identifier', { encode: asIs, decode: decodeText('identifier') }],
+  ['uri', { encode: asIs, decode: decodeText('uri') }],
+  ['pair', { encode: (value) => String(value).split(' '), decode: decodePair('pair') }],
+  ['directedPair', { encode: (value) => String(value).split(' '), decode: decodePair('directedPair') }],
+  ['point', { encode: (value) => String(value).split(' ').map(Number), decode: decodePoint }],
+]);
+
+/**
+ * Whether text names a QTI 3 base type (Information Model Table 8.13): those
+ * above, and file, whose values aren't supported
+ */
+export function isBaseType(text: string | null): text is string {
+  return BASE_TYPES.has(text) || text === 'file';
+}
+
+function asIs(value: unknown): unknown {
+  return value;
+}
+
+function encodeNumber(value: unknown): unknown {
+  return typeof value === 'number' && !Number.isFinite(value) ? formatFloatLexical(value) : value;
+}
+
+/**
+ * An integer can be INF or -INF, which is what rounding or truncating one gives
+ * (QTI 3 Information Model §2.11.3.37, §2.11.3.38), but never NaN
+ */
+function decodeInteger(json: unknown): number | null {
+  return Number.isInteger(json) || json === 'INF' || json === '-INF' ? decodeFloat(json) : null;
+}
+
+function decodeFloat(json: unknown): number | null {
+  return typeof json === 'number' && Number.isFinite(json) ? json : decodeNonFinite(json);
+}
+
+function decodeNonFinite(json: unknown): number | null {
+  return json === 'INF' || json === '-INF' || json === 'NaN' ? parseFloatLexical(json) : null;
+}
+
+/**
+ * A duration is an xs:double of seconds (QTI 3 Information Model Table 8.13), but
+ * Appendix C writes it as an ISO 8601 duration
+ */
+function encodeDuration(value: unknown): unknown {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return encodeNumber(value);
+  return `${value < 0 ? '-' : ''}PT${plainDecimal(Math.abs(value))}S`;
+}
+
+/** A finite number of 0 or more without an exponent, which ISO 8601 doesn't have */
+function plainDecimal(value: number): string {
+  const [mantissa, exponent] = String(value).split('e');
+  if (exponent === undefined) return mantissa;
+
+  const [whole, fraction = ''] = mantissa.split('.');
+  const digits = whole + fraction;
+  const point = whole.length + Number(exponent);
+  return point > 0 ? digits.padEnd(point, '0') : `0.${'0'.repeat(-point)}${digits}`;
+}
+
+/**
+ * An ISO 8601 duration, with a sign as in xs:duration. Years and months aren't a fixed number of
+ * seconds, so a duration holding them isn't accepted.
+ */
+const ISO_DURATION = /^(-?)P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/;
+
+function decodeDuration(json: unknown): number | null {
+  if (typeof json !== 'string') return null;
+  const [, sign, ...parts] = ISO_DURATION.exec(json) ?? [];
+  if (!parts.some((part) => part !== undefined)) return decodeNonFinite(json);
+  const [days, hours, minutes, seconds] = parts.map((part) => Number(part ?? 0));
+  const total = ((days * 24 + hours) * 60 + minutes) * 60 + seconds;
+  return sign ? -total : total;
+}
+
+function decodeText(baseType: string): BaseTypeFormat['decode'] {
+  return (json) => (typeof json === 'string' ? parseLexical(json, baseType) : null);
+}
+
+function decodePair(baseType: string): BaseTypeFormat['decode'] {
+  const isIdentifier = (json: unknown) => typeof json === 'string' && xmlTokens(json).length === 1;
+  return (json) => (Array.isArray(json) && json.length === 2 && json.every(isIdentifier)
+    ? parseLexical(json.join(' '), baseType)
+    : null);
+}
+
+function decodePoint(json: unknown): string | null {
+  return Array.isArray(json) && json.length === 2 && json.every(Number.isInteger) ? json.join(' ') : null;
+}
+
+/**
+ * A plain value in its typed form. It doesn't check that the value is one of
+ * the type: decodeValue refuses what this gives for one that isn't.
+ */
+export function encodeValue(value: unknown, { cardinality, baseType }: VariableType): TypedValue {
+  const key = typedKey(cardinality);
+  return { [key]: isNullValue(value) ? null : encodeContent(value, key, baseType) } as unknown as TypedValue;
+}
+
+function encodeContent(value: unknown, key: TypedKey, baseType: string | null): unknown {
+  switch (key) {
+    case 'record':
+      return Object.entries(value as Record<string, RecordField | null>).map(([name, field]) => ({
+        name,
+        base: isNullValue(field?.value) ? null : encodeSingle(field?.value, field?.baseType ?? null),
+      }));
+    case 'list':
+      return {
+        [String(baseType)]: Array.isArray(value)
+          ? toValueList(value).map((member) => encodeMember(member, baseType))
+          : value,
+      };
+    case 'base':
+      return encodeSingle(value, baseType);
+  }
+}
+
+function encodeSingle(value: unknown, baseType: string | null): unknown {
+  return { [String(baseType)]: encodeMember(value, baseType) };
+}
+
+function encodeMember(value: unknown, baseType: string | null): unknown {
+  return BASE_TYPES.get(baseType)?.encode(value);
+}
+
+/**
+ * A typed value in its plain form. Throws TypedValueError when it doesn't have
+ * the given type, or holds something that isn't a value of it. Empty strings
+ * and containers "are always treated as NULL values" (QTI 3 Information Model
+ * §2.2.2). Leaving a container's empty strings out is Cutie's reading of that:
+ * no container in core holds NULL.
+ *
+ * @param typed - Data from outside core, so nothing about its shape is assumed
+ */
+export function decodeValue(typed: unknown, { cardinality, baseType }: VariableType): unknown {
+  const key = typedKey(cardinality);
+  const content = onlyMember(typed, key);
+  if (content === undefined) throw new TypedValueError(`expected a value of ${cardinality} cardinality, as {"${key}": ...}`);
+  if (content === null) return null;
+
+  const value = decodeContent(content, key, { cardinality, baseType });
+  return isNullValue(value) ? null : value;
+}
+
+function decodeContent(content: unknown, key: TypedKey, { cardinality, baseType }: VariableType): unknown {
+  if (key === 'record') return decodeRecord(content);
+  const json = baseTypeMember(content, baseType);
+  if (key === 'base') return decodeMember(json, baseType);
+
+  if (!Array.isArray(json)) throw new TypedValueError(`expected a value of ${cardinality} cardinality, as {"list": {"${baseType}": [...]}}`);
+  return toValueList(json.map((member) => decodeMember(member, baseType)));
+}
+
+function decodeRecord(content: unknown): Record<string, RecordField | null> {
+  if (!Array.isArray(content)) throw new TypedValueError('expected an array of fields');
+
+  const fields = content.map((field): [string, RecordField | null] => {
+    const { name, base, ...others } = Object(field) as Record<string, unknown>;
+    if (typeof name !== 'string' || base === undefined || Object.keys(others).length > 0) {
+      throw new TypedValueError('expected each field as {"name": ..., "base": ...}');
+    }
+    if (base === null) return [name, null];
+
+    const baseType = Object.keys(Object(base))[0] ?? null;
+    const value = decodeMember(baseTypeMember(base, baseType), baseType);
+    return [name, isNullValue(value) ? null : { baseType: String(baseType), value }];
+  });
+
+  const record = Object.fromEntries(fields);
+  if (Object.keys(record).length < fields.length) throw new TypedValueError('expected each field once');
+  return record;
+}
+
+/** The JSON data written under a base type, in `{ "float": 2.5 }` form */
+function baseTypeMember(content: unknown, baseType: string | null): unknown {
+  if (!BASE_TYPES.has(baseType)) throw new TypedValueError(`values of base type ${baseType} aren't supported`);
+  const json = onlyMember(content, String(baseType));
+  if (json === undefined) throw new TypedValueError(`expected a value of base type ${baseType}, as {"${baseType}": ...}`);
+  return json;
+}
+
+function decodeMember(json: unknown, baseType: string | null): unknown {
+  const value = BASE_TYPES.get(baseType)?.decode(json) ?? null;
+  if (value === null) {
+    const shown = typeof json === 'number' ? formatFloatLexical(json) : JSON.stringify(json);
+    throw new TypedValueError(`${shown} isn't a valid ${baseType}`);
+  }
+  return value;
+}
+
+/** The value of an object's only member, or undefined when it isn't an object with just the named one */
+function onlyMember(json: unknown, name: string): unknown {
+  const entries = Object.entries(Object(json) as object);
+  return entries.length === 1 && entries[0][0] === name ? entries[0][1] : undefined;
+}
+
+type TypedKey = 'base' | 'list' | 'record';
+
+/** The member a TypedValue of a cardinality holds its value in */
+function typedKey(cardinality: string): TypedKey {
+  switch (cardinality) {
+    case 'multiple':
+    case 'ordered':
+      return 'list';
+    case 'record':
+      return 'record';
+    default:
+      return 'base';
+  }
+}
+
+/** Thrown when a typed value doesn't have the expected type, or isn't a value of it */
+export class TypedValueError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'TypedValueError';
+  }
+}

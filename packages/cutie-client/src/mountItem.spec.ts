@@ -145,20 +145,20 @@ describe('mountItem onResponseChange', () => {
     container.remove();
   });
 
-  describe('fires on learner edits with raw values', () => {
+  describe('fires on learner edits with the current values', () => {
     it('choice interaction: reports each change, including an invalid partial selection', () => {
       mount(CHOICE_XML);
       const inputs = container.querySelectorAll<HTMLInputElement>('input');
 
       toggle(inputs[0]!);
-      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: ['A'] });
+      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: { list: { identifier: ['A'] } } });
 
       toggle(inputs[1]!);
-      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: ['A', 'B'] });
+      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: { list: { identifier: ['A', 'B'] } } });
 
       toggle(inputs[0]!);
       toggle(inputs[1]!);
-      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: null });
+      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: { list: null } });
       expect(onResponseChange).toHaveBeenCalledTimes(4);
       expectNoValidationUi();
     });
@@ -169,11 +169,11 @@ describe('mountItem onResponseChange', () => {
 
       select.value = 'Y';
       select.dispatchEvent(new Event('change', { bubbles: true }));
-      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: 'Y' });
+      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: { base: { identifier: 'Y' } } });
 
       select.value = '';
       select.dispatchEvent(new Event('change', { bubbles: true }));
-      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: null });
+      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: { base: null } });
       expect(onResponseChange).toHaveBeenCalledTimes(2);
       expectNoValidationUi();
     });
@@ -188,7 +188,7 @@ describe('mountItem onResponseChange', () => {
 
       expect(onResponseChange).toHaveBeenCalledTimes(3);
       expect(onResponseChange.mock.calls.map((c) => c[0])).toEqual([
-        { R1: 'a' }, { R1: 'ab' }, { R1: 'abc' },
+        { R1: { base: { string: 'a' } } }, { R1: { base: { string: 'ab' } } }, { R1: { base: { string: 'abc' } } },
       ]);
       expectNoValidationUi();
     });
@@ -199,10 +199,10 @@ describe('mountItem onResponseChange', () => {
 
       typeInto(textarea, 'h');
       typeInto(textarea, 'hi');
-      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: 'hi' });
+      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: { base: { string: 'hi' } } });
 
       typeInto(textarea, '');
-      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: null });
+      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: { base: null } });
       expect(onResponseChange).toHaveBeenCalledTimes(3);
       expectNoValidationUi();
     });
@@ -217,12 +217,12 @@ describe('mountItem onResponseChange', () => {
 
       t1Slot.click(); // creates S1 T1
       expect(onResponseChange).toHaveBeenCalledTimes(1);
-      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: ['S1 T1'] });
+      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: { list: { directedPair: [['S1', 'T1']] } } });
 
       // Remove via the slot's keyboard shortcut
       t1Slot.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
       expect(onResponseChange).toHaveBeenCalledTimes(2);
-      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: null });
+      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: { list: null } });
       expectNoValidationUi();
     });
 
@@ -238,7 +238,7 @@ describe('mountItem onResponseChange', () => {
       q(container, '.cutie-match-slot[data-target-id="T2"]').click(); // move to T2
 
       expect(onResponseChange).toHaveBeenCalledTimes(1);
-      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: ['S1 T2'] });
+      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: { list: { directedPair: [['S1', 'T2']] } } });
     });
 
     it('gap match interaction: reports placing and removing a choice', () => {
@@ -252,16 +252,16 @@ describe('mountItem onResponseChange', () => {
 
       g1.click(); // place C1 in G1
       expect(onResponseChange).toHaveBeenCalledTimes(1);
-      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: ['C1 G1'] });
+      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: { list: { directedPair: [['C1', 'G1']] } } });
 
       g1.click(); // pick up from G1
       g2.click(); // move to G2
       expect(onResponseChange).toHaveBeenCalledTimes(2);
-      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: ['C1 G2'] });
+      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: { list: { directedPair: [['C1', 'G2']] } } });
 
       g2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
       expect(onResponseChange).toHaveBeenCalledTimes(3);
-      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: null });
+      expect(onResponseChange).toHaveBeenLastCalledWith({ R1: { list: null } });
       expectNoValidationUi();
     });
 
@@ -271,12 +271,22 @@ describe('mountItem onResponseChange', () => {
 
       expect(onResponseChange).toHaveBeenCalledTimes(1);
       expect(onResponseChange).toHaveBeenLastCalledWith({
-        CH: 'A',
-        TE: 'hello!',
-        MA: ['S1 T1'],
-        GM: ['C1 G1'],
+        CH: { base: { identifier: 'A' } },
+        TE: { base: { string: 'hello!' } },
+        MA: { list: { directedPair: [['S1', 'T1']] } },
+        GM: { list: { directedPair: [['C1', 'G1']] } },
       });
     });
+  });
+
+  it('collectResponses has only the responses of the interactions rendered', () => {
+    const declarations = ['A', 'B'].map((id) => `<qti-response-declaration identifier="${id}" cardinality="single" base-type="string"/>`).join('');
+    const showing = (identifier: string) => itemXml(declarations, `<p><qti-text-entry-interaction response-identifier="${identifier}"/></p>`);
+
+    const item = mount(showing('A'));
+    expect(item.collectResponses()).toEqual({ A: { base: null } });
+    item.update(showing('B'));
+    expect(item.collectResponses()).toEqual({ B: { base: null } });
   });
 
   it('collectResponses still validates and shows errors on demand', () => {
@@ -324,7 +334,7 @@ describe('mountItem onResponseChange', () => {
 
     typeInto(q<HTMLInputElement>(container, 'input'), '42');
     expect(onResponseChange).toHaveBeenCalledTimes(2);
-    expect(onResponseChange).toHaveBeenLastCalledWith({ R1: '42' });
+    expect(onResponseChange).toHaveBeenLastCalledWith({ R1: { base: { string: '42' } } });
   });
 
   it('works without an onResponseChange option', () => {
@@ -839,7 +849,7 @@ describe('mountItem generated ids and names', () => {
 
       expect(q<HTMLInputElement>(first, 'input[value="A"]').checked).toBe(true);
       expect(firstItem.collectResponses()).toEqual(before);
-      expect(before).toEqual({ R1: 'A' });
+      expect(before).toEqual({ R1: { base: { identifier: 'A' } } });
     });
   });
 

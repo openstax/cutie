@@ -59,40 +59,6 @@ a submitted ` x `, while `map-key=" x "` does.
 spec, but a string value pretty-printed on its own line would then include the
 surrounding whitespace and stop matching.
 
-## Submitted integers are read loosely
-
-**File:** `packages/cutie-core/src/lib/responseProcessing.ts`
-(`coerceResponseValue`)
-
-**Spec:** a value of base type integer has the XSD integer lexical form: an
-optional sign and digits.
-
-**Cutie:** authored integer values and map keys are read strictly, and text that
-isn't an integer throws. A submitted integer is still read with `parseInt`, which
-ignores trailing characters, so a learner's `2.5` is stored and scored as 2, and
-`3abc` as 3. Text entry can send `2.5`, and extended text can send either.
-
-**Suggested fix:** reject a submitted integer that isn't in integer form. Which
-submissions are accepted is a separate decision from how authored values are
-read.
-
-## A blank response is mapped to the default value
-
-**File:** `packages/cutie-core/src/lib/responseDeclarations.ts` (`mapResponse`,
-`mapResponsePoint`)
-
-**Spec:** empty strings and empty containers are NULL (Information Model
-§2.2.2), and the `map_response` template gives 0 for a NULL response
-(`qti-is-null` is tested first).
-
-**Cutie:** both return 0 only for null or undefined. A submitted `""` gets the
-mapping's `default-value` (0.5 with a default of 0.5), and `[]` is clamped to a
-positive `lower-bound` (2 with a lower bound of 2), for both a mapping and an
-area mapping. cutie-client sends null for a blank text entry, so the text comes
-from another host or a direct API call.
-
-**Suggested fix:** treat an empty string or container as NULL in both.
-
 ## Correct responses set during template processing are stored in state
 
 **File:** `packages/cutie-core/src/lib/initializeState.ts` (`executeSetCorrectResponse`)
@@ -149,27 +115,6 @@ and `min` and `max` on `qti-any-n` get a default.
 
 **Suggested fix:** decide between throwing and skipping. Throwing breaks the
 whole item, but no sample or example item has such an entry.
-
-## A float response submitted as non-float text is marked wrong or throws
-
-**Issue:** `coerceResponseValue` (`packages/cutie-core/src/lib/responseProcessing.ts`)
-keeps text that isn't a float, such as `9.8 m/s`, as a string, and nothing
-rejects it before processing. What happens next depends on the scoring:
-- `match_correct` marks it wrong, and `map_response` gives the mapping's default
-  value, with nothing to say the answer wasn't a number.
-- Numeric operators throw `Expected number value`, so the submission fails with
-  an error that doesn't say the response was invalid.
-
-**Impact:** a learner can reach this. A float response can be bound to
-`qti-extended-text-interaction` (Information Model §2.4.2.3), whose client
-control is a textarea that accepts any text, and whose `validate` hook doesn't
-check the base type. For `qti-text-entry-interaction`, the client's number
-input submits a valid number or nothing, so only a host-built or tampered
-request can send such text.
-
-**Suggested fix:** have `validateSubmission` reject it with
-`ResponseValidationError`, as it does for constraint violations. The client
-needs a matching check, so the learner sees a useful message.
 
 ## Non-finite values don't survive a JSON round trip of `AttemptState`
 

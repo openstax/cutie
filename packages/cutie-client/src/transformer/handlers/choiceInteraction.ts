@@ -11,10 +11,10 @@ import { announce } from '../../utils/liveRegion.js';
 import { isReadOnly, readOnlyInputs } from '../../utils/readOnlyInputs.js';
 import { initializeRovingTabindex, updateRovingTabindex } from '../../utils/rovingTabindex.js';
 import { registry } from '../registry.js';
-import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext } from '../types.js';
+import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext, TypedValue } from '../types.js';
 import { applyChoiceLayout, CHOICE_GAP_EM } from './choiceLayout.js';
 import { answerMarkParts, keyAnswerOf, markAnswer, optionAnswerFacts, readCorrectResponse } from './evaluation/index.js';
-import { getDefaultValue, toDeclaredShape } from './responseUtils.js';
+import { getDefaultValue, typedResponse } from './responseUtils.js';
 
 /**
  * Build constraint text describing the selection requirements.
@@ -431,7 +431,7 @@ class ChoiceInteractionHandler implements ElementHandler {
 
     // Register response accessor with itemState
     if (context.itemState) {
-      const getResponse = (): string | string[] | null => toDeclaredShape(
+      const getResponse = (): TypedValue => typedResponse(
         element.ownerDocument,
         responseIdentifier,
         inputElements.filter((input) => input.checked).map((input) => input.value)

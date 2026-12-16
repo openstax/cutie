@@ -17,7 +17,7 @@ import {
 } from '../../utils/rovingTabindex.js';
 import type { IdScope } from '../idScope.js';
 import { registry } from '../registry.js';
-import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext } from '../types.js';
+import type { ElementHandler, InteractionState, ResponseAccessorOptions, TransformContext, TypedValue } from '../types.js';
 import {
   answerMarkParts,
   keyAnswerOf,
@@ -26,7 +26,7 @@ import {
   placeInText,
   readCorrectResponse,
 } from './evaluation/index.js';
-import { getDefaultValue, getResponseCardinality, toDeclaredShape } from './responseUtils.js';
+import { getDefaultValue, getResponseCardinality, typedResponse } from './responseUtils.js';
 
 /**
  * Build constraint text describing the selection requirements.
@@ -247,7 +247,7 @@ class HottextInteractionHandler implements ElementHandler {
     };
     const selectedCount = (): number => buttons.filter(isSelected).length;
 
-    const getResponse = (): string | string[] | null => toDeclaredShape(
+    const getResponse = (): TypedValue => typedResponse(
       element.ownerDocument,
       responseIdentifier,
       buttons.filter(isSelected).map(getIdentifier)

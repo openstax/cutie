@@ -26,6 +26,52 @@ export interface Score {
   scaled: number;
 }
 
+/** A number that JSON has no form for, written as its XSD text */
+export type NonFinite = 'INF' | '-INF' | 'NaN';
+
+/**
+ * How a value of each QTI base type is written in a TypedValue. A duration
+ * is ISO 8601 text without years or months, such as `PT90.5S`, unless it isn't
+ * finite. File values aren't supported.
+ */
+export interface BaseTypeValues {
+  boolean: boolean;
+  integer: number | Exclude<NonFinite, 'NaN'>;
+  float: number | NonFinite;
+  duration: string;
+  string: string;
+  identifier: string;
+  uri: string;
+  point: [number, number];
+  pair: [string, string];
+  directedPair: [string, string];
+}
+
+/** A single value under its base type, such as `{ "float": 2.5 }`; null is NULL */
+export type TypedSingle = { [Type in keyof BaseTypeValues]: { [Key in Type]: BaseTypeValues[Type] } }[keyof BaseTypeValues] | null;
+
+/** A container's values under their base type, such as `{ "identifier": ["A", "B"] }`; null is NULL */
+export type TypedList = { [Type in keyof BaseTypeValues]: { [Key in Type]: BaseTypeValues[Type][] } }[keyof BaseTypeValues] | null;
+
+/** One field of a record */
+export interface TypedField {
+  name: string;
+  base: TypedSingle;
+}
+
+/**
+ * The value of a QTI variable with its type, as plain JSON data: `base` for
+ * single cardinality, `list` for multiple and ordered, `record` for record.
+ *
+ * The format is that of QTI 3 Implementation Guide Appendix C, "JSON Binding
+ * for QTI variables in PCI", with a form added for non-finite numbers, which it
+ * has none for.
+ */
+export type TypedValue =
+  | { base: TypedSingle }
+  | { list: TypedList }
+  | { record: TypedField[] | null };
+
 /**
  * Represents the state of a learner's attempt at a QTI assessment item.
  *
@@ -238,9 +284,10 @@ export interface PreviewOptions {
 
 /**
  * Response data submitted by the learner.
- * Maps response identifiers to their values.
+ * Maps response identifiers to their values, each with the cardinality and base
+ * type its response declaration gives.
  */
-export type ResponseData = Record<string, unknown>;
+export type ResponseData = Record<string, TypedValue>;
 
 /**
  * An asset URL to resolve, as authored, with the document it appears in.

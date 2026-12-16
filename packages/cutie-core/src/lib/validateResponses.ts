@@ -1,7 +1,8 @@
 import type { AttemptState, ResponseData } from '../types.js';
-import { isNullValue, isPlainObject } from '../utils/nullValue.js';
+import { decodeValue, TypedValueError } from '../utils/typedValue.js';
 import { interactionsIn } from './interactions/index.js';
-import { getResponseCardinality, getResponseDeclaration } from './responseDeclarations.js';
+import { getResponseDeclaration } from './responseDeclarations.js';
+import { getVariableType } from './variableTypes.js';
 import { shownItem } from './visibility.js';
 
 interface ValidationError {
@@ -12,7 +13,7 @@ interface ValidationError {
 
 /**
  * Thrown when a submission doesn't fit the item: a key that names no declared
- * response, a value whose shape doesn't fit its declared cardinality, a value
+ * response, a value that doesn't have its declared type, a value
  * that breaks its interaction's constraints, or a key, even a NULL one, for an
  * interaction that isn't shown. It's thrown before any processing, so the
  * attempt state is unchanged.
@@ -37,8 +38,8 @@ export class ResponseValidationError extends Error {
 }
 
 /**
- * Validate a response submission against the item as the learner was shown it:
- * each value against its response declaration (see declarationViolations), then
+ * Read a response submission, validating it against the item as the learner was
+ * shown it: each value against its response declaration (see decodeSubmission), then
  * against the constraints of its interaction (see each interaction's validate).
  * An interaction that isn't shown is held to no constraints, but takes no
  * response (see hiddenResponseViolations).
@@ -46,18 +47,23 @@ export class ResponseValidationError extends Error {
  *
  * @param priorState - The state the submission is made to, whose template the
  *   learner answered
+ * @returns The submitted values in plain form
  */
-export function validateSubmission(submission: ResponseData, itemDoc: Document, priorState: AttemptState): void {
+export function readSubmission(
+  submission: ResponseData,
+  itemDoc: Document,
+  priorState: AttemptState
+): Record<string, unknown> {
   const shownDoc = shownItem(itemDoc, priorState);
-  const errors = declarationViolations(submission, itemDoc);
-  // The interactions' checks rely on the declared shape, so a value that
-  // doesn't fit its declaration isn't checked any further
+  const { responses, errors } = decodeSubmission(submission, itemDoc);
+  // The interactions' checks rely on the declared type, so a value that
+  // doesn't have it isn't checked any further
   const misfits = new Set(errors.map((error) => error.responseIdentifier));
 
   for (const { interaction, hooks, responseIdentifier } of interactionsIn(shownDoc)) {
     if (!hooks.validate || misfits.has(responseIdentifier)) continue;
 
-    for (const violation of hooks.validate(interaction, submission[responseIdentifier])) {
+    for (const violation of hooks.validate(interaction, responses[responseIdentifier])) {
       errors.push({ responseIdentifier, ...violation });
     }
   }
@@ -67,31 +73,36 @@ export function validateSubmission(submission: ResponseData, itemDoc: Document, 
   if (errors.length > 0) {
     throw new ResponseValidationError(errors);
   }
+  return responses;
 }
 
 /**
- * What each submitted value breaks of its response declaration: a key has to
- * name a declared response, and a value that isn't NULL has to have the shape
- * of its declared cardinality
+ * The submitted values in plain form (see decodeValue), and what each one that
+ * has none breaks: a key has to name a declared response, and its value has to
+ * have the response's declared type
  */
-function declarationViolations(submission: ResponseData, itemDoc: Document): ValidationError[] {
+function decodeSubmission(
+  submission: ResponseData,
+  itemDoc: Document
+): { responses: Record<string, unknown>; errors: ValidationError[] } {
+  const responses: [string, unknown][] = [];
   const errors: ValidationError[] = [];
 
   for (const [responseIdentifier, value] of Object.entries(submission)) {
     if (!getResponseDeclaration(itemDoc, responseIdentifier)) {
-      errors.push({ responseIdentifier, constraint: 'shape', message: 'names no declared response' });
+      errors.push({ responseIdentifier, constraint: 'type', message: 'names no declared response' });
       continue;
     }
 
-    if (isNullValue(value)) continue;
-
-    const cardinality = getResponseCardinality(itemDoc, responseIdentifier);
-    if (!fitsCardinality(value, cardinality)) {
-      errors.push({ responseIdentifier, constraint: 'shape', message: `Expected a value of ${cardinality} cardinality` });
+    try {
+      responses.push([responseIdentifier, decodeValue(value, getVariableType(itemDoc, responseIdentifier))]);
+    } catch (error) {
+      if (!(error instanceof TypedValueError)) throw error;
+      errors.push({ responseIdentifier, constraint: 'type', message: error.message });
     }
   }
 
-  return errors;
+  return { responses: Object.fromEntries(responses), errors };
 }
 
 /**
@@ -122,27 +133,4 @@ function hiddenResponseViolations(submission: ResponseData, itemDoc: Document, s
       constraint: 'hidden',
       message: 'its interaction is not shown to the learner',
     }));
-}
-
-/**
- * Whether a value that isn't NULL has the shape of a cardinality: an array of
- * single values for multiple and ordered, a plain object of single values or
- * nulls for a record, otherwise one single value
- */
-function fitsCardinality(value: unknown, cardinality: string): boolean {
-  switch (cardinality) {
-    case 'multiple':
-    case 'ordered':
-      return Array.isArray(value) && value.every(isSingleValue);
-    case 'record':
-      return isPlainObject(value)
-        && Object.values(value).every((member) => member === null || isSingleValue(member));
-    default:
-      return isSingleValue(value);
-  }
-}
-
-/** Whether a value is one a single response can hold: a string, number or boolean */
-function isSingleValue(value: unknown): boolean {
-  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
 }
