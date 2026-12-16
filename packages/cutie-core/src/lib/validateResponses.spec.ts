@@ -1,7 +1,13 @@
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, it } from 'vitest';
 import type { ResponseData } from '../types.js';
-import { ResponseValidationError, validateSubmission } from './validateResponses.js';
+import { initializeState } from './initializeState.js';
+import { ResponseValidationError, validateSubmission as validateAgainstState } from './validateResponses.js';
+
+/** Validates a first submission, made as an attempt at the item begins */
+function validateSubmission(submission: ResponseData, itemDoc: Document): void {
+  validateAgainstState(submission, itemDoc, initializeState(itemDoc));
+}
 
 function parseItem(xml: string): Document {
   return new DOMParser().parseFromString(xml.trim(), 'text/xml');

@@ -315,28 +315,6 @@ valid response.
 alongside `match-max`. Gap match shares this check but doesn't support
 `match-min` in the client, so leave it out until it does.
 
-## Submissions are checked against content the learner isn't shown
-
-**Issue:** `validateSubmission`
-(`packages/cutie-core/src/lib/validateResponses.ts`) checks a submission against
-the item as authored. `instantiateTemplate` (`templateInstance.ts`) only swaps in
-correct responses; it doesn't remove content hidden by template processing
-(`template-identifier` with `show-hide`) or by feedback conditions. So:
-
-- An interaction inside a hidden template block or hidden feedback still has its
-  constraints checked, such as `min-choices`.
-- `disallowedPairViolations`
-  (`packages/cutie-core/src/lib/interactionHelpers/constraints.ts`) accepts a gap
-  match or match pair naming a hidden choice or gap.
-
-**Impact:** if a hidden interaction requires a response, the learner's
-submissions are rejected and they can't finish the item. Only a crafted
-submission can name a hidden choice or gap.
-
-**Suggested fix:** validate against what the learner was shown when they
-submitted: the item with hidden template content removed, and feedback hidden by
-the outcomes before the submission.
-
 ## Choices hidden by template processing still count toward the maximum score
 
 **File:** `packages/cutie-core/src/lib/deriveMaxScore.ts` (`inferMappingMaximum`)
@@ -349,10 +327,25 @@ map entry, including those whose choice template processing hides
 choice worth 2 and a visible best choice worth 1, the best possible answer
 scores 1 out of 2 and is judged partially correct.
 
-**Suggested fix:** infer the maximum from the template-processed item, as for
-the entry above. Rendering, `endTry` and the smart number of tries each remove
-hidden content for themselves. Removing it once, in `instantiateTemplate`, would
-cover all of them, but `initializeState` works out a score before that step.
+**Suggested fix:** infer the maximum from the template-processed item. `shownItem`
+(`lib/visibility.ts`) and the smart number of tries each remove template-hidden
+content for themselves. Removing it once, in `instantiateTemplate`, would cover
+both and this, but `initializeState` works out a score before that step.
+
+## A hottext hidden by template processing loses its text
+
+**File:** `packages/cutie-core/src/lib/visibility.ts` (`processTemplateConditionals`)
+
+**Issue:** a `qti-hottext` hidden by template processing is removed along with
+its text. QTI 3 Information Model §5.65 says the content of a hidden hottext
+choice "must still be presented to the candidate as if it were simply part of
+the surrounding material"; hiding only stops it being selected.
+
+**Impact:** the learner sees a passage with words missing. No example or sample
+item hides a hottext.
+
+**Suggested fix:** replace a hidden `qti-hottext` with its child nodes there.
+That covers rendering, validation, judging and the smart number of tries.
 
 ## Choice-based interactions don't reject identifiers they don't declare
 
