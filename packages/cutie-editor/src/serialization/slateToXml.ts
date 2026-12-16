@@ -27,7 +27,6 @@ const QTI_NAMESPACE = 'http://www.imsglobal.org/xsd/imsqtiasi_v3p0';
  */
 interface InternalSerializationResult extends Omit<SerializationResult, 'calculatedMaximumScore'> {
   responseDeclarations: Map<string, XmlNode>;
-  outcomeDeclarations: Map<string, XmlNode>;
   responseProcessingConfig?: ResponseProcessingConfig;
   /** The item's outcome declarations as loaded, from the document metadata */
   loadedOutcomeDeclarations?: XmlNode[];
@@ -91,7 +90,6 @@ export function serializeSlateToXml(nodes: Descendant[]): InternalSerializationR
     responseIdentifiers: [],
     errors: [],
     responseDeclarations: new Map(),
-    outcomeDeclarations: new Map(),
     feedbackIdentifiersUsed: new Set(),
     modalFeedbackElements: [],
   };
@@ -128,7 +126,6 @@ export function serializeSlateToXml(nodes: Descendant[]): InternalSerializationR
     responseIdentifiers: context.responseIdentifiers,
     errors: context.errors.length > 0 ? context.errors : undefined,
     responseDeclarations: context.responseDeclarations,
-    outcomeDeclarations: context.outcomeDeclarations,
     responseProcessingConfig,
     loadedOutcomeDeclarations,
     feedbackIdentifiersUsed: context.feedbackIdentifiersUsed,
@@ -144,7 +141,6 @@ export interface SerializationContext {
   responseIdentifiers: string[];
   errors: ValidationError[];
   responseDeclarations: Map<string, XmlNode>;
-  outcomeDeclarations: Map<string, XmlNode>;
   feedbackIdentifiersUsed: Set<string>;
   /** Container for modal feedback elements (serialized outside item-body) */
   modalFeedbackElements: Element[];
@@ -856,13 +852,14 @@ function applyScoringMode(
  *
  * @returns What was generated, or without a config nothing. If core can't
  *   regenerate it, the existing response processing is kept and the config
- *   becomes custom, with the error to report.
+ *   becomes custom, with the error to report. What is kept is the last save's,
+ *   so there may be none, and it can refer to responses changed since. The
+ *   next save that works regenerates it.
  */
 function updateResponseProcessing(
   assessmentItem: Element,
   config: ResponseProcessingConfig | undefined,
   responseIdentifiers: string[],
-  outcomeDeclarations: Map<string, XmlNode>,
   feedbackIdentifiersUsed: Set<string>,
   doc: Document
 ): { generated?: GeneratedResponseProcessing; config?: ResponseProcessingConfig; error?: ValidationError } {
@@ -884,9 +881,6 @@ function updateResponseProcessing(
         config: { mode: 'custom' },
         error: { type: 'invalid-xml', message: `Couldn't regenerate response processing: ${message}` },
       };
-    }
-    for (const [identifier, node] of generated.intermediateOutcomeDeclarations ?? []) {
-      outcomeDeclarations.set(identifier, node);
     }
 
     if (generated.responseProcessing) {
@@ -1015,12 +1009,10 @@ export function serializeSlateToQti(
 
   const errors: ValidationError[] = [];
   // Update response processing based on the mode
-  // This may populate outcomeDeclarations with intermediate score variables
   const { generated, config, error } = updateResponseProcessing(
     assessmentItem,
     itemBodyResult.responseProcessingConfig,
     itemBodyResult.responseIdentifiers,
-    itemBodyResult.outcomeDeclarations,
     itemBodyResult.feedbackIdentifiersUsed,
     doc
   );
@@ -1033,7 +1025,7 @@ export function serializeSlateToQti(
     error ? undefined : itemBodyResult.loadedOutcomeDeclarations,
     config,
     itemBodyResult.feedbackIdentifiersUsed,
-    itemBodyResult.outcomeDeclarations,
+    generated?.intermediateOutcomeDeclarations ?? new Map(),
     generated?.declaredMaximumScore,
     doc
   );

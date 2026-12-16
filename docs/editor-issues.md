@@ -255,3 +255,22 @@ id mounts again.
 
 **Suggested fix:** count each id's users, and remove the stylesheet when the last
 one unmounts.
+
+## Switching the scoring mode away from Custom and back deletes the response processing
+
+**Issue:** `handleResponseProcessingModeChange` (`cutie-editor`
+`editor/SlateEditor.tsx`) drops `customXml` on a switch to a managed mode.
+Switching back gives custom mode with no `customXml`, so `generateCustomXml`
+returns null and the save has no `qti-response-processing`. The same happens
+when an item loaded in a managed mode is switched to Custom.
+
+**Impact:** the panel says the rules "will be preserved", but they're lost. It
+happens on working items too. It's worst when regeneration fails: the author
+sees the error and clicks back to Custom. Only undoing to the original state
+recovers the rules.
+
+**Possible direction:** carry `customXml` through mode switches (the panel's
+"Switching from custom mode will replace" warning already expects it, but it
+doesn't cover items loaded in a managed mode), or have a save in custom mode
+without `customXml` keep the XML's existing response processing (covers both,
+but after an undo it can keep rules from a later save).

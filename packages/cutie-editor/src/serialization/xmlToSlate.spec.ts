@@ -1,6 +1,5 @@
-/* spell-checker: ignore rptemplates */
 import type { Descendant } from 'slate';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { DocumentMetadata, SlateElement } from '../types.js';
 import { parseXmlToSlate } from './xmlToSlate.js';
 
@@ -36,22 +35,6 @@ function getMetadata(result: Descendant[]): DocumentMetadata | null {
   }
   return null;
 }
-
-// Core throws on an item it can't score. Stand in for that with an entry without a map-key.
-vi.mock('@openstax/cutie-core', async (importOriginal) => {
-  const core = await importOriginal<typeof import('@openstax/cutie-core')>();
-  const failing = <A extends unknown[], R>(read: (doc: Document, ...args: A) => R) => (doc: Document, ...args: A): R => {
-    if (doc.querySelector('qti-map-entry:not([map-key])')) throw new Error('unreadable mapping');
-    return read(doc, ...args);
-  };
-  return {
-    ...core,
-    inferExpressionMaxScore: failing(core.inferExpressionMaxScore),
-    inferResponseMaxScore: failing(core.inferResponseMaxScore),
-    getResponseFullCredit: failing(core.getResponseFullCredit),
-    canMappingBeNegative: failing(core.canMappingBeNegative),
-  };
-});
 
 describe('parseXmlToSlate', () => {
   describe('empty document handling', () => {
@@ -428,31 +411,5 @@ describe('parseXmlToSlate', () => {
       expect(para.children[1]).toEqual({ text: 'bold', bold: true });
       expect(para.children[2]).toEqual({ text: ' end' });
     });
-  });
-});
-
-describe('parseXmlToSlate: a map entry missing map-key', () => {
-  const NS = 'http://www.imsglobal.org/xsd/imsqtiasi_v3p0';
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item xmlns="${NS}" identifier="i" title="t">
-  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
-    <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
-    <qti-mapping default-value="0"><qti-map-entry mapped-value="1"/><qti-map-entry map-key="B" mapped-value="1"/></qti-mapping>
-  </qti-response-declaration>
-  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
-  <qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
-    <qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice>
-  </qti-choice-interaction></qti-item-body>
-  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response.xml"/>
-</qti-assessment-item>`;
-
-  it('loads in custom mode, and saves the response processing and entry as loaded', async () => {
-    const { serializeSlateToQti } = await import('./slateToXml.js');
-    const nodes = parseXmlToSlate(xml);
-    expect((nodes[0] as DocumentMetadata).responseProcessing.mode).toBe('custom');
-    const result = serializeSlateToQti(nodes, xml);
-    expect(result.errors).toBeUndefined();
-    expect(result.xml).toContain('<qti-map-entry mapped-value="1"/>');
-    expect(result.xml).toContain('map_response.xml');
   });
 });

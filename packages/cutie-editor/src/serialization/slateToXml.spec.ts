@@ -596,4 +596,25 @@ describe('serializeSlateToQti: response processing that cannot be regenerated', 
     expect(part(result.xml, 'qti-outcome-declaration')!.join()).toMatch(/MAXSCORE[\s\S]*OTHER_SCORE|OTHER_SCORE[\s\S]*MAXSCORE/);
     expect(part(result.xml, 'qti-response-processing')).toEqual(part(saved.xml, 'qti-response-processing'));
   });
+
+  it('loads in custom mode, and saves the response processing and entry as loaded', () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="${NS}" identifier="i" title="t">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+    <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
+    <qti-mapping default-value="0"><qti-map-entry mapped-value="1"/><qti-map-entry map-key="B" mapped-value="1"/></qti-mapping>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-item-body><qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
+    <qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice>
+  </qti-choice-interaction></qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response.xml"/>
+</qti-assessment-item>`;
+    const nodes = parseXmlToSlate(xml);
+    expect((nodes[0] as DocumentMetadata).responseProcessing.mode).toBe('custom');
+    const result = serializeSlateToQti(nodes, xml);
+    expect(result.errors).toBeUndefined();
+    expect(result.xml).toContain('<qti-map-entry mapped-value="1"/>');
+    expect(result.xml).toContain('map_response.xml');
+  });
 });
