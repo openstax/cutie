@@ -1,5 +1,5 @@
 /* spell-checker: ignore inlines MATHML */
-import { AttemptState, ProcessingOptions } from '../types.js';
+import { ProcessingOptions } from '../types.js';
 import { copyAttributes } from '../utils/dom.js';
 import { isNullValue } from '../utils/nullValue.js';
 import { formatValue } from '../utils/typeParser.js';
@@ -18,6 +18,7 @@ import { interactionsIn } from './interactions/index.js';
 import { markKeyAnswers } from './keyAnswer.js';
 import { markKeyGrades } from './keyGrade.js';
 import { getCorrectResponse } from './responseDeclarations.js';
+import type { RuntimeState } from './runtimeState.js';
 import { inlineDockedStimuli } from './stimulus.js';
 import { evaluateTry } from './tries.js';
 import { shownItem } from './visibility.js';
@@ -38,7 +39,7 @@ import { shownItem } from './visibility.js';
  */
 export async function renderTemplate(
   itemDoc: Document,
-  state: AttemptState,
+  state: RuntimeState,
   options?: ProcessingOptions
 ): Promise<string> {
   return serializeTemplate(buildTemplateDocument(itemDoc, state), options);
@@ -70,7 +71,7 @@ export async function renderTemplate(
  * @param state - Current attempt state with variable values
  * @returns A sanitized copy of the item document
  */
-export function buildTemplateDocument(itemDoc: Document, state: AttemptState): Document {
+export function buildTemplateDocument(itemDoc: Document, state: RuntimeState): Document {
   // A copy of the item, so the original isn't mutated
   const shownDoc = shownItem(itemDoc, state);
   const root = shownDoc.documentElement;
@@ -132,7 +133,7 @@ export function buildTemplateDocument(itemDoc: Document, state: AttemptState): D
  * @param allFeedback - Whether to keep every feedback element
  * @returns A sanitized copy of the item document
  */
-export function buildPreviewDocument(itemDoc: Document, state: AttemptState, allFeedback: boolean): Document {
+export function buildPreviewDocument(itemDoc: Document, state: RuntimeState, allFeedback: boolean): Document {
   const shownDoc = shownItem(itemDoc, state, allFeedback);
   const root = shownDoc.documentElement;
   const printedVariables = withOutcomePlaceholders(itemDoc, state.variables);
@@ -220,7 +221,7 @@ export async function serializeTemplate(
  * Nothing else about how responses are judged (mapped values, the correct
  * response under `'correctness'`) reaches the template.
  */
-function applyEvaluation(root: Element, itemDoc: Document, state: AttemptState): void {
+function applyEvaluation(root: Element, itemDoc: Document, state: RuntimeState): void {
   const { showEvaluation } = state.options;
   if (showEvaluation === 'none') return;
 
@@ -260,7 +261,7 @@ function addCorrectResponses(root: Element, itemDoc: Document): void {
  * Only the item as a whole is judged, so the learner learns how close the try
  * came without learning which responses to change.
  */
-function applyRetryVerdict(root: Element, state: AttemptState, verdict: 'incorrect' | 'partial'): void {
+function applyRetryVerdict(root: Element, state: RuntimeState, verdict: 'incorrect' | 'partial'): void {
   const message = state.options.retryMessage.split('{n}').join(String(state.triesRemaining));
   markItemVerdict(root, verdict, message);
 }

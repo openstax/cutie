@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { beginAttempt, renderPreview } from '../index.js';
-import { submitValues } from '../testing/plainValues.js';
+import { plainValues, submitValues } from '../testing/plainValues.js';
 import { parseQtiDocument } from '../utils/dom.js';
 import { evaluateResponse } from './evaluateResponses.js';
 
@@ -22,7 +22,7 @@ const float = (text: string) => `<qti-base-value base-type="float">${text}</qti-
 
 async function score(xml: string, response: unknown): Promise<unknown> {
   const { state } = await beginAttempt(xml);
-  return (await submitValues({ RESPONSE: response }, state, xml)).state.variables.SCORE;
+  return plainValues((await submitValues({ RESPONSE: response }, state, xml)).state.variables).SCORE;
 }
 
 describe('an authored value that is not of its base type', () => {
@@ -98,7 +98,7 @@ describe('scoring by base type', () => {
       .replace('<p>x</p>', '<p><qti-text-entry-interaction response-identifier="RESPONSE"/></p>');
     const { state } = await beginAttempt(xml, undefined, { showEvaluation: 'correctResponse' });
     const result = await submitValues({ RESPONSE: [] } as never, state, xml);
-    expect(result.state.variables.SCORE).toBe(0);
+    expect(plainValues(result.state.variables).SCORE).toBe(0);
     expect(result.template).not.toContain('qti-correct-response');
   });
 

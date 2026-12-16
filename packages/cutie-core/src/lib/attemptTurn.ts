@@ -2,6 +2,7 @@ import { AttemptState, FeedbackIdentity, ProcessingOptions } from '../types.js';
 import { VERDICT_ATTRIBUTE } from './content.js';
 import { isTerminal } from './deliveryOptions.js';
 import { buildTemplateDocument, serializeTemplate } from './renderTemplate.js';
+import { encodeState, type RuntimeState } from './runtimeState.js';
 import { collectVisibleFeedback, feedbackKey } from './visibility.js';
 
 /**
@@ -46,11 +47,11 @@ export interface AttemptResult {
  */
 export async function presentState(
   itemDoc: Document,
-  state: AttemptState,
+  state: RuntimeState,
   processing?: ProcessingOptions
 ): Promise<AttemptResult> {
   const template = await serializeTemplate(buildTemplateDocument(itemDoc, state), processing);
-  return { state, template, hasNewFeedback: false, tryConsumed: false };
+  return { state: encodeState(itemDoc, state), template, hasNewFeedback: false, tryConsumed: false };
 }
 
 /**
@@ -65,8 +66,8 @@ export async function presentState(
  */
 export async function completeTurn(
   itemDoc: Document,
-  priorState: AttemptState,
-  nextState: AttemptState,
+  priorState: RuntimeState,
+  nextState: RuntimeState,
   processing?: ProcessingOptions,
   tryConsumed = false
 ): Promise<AttemptResult> {
@@ -78,7 +79,7 @@ export async function completeTurn(
   const hasNewFeedback = judgesEndedTry || hasNewReveals(priorDoc, nextDoc);
   const template = await serializeTemplate(nextDoc, processing);
 
-  return { state, template, hasNewFeedback, tryConsumed };
+  return { state: encodeState(itemDoc, state), template, hasNewFeedback, tryConsumed };
 }
 
 /**
@@ -91,10 +92,10 @@ export async function completeTurn(
  */
 function decideWithheldFeedback(
   itemDoc: Document,
-  priorState: AttemptState,
+  priorState: RuntimeState,
   priorDoc: Document,
-  nextState: AttemptState
-): AttemptState {
+  nextState: RuntimeState
+): RuntimeState {
   const carried = priorState.withheldFeedback ?? [];
 
   if (nextState.options.showFeedback || !isTerminal(nextState)) {
@@ -110,7 +111,7 @@ function decideWithheldFeedback(
   return withWithheldFeedback(nextState, uniqueFeedback([...carried, ...appearing]));
 }
 
-function withWithheldFeedback(state: AttemptState, withheld: FeedbackIdentity[]): AttemptState {
+function withWithheldFeedback(state: RuntimeState, withheld: FeedbackIdentity[]): RuntimeState {
   const { withheldFeedback: _previous, ...rest } = state;
   return withheld.length > 0 ? { ...rest, withheldFeedback: withheld } : rest;
 }

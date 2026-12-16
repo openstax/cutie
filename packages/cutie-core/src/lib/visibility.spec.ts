@@ -3,14 +3,14 @@ import { describe, expect, test } from 'vitest';
 // Test fixture only: the official 1EdTech example the example app carries
 import { item as templateImageItem } from '../../../cutie-example/src/example-items/spec-template-image.js';
 import { beginAttempt, renderPreview, resumeAttempt } from '../index.js';
-import { submitValues } from '../testing/plainValues.js';
+import { plainValues, submitValues } from '../testing/plainValues.js';
 
 const speeds: Record<string, number> = { plane: 600, train: 200, bus: 50 };
 
 describe('template conditionals on the official template_image example', () => {
   test.each(Array.from({ length: 10 }, (_, i) => i))('shows only the transport template processing chose (run %i)', async () => {
     const { state, template } = await beginAttempt(templateImageItem);
-    const transport = state.variables.TRANSPORT as string;
+    const transport = plainValues(state.variables).TRANSPORT as string;
     const doc = new DOMParser().parseFromString(template, 'text/xml');
     const images = Array.from(doc.getElementsByTagName('img')).map((img) => img.getAttribute('src'));
 
@@ -20,9 +20,9 @@ describe('template conditionals on the official template_image example', () => {
     expect(template).toContain(`average speed of ${speeds[transport]} km/h`);
 
     // The correct response template processing set is this attempt's
-    expect(state.correctResponses).toEqual({ RESPONSE: 3 * speeds[transport] });
+    expect(plainValues(state.correctResponses)).toEqual({ RESPONSE: 3 * speeds[transport] });
     const result = await submitValues({ RESPONSE: String(3 * speeds[transport]) }, state, templateImageItem);
-    expect(result.state.variables.SCORE).toBe(1);
+    expect(plainValues(result.state.variables).SCORE).toBe(1);
   });
 });
 
@@ -138,7 +138,7 @@ describe('feedback with an empty identifier', () => {
     const xml = visibilityItem(feedbackBlock(ids) + feedbackInline(ids), { after: `<qti-modal-feedback ${ids}>SECRET</qti-modal-feedback>` });
     const { state, template } = await beginAttempt(xml);
     expect(template).not.toContain('SECRET');
-    const empty = { ...state, variables: { ...state.variables, FEEDBACK: '' } };
+    const empty = { ...state, variables: { ...state.variables, FEEDBACK: { base: null } } };
     expect((await resumeAttempt(empty, xml)).template).not.toContain('SECRET');
   });
 });
@@ -149,7 +149,7 @@ describe('resuming an attempt begun before the attributes were checked', () => {
     ['a missing identifier', feedbackBlock('outcome-identifier="FEEDBACK"')],
   ])('%s hides the feedback without throwing, whatever the outcome', async (_name, body) => {
     const { state } = await beginAttempt(visibilityItem(''));
-    const empty = { ...state, variables: { ...state.variables, FEEDBACK: '' } };
+    const empty = { ...state, variables: { ...state.variables, FEEDBACK: { base: null } } };
     for (const resumed of [state, empty]) {
       expect((await resumeAttempt(resumed, visibilityItem(body))).template).not.toContain('SECRET');
     }

@@ -1,6 +1,6 @@
-import { AttemptState } from '../types.js';
 import { isNullValue } from '../utils/nullValue.js';
 import { createValueContainer } from '../utils/valueContainer.js';
+import type { RuntimeState } from './runtimeState.js';
 
 /**
  * Makes the item document the attempt's clone of the item template, as far as
@@ -13,7 +13,7 @@ import { createValueContainer } from '../utils/valueContainer.js';
  * Defaults template processing set are applied to the variables directly
  * (initially, and by resetOutcomeVariables on a fresh try), keeping their types.
  */
-export function instantiateTemplate(itemDoc: Document, state: AttemptState): Document {
+export function instantiateTemplate(itemDoc: Document, state: RuntimeState): Document {
   for (const [identifier, value] of Object.entries(state.correctResponses ?? {})) {
     replaceCorrectResponse(itemDoc, identifier, value);
   }

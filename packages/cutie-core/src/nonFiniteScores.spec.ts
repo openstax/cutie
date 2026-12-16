@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { submitValues } from './testing/plainValues.js';
+import { plainValues, submitValues } from './testing/plainValues.js';
 import { beginAttempt, type DeliveryOptions, setScore } from './index.js';
 
 const NS = 'http://www.imsglobal.org/xsd/imsqtiasi_v3p0';
@@ -30,7 +30,7 @@ describe('a score that is not finite', () => {
   test.each(['NaN', 'INF', '-INF'])('SCORE of %s gives no score, and the response decides the verdict', async (value) => {
     const { state, template: shown } = await submit(scored(value), { showEvaluation: 'correctness' });
     expect(state.score).toBeNull();
-    expect(state.variables.SCORE).toBe(Number(value.replace('INF', 'Infinity')));
+    expect(plainValues(state.variables).SCORE).toBe(Number(value.replace('INF', 'Infinity')));
     expect(shown).toContain('data-cutie-evaluation="incorrect"');
   });
 

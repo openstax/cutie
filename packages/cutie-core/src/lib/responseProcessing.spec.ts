@@ -1,10 +1,10 @@
 /* spell-checker: ignore hotspot hotspots */
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
-import type { AttemptState } from '../types.js';
 import { resolveDeliveryOptions } from './deliveryOptions.js';
 import { initializeState } from './initializeState.js';
 import { processResponse } from './responseProcessing.js';
+import type { RuntimeState } from './runtimeState.js';
 import { instantiateTemplate } from './templateInstance.js';
 
 const parser = new DOMParser();
@@ -1201,7 +1201,7 @@ describe('Standard Response Processing Templates', () => {
 </qti-assessment-item>`;
 
       const itemDoc = parser.parseFromString(itemXml, 'text/xml');
-      const currentState: AttemptState = {
+      const currentState: RuntimeState = {
         variables: { SCORE: 0 },
         completionStatus: 'not_attempted',
         options: resolveDeliveryOptions(),
@@ -1240,7 +1240,7 @@ describe('Standard Response Processing Templates', () => {
 </qti-assessment-item>`;
 
       const itemDoc = parser.parseFromString(itemXml, 'text/xml');
-      const currentState: AttemptState = {
+      const currentState: RuntimeState = {
         variables: { SCORE: 0 },
         completionStatus: 'not_attempted',
         options: resolveDeliveryOptions(),
@@ -1279,7 +1279,7 @@ describe('Standard Response Processing Templates', () => {
 </qti-assessment-item>`;
 
       const itemDoc = parser.parseFromString(itemXml, 'text/xml');
-      const currentState: AttemptState = {
+      const currentState: RuntimeState = {
         variables: { SCORE: 0 },
         completionStatus: 'not_attempted',
         options: resolveDeliveryOptions(),
@@ -1318,7 +1318,7 @@ describe('Standard Response Processing Templates', () => {
 </qti-assessment-item>`;
 
       const itemDoc = parser.parseFromString(itemXml, 'text/xml');
-      const currentState: AttemptState = {
+      const currentState: RuntimeState = {
         variables: { SCORE: 0 },
         completionStatus: 'not_attempted',
         options: resolveDeliveryOptions(),
@@ -1358,7 +1358,7 @@ describe('Standard Response Processing Templates', () => {
 </qti-assessment-item>`;
 
       const itemDoc = parser.parseFromString(itemXml, 'text/xml');
-      const currentState: AttemptState = {
+      const currentState: RuntimeState = {
         variables: { SCORE: 0 },
         completionStatus: 'not_attempted',
         options: resolveDeliveryOptions(),
@@ -1393,7 +1393,7 @@ describe('Standard Response Processing Templates', () => {
   </qti-outcome-declaration>
   <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response.xml"/>
 </qti-assessment-item>`, 'text/xml');
-        const currentState: AttemptState = {
+        const currentState: RuntimeState = {
           variables: { SCORE: 0 },
           completionStatus: 'not_attempted',
           options: resolveDeliveryOptions(),
@@ -2172,7 +2172,7 @@ describe('Response Processing Operators and Expressions', () => {
   <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
   <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/${template}.xml"/>
 </qti-assessment-item>`, 'text/xml');
-        const currentState: AttemptState = {
+        const currentState: RuntimeState = {
           variables: { SCORE: 0 },
           completionStatus: 'not_attempted',
           options: resolveDeliveryOptions(),
@@ -3059,7 +3059,7 @@ describe('Complex Response Processing Scenarios', () => {
     const itemDoc = parser.parseFromString(itemXml, 'text/xml');
 
     // First attempt
-    let currentState: AttemptState = {
+    let currentState: RuntimeState = {
       variables: { SCORE: 0, numAttempts: 0 },
       completionStatus: 'not_attempted' as const,
       options: resolveDeliveryOptions(),
@@ -3116,7 +3116,7 @@ describe('Complex Response Processing Scenarios', () => {
 
       const itemDoc = parser.parseFromString(itemXml, 'text/xml');
 
-      const currentState: AttemptState = {
+      const currentState: RuntimeState = {
         variables: { SCORE: 0 },
         completionStatus: 'not_attempted' as const,
         options: resolveDeliveryOptions(),
@@ -3162,7 +3162,7 @@ describe('Complex Response Processing Scenarios', () => {
 
       const itemDoc = parser.parseFromString(itemXml, 'text/xml');
 
-      const currentState: AttemptState = {
+      const currentState: RuntimeState = {
         variables: { SCORE: 0 },
         completionStatus: 'not_attempted' as const,
         options: resolveDeliveryOptions(),
@@ -3194,7 +3194,7 @@ describe('Complex Response Processing Scenarios', () => {
 
       const itemDoc = parser.parseFromString(itemXml, 'text/xml');
 
-      const currentState: AttemptState = {
+      const currentState: RuntimeState = {
         variables: {},
         completionStatus: 'not_attempted' as const,
         options: resolveDeliveryOptions(),
@@ -3255,7 +3255,7 @@ describe('Complex Response Processing Scenarios', () => {
 
       const itemDoc = parser.parseFromString(itemXml, 'text/xml');
 
-      const currentState: AttemptState = {
+      const currentState: RuntimeState = {
         variables: { SCORE: 0, MAXSCORE: 100 },
         completionStatus: 'not_attempted' as const,
         options: resolveDeliveryOptions(),
@@ -3299,7 +3299,7 @@ describe('Complex Response Processing Scenarios', () => {
 
       const itemDoc = parser.parseFromString(itemXml, 'text/xml');
 
-      const currentState: AttemptState = {
+      const currentState: RuntimeState = {
         variables: { SCORE: 0 },
         completionStatus: 'not_attempted' as const,
         options: resolveDeliveryOptions(),
@@ -3350,7 +3350,7 @@ describe('processResponse - Shuffle Order Preservation', () => {
 
     const itemDoc = parser.parseFromString(itemXml, 'text/xml');
 
-    const currentState: AttemptState = {
+    const currentState: RuntimeState = {
       variables: { SCORE: 0 },
       completionStatus: 'not_attempted' as const,
       options: resolveDeliveryOptions(),
@@ -3400,7 +3400,7 @@ describe('processResponse - Shuffle Order Preservation', () => {
 
     const itemDoc = parser.parseFromString(itemXml, 'text/xml');
 
-    const currentState: AttemptState = {
+    const currentState: RuntimeState = {
       variables: { SCORE: 0 },
       completionStatus: 'not_attempted' as const,
       options: resolveDeliveryOptions(),
@@ -3453,7 +3453,7 @@ describe('processResponse - Shuffle Order Preservation', () => {
 
     const itemDoc = parser.parseFromString(itemXml, 'text/xml');
 
-    const currentState: AttemptState = {
+    const currentState: RuntimeState = {
       variables: { SCORE: 0 },
       completionStatus: 'not_attempted' as const,
       options: resolveDeliveryOptions(),
@@ -3501,7 +3501,7 @@ describe('processResponse - Formula Response Processing', () => {
 </qti-assessment-item>`;
 
       const itemDoc = parser.parseFromString(itemXml, 'text/xml');
-      const currentState: AttemptState = {
+      const currentState: RuntimeState = {
         variables: { SCORE: 0 },
         completionStatus: 'not_attempted',
         options: resolveDeliveryOptions(),
@@ -3537,7 +3537,7 @@ describe('processResponse - Formula Response Processing', () => {
 </qti-assessment-item>`;
 
       const itemDoc = parser.parseFromString(itemXml, 'text/xml');
-      const currentState: AttemptState = {
+      const currentState: RuntimeState = {
         variables: { SCORE: 0 },
         completionStatus: 'not_attempted',
         options: resolveDeliveryOptions(),
@@ -3574,7 +3574,7 @@ describe('processResponse - Formula Response Processing', () => {
 </qti-assessment-item>`;
 
       const itemDoc = parser.parseFromString(itemXml, 'text/xml');
-      const currentState: AttemptState = {
+      const currentState: RuntimeState = {
         variables: { SCORE: 0 },
         completionStatus: 'not_attempted',
         options: resolveDeliveryOptions(),
@@ -3611,7 +3611,7 @@ describe('processResponse - Formula Response Processing', () => {
 </qti-assessment-item>`;
 
       const itemDoc = parser.parseFromString(itemXml, 'text/xml');
-      const currentState: AttemptState = {
+      const currentState: RuntimeState = {
         variables: { SCORE: 0 },
         completionStatus: 'not_attempted',
         options: resolveDeliveryOptions(),
@@ -3648,7 +3648,7 @@ describe('processResponse - Formula Response Processing', () => {
 </qti-assessment-item>`;
 
       const itemDoc = parser.parseFromString(itemXml, 'text/xml');
-      const currentState: AttemptState = {
+      const currentState: RuntimeState = {
         variables: { SCORE: 0 },
         completionStatus: 'not_attempted',
         options: resolveDeliveryOptions(),
@@ -3704,7 +3704,7 @@ describe('processResponse - Formula Response Processing', () => {
 </qti-assessment-item>`;
 
       const itemDoc = parser.parseFromString(itemXml, 'text/xml');
-      const currentState: AttemptState = {
+      const currentState: RuntimeState = {
         variables: { SCORE: 0 },
         completionStatus: 'not_attempted',
         options: resolveDeliveryOptions(),
@@ -3758,7 +3758,7 @@ describe('processResponse - Formula Response Processing', () => {
 </qti-assessment-item>`;
 
       const itemDoc = parser.parseFromString(itemXml, 'text/xml');
-      const currentState: AttemptState = {
+      const currentState: RuntimeState = {
         variables: { SCORE: 0 },
         completionStatus: 'not_attempted',
         options: resolveDeliveryOptions(),
@@ -3797,7 +3797,7 @@ describe('processResponse - Formula Response Processing', () => {
 </qti-assessment-item>`;
 
       const itemDoc = parser.parseFromString(itemXml, 'text/xml');
-      const currentState: AttemptState = {
+      const currentState: RuntimeState = {
         variables: { SCORE: 0 },
         completionStatus: 'not_attempted',
         options: resolveDeliveryOptions(),
@@ -3833,7 +3833,7 @@ describe('processResponse - Formula Response Processing', () => {
 </qti-assessment-item>`;
 
       const itemDoc = parser.parseFromString(itemXml, 'text/xml');
-      const currentState: AttemptState = {
+      const currentState: RuntimeState = {
         variables: { SCORE: 0 },
         completionStatus: 'not_attempted',
         options: resolveDeliveryOptions(),
@@ -3864,7 +3864,7 @@ describe('processResponse - Template Variable Correct Response', () => {
     template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
 </qti-assessment-item>`;
 
-    const currentState: AttemptState = {
+    const currentState: RuntimeState = {
       variables: { SCORE: 0 },
       completionStatus: 'not_attempted',
       options: resolveDeliveryOptions(),
@@ -3933,7 +3933,7 @@ describe('processResponse - Template Variable Correct Response', () => {
   </qti-response-processing>
 </qti-assessment-item>`;
 
-    const currentState: AttemptState = {
+    const currentState: RuntimeState = {
       variables: { SCORE: 0 },
       completionStatus: 'not_attempted',
       options: resolveDeliveryOptions(),
@@ -4002,7 +4002,7 @@ describe('summed mapped scores with an offset and a floor', () => {
 
   const score = (submission: Record<string, string>): number => {
     const itemDoc = parser.parseFromString(offsetItemXml, 'text/xml');
-    const currentState: AttemptState = {
+    const currentState: RuntimeState = {
       variables: { SCORE: 0 },
       completionStatus: 'not_attempted',
       options: resolveDeliveryOptions(),
@@ -4088,7 +4088,7 @@ describe('all-or-nothing across interactions', () => {
 
   const score = (submission: Record<string, string>): number => {
     const itemDoc = parser.parseFromString(allCorrectItemXml, 'text/xml');
-    const currentState: AttemptState = {
+    const currentState: RuntimeState = {
       variables: { SCORE: 0 },
       completionStatus: 'not_attempted',
       options: resolveDeliveryOptions(),
@@ -4154,7 +4154,7 @@ describe('outcomes between submissions', () => {
 
   const submitTwice = (adaptive: boolean) => {
     const itemDoc = parser.parseFromString(itemXml(adaptive), 'text/xml');
-    const initial: AttemptState = {
+    const initial: RuntimeState = {
       variables: { SCORE: 0, FEEDBACK: null },
       completionStatus: 'not_attempted',
       options: resolveDeliveryOptions(),
@@ -4205,7 +4205,7 @@ describe('qti-exit-response', () => {
   </qti-response-processing>
 </qti-assessment-item>`;
     const itemDoc = parser.parseFromString(itemXml, 'text/xml');
-    const currentState: AttemptState = {
+    const currentState: RuntimeState = {
       variables: priorVariables,
       completionStatus: 'not_attempted',
       options: resolveDeliveryOptions(),

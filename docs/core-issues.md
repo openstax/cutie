@@ -116,19 +116,6 @@ and `min` and `max` on `qti-any-n` get a default.
 **Suggested fix:** decide between throwing and skipping. Throwing breaks the
 whole item, but no sample or example item has such an entry.
 
-## Non-finite values don't survive a JSON round trip of `AttemptState`
-
-**Issue:** `AttemptState` is described as serializable, but `JSON.stringify`
-writes INF, -INF and NaN as `null`, so they come back as NULL.
-
-**Impact:** a host that stores state as JSON loses any variable or correct
-response holding one of these values. An item or a submission can produce them
-from valid text (`INF`). No sample or example item does.
-
-**Suggested fix:** decide whether JSON is part of core's contract. If it is,
-encode non-finite floats, for example in their lexical form
-(`formatFloatLexical`).
-
 ## Formula responses are compared as text outside `qti-match` and `match_correct`
 
 **File:** `packages/cutie-core/src/lib/responseDeclarations.ts` (`findMapEntry`,

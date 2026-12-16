@@ -1,7 +1,7 @@
 /* spell-checker: ignore Paris */
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
-import { submitValues } from './testing/plainValues.js';
+import { plainValues, submitValues } from './testing/plainValues.js';
 import type { AssetRequest } from './types.js';
 import {
   type AttemptResult,
@@ -602,7 +602,7 @@ describe('delivery options', () => {
     test('uses this attempt\'s correct response when template processing sets it', async () => {
       const begun = await beginAttempt(templatedCorrectItem, undefined, { showEvaluation: 'correctResponse' });
       // Kept in the state, apart from the item's variables
-      expect(begun.state.correctResponses).toEqual({ RESPONSE: 'B' });
+      expect(plainValues(begun.state.correctResponses)).toEqual({ RESPONSE: 'B' });
       expect(Object.keys(begun.state.variables)).toEqual(expect.not.arrayContaining(['__correct_RESPONSE']));
       const result = await submitValues({ RESPONSE: 'B' }, begun.state, templatedCorrectItem);
 
@@ -627,7 +627,7 @@ describe('delivery options', () => {
       const begun = await beginAttempt(item, undefined, { showEvaluation: 'correctResponse' });
       const result = await submitValues({ RESPONSE: 'null' }, begun.state, item);
 
-      expect(result.state.variables.SCORE).toBe(0);
+      expect(plainValues(result.state.variables).SCORE).toBe(0);
       expect(itemVerdict(result.template)).toBe('incorrect');
       expect(correctResponseOf(result.template, 'RESPONSE')).toBeNull();
     });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { submitValues } from './testing/plainValues.js';
+import { plainValues, submitValues } from './testing/plainValues.js';
 import { beginAttempt, type DeliveryOptions, ResponseValidationError } from './index.js';
 
 const NS = 'http://www.imsglobal.org/xsd/imsqtiasi_v3p0';
@@ -86,7 +86,7 @@ const rejects = (submitted: Promise<unknown>) => expect(submitted).rejects.toThr
 describe('an interaction in feedback', () => {
   test('needs no response while it is hidden', async () => {
     const { state } = await submitAll(twoSteps, [{ FIRST: 'A' }]);
-    expect(state.variables.STEP).toBe('two');
+    expect(plainValues(state.variables).STEP).toBe('two');
   });
 
   test('is held to its constraints once it is shown', async () => {
@@ -101,7 +101,7 @@ describe('an interaction in feedback', () => {
 
   test('keeps the response given before it was hidden', async () => {
     const { state } = await submitAll(twoSteps, [{ FIRST: 'A' }, { SECOND: 'B' }]);
-    expect(state.variables.FIRST).toBe('A');
+    expect(plainValues(state.variables).FIRST).toBe('A');
     await rejects(submitAll(twoSteps, [{ FIRST: 'A' }, { FIRST: 'B', SECOND: 'B' }]));
     await rejects(submitAll(twoSteps, [{ FIRST: 'A' }, { FIRST: 'A', SECOND: 'B' }]));
     await rejects(submitAll(twoSteps, [{ FIRST: 'A' }, { FIRST: null, SECOND: 'B' }]));
@@ -126,7 +126,7 @@ describe('an interaction in feedback', () => {
     const firstTry = [{ FIRST: 'A' }, { SECOND: 'B' }];
     const { state } = await submitAll(twoSteps, [...firstTry, { FIRST: 'B' }], { maxTries: 2 });
     expect(state.triesUsed).toBe(1);
-    expect(state.variables).toMatchObject({ FIRST: 'B', STEP: 'two' });
+    expect(plainValues(state.variables)).toMatchObject({ FIRST: 'B', STEP: 'two' });
     await rejects(submitAll(twoSteps, [...firstTry, { FIRST: 'B', SECOND: 'B' }], { maxTries: 2 }));
   });
 });
@@ -149,7 +149,7 @@ describe('an interaction in withheld feedback', () => {
     const edit = [{ FIRST: 'A' }, { FIRST: 'B' }];
     const { state } = await submitAll(essay, edit, { showFeedback: false });
     expect(state.pendingManualScoring).toEqual({ maxScore: 1 });
-    expect(state.variables).toMatchObject({ FIRST: 'B' });
+    expect(plainValues(state.variables)).toMatchObject({ FIRST: 'B' });
     await rejects(submitAll(essay, edit, { showFeedback: true }));
   });
 
@@ -197,20 +197,20 @@ test('where a template shows one of two interactions bound to a response, its co
   const { state } = await submitAll(shared, [{ FIRST: null }]);
   expect(state.completionStatus).toBe('completed');
   const answered = await submitAll(shared, [{ FIRST: 'A' }]);
-  expect(answered.state.variables.FIRST).toBe('A');
+  expect(plainValues(answered.state.variables).FIRST).toBe('A');
 });
 
 describe('a response core does not check', () => {
   test('is accepted when no interaction collects it', async () => {
     const { state } = await submitAll(item(choice('FIRST')), [{ FIRST: 'A', SECOND: 'A' }]);
-    expect(state.variables.SECOND).toBe('A');
+    expect(plainValues(state.variables).SECOND).toBe('A');
   });
 
   test.each(['on', 'off'])('is accepted from an interaction core does not know, in a template block that is %s', async (identifier) => {
     const ended = templateBlock(identifier, '<qti-end-attempt-interaction response-identifier="HINT" title="Hint"/>');
     const hint = '<qti-response-declaration identifier="HINT" cardinality="single" base-type="boolean"/>';
     const { state } = await submitAll(item(choice('FIRST') + ended, { declarations: SHOWN + hint }), [{ FIRST: 'A', HINT: false }]);
-    expect(state.variables.HINT).toBe(false);
+    expect(plainValues(state.variables).HINT).toBe(false);
   });
 });
 
@@ -239,7 +239,7 @@ describe('a pair naming a choice or target hidden by template processing', () =>
 
   test.each([['gap match', gapMatch], ['match', match]])('is rejected for %s', async (_name, itemXml) => {
     const { state } = await submitAll(itemXml, [{ PAIRS: ['on G1'] }]);
-    expect(state.variables.PAIRS).toEqual(['on G1']);
+    expect(plainValues(state.variables).PAIRS).toEqual(['on G1']);
     await rejects(submitAll(itemXml, [{ PAIRS: ['off G1'] }]));
     await rejects(submitAll(itemXml, [{ PAIRS: ['on G2'] }]));
   });

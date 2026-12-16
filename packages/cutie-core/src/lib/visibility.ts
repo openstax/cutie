@@ -4,8 +4,9 @@
  * outcomes) and rubric blocks (by view).
  */
 
-import type { AttemptState, FeedbackIdentity } from '../types.js';
+import type { FeedbackIdentity } from '../types.js';
 import { requireAttribute } from '../utils/dom.js';
+import type { RuntimeState } from './runtimeState.js';
 
 /**
  * A copy of the item holding only what a state shows the learner. Templates
@@ -15,7 +16,7 @@ import { requireAttribute } from '../utils/dom.js';
  *
  * @param allFeedback - Keep every feedback element, for a preview
  */
-export function shownItem(itemDoc: Document, state: AttemptState, allFeedback = false): Document {
+export function shownItem(itemDoc: Document, state: RuntimeState, allFeedback = false): Document {
   const shownDoc = itemDoc.cloneNode(true) as Document;
   const root = shownDoc.documentElement;
 

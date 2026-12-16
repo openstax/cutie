@@ -1,5 +1,4 @@
-import type { AttemptState } from '../types.js';
-import { getChildElements, getFirstChildElement } from '../utils/dom.js';
+import { getChildElements, getFirstChildElement, identifiersOf } from '../utils/dom.js';
 import { isAdaptive } from './adaptive.js';
 import {
   conditionHolds,
@@ -14,6 +13,7 @@ import {
   mapResponse,
   mapResponsePoint,
 } from './responseDeclarations.js';
+import type { RuntimeState } from './runtimeState.js';
 import { extractStandardOutcomes } from './scoreUtils.js';
 
 /**
@@ -37,8 +37,8 @@ import { extractStandardOutcomes } from './scoreUtils.js';
 export function processResponse(
   itemDoc: Document,
   responses: Record<string, unknown>,
-  currentState: AttemptState
-): AttemptState {
+  currentState: RuntimeState
+): RuntimeState {
   // Create a copy of the current state's variables
   const variables: Record<string, unknown> = { ...currentState.variables };
 
@@ -109,6 +109,15 @@ export function processResponse(
     // Signal that external scoring is needed
     ...(externalInfo && { pendingManualScoring: { maxScore: externalInfo.maxScore } }),
   };
+}
+
+/**
+ * The variables response processing can set: SCORE by any template, which "must
+ * also have been declared" (QTI 3 Information Model §2.5.1), and those its rules name
+ */
+export function responseProcessingTargets(itemDoc: Document): string[] {
+  const usesTemplate = itemDoc.getElementsByTagName('qti-response-processing')[0]?.getAttribute('template');
+  return usesTemplate ? ['SCORE'] : identifiersOf(Array.from(itemDoc.getElementsByTagName('qti-set-outcome-value')));
 }
 
 /**

@@ -73,10 +73,12 @@ export type TypedValue =
   | { record: TypedField[] | null };
 
 /**
- * Represents the state of a learner's attempt at a QTI assessment item.
+ * Represents the state of a learner's attempt at a QTI assessment item: all the
+ * information needed to resume, score, or display an item at a particular point
+ * in time.
  *
- * The attempt state is a serializable object that captures all information
- * needed to resume, score, or display an item at a particular point in time.
+ * It is a plain object holding only JSON data, so a host can store it as it is
+ * or as JSON, and pass back what it read.
  */
 export interface AttemptState {
   /**
@@ -85,9 +87,11 @@ export interface AttemptState {
    * any other item-defined variables.
    *
    * The host application should not interpret these values directly - they are
-   * managed entirely by the QTI processing functions.
+   * managed entirely by the QTI processing functions. A variable that has no
+   * value yet is absent, which for a response differs from NULL: it still shows
+   * its declared default.
    */
-  variables: Record<string, unknown>;
+  variables: Record<string, TypedValue>;
 
   /**
    * Standard QTI outcome variable indicating whether the item attempt is complete.
@@ -131,15 +135,14 @@ export interface AttemptState {
    * by response identifier. They take the place of the declared
    * qti-correct-response, making this attempt a clone of the item template.
    */
-  correctResponses?: Record<string, unknown>;
+  correctResponses?: Record<string, TypedValue>;
 
   /**
    * Default values set by template processing (qti-set-default-value), by
    * variable identifier. They take the place of the declared
    * qti-default-value, including when a fresh try resets outcomes.
-   * Kept with their types (records included).
    */
-  defaultValues?: Record<string, unknown>;
+  defaultValues?: Record<string, TypedValue>;
 
   /**
    * Comments from external scoring (e.g., AI-generated feedback for human-scored items).

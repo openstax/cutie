@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { plainValues } from './testing/plainValues.js';
 import { beginAttempt, ResponseValidationError, submitResponse } from './index.js';
 
 const NS = 'http://www.imsglobal.org/xsd/imsqtiasi_v3p0';
@@ -36,7 +37,7 @@ describe('a submission that is not of the declared type', () => {
 describe('a blank response', () => {
   const score = async (xml: string, value: unknown) => {
     const { state } = await beginAttempt(xml);
-    return (await submitResponse({ RESPONSE: value } as never, state, xml)).state.variables.SCORE;
+    return plainValues((await submitResponse({ RESPONSE: value } as never, state, xml)).state.variables).SCORE;
   };
   const entry = '<qti-map-entry map-key="A" mapped-value="1"/>';
   const area = '<qti-area-map-entry shape="circle" coords="10,10,5" mapped-value="1"/>';
