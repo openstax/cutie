@@ -2,7 +2,7 @@ import { AttemptState } from '../types.js';
 import { isAdaptive } from './adaptive.js';
 import { evaluateResponse, ResponseEvaluation } from './evaluateResponses.js';
 import { resetOutcomeVariables } from './initializeState.js';
-import { processFeedbackVisibility, processTemplateConditionals } from './visibility.js';
+import { shownItem } from './visibility.js';
 
 /**
  * The state a submission leaves the attempt in, and whether it ended a try.
@@ -60,9 +60,10 @@ function continueTry(priorState: AttemptState, processedState: AttemptState): At
 
 /**
  * Judges a finished try as a whole: by its score when the item's maximum is
- * known, otherwise by the verdicts of the responses the interactions shown to
- * the learner collect (see evaluateResponse). A try is only correct when every one of those
- * responses was judged correct. Null when neither can judge it.
+ * known, otherwise by the verdicts of the responses collected by the
+ * interactions shown, counting any in withheld feedback (see evaluateResponse).
+ * A try is only correct when every one of those responses was judged correct.
+ * Null when neither can judge it.
  */
 export function evaluateTry(itemDoc: Document, state: AttemptState): ResponseEvaluation | null {
   if (state.score) {
@@ -72,7 +73,7 @@ export function evaluateTry(itemDoc: Document, state: AttemptState): ResponseEva
     return raw <= 0 ? 'incorrect' : 'partial';
   }
 
-  const evaluations = shownResponseIdentifiers(itemDoc, state.variables).map((identifier) =>
+  const evaluations = shownResponseIdentifiers(itemDoc, state).map((identifier) =>
     evaluateResponse(itemDoc, identifier, state.variables)
   );
   const verdicts = evaluations.filter((verdict): verdict is ResponseEvaluation => verdict !== null);
@@ -87,17 +88,14 @@ export function evaluateTry(itemDoc: Document, state: AttemptState): ResponseEva
 }
 
 /**
- * The responses the interactions shown for these variables collect: an
- * interaction inside hidden feedback (an adaptive item's step not taken)
- * collects nothing to judge.
+ * The responses collected by the interactions a state shows (see shownItem):
+ * one inside hidden feedback (an adaptive item's step not taken) collects
+ * nothing to judge. Withheld feedback counts as shown: what to withhold is only
+ * decided after a try is judged, and judging it again has to agree.
  */
-function shownResponseIdentifiers(itemDoc: Document, variables: Record<string, unknown>): string[] {
-  const authoredBody = itemDoc.getElementsByTagName('qti-item-body')[0];
-  if (!authoredBody) return [];
-
-  const itemBody = authoredBody.cloneNode(true) as Element;
-  processTemplateConditionals(itemBody, variables);
-  processFeedbackVisibility(itemBody, variables);
+function shownResponseIdentifiers(itemDoc: Document, state: AttemptState): string[] {
+  const itemBody = shownItem(itemDoc, { ...state, withheldFeedback: undefined }).getElementsByTagName('qti-item-body')[0];
+  if (!itemBody) return [];
 
   const identifiers = Array.from(itemBody.getElementsByTagName('*'))
     .map((element) => element.getAttribute('response-identifier'))

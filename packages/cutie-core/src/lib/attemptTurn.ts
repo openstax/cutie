@@ -1,12 +1,8 @@
 import { AttemptState, FeedbackIdentity, ProcessingOptions } from '../types.js';
 import { VERDICT_ATTRIBUTE } from './content.js';
 import { isTerminal } from './deliveryOptions.js';
-import {
-  buildTemplateDocument,
-  collectVisibleFeedback,
-  feedbackKey,
-  serializeTemplate,
-} from './renderTemplate.js';
+import { buildTemplateDocument, serializeTemplate } from './renderTemplate.js';
+import { collectVisibleFeedback, feedbackKey } from './visibility.js';
 
 /**
  * Result of attempt operations containing updated state and template.

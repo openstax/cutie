@@ -1,5 +1,5 @@
 /* spell-checker: ignore inlines MATHML */
-import { AttemptState, FeedbackIdentity, ProcessingOptions } from '../types.js';
+import { AttemptState, ProcessingOptions } from '../types.js';
 import { copyAttributes } from '../utils/dom.js';
 import { isNullValue } from '../utils/nullValue.js';
 import { formatValue } from '../utils/typeParser.js';
@@ -20,7 +20,7 @@ import { markKeyGrades } from './keyGrade.js';
 import { getCorrectResponse } from './responseDeclarations.js';
 import { inlineDockedStimuli } from './stimulus.js';
 import { evaluateTry } from './tries.js';
-import { getFeedbackElements, processFeedbackVisibility, processTemplateConditionals } from './visibility.js';
+import { shownItem } from './visibility.js';
 
 /**
  * Renders a sanitized QTI template for client consumption.
@@ -48,19 +48,16 @@ export async function renderTemplate(
  * Builds the sanitized template document for an attempt state.
  *
  * This function:
- * 1. Substitutes variable values into the item body: printed variables, and
+ * 1. Starts from what the state shows the learner (see shownItem)
+ * 2. Substitutes variable values into the item body: printed variables, and
  *    math-variable template variables into MathML
- * 2. Applies conditional visibility rules based on current state, replacing
- *    each template block or inline shown with its content
- * 3. Shows/hides feedback elements based on outcome variables, and removes
- *    feedback the attempt withholds (see AttemptState.withheldFeedback)
+ * 3. Replaces each template block or inline shown with its content
  * 4. Strips sensitive content that should not be exposed to the client:
  *    - qti-template-declaration elements
  *    - qti-template-processing rules
  *    - qti-response-processing rules
  *    - qti-correct-response, qti-mapping from response declarations
  *    - Response declarations not used in the filtered body
- *    - Hidden feedback that shouldn't be visible yet
  * 5. Injects current response values as qti-default-value elements
  * 6. Once the attempt can be evaluated, adds the evaluation its delivery options allow
  *    (see applyEvaluation); at the start of a fresh try, the last try's verdict
@@ -74,9 +71,9 @@ export async function renderTemplate(
  * @returns A sanitized copy of the item document
  */
 export function buildTemplateDocument(itemDoc: Document, state: AttemptState): Document {
-  // Clone the document to avoid mutating the original
-  const clonedDoc = itemDoc.cloneNode(true) as Document;
-  const root = clonedDoc.documentElement;
+  // A copy of the item, so the original isn't mutated
+  const shownDoc = shownItem(itemDoc, state);
+  const root = shownDoc.documentElement;
 
   // Step 1: Remove sensitive content that shouldn't be exposed to the client,
   // and any authored copy of the markup only core may add
@@ -86,22 +83,12 @@ export function buildTemplateDocument(itemDoc: Document, state: AttemptState): D
   // Step 2: Substitute template variables into qti-printed-variable elements
   substituteVariables(root, state.variables);
 
-  // Step 3: Process conditional template elements (blocks, inlines, choices),
-  // leaving the content of those shown in place of them
-  processTemplateConditionals(root, state.variables);
+  // Step 3: Leave the content of the template blocks and inlines in place of them
   unwrapTemplateContent(root);
 
-  // Step 3.5: Apply shuffle orders to reorder interaction choices
+  // Step 4: Apply shuffle orders to reorder interaction choices
   if (state.shuffleOrders) {
     applyShuffleOrders(root, state.shuffleOrders);
-  }
-
-  // Step 4: Process feedback visibility based on outcome variables
-  processFeedbackVisibility(root, state.variables);
-
-  // Step 4.5: Remove feedback the attempt withholds from the learner
-  if (state.withheldFeedback) {
-    removeWithheldFeedback(root, state.withheldFeedback);
   }
 
   // Step 5: Substitute math variables in MathML expressions
@@ -120,7 +107,7 @@ export function buildTemplateDocument(itemDoc: Document, state: AttemptState): D
   // Step 7: Clean up empty text nodes and normalize whitespace
   normalizeWhitespace(root);
 
-  return clonedDoc;
+  return shownDoc;
 }
 
 /**
@@ -146,21 +133,15 @@ export function buildTemplateDocument(itemDoc: Document, state: AttemptState): D
  * @returns A sanitized copy of the item document
  */
 export function buildPreviewDocument(itemDoc: Document, state: AttemptState, allFeedback: boolean): Document {
-  const clonedDoc = itemDoc.cloneNode(true) as Document;
-  const root = clonedDoc.documentElement;
+  const shownDoc = shownItem(itemDoc, state, allFeedback);
+  const root = shownDoc.documentElement;
   const printedVariables = withOutcomePlaceholders(itemDoc, state.variables);
 
   removeSensitiveElements(root);
   removeReservedMarkup(root);
   substituteVariables(root, printedVariables);
-  processTemplateConditionals(root, state.variables);
   unwrapTemplateContent(root);
-
-  if (allFeedback) {
-    modalFeedbackToBlocks(root);
-  } else {
-    processFeedbackVisibility(root, state.variables);
-  }
+  if (allFeedback) modalFeedbackToBlocks(root);
 
   substituteMathVariables(root, mathVariableValues(itemDoc, state.variables));
   sanitizeResponseDeclarations(root, state.variables);
@@ -168,7 +149,7 @@ export function buildPreviewDocument(itemDoc: Document, state: AttemptState, all
   markPreview(root);
   normalizeWhitespace(root);
 
-  return clonedDoc;
+  return shownDoc;
 }
 
 /**
@@ -220,41 +201,6 @@ export async function serializeTemplate(
 ): Promise<string> {
   const baseOf = await inlineDockedStimuli(doc.documentElement, options?.resolveStimuli);
   return finishContent(doc, options, baseOf);
-}
-
-/**
- * The feedback elements visible in a built template document, in document order.
- */
-export function collectVisibleFeedback(root: Element): FeedbackIdentity[] {
-  return getFeedbackElements(root).map(getFeedbackIdentity);
-}
-
-/**
- * A string key for a feedback identity, for set comparisons.
- */
-export function feedbackKey(feedback: FeedbackIdentity): string {
-  return `${feedback.tagName}|${feedback.outcomeIdentifier}|${feedback.identifier}`;
-}
-
-function getFeedbackIdentity(element: Element): FeedbackIdentity {
-  return {
-    tagName: element.tagName,
-    outcomeIdentifier: element.getAttribute('outcome-identifier') ?? '',
-    identifier: element.getAttribute('identifier') ?? '',
-  };
-}
-
-/**
- * Removes every feedback element matching one of the withheld identities.
- */
-function removeWithheldFeedback(root: Element, withheld: FeedbackIdentity[]): void {
-  const withheldKeys = new Set(withheld.map(feedbackKey));
-
-  for (const element of getFeedbackElements(root)) {
-    if (withheldKeys.has(feedbackKey(getFeedbackIdentity(element)))) {
-      element.parentNode?.removeChild(element);
-    }
-  }
 }
 
 /**
@@ -380,7 +326,6 @@ function substituteVariables(
  * - qti-template-declaration
  * - qti-template-processing
  * - qti-response-processing
- * - qti-rubric-block elements not intended for the candidate view
  *
  * Note: qti-response-declaration elements are kept but sanitized separately.
  */
@@ -396,16 +341,6 @@ function removeSensitiveElements(root: Element): void {
     const elements = Array.from(root.getElementsByTagName(tagName));
     for (const element of elements) {
       element.parentNode?.removeChild(element);
-    }
-  }
-
-  // Remove rubric blocks not intended for candidates
-  const rubricBlocks = Array.from(root.getElementsByTagName('qti-rubric-block'));
-  for (const rubric of rubricBlocks) {
-    const view = rubric.getAttribute('view') ?? '';
-    const views = view.split(/\s+/).filter(Boolean);
-    if (!views.includes('candidate')) {
-      rubric.parentNode?.removeChild(rubric);
     }
   }
 }

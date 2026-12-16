@@ -1,9 +1,43 @@
 /**
- * Visibility rules shared by rendering and judging: template-controlled
- * content (fixed for the attempt) and feedback (driven by outcomes).
+ * Visibility rules shared by rendering, validating and judging:
+ * template-controlled content (fixed for the attempt), feedback (driven by
+ * outcomes) and rubric blocks (by view).
  */
 
+import type { AttemptState, FeedbackIdentity } from '../types.js';
 import { requireAttribute } from '../utils/dom.js';
+
+/**
+ * A copy of the item holding only what a state shows the learner. Templates
+ * are built from it and submissions are checked against it, so a learner is
+ * only held to what they can see. Judging a try starts from it too, but counts
+ * withheld feedback (see evaluateTry).
+ *
+ * @param allFeedback - Keep every feedback element, for a preview
+ */
+export function shownItem(itemDoc: Document, state: AttemptState, allFeedback = false): Document {
+  const shownDoc = itemDoc.cloneNode(true) as Document;
+  const root = shownDoc.documentElement;
+
+  removeOtherViews(root);
+  processTemplateConditionals(root, state.variables);
+  if (!allFeedback) {
+    processFeedbackVisibility(root, state.variables);
+    removeWithheldFeedback(root, state.withheldFeedback ?? []);
+  }
+
+  return shownDoc;
+}
+
+/** Removes the rubric blocks that aren't for the candidate */
+function removeOtherViews(root: Element): void {
+  for (const rubric of Array.from(root.getElementsByTagName('qti-rubric-block'))) {
+    const views = (rubric.getAttribute('view') ?? '').split(/\s+/);
+    if (!views.includes('candidate')) {
+      rubric.parentNode?.removeChild(rubric);
+    }
+  }
+}
 
 /**
  * Applies template-controlled visibility (QTI 3 Information Model: TemplateBlock
@@ -114,6 +148,41 @@ export function checkVisibilityAttributes(root: Element): void {
     const showHide = element.getAttribute('show-hide') ?? '';
     if (element.hasAttribute('show-hide') && showHide !== 'show' && showHide !== 'hide') {
       throw new Error(`<${element.localName}> unsupported show-hide: "${showHide}"`);
+    }
+  }
+}
+
+/**
+ * The feedback elements visible in a built template document, in document order.
+ */
+export function collectVisibleFeedback(root: Element): FeedbackIdentity[] {
+  return getFeedbackElements(root).map(getFeedbackIdentity);
+}
+
+/**
+ * A string key for a feedback identity, for set comparisons.
+ */
+export function feedbackKey(feedback: FeedbackIdentity): string {
+  return `${feedback.tagName}|${feedback.outcomeIdentifier}|${feedback.identifier}`;
+}
+
+function getFeedbackIdentity(element: Element): FeedbackIdentity {
+  return {
+    tagName: element.tagName,
+    outcomeIdentifier: element.getAttribute('outcome-identifier') ?? '',
+    identifier: element.getAttribute('identifier') ?? '',
+  };
+}
+
+/**
+ * Removes every feedback element matching one of the withheld identities.
+ */
+function removeWithheldFeedback(root: Element, withheld: FeedbackIdentity[]): void {
+  const withheldKeys = new Set(withheld.map(feedbackKey));
+
+  for (const element of getFeedbackElements(root)) {
+    if (withheldKeys.has(feedbackKey(getFeedbackIdentity(element)))) {
+      element.parentNode?.removeChild(element);
     }
   }
 }
