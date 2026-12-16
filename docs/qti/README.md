@@ -73,7 +73,7 @@ override, multiple tries) stand in for some item session controls; see
 | HTML5 subset | I8 | :white_check_mark: | passthrough handler preserves standard HTML |
 | response processing — fixed templates | I9b | :white_check_mark: | `match_correct`, `map_response` |
 | shared interaction vocabulary — subset | I19 | :white_check_mark: | see the interaction docs |
-| reporting invalid item files | — | :x: | malformed XML, a wrong namespace and contradictory attributes (such as `min-choices` above `max-choices`) are accepted without an error |
+| reporting invalid item files | — | :x: | malformed XML, a wrong namespace, malformed identifiers, most missing required attributes and contradictory attributes (such as `min-choices` above `max-choices`) are accepted without an error |
 | alt text for graphics | A1 | :white_check_mark: | `alt` attributes pass through on `<img>` |
 
 ## Item features — advanced cert

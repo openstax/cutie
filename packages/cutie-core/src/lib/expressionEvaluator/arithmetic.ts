@@ -2,10 +2,10 @@
  * Arithmetic operators
  */
 
-import { getChildElements } from '../../utils/dom.js';
+import { getChildElements, requireAttribute } from '../../utils/dom.js';
 import { isNullValue } from '../../utils/nullValue.js';
 import { evaluateOperands, floatResult, requireNumbers } from './operands.js';
-import { parseRoundingMode, requireFiguresAttribute, resolveFigures, roundToFigures } from './rounding.js';
+import { parseRoundingMode, resolveFigures, roundToFigures } from './rounding.js';
 import type { SubEvaluate } from './types.js';
 
 /**
@@ -318,7 +318,7 @@ export function evaluateRoundTo(
   subEvaluate: SubEvaluate
 ): number | null {
   const mode = parseRoundingMode(element);
-  const rawFigures = requireFiguresAttribute(element);
+  const rawFigures = requireAttribute(element, 'figures');
   const value = roundingOperand(element, itemDoc, variables, subEvaluate);
   if (value === null) return null;
   const figures = resolveFigures(rawFigures, mode, variables);
