@@ -6,7 +6,6 @@ import type {
   QtiSimpleAssociableChoice,
 } from '../../types.js';
 import { getCorrectValues, hasCorrectResponse } from '../../utils/responseDeclaration.js';
-import { getMapping, hasMapping } from '../../utils/mappingDeclaration.js';
 import { MatchScoringProvider, type MatchScoringInfo } from './MatchScoringContext.js';
 
 /**
@@ -25,24 +24,13 @@ export function MatchInteractionElement({
   const scoringInfo = useMemo((): MatchScoringInfo => {
     const responseDecl = el.responseDeclaration;
     const correctValues = getCorrectValues(responseDecl);
-    const mappingData = getMapping(responseDecl);
 
     // Parse directedPair values into a set
     const correctPairings = new Set<string>(correctValues);
 
-    const mappingByKey = new Map<string, { mapKey: string; mappedValue: number }>();
-    if (mappingData) {
-      for (const entry of mappingData.entries) {
-        mappingByKey.set(entry.mapKey, entry);
-      }
-    }
-
     return {
       correctPairings,
       hasCorrectness: hasCorrectResponse(responseDecl),
-      mappingByKey,
-      hasMapping: hasMapping(responseDecl),
-      defaultMappedValue: mappingData?.metadata.defaultValue ?? 0,
     };
   }, [el.responseDeclaration]);
 

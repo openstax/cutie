@@ -211,7 +211,7 @@ export function MatchPropertiesPanel({
   const mappingEnabled = hasMapping(responseDecl);
   const mappingData = getMapping(responseDecl);
   const mappingEntries = mappingData?.entries ?? [];
-  const mappingMetadata: MappingMetadata = mappingData?.metadata ?? { defaultValue: 0 };
+  const mappingMetadata: MappingMetadata = mappingData?.metadata ?? {};
 
   const handleToggleMapping = (enabled: boolean) => {
     if (enabled) {
@@ -238,7 +238,7 @@ export function MatchPropertiesPanel({
     const defaultTarget = targetIdentifiers[0] || '';
     const newEntry: MapEntry = {
       mapKey: defaultSource && defaultTarget ? `${defaultSource} ${defaultTarget}` : '',
-      mappedValue: 1,
+      mappedValue: '1',
     };
     handleMappingEntriesChange([...mappingEntries, newEntry]);
   };
@@ -328,7 +328,8 @@ export function MatchPropertiesPanel({
         <MapEntryList
           entries={mappingEntries}
           onEntriesChange={handleMappingEntriesChange}
-          responseDisplay={(response, onChange, index) => (
+          keyName="pair"
+          responseDisplay={(response, onChange, _index, row) => (
             <DirectedPairSelects
               value={response}
               onChange={onChange}
@@ -336,8 +337,10 @@ export function MatchPropertiesPanel({
               targetIds={targetIdentifiers}
               sourcePlaceholder="Source..."
               targetPlaceholder="Target..."
-              sourceLabel={`Mapping ${index + 1} source`}
-              targetLabel={`Mapping ${index + 1} target`}
+              sourceLabel={`${row.labelBase} source`}
+              targetLabel={`${row.labelBase} target`}
+              describedBy={row.describedBy}
+              invalid={row.invalid}
             />
           )}
           onAddEntry={handleAddMappingEntry}

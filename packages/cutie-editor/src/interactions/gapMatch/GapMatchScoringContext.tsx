@@ -8,20 +8,11 @@ export interface GapMatchScoringInfo {
   correctPairings: Map<string, string>;
   /** Whether correct response is defined */
   hasCorrectness: boolean;
-  /** Map entries for partial credit scoring */
-  mappingByKey: Map<string, { mapKey: string; mappedValue: number }>;
-  /** Whether mapping is defined */
-  hasMapping: boolean;
-  /** Default mapped value for unmatched pairs */
-  defaultMappedValue: number;
 }
 
 const GapMatchScoringContext = createContext<GapMatchScoringInfo>({
   correctPairings: new Map(),
   hasCorrectness: false,
-  mappingByKey: new Map(),
-  hasMapping: false,
-  defaultMappedValue: 0,
 });
 
 export const GapMatchScoringProvider = GapMatchScoringContext.Provider;

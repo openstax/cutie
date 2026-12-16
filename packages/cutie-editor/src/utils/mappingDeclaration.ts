@@ -1,3 +1,4 @@
+import { parseFloatLexical } from '@openstax/cutie-core';
 import type { XmlNode } from '../serialization/xmlNode.js';
 import { domToXmlNode, findChild, findChildren } from '../serialization/xmlNode.js';
 
@@ -5,21 +6,23 @@ import { domToXmlNode, findChild, findChildren } from '../serialization/xmlNode.
 export { findChild, findChildren } from '../serialization/xmlNode.js';
 
 /**
- * Mapping metadata (attributes on qti-mapping element)
+ * Mapping metadata (attributes on qti-mapping element), as written. Undefined
+ * when absent. See readMappingValue for the numbers.
  */
 export interface MappingMetadata {
-  defaultValue: number;
-  lowerBound?: number;
-  upperBound?: number;
+  defaultValue?: string;
+  lowerBound?: string;
+  upperBound?: string;
 }
 
 /**
- * A single map entry
+ * A single map entry's attributes, as written. Undefined when absent, even for
+ * the required map-key and mapped-value, so saving never invents one.
  */
 export interface MapEntry {
-  mapKey: string;
-  mappedValue: number;
-  caseSensitive?: boolean;
+  mapKey?: string;
+  mappedValue?: string;
+  caseSensitive?: string;
 }
 
 /**
@@ -28,6 +31,30 @@ export interface MapEntry {
 export interface MappingData {
   metadata: MappingMetadata;
   entries: MapEntry[];
+}
+
+/**
+ * A mapping value as core reads it, an xs:double, or null when it's absent or
+ * isn't one
+ */
+export function readMappingValue(text?: string): number | null {
+  return text === undefined ? null : parseFloatLexical(text);
+}
+
+/**
+ * A copy of some attributes with each of the updates set to its text, or
+ * removed when that is undefined
+ */
+function patchAttributes(
+  attributes: Record<string, string>,
+  updates: Record<string, string | undefined>
+): Record<string, string> {
+  const patched = { ...attributes };
+  for (const [name, text] of Object.entries(updates)) {
+    if (text === undefined) delete patched[name];
+    else patched[name] = text;
+  }
+  return patched;
 }
 
 /**
@@ -45,46 +72,23 @@ export function getMappingElement(decl: XmlNode): XmlNode | undefined {
 }
 
 /**
- * Extract mapping data from a declaration
+ * Extract mapping data from a declaration, keeping each value's text as written
  */
 export function getMapping(decl: XmlNode): MappingData | undefined {
   const mapping = findChild(decl, 'qti-mapping');
   if (!mapping) return undefined;
 
-  const defaultValue = parseFloat(mapping.attributes['default-value'] || '0');
-  const lowerBoundStr = mapping.attributes['lower-bound'];
-  const upperBoundStr = mapping.attributes['upper-bound'];
-
   const metadata: MappingMetadata = {
-    defaultValue: isNaN(defaultValue) ? 0 : defaultValue,
-    lowerBound: lowerBoundStr !== undefined ? parseFloat(lowerBoundStr) : undefined,
-    upperBound: upperBoundStr !== undefined ? parseFloat(upperBoundStr) : undefined,
+    defaultValue: mapping.attributes['default-value'],
+    lowerBound: mapping.attributes['lower-bound'],
+    upperBound: mapping.attributes['upper-bound'],
   };
 
-  // Clean up NaN values
-  if (metadata.lowerBound !== undefined && isNaN(metadata.lowerBound)) {
-    metadata.lowerBound = undefined;
-  }
-  if (metadata.upperBound !== undefined && isNaN(metadata.upperBound)) {
-    metadata.upperBound = undefined;
-  }
-
-  const entries = findChildren(mapping, 'qti-map-entry').map(entry => {
-    const mapKey = entry.attributes['map-key'] || '';
-    const mappedValue = parseFloat(entry.attributes['mapped-value'] || '0');
-    const caseSensitiveStr = entry.attributes['case-sensitive'];
-
-    const mapEntry: MapEntry = {
-      mapKey,
-      mappedValue: isNaN(mappedValue) ? 0 : mappedValue,
-    };
-
-    if (caseSensitiveStr !== undefined) {
-      mapEntry.caseSensitive = caseSensitiveStr === 'true';
-    }
-
-    return mapEntry;
-  });
+  const entries = findChildren(mapping, 'qti-map-entry').map((entry): MapEntry => ({
+    mapKey: entry.attributes['map-key'],
+    mappedValue: entry.attributes['mapped-value'],
+    caseSensitive: entry.attributes['case-sensitive'],
+  }));
 
   return { metadata, entries };
 }
@@ -121,22 +125,18 @@ export function addEmptyMapping(decl: XmlNode, defaultValue: number = 0): XmlNod
 }
 
 /**
- * Update mapping metadata (default-value, lower-bound, upper-bound)
+ * Update mapping metadata (default-value, lower-bound, upper-bound), removing
+ * the attributes whose value is undefined
  */
 export function updateMappingMetadata(decl: XmlNode, metadata: MappingMetadata): XmlNode {
   const mapping = findChild(decl, 'qti-mapping');
   if (!mapping) return decl;
 
-  const newAttributes: Record<string, string> = {
-    'default-value': String(metadata.defaultValue),
-  };
-
-  if (metadata.lowerBound !== undefined) {
-    newAttributes['lower-bound'] = String(metadata.lowerBound);
-  }
-  if (metadata.upperBound !== undefined) {
-    newAttributes['upper-bound'] = String(metadata.upperBound);
-  }
+  const newAttributes = patchAttributes(mapping.attributes, {
+    'default-value': metadata.defaultValue,
+    'lower-bound': metadata.lowerBound,
+    'upper-bound': metadata.upperBound,
+  });
 
   const newMapping: XmlNode = {
     tagName: 'qti-mapping',
@@ -161,13 +161,11 @@ export function setMapEntries(decl: XmlNode, entries: MapEntry[]): XmlNode {
   if (!mapping) return decl;
 
   const entryNodes: XmlNode[] = entries.map(entry => {
-    const attributes: Record<string, string> = {
+    const attributes = patchAttributes({}, {
       'map-key': entry.mapKey,
-      'mapped-value': String(entry.mappedValue),
-    };
-    if (entry.caseSensitive !== undefined) {
-      attributes['case-sensitive'] = String(entry.caseSensitive);
-    }
+      'mapped-value': entry.mappedValue,
+      'case-sensitive': entry.caseSensitive,
+    });
     return {
       tagName: 'qti-map-entry',
       attributes,
@@ -199,7 +197,7 @@ export function updateMapping(
   entries: MapEntry[]
 ): XmlNode {
   // Ensure mapping exists
-  let result = hasMapping(decl) ? decl : addEmptyMapping(decl, metadata.defaultValue);
+  let result = hasMapping(decl) ? decl : addEmptyMapping(decl);
   result = updateMappingMetadata(result, metadata);
   result = setMapEntries(result, entries);
   return result;

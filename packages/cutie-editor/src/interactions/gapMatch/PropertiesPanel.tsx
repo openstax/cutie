@@ -173,7 +173,7 @@ export function GapMatchPropertiesPanel({
   const mappingEnabled = hasMapping(responseDecl);
   const mappingData = getMapping(responseDecl);
   const mappingEntries = mappingData?.entries ?? [];
-  const mappingMetadata: MappingMetadata = mappingData?.metadata ?? { defaultValue: 0 };
+  const mappingMetadata: MappingMetadata = mappingData?.metadata ?? {};
 
   const handleToggleMapping = (enabled: boolean) => {
     if (enabled) {
@@ -201,7 +201,7 @@ export function GapMatchPropertiesPanel({
     const defaultGap = gapIdentifiers[0] || '';
     const newEntry: MapEntry = {
       mapKey: defaultChoice && defaultGap ? `${defaultChoice} ${defaultGap}` : '',
-      mappedValue: 1,
+      mappedValue: '1',
     };
     handleMappingEntriesChange([...mappingEntries, newEntry]);
   };
@@ -304,7 +304,8 @@ export function GapMatchPropertiesPanel({
         <MapEntryList
           entries={mappingEntries}
           onEntriesChange={handleMappingEntriesChange}
-          responseDisplay={(response, onChange, index) => (
+          keyName="pair"
+          responseDisplay={(response, onChange, _index, row) => (
             // "CHOICE GAP" format (e.g., "A G1")
             <DirectedPairSelects
               value={response}
@@ -313,8 +314,10 @@ export function GapMatchPropertiesPanel({
               targetIds={gapIdentifiers}
               sourcePlaceholder="Choice..."
               targetPlaceholder="Gap..."
-              sourceLabel={`Mapping ${index + 1} choice`}
-              targetLabel={`Mapping ${index + 1} gap`}
+              sourceLabel={`${row.labelBase} choice`}
+              targetLabel={`${row.labelBase} gap`}
+              describedBy={row.describedBy}
+              invalid={row.invalid}
             />
           )}
           onAddEntry={handleAddMappingEntry}

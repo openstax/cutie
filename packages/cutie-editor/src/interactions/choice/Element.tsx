@@ -3,7 +3,7 @@ import { useSelected, useFocused } from 'slate-react';
 import type { RenderElementProps } from 'slate-react';
 import type { QtiChoiceInteraction } from '../../types.js';
 import { getCorrectValues, hasCorrectResponse } from '../../utils/responseDeclaration.js';
-import { getMapping, hasMapping } from '../../utils/mappingDeclaration.js';
+import { getMapping, hasMapping, type MapEntry } from '../../utils/mappingDeclaration.js';
 import { ChoiceScoringProvider, type ChoiceScoringInfo } from './ChoiceScoringContext.js';
 
 /**
@@ -24,10 +24,10 @@ export function ChoiceElement({
     const correctValues = getCorrectValues(responseDecl);
     const mappingData = getMapping(responseDecl);
 
-    const mappingByKey = new Map<string, { mapKey: string; mappedValue: number }>();
+    const mappingByKey = new Map<string, MapEntry>();
     if (mappingData) {
       for (const entry of mappingData.entries) {
-        mappingByKey.set(entry.mapKey, entry);
+        if (entry.mapKey !== undefined) mappingByKey.set(entry.mapKey, entry);
       }
     }
 
@@ -36,7 +36,7 @@ export function ChoiceElement({
       hasCorrectness: hasCorrectResponse(responseDecl),
       mappingByKey,
       hasMapping: hasMapping(responseDecl),
-      defaultMappedValue: mappingData?.metadata.defaultValue ?? 0,
+      defaultMappedValue: mappingData?.metadata.defaultValue ?? '0',
     };
   }, [el.responseDeclaration]);
 

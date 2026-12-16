@@ -112,4 +112,15 @@ describe('GapMatchPropertiesPanel', () => {
     expect(labelled('Mapping 1 choice').value).toBe('A');
     expect(labelled('Mapping 1 gap').value).toBe('G1');
   });
+
+  it('flags both selects of a mapping with no key', () => {
+    const noKey = mapping('A G1');
+    delete (noKey.children[0] as XmlNode).attributes['map-key'];
+    render([noKey]);
+    for (const label of ['Mapping 1 choice', 'Mapping 1 gap']) {
+      expect(labelled(label).getAttribute('aria-invalid')).toBe('true');
+      expect(document.getElementById(labelled(label).getAttribute('aria-describedby')!)?.textContent)
+        .toBe('Mapping 1 pair is missing.');
+    }
+  });
 });

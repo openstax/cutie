@@ -8,7 +8,6 @@ import type {
   QtiGap,
 } from '../../types.js';
 import { getCorrectValues, hasCorrectResponse } from '../../utils/responseDeclaration.js';
-import { getMapping, hasMapping } from '../../utils/mappingDeclaration.js';
 import { parseCorrectPairings } from './correctPairings.js';
 import { GapMatchScoringProvider, type GapMatchScoringInfo } from './GapMatchScoringContext.js';
 
@@ -28,23 +27,12 @@ export function GapMatchInteractionElement({
   const scoringInfo = useMemo((): GapMatchScoringInfo => {
     const responseDecl = el.responseDeclaration;
     const correctValues = getCorrectValues(responseDecl);
-    const mappingData = getMapping(responseDecl);
 
     const correctPairings = parseCorrectPairings(correctValues);
-
-    const mappingByKey = new Map<string, { mapKey: string; mappedValue: number }>();
-    if (mappingData) {
-      for (const entry of mappingData.entries) {
-        mappingByKey.set(entry.mapKey, entry);
-      }
-    }
 
     return {
       correctPairings,
       hasCorrectness: hasCorrectResponse(responseDecl),
-      mappingByKey,
-      hasMapping: hasMapping(responseDecl),
-      defaultMappedValue: mappingData?.metadata.defaultValue ?? 0,
     };
   }, [el.responseDeclaration]);
 

@@ -3,6 +3,7 @@ import type { RenderElementProps } from 'slate-react';
 import type { QtiSimpleChoice } from '../../types.js';
 import { useChoiceScoring } from '../../interactions/choice/ChoiceScoringContext.js';
 import { CheckIcon, CloseIcon } from '../../components/icons.js';
+import { readMappingValue } from '../../utils/mappingDeclaration.js';
 
 /**
  * Render a simple choice element
@@ -57,7 +58,10 @@ export function SimpleChoiceElement({
   let pointsBadge: React.JSX.Element | null = null;
   if (scoringInfo?.hasMapping) {
     const entry = scoringInfo.mappingByKey.get(identifier);
+    // An entry with no mapped-value has no points of its own, so show the
+    // default; the panel flags the entry.
     const points = entry?.mappedValue ?? scoringInfo.defaultMappedValue;
+    const positive = (readMappingValue(points) ?? 0) > 0;
     pointsBadge = (
       <span
         contentEditable={false}
@@ -65,8 +69,8 @@ export function SimpleChoiceElement({
           display: 'inline-block',
           marginLeft: '8px',
           padding: '1px 6px',
-          backgroundColor: points > 0 ? '#dcfce7' : '#f3f4f6',
-          color: points > 0 ? '#166534' : '#6b7280',
+          backgroundColor: positive ? '#dcfce7' : '#f3f4f6',
+          color: positive ? '#166534' : '#6b7280',
           borderRadius: '4px',
           fontSize: '0.75em',
           fontWeight: 500,
