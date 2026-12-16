@@ -54,7 +54,6 @@ function generate(mode: 'allCorrect' | 'sumScores', feedbackIdentifiersUsed: str
   const { responseProcessing } = generateResponseProcessingXml(
     { mode },
     ['RESPONSE'],
-    new Map(),
     doc,
     new Set(feedbackIdentifiersUsed)
   );
@@ -93,7 +92,7 @@ describe('responseProcessingGenerator', () => {
         attributes: { template: 'https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response_point.xml' },
         children: [],
       };
-      const { responseProcessing } = generateResponseProcessingXml({ mode: 'custom', customXml }, [], new Map(), doc);
+      const { responseProcessing } = generateResponseProcessingXml({ mode: 'custom', customXml }, [], doc);
 
       expect(responseProcessing?.getAttribute('template')).toMatch(/map_response_point/);
     });
@@ -132,7 +131,6 @@ describe('responseProcessingGenerator', () => {
       const generated = generateResponseProcessingXml(
         config,
         declarations.map((declaration) => declaration.attributes.identifier),
-        new Map(),
         doc
       );
       doc.documentElement.appendChild(generated.responseProcessing!);
@@ -207,7 +205,7 @@ describe('responseProcessingGenerator', () => {
     it('should leave the maximum unknown without interactions', () => {
       const doc = document.implementation.createDocument(QTI_NAMESPACE, 'qti-assessment-item', null);
       for (const mode of ['sumScores', 'allCorrect'] as const) {
-        const generated = generateResponseProcessingXml({ mode, maximumScore: 3 }, [], new Map(), doc);
+        const generated = generateResponseProcessingXml({ mode, maximumScore: 3 }, [], doc);
         expect(generated.declaredMaximumScore).toEqual({ value: null });
       }
     });
@@ -250,7 +248,6 @@ describe('responseProcessingGenerator', () => {
       const generated = generateResponseProcessingXml(
         { mode: 'sumScores', scoreOffset: 1 },
         [],
-        new Map(),
         doc,
         new Set([ITEM_COMPLETED_FEEDBACK_ID])
       );
@@ -337,7 +334,6 @@ describe('responseProcessingGenerator', () => {
       const { responseProcessing } = generateResponseProcessingXml(
         { mode },
         ['RESPONSE'],
-        new Map(),
         doc,
         new Set(feedbackIdentifiers)
       );

@@ -27,7 +27,6 @@ const QTI_NAMESPACE = 'http://www.imsglobal.org/xsd/imsqtiasi_v3p0';
  */
 interface InternalSerializationResult extends Omit<SerializationResult, 'calculatedMaximumScore'> {
   responseDeclarations: Map<string, XmlNode>;
-  outcomeDeclarations: Map<string, XmlNode>;
   responseProcessingConfig?: ResponseProcessingConfig;
   /** The item's outcome declarations as loaded, from the document metadata */
   loadedOutcomeDeclarations?: XmlNode[];
@@ -91,7 +90,6 @@ export function serializeSlateToXml(nodes: Descendant[]): InternalSerializationR
     responseIdentifiers: [],
     errors: [],
     responseDeclarations: new Map(),
-    outcomeDeclarations: new Map(),
     feedbackIdentifiersUsed: new Set(),
     modalFeedbackElements: [],
   };
@@ -128,7 +126,6 @@ export function serializeSlateToXml(nodes: Descendant[]): InternalSerializationR
     responseIdentifiers: context.responseIdentifiers,
     errors: context.errors.length > 0 ? context.errors : undefined,
     responseDeclarations: context.responseDeclarations,
-    outcomeDeclarations: context.outcomeDeclarations,
     responseProcessingConfig,
     loadedOutcomeDeclarations,
     feedbackIdentifiersUsed: context.feedbackIdentifiersUsed,
@@ -144,7 +141,6 @@ export interface SerializationContext {
   responseIdentifiers: string[];
   errors: ValidationError[];
   responseDeclarations: Map<string, XmlNode>;
-  outcomeDeclarations: Map<string, XmlNode>;
   feedbackIdentifiersUsed: Set<string>;
   /** Container for modal feedback elements (serialized outside item-body) */
   modalFeedbackElements: Element[];
@@ -720,7 +716,10 @@ function updateResponseDeclarations(
  * They are rebuilt from the item as loaded (the document metadata's snapshot)
  * and the current editor state, never from the XML being updated: that holds the
  * previous save, and undo only restores editor state, so anything taken from a
- * previous save couldn't be undone.
+ * previous save couldn't be undone. The exception is a save that keeps the XML's
+ * response processing because it couldn't be regenerated: those rules need the
+ * declarations they were saved with, and the next save that works starts from the
+ * item as loaded again.
  *
  * - SCORE follows the scoring mode (see applyScoringMode)
  * - MAXSCORE and SCORE's normal-maximum declare the maximum score (see
@@ -851,16 +850,19 @@ function applyScoringMode(
 /**
  * Update or replace the response processing element in the assessment item
  *
- * @returns What was generated, or undefined without a config
+ * @returns What was generated, or without a config nothing. If core can't
+ *   regenerate it, the existing response processing is kept and the config
+ *   becomes custom, with the error to report. What is kept is the last save's,
+ *   so there may be none, and it can refer to responses changed since. The
+ *   next save that works regenerates it.
  */
 function updateResponseProcessing(
   assessmentItem: Element,
   config: ResponseProcessingConfig | undefined,
   responseIdentifiers: string[],
-  outcomeDeclarations: Map<string, XmlNode>,
   feedbackIdentifiersUsed: Set<string>,
   doc: Document
-): GeneratedResponseProcessing | undefined {
+): { generated?: GeneratedResponseProcessing; config?: ResponseProcessingConfig; error?: ValidationError } {
   // Remove existing response processing
   const existingRP = assessmentItem.querySelector('qti-response-processing');
   if (existingRP) {
@@ -869,20 +871,24 @@ function updateResponseProcessing(
 
   // Generate new response processing if we have a config
   if (config) {
-    const generated = generateResponseProcessingXml(
-      config,
-      responseIdentifiers,
-      outcomeDeclarations,
-      doc,
-      feedbackIdentifiersUsed
-    );
+    let generated: GeneratedResponseProcessing;
+    try {
+      generated = generateResponseProcessingXml(config, responseIdentifiers, doc, feedbackIdentifiersUsed);
+    } catch (error) {
+      if (existingRP) insertAssessmentItemChild(assessmentItem, existingRP);
+      const message = error instanceof Error ? error.message : String(error);
+      return {
+        config: { mode: 'custom' },
+        error: { type: 'invalid-xml', message: `Couldn't regenerate response processing: ${message}` },
+      };
+    }
 
     if (generated.responseProcessing) {
       insertAssessmentItemChild(assessmentItem, generated.responseProcessing);
     }
-    return generated;
+    return { generated, config };
   }
-  return undefined;
+  return {};
 }
 
 /**
@@ -1001,24 +1007,25 @@ export function serializeSlateToQti(
   imported.removeAttribute('xmlns');
   assessmentItem.replaceChild(imported, oldItemBody);
 
+  const errors: ValidationError[] = [];
   // Update response processing based on the mode
-  // This may populate outcomeDeclarations with intermediate score variables
-  const generated = updateResponseProcessing(
+  const { generated, config, error } = updateResponseProcessing(
     assessmentItem,
     itemBodyResult.responseProcessingConfig,
     itemBodyResult.responseIdentifiers,
-    itemBodyResult.outcomeDeclarations,
     itemBodyResult.feedbackIdentifiersUsed,
     doc
   );
+  if (error) errors.push(error);
 
   // Rebuild outcome declarations from the item as loaded and the editor state
   updateOutcomeDeclarations(
     assessmentItem,
-    itemBodyResult.loadedOutcomeDeclarations,
-    itemBodyResult.responseProcessingConfig,
+    // Kept response processing needs the declarations it was saved with
+    error ? undefined : itemBodyResult.loadedOutcomeDeclarations,
+    config,
     itemBodyResult.feedbackIdentifiersUsed,
-    itemBodyResult.outcomeDeclarations,
+    generated?.intermediateOutcomeDeclarations ?? new Map(),
     generated?.declaredMaximumScore,
     doc
   );
@@ -1036,7 +1043,7 @@ export function serializeSlateToQti(
   return {
     xml: fullXml,
     responseIdentifiers: itemBodyResult.responseIdentifiers,
-    errors: itemBodyResult.errors,
+    errors: itemBodyResult.errors || errors.length ? [...(itemBodyResult.errors ?? []), ...errors] : undefined,
     calculatedMaximumScore: generated?.calculatedMaximumScore ?? null,
   };
 }
