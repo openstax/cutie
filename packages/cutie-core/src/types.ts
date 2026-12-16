@@ -62,7 +62,8 @@ export interface AttemptState {
 
   /**
    * xAPI-compatible score for this attempt.
-   * Null if either raw score or max score cannot be determined (non-scored items).
+   * Null if either raw score or max score cannot be determined (non-scored
+   * items) or isn't a finite number.
    * While `pendingManualScoring` is set it reflects the outcomes before
    * external scoring (a numeric outcome with no default starts at 0) and
    * isn't final.

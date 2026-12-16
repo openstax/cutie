@@ -17,24 +17,27 @@ export function roundScore(score: number): number {
  *
  * @param raw - The raw score achieved
  * @param max - The maximum possible score
- * @returns A Score object with raw, min, max, and scaled values
+ * @returns A Score object with raw, min, max, and scaled values, or null when any
+ *   of them isn't a finite number, which JSON can't hold and no score can be
  */
-export function buildScore(raw: number, max: number): Score {
+export function buildScore(raw: number, max: number): Score | null {
   const rawScore = roundScore(raw);
   const maxScore = roundScore(max);
-  return {
+  const score = {
     raw: rawScore,
     min: 0,
     max: maxScore,
     scaled: maxScore > 0 ? roundScore(rawScore / maxScore) : 0,
   };
+  return Object.values(score).every(Number.isFinite) ? score : null;
 }
 
 /**
  * Extract standard outcome variables (SCORE, MAXSCORE) from variables object
  * and build an xAPI-compatible Score.
  *
- * Returns null if either raw score or max score cannot be determined.
+ * Returns null if either raw score or max score cannot be determined, or isn't
+ * finite (see buildScore).
  *
  * @param variables - The current variable state
  * @param itemDoc - The QTI assessment item document

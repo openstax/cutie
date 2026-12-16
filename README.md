@@ -41,7 +41,8 @@ Response and template processing are separated from the presentational layer usi
 - Opaque `variables` object managed by QTI processing (host application doesn't interpret)
 - Standardized `completionStatus` field: `completed` once the attempt is terminal. No further submissions are
   taken, except that a response awaiting manual scoring (`pendingManualScoring`) can still be resubmitted
-- `score`, the xAPI-style score of the attempt (the last try's, with [multiple tries](#multiple-tries))
+- `score`, the xAPI-style score of the attempt (the last try's, with [multiple tries](#multiple-tries)), or `null` when
+  it isn't known or isn't a finite number
 - `options`, the [delivery options](#delivery-extensions) the attempt began under, and the
   [tries](#multiple-tries) counts `triesAllowed`, `triesUsed` and `triesRemaining`
 - `correctResponses` and `defaultValues`, the values template processing set with `qti-set-correct-response`

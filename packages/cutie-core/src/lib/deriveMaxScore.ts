@@ -27,7 +27,7 @@ import {
  *
  * @param itemDoc The QTI assessment item document
  * @param variables The current variable state (used to check for explicit MAXSCORE)
- * @returns The derived maximum score, or null if it cannot be determined
+ * @returns The derived maximum score, or null if it cannot be determined or isn't finite
  */
 export function deriveMaxScore(
   itemDoc: Document,
@@ -46,7 +46,7 @@ export function deriveMaxScore(
   }
 
   // 2. Infer it from the response processing rules
-  return inferMaxScore(itemDoc);
+  return finiteNumber(inferMaxScore(itemDoc));
 }
 
 /**

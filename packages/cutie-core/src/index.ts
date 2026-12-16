@@ -162,6 +162,7 @@ export async function submitResponse(
  * @param itemXml - Complete QTI v3 assessment item XML definition
  * @param processing - Optional processing options (e.g., asset resolver)
  * @returns Promise resolving to updated state and sanitized template XML
+ * @throws When the item's maximum score isn't known, or the score isn't a finite number
  */
 export async function setScore(
   score: number,
@@ -176,11 +177,15 @@ export async function setScore(
   if (maxScore === null) {
     throw new Error('Cannot determine max score for item');
   }
+  const newScore = buildScore(score, maxScore);
+  if (newScore === null) {
+    throw new Error(`Score must be a finite number, got ${score}`);
+  }
 
   const updatedState: AttemptState = {
     ...state,
     variables: { ...state.variables, SCORE: score },
-    score: buildScore(score, maxScore),
+    score: newScore,
     comments,
     pendingManualScoring: undefined,
   };
