@@ -1,5 +1,6 @@
 import type { AttemptState, ResponseData } from '../types.js';
 import { isNullValue, isPlainObject } from '../utils/nullValue.js';
+import { readValueContainer } from '../utils/valueContainer.js';
 import { interactionsIn } from './interactions/index.js';
 import { getResponseCardinality, getResponseDeclaration } from './responseDeclarations.js';
 import { shownItem } from './visibility.js';
@@ -101,7 +102,7 @@ function declarationViolations(submission: ResponseData, itemDoc: Document): Val
  * The candidate must not be able to set or update the value of the associated
  * response variables" (QTI 3 Information Model §5.49; §5.52 says the same of
  * inline feedback). Interactions hidden any other way are treated the same.
- * NULL is accepted for a response that has no value.
+ * NULL is accepted for a response that holds no value (see heldValue).
  *
  * Core doesn't check the response of an interaction it has no hooks for. A
  * hidden end-attempt interaction couldn't be rejected outright anyway: its
@@ -122,13 +123,25 @@ function hiddenResponseViolations(
 
   return Object.entries(submission)
     .filter(([identifier, value]) =>
-      hidden.has(identifier) && !(isNullValue(value) && isNullValue(variables[identifier]))
+      hidden.has(identifier) && !(isNullValue(value) && isNullValue(heldValue(itemDoc, identifier, variables)))
     )
     .map(([responseIdentifier]) => ({
       responseIdentifier,
       constraint: 'hidden',
       message: 'its interaction is not shown to the learner',
     }));
+}
+
+/**
+ * The value a response holds: the one in the attempt's variables, or its
+ * declared default if nothing has set it yet. One set to NULL holds no value.
+ */
+function heldValue(itemDoc: Document, identifier: string, variables: Record<string, unknown>): unknown {
+  const value = variables[identifier];
+  if (value !== undefined) return value;
+
+  const declaration = getResponseDeclaration(itemDoc, identifier);
+  return declaration ? readValueContainer(declaration, 'qti-default-value') : undefined;
 }
 
 /**

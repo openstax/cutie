@@ -111,6 +111,18 @@ describe('an interaction in feedback', () => {
     expect(state.variables.STEP).toBe('two');
   });
 
+  test('keeps its declared default until it is shown', async () => {
+    const withDefault = twoSteps.replace(
+      '<qti-response-declaration identifier="SECOND" cardinality="single" base-type="identifier"/>',
+      `<qti-response-declaration identifier="SECOND" cardinality="single" base-type="identifier">
+        <qti-default-value><qti-value>B</qti-value></qti-default-value>
+      </qti-response-declaration>`
+    );
+    await rejects(submitAll(withDefault, [{ FIRST: 'A', SECOND: null }]));
+    const { template } = await submitAll(withDefault, [{ FIRST: 'A' }]);
+    expect(template).toMatch(/<qti-default-value[^>]*>\s*<qti-value[^>]*>B</);
+  });
+
   test('is hidden again on a fresh try', async () => {
     const firstTry = [{ FIRST: 'A' }, { SECOND: 'B' }];
     const { state } = await submitAll(twoSteps, [...firstTry, { FIRST: 'B' }], { maxTries: 2 });
