@@ -91,7 +91,7 @@ function isShown(element: Element, value: unknown): boolean {
 /**
  * Checks if a value matches, or (for multiple cardinality) contains, the given identifier.
  */
-export function valueContains(value: unknown, identifier: string): boolean {
+function valueContains(value: unknown, identifier: string): boolean {
   if (Array.isArray(value)) {
     return value.includes(identifier);
   }
@@ -103,7 +103,7 @@ const FEEDBACK_TAG_NAMES = ['qti-feedback-block', 'qti-feedback-inline', 'qti-mo
 /**
  * All feedback elements (block, inline and modal) under root
  */
-export function getFeedbackElements(root: Element): Element[] {
+function getFeedbackElements(root: Element): Element[] {
   return FEEDBACK_TAG_NAMES.flatMap((tagName) =>
     Array.from(root.getElementsByTagName(tagName))
   );
@@ -115,7 +115,7 @@ export function getFeedbackElements(root: Element): Element[] {
  *   `outcome-identifier` matches, or contains, the `identifier`
  * - `show-hide="hide"`: hidden if it does
  */
-export function processFeedbackVisibility(
+function processFeedbackVisibility(
   root: Element,
   variables: Record<string, unknown>
 ): void {

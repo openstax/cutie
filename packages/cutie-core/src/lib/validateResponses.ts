@@ -101,7 +101,7 @@ function declarationViolations(submission: ResponseData, itemDoc: Document): Val
  * The candidate must not be able to set or update the value of the associated
  * response variables" (QTI 3 Information Model §5.49; §5.52 says the same of
  * inline feedback). Interactions hidden any other way are treated the same.
- * NULL for a response that has no value changes nothing.
+ * NULL is accepted for a response that has no value.
  *
  * Core doesn't check the response of an interaction it has no hooks for. A
  * hidden end-attempt interaction couldn't be rejected outright anyway: its
