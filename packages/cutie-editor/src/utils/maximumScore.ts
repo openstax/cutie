@@ -32,8 +32,9 @@ export function getDeclaredMaximumScore(doc: Document): number | null {
 }
 
 /**
- * Read an outcome declaration's default value as a number, as delivery does: a
- * single cardinality declaration's (first) value, or null when it isn't a number
+ * Read an outcome declaration's default value as a number: a single cardinality
+ * declaration's (first) value, or null when it isn't a number. The text is read
+ * as a float whatever the base type, because the editor declares MAXSCORE as one.
  */
 function readDefaultNumber(declaration: Element): number | null {
   const cardinality = declaration.getAttribute('cardinality') || 'single';

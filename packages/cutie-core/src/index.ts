@@ -1,6 +1,7 @@
 /* spell-checker: ignore inlines */
 import { isAdaptive } from './lib/adaptive.js';
 import { AttemptResult, completeTurn, presentState } from './lib/attemptTurn.js';
+import { checkAuthoredValues } from './lib/checkAuthoredValues.js';
 import {
   collectAssetReferences,
   uniqueAssetUrls,
@@ -61,7 +62,10 @@ export async function beginAttempt(
   // Initialize state by processing template declarations and template processing
   const state = initializeState(itemDoc, resolveDeliveryOptions(options));
 
-  return presentState(instantiateTemplate(itemDoc, state), state, processing);
+  const instance = instantiateTemplate(itemDoc, state);
+  checkAuthoredValues(instance);
+
+  return presentState(instance, state, processing);
 }
 
 /**
@@ -223,10 +227,12 @@ export async function renderPreview(
 ): Promise<string> {
   const itemDoc = parseQtiDocument(itemXml);
   const state = initializeState(itemDoc, resolveDeliveryOptions({ shuffleOverride: 'never' }));
+  const instance = instantiateTemplate(itemDoc, state);
+  checkAuthoredValues(instance);
   const allFeedback = !options?.compact && !isAdaptive(itemDoc);
 
   return serializeTemplate(
-    buildPreviewDocument(instantiateTemplate(itemDoc, state), state, allFeedback),
+    buildPreviewDocument(instance, state, allFeedback),
     processing
   );
 }
@@ -319,7 +325,7 @@ export { deriveMaxScore, inferExpressionMaxScore, inferResponseMaxScore, parseNu
 export { getResponseFullCredit } from './lib/evaluateResponses.js';
 export { canMappingBeNegative } from './lib/responseDeclarations.js';
 export { roundScore } from './lib/scoreUtils.js';
-export { parseFloatLexical, parseNumber, splitDirectedPair } from './utils/typeParser.js';
+export { parseFloatLexical, parseInteger, parseNumber, splitDirectedPair } from './utils/typeParser.js';
 
 // Re-export types for convenience
 export type { AttemptResult } from './lib/attemptTurn.js';

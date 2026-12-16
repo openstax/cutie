@@ -2203,8 +2203,6 @@ describe('Response Processing Operators and Expressions', () => {
         ['INF', 'INF'],
         ['1.50', '1.50'],
         ['NaN', 'NaN'],
-        // Neither is a float, so they match as text
-        ['abc', 'abc'],
       ])('map-key %j matches a submitted %j', (mapKey, response) => {
         const mapping = `<qti-mapping default-value="0"><qti-map-entry map-key="${mapKey}" mapped-value="3"/></qti-mapping>`;
         expect(submitFloat(response, 'map_response', mapping).SCORE).toBe(3);

@@ -14,7 +14,7 @@ export function evaluateBaseValue(element: Element): unknown {
 
   if (!baseType) return text;
 
-  return parseValue(text, baseType);
+  return parseValue(text, baseType, element);
 }
 
 /**

@@ -1,5 +1,5 @@
 /* spell-checker: ignore imsglobal canonicalize */
-import { parseNumber, parseNumericBaseValue, roundScore } from '@openstax/cutie-core';
+import { parseNumericBaseValue, roundScore } from '@openstax/cutie-core';
 import { domToXmlNode } from '../serialization/xmlNode.js';
 import { parseXml } from '../serialization/xmlUtils.js';
 import type { ResponseProcessingConfig, ResponseProcessingSettings, SerializationResult } from '../types.js';
@@ -175,16 +175,11 @@ function readSumScoresSettings(responseProcessing: Element): ResponseProcessingS
 const COMMUTATIVE_OPERATORS = new Set(['qti-and', 'qti-sum', 'qti-min', 'qti-max']);
 
 /**
- * Numeric base types, whose values are compared as numbers
- */
-const NUMERIC_BASE_TYPES = new Set(['float', 'integer']);
-
-/**
  * Canonical text of response processing, equal for response processing that
  * the generator would write the same. It ignores:
  *
  * - whitespace, comments, namespace declarations and attribute order
- * - how numbers are written (1 and 1.0, integer and float base values)
+ * - how numbers are written (the floats 1 and 1.0, and the integer 1)
  * - the template URL, beyond the name of a standard template (see templateName)
  * - the order of the operands of qti-and, qti-sum, qti-min and qti-max
  * - a 0 in a qti-sum
@@ -222,10 +217,8 @@ function canonicalize(element: Element, scoreBound: boolean): string {
       return `${attribute.name}=${JSON.stringify(attribute.value)}`;
     });
 
-  if (tag === 'qti-base-value' && NUMERIC_BASE_TYPES.has(element.getAttribute('base-type') ?? '')) {
-    const value = parseNumber(element.textContent ?? '');
-    if (value !== null) return `<qti-base-value number>${value}</qti-base-value>`;
-  }
+  const number = parseNumericBaseValue(element);
+  if (number !== null) return `<qti-base-value number>${number}</qti-base-value>`;
 
   const childBound = (tag === 'qti-set-outcome-value' && element.getAttribute('identifier') === 'SCORE') ||
     (scoreBound && (tag === 'qti-min' || tag === 'qti-max'));

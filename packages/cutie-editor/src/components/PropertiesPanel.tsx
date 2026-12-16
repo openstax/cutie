@@ -228,6 +228,10 @@ const PROPERTIES_PANEL_FORM_STYLES = `
     box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.2);
   }
 
+  .property-textarea[aria-invalid="true"] {
+    border-color: #d32f2f;
+  }
+
   .property-select {
     background: white;
     cursor: pointer;

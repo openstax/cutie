@@ -1,4 +1,6 @@
+import { useId } from 'react';
 import type { Path } from 'slate';
+import { PropertyError } from '../../components/properties/PropertyError.js';
 import { PropertyField } from '../../components/properties/PropertyField.js';
 import { ToggleableFormSection } from '../../components/properties/ToggleableFormSection.js';
 import { MappingMetadataFields } from '../../components/properties/MappingMetadataFields.js';
@@ -23,6 +25,7 @@ import {
   type MappingMetadata,
   type MapEntry,
 } from '../../utils/mappingDeclaration.js';
+import { numericWarning } from '../../utils/numericValues.js';
 
 interface TextEntryPropertiesPanelProps {
   element: QtiTextEntryInteraction;
@@ -74,6 +77,9 @@ export function TextEntryPropertiesPanel({
   const baseType = getBaseType(responseDecl) as BaseType;
   const correctValue = getCorrectValue(responseDecl);
   const hasCorrectAnswer = hasCorrectResponse(responseDecl);
+  const correctValueId = useId();
+  const correctValueErrorId = useId();
+  const correctValueWarning = numericWarning(baseType, correctValue, 'Correct value');
 
   const handleAttributeChange = (key: string, value: string) => {
     const newAttrs = { ...attrs };
@@ -198,15 +204,19 @@ export function TextEntryPropertiesPanel({
         onToggle={handleToggleCorrectAnswer}
       >
         <div className="property-field">
-          <label className="property-label">Correct value</label>
+          <label className="property-label" htmlFor={correctValueId}>Correct value</label>
           <input
+            id={correctValueId}
             type={getInputType(baseType)}
             step={getInputStep(baseType)}
             className="property-input"
             value={correctValue}
             onChange={(e) => handleCorrectValueChange(e.target.value)}
             placeholder={baseType === 'string' ? 'Enter correct answer' : 'Enter number'}
+            aria-invalid={correctValueWarning ? true : undefined}
+            aria-describedby={correctValueWarning && correctValueErrorId}
           />
+          <PropertyError id={correctValueErrorId} message={correctValueWarning} />
         </div>
       </ToggleableFormSection>
 
@@ -234,6 +244,7 @@ export function TextEntryPropertiesPanel({
               placeholder="Response value"
             />
           )}
+          keyWarning={(mapKey, label) => numericWarning(baseType, mapKey, label)}
           onAddEntry={handleAddMappingEntry}
           addButtonLabel="Add response mapping"
         />

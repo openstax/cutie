@@ -2,7 +2,7 @@
 import { AttemptState, FeedbackIdentity, ProcessingOptions } from '../types.js';
 import { copyAttributes } from '../utils/dom.js';
 import { isNullValue } from '../utils/nullValue.js';
-import { formatValue } from '../utils/typeParser.js';
+import { canonicalValue, formatValue } from '../utils/typeParser.js';
 import { createValueContainer } from '../utils/valueContainer.js';
 import {
   finishContent,
@@ -550,7 +550,10 @@ function sanitizeResponseDeclarations(
     // processing set to NULL) leaves no default. A response with no value yet
     // (nothing submitted, or an adaptive item's fresh try) keeps the authored one.
     const responseValue = variables[identifier];
-    if (responseValue === undefined) continue;
+    if (responseValue === undefined) {
+      normalizeDeclaredValues(declaration);
+      continue;
+    }
 
     for (const existing of Array.from(declaration.getElementsByTagName('qti-default-value'))) {
       existing.parentNode?.removeChild(existing);
@@ -560,6 +563,18 @@ function sanitizeResponseDeclarations(
         createValueContainer(declaration.ownerDocument, 'qti-default-value', responseValue)
       );
     }
+  }
+}
+
+/**
+ * Puts a declaration's authored values in canonical form (see canonicalValue),
+ * as everything else the client compares them with is. Types canonicalValue
+ * leaves alone are sent as written. A record's values carry their own base-type.
+ */
+function normalizeDeclaredValues(declaration: Element): void {
+  for (const value of Array.from(declaration.getElementsByTagName('qti-value'))) {
+    const baseType = value.getAttribute('base-type') || declaration.getAttribute('base-type');
+    if (baseType) value.textContent = canonicalValue(value.textContent ?? '', baseType);
   }
 }
 

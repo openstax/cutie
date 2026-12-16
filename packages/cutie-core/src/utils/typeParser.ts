@@ -1,3 +1,4 @@
+import { elementPath } from './elementPath.js';
 import { isNullValue } from './nullValue.js';
 
 /**
@@ -43,16 +44,6 @@ function pairTokens(text: string): [string, string] | null {
 }
 
 /**
- * Put a pair in canonical form: its two identifiers, sorted, joined by one
- * space. A pair is unordered ("A B" is the same pair as "B A"), so sorting lets
- * every comparison treat equal pairs as equal strings. A value that isn't a
- * pair comes back trimmed and otherwise unchanged, so it still matches nothing.
- */
-export function normalizePair(text: string): string {
-  return pairTokens(text)?.sort().join(' ') ?? text.trim();
-}
-
-/**
  * Split a directedPair into its source and target identifiers: "source
  * target", which for a gap match is "choice gap". A directedPair is "a pair of
  * identifiers corresponding to a directed association between two objects.
@@ -67,31 +58,64 @@ export function splitDirectedPair(text: string): { source: string; target: strin
 }
 
 /**
- * Put a directedPair in canonical form: its two identifiers, in their original
- * order, joined by one space. A value that isn't a directedPair comes back
- * trimmed and otherwise unchanged, so it still matches nothing.
+ * Text as a value of a base type, or null when it isn't one. Each type has one
+ * lexical form, with XML whitespace padding allowed:
+ * - boolean: true, false, 1 or 0 (XSD 1.0 Part 2 §3.2.2)
+ * - integer: an XSD integer, and float and duration: an XSD double
+ * - identifier: the text without its padding, which isn't part of an NCName
+ * - pair, directedPair and point: canonical text, two identifiers or integers
+ *   joined by one space. A pair is unordered ("A B" is "B A"), so its
+ *   identifiers are sorted.
+ * - any other type, string included: the text as it is
  */
-export function normalizeDirectedPair(text: string): string {
-  return pairTokens(text)?.join(' ') ?? text.trim();
+export function parseLexical(text: string, baseType: string): string | number | boolean | null {
+  switch (baseType) {
+    case 'boolean':
+      return parseBoolean(text);
+    case 'integer':
+      return parseInteger(text);
+    case 'float':
+    case 'duration':
+      return parseFloatLexical(text);
+    case 'identifier':
+      return trimXmlWhitespace(text);
+    case 'pair':
+      return pairTokens(text)?.sort().join(' ') ?? null;
+    case 'directedPair':
+      return pairTokens(text)?.join(' ') ?? null;
+    case 'point':
+      return parsePoint(text);
+    default:
+      return text;
+  }
+}
+
+/** Text as an XSD boolean, or null */
+export function parseBoolean(text: string): boolean | null {
+  const trimmed = trimXmlWhitespace(text);
+  if (trimmed === 'true' || trimmed === '1') return true;
+  return trimmed === 'false' || trimmed === '0' ? false : null;
+}
+
+/** Text as a point, two integers separated by XML whitespace, in canonical form "x y", or null */
+function parsePoint(text: string): string | null {
+  const coordinates = xmlTokens(text).map(parseInteger);
+  return coordinates.length === 2 && !coordinates.includes(null) ? coordinates.join(' ') : null;
 }
 
 /**
- * The form a value takes for comparison: identifiers without XML whitespace
- * padding, which isn't part of an NCName; pairs and directedPairs normalized
- * (see normalizePair and normalizeDirectedPair); anything else unchanged.
- * Authored values, map keys and submitted responses all pass through here, so
- * identifiers and pairs from every source compare equal. Strings may not:
- * parseValue trims authored ones first, while map keys and submitted responses
- * keep their outer spaces.
+ * Text in the form values are compared in: identifiers, pairs, directedPairs and
+ * points as parseLexical writes them, trimmed when they aren't a value of their
+ * type, and other types unchanged. Never throws, so it suits submissions and
+ * the authored defaults sent to the client.
  */
 export function canonicalValue(text: string, baseType: string): string {
   switch (baseType) {
     case 'identifier':
-      return trimXmlWhitespace(text);
     case 'pair':
-      return normalizePair(text);
     case 'directedPair':
-      return normalizeDirectedPair(text);
+    case 'point':
+      return String(parseLexical(text, baseType) ?? text.trim());
     default:
       return text;
   }
@@ -174,43 +198,31 @@ export function parseNumber(text: string): number | null {
   return finiteNumber(parseFloatLexical(text));
 }
 
-/**
- * Parse a value from string to the appropriate type for template variables.
- *
- * This version is used during template initialization and for qti-base-value,
- * where values should be parsed into their native types for processing. Point,
- * pair and directedPair values stay in their space-separated string form.
- * Identifier, pair and directedPair values take their canonical form through
- * canonicalValue, the same form submitted responses take in coerceResponseValue,
- * so values from both sources compare equal. Float and duration text that isn't
- * an XSD float (an authoring error) is NaN.
- *
- * @param text - The string value to parse
- * @param baseType - The QTI base type
- * @returns The parsed value in its native type
- */
-export function parseValue(text: string, baseType: string): unknown {
-  const trimmed = text.trim();
-
-  switch (baseType) {
-    case 'boolean':
-      return trimmed === 'true';
-    case 'integer':
-      return parseInt(trimmed, 10);
-    case 'float':
-    case 'duration':
-      return parseFloatLexical(text) ?? NaN;
-    default:
-      return canonicalValue(trimmed, baseType);
-  }
+/** Whether text of a base type is NULL: empty text of any type but string */
+export function isNullText(text: string, baseType: string): boolean {
+  return baseType !== 'string' && trimXmlWhitespace(text) === '';
 }
 
 /**
- * Parse a response declaration's value from string. It's the same parse as
- * parseValue, kept as the name response declarations use.
+ * Parse an authored value (a qti-value or qti-base-value, or a map-key other
+ * than a string's) as its base type.
+ *
+ * - Empty text is NULL for any type but string. QTI treats empty strings and
+ *   containers as NULL (Information Model §2.2.2); applying that to the other
+ *   types is our reading. It also reads back a NULL member createValueContainer
+ *   wrote.
+ * - Text that isn't a value of its type throws.
+ * - Values that are text, such as strings and URIs, are trimmed.
+ *
+ * @param source - The element the text is from, for the error message
  */
-export function parseResponseValue(text: string, baseType: string): unknown {
-  return parseValue(text, baseType);
+export function parseValue(text: string, baseType: string, source?: Element): unknown {
+  if (isNullText(text, baseType)) return null;
+
+  const value = parseLexical(text, baseType);
+  if (value !== null) return typeof value === 'string' ? value.trim() : value;
+
+  throw new Error(`"${text.trim()}" isn't a valid ${baseType}${source ? ` (${elementPath(source)})` : ''}`);
 }
 
 /** The lexical form of an XSD integer or int: an optional sign and digits */

@@ -1,6 +1,6 @@
 import { AttemptState, ResponseData } from '../types.js';
 import { getChildElements, getFirstChildElement } from '../utils/dom.js';
-import { canonicalValue, parseFloatLexical } from '../utils/typeParser.js';
+import { canonicalValue, parseBoolean, parseFloatLexical } from '../utils/typeParser.js';
 import { isAdaptive } from './adaptive.js';
 import {
   conditionHolds,
@@ -41,9 +41,9 @@ function coerceResponseValue(itemDoc: Document, identifier: string, value: unkno
     return value.map((member) => coerceResponseValue(itemDoc, identifier, member));
   }
 
-  // Put identifiers, pairs and directedPairs in canonical form, and coerce
-  // string values to numbers for numeric types; text that isn't in the type's
-  // lexical form is kept as submitted
+  // Put identifiers, pairs, directedPairs and points in canonical form, and
+  // coerce string values to numbers and booleans for those types; text that
+  // isn't in the type's lexical form is kept as submitted
   if (typeof value === 'string') {
     const text = canonicalValue(value, baseType);
     if (baseType === 'integer') {
@@ -51,6 +51,7 @@ function coerceResponseValue(itemDoc: Document, identifier: string, value: unkno
       return isNaN(parsed) ? text : parsed;
     }
     if (baseType === 'float') return parseFloatLexical(text) ?? text;
+    if (baseType === 'boolean') return parseBoolean(text) ?? text;
     return text;
   }
 

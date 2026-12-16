@@ -1,5 +1,7 @@
 import { sameFloat, valuesEqual } from '../utils/equality.js';
-import { canonicalValue, parseFloatLexical, parseResponseValue } from '../utils/typeParser.js';
+import { isNullValue } from '../utils/nullValue.js';
+import { canonicalValue, isNullText, parseFloatLexical, parseValue } from '../utils/typeParser.js';
+import { readValueContainer } from '../utils/valueContainer.js';
 import { type MathComparisonMode, mathEquals } from './expressionEvaluator/math.js';
 
 /**
@@ -63,6 +65,8 @@ export function getFormulaMode(itemDoc: Document, identifier: string): MathCompa
  * This is the single source of truth for response comparison. It detects
  * formula responses via data-response-type="formula" and compares their
  * values, or each member of a container, as math with the specified mode.
+ * A NULL on either side is never a match, as in qti-match (QTI 3 Information
+ * Model Table 6.9.21).
  */
 export function compareResponseValues(
   itemDoc: Document,
@@ -70,6 +74,8 @@ export function compareResponseValues(
   responseValue: unknown,
   correctValue: unknown
 ): boolean {
+  if (isNullValue(responseValue) || isNullValue(correctValue)) return false;
+
   const formulaMode = getFormulaMode(itemDoc, responseIdentifier);
   return valuesEqual(
     responseValue,
@@ -82,48 +88,35 @@ export function compareResponseValues(
 /**
  * Get the correct response value for a response variable, from its
  * qti-correct-response: the attempt's own when template processing set one
- * (see instantiateTemplate). Returns null when there is none.
+ * (see instantiateTemplate). Returns null when there is none, or it is NULL.
  */
 export function getCorrectResponse(itemDoc: Document, identifier: string): unknown {
   const declaration = getResponseDeclaration(itemDoc, identifier);
-  const correctResponse = declaration?.getElementsByTagName('qti-correct-response')[0];
-  if (!declaration || !correctResponse) return null;
-
-  const cardinality = declaration.getAttribute('cardinality') || 'single';
-  const baseType = declaration.getAttribute('base-type') || 'identifier';
-  const valueElements = correctResponse.getElementsByTagName('qti-value');
-
-  if (cardinality === 'single') {
-    if (valueElements.length > 0) {
-      return parseResponseValue(valueElements[0].textContent || '', baseType);
-    }
-  } else if (cardinality === 'multiple' || cardinality === 'ordered') {
-    const values: unknown[] = [];
-    for (let j = 0; j < valueElements.length; j++) {
-      values.push(parseResponseValue(valueElements[j].textContent || '', baseType));
-    }
-    return values;
-  }
-
-  return null;
+  if (!declaration || declaration.getAttribute('cardinality') === 'record') return null;
+  const value = readValueContainer(declaration, 'qti-correct-response', 'identifier');
+  return isNullValue(value) ? null : value;
 }
 
 /**
  * Read an optional xs:double attribute: null when absent, NaN when it isn't in
- * XSD double lexical form (an authoring error, as for authored float values in
- * parseValue). A NaN bound clamps nothing.
+ * XSD double lexical form (an authoring error). A NaN bound clamps nothing.
  */
 function readDoubleAttribute(element: Element, name: string): number | null {
   return element.hasAttribute(name) ? parseFloatLexical(element.getAttribute(name)!) ?? NaN : null;
 }
 
 /**
- * A map-key in the form findMapEntry compares: a number for a float or
- * duration (the raw text if it isn't one), else its canonical text
+ * A map entry's key in the form findMapEntry compares: a number for a numeric
+ * type, else text in the same form as submitted text (see canonicalValue). Null
+ * for a NULL key (see isNullText), which no value matches. Throws like parseValue.
  */
-function parseMapKey(text: string, baseType: string): string | number {
-  const number = baseType === 'float' || baseType === 'duration' ? parseFloatLexical(text) : null;
-  return number ?? canonicalValue(text, baseType);
+function parseMapKey(entry: Element, baseType: string): string | number | null {
+  const text = entry.getAttribute('map-key') ?? '';
+  if (isNullText(text, baseType)) return null;
+
+  const value = parseValue(text, baseType, entry);
+  if (typeof value === 'string') return canonicalValue(text, baseType);
+  return typeof value === 'number' ? value : String(value);
 }
 
 /**
@@ -145,12 +138,12 @@ export function getResponseMapping(itemDoc: Document, identifier: string): Respo
 
   for (let j = 0; j < mapEntryElements.length; j++) {
     const entry = mapEntryElements[j];
-    const mapKey = entry.getAttribute('map-key');
+    const mapKey = parseMapKey(entry, baseType);
     const mappedValue = entry.getAttribute('mapped-value');
     const caseSensitive = !isString || entry.getAttribute('case-sensitive') === 'true';
-    if (mapKey && mappedValue) {
+    if (mapKey !== null && mapKey !== '' && mappedValue) {
       mapEntries.push({
-        mapKey: parseMapKey(mapKey, baseType),
+        mapKey,
         mappedValue: readDoubleAttribute(entry, 'mapped-value')!,
         caseSensitive
       });
@@ -168,7 +161,7 @@ export function getResponseMapping(itemDoc: Document, identifier: string): Respo
 /**
  * Get mapped value for a given response value.
  * String keys match case-insensitively by default; an entry can set
- * case-sensitive="true". Float and duration keys match by number. Keys of any
+ * case-sensitive="true". Integer, float and duration keys match by number. Keys of any
  * other base type match exactly (see getResponseMapping).
  */
 export function getMappedValue(value: unknown, mapping: ResponseMapping): number {
@@ -177,7 +170,7 @@ export function getMappedValue(value: unknown, mapping: ResponseMapping): number
 
 /**
  * The map entry a response value hits, or null when it hits none (and the
- * mapping's default value applies). A float or duration key matches by number,
+ * mapping's default value applies). An integer, float or duration key matches by number,
  * so 1.50 matches 1.5. A text value is parsed as a float for this, because
  * duration responses are stored as text. Other keys match as text,
  * case-insensitively unless the entry is case-sensitive, which
@@ -224,7 +217,7 @@ function applyMappingBounds(
  * contains multiple instances of the same value then that value is counted
  * once only" (QTI 3 Information Model, mapResponse). Values are compared as
  * stored, so this relies on identifier, pair and directedPair values having
- * been put in canonical form upstream (canonicalValue: parseResponseValue,
+ * been put in canonical form upstream (canonicalValue: parseValue,
  * coerceResponseValue, getResponseMapping).
  * Returns 0 when the response is null or the declaration has no mapping.
  */
@@ -499,7 +492,7 @@ function isPointInArea(x: number, y: number, shape: string, coords: number[]): b
 // Type definitions
 
 export interface MapEntry {
-  /** A number for a float or duration key, else text */
+  /** A number for an integer, float or duration key, else text */
   mapKey: string | number;
   mappedValue: number;
   /** Whether the key must match exactly: always for non-string base types, else the entry's case-sensitive (default false) */

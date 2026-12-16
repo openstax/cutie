@@ -51,45 +51,30 @@ that leniency, `literalOrVariable`'s own trim becomes unnecessary.
 `xs:string`. Neither strips leading or trailing spaces, so they are part of a
 string value.
 
-**Cutie:** `parseValue` trims the text of every base type. String map keys and
-submitted strings aren't trimmed. So `<qti-value> x </qti-value>` never matches
+**Cutie:** `parseValue` trims strings, and URIs and other text types. String map
+keys and submitted strings aren't trimmed. So `<qti-value> x </qti-value>` never matches
 a submitted ` x `, while `map-key=" x "` does.
 
 **Suggested fix:** decide whether to stop trimming strings. Doing so follows the
 spec, but a string value pretty-printed on its own line would then include the
 surrounding whitespace and stop matching.
 
-## Integer values parse more loosely than integer attributes
+## Submitted integers are read loosely
 
-**File:** `packages/cutie-core/src/utils/typeParser.ts` (`parseValue`,
-`parseResponseValue`) and `packages/cutie-core/src/lib/responseProcessing.ts`
+**File:** `packages/cutie-core/src/lib/responseProcessing.ts`
 (`coerceResponseValue`)
 
 **Spec:** a value of base type integer has the XSD integer lexical form: an
 optional sign and digits.
 
-**Cutie:** these read integer values with `parseInt`, which ignores trailing
-characters, so `2.5` is read as 2 and `3abc` as 3. The attributes read with
-`resolveIntOrIdentifier` (`n`, `number-repeats`, `figures`, `min` and `max` on
-`qti-any-n`, and `min`, `max` and `step` on `qti-random-integer`) use the strict
-`parseInteger`.
+**Cutie:** authored integer values and map keys are read strictly, and text that
+isn't an integer throws. A submitted integer is still read with `parseInt`, which
+ignores trailing characters, so a learner's `2.5` is stored and scored as 2, and
+`3abc` as 3. Text entry can send such text.
 
-Max-score inference is inconsistent as a result. It reads an integer outcome's
-default through `parseValue`, but a `qti-base-value` assigned to that outcome
-through `parseNumericBaseValue` (`lib/deriveMaxScore.ts`), which uses the strict
-`parseNumber`. So `3abc` counts as 3 in a default but stops inference in an
-assignment, and `2.5` is 2 in one and 2.5 in the other. The cutie-editor
-response processing classifier relies on `parseNumericBaseValue` being strict.
-
-Integer map keys aren't parsed at all: `parseMapKey`
-(`lib/responseDeclarations.ts`) keeps them as text, so a `map-key` of `+3` or
-`03` never matches a response of 3.
-
-**Suggested fix:** read integer values with `parseInteger`, and decide what
-a value that isn't an integer becomes (NULL, or left as text for a
-submitted response, as `coerceResponseValue` does today for NaN). Have
-`parseNumericBaseValue` read integer base values the same way, and
-`parseMapKey` read integer map keys with `parseInteger`.
+**Suggested fix:** reject a submitted integer that isn't in integer form. Which
+submissions are accepted is a separate decision from how authored values are
+read.
 
 ## Correct responses set during template processing are stored in state
 
@@ -459,40 +444,3 @@ malformed. `@xmldom/xmldom` 0.9 detects both items: it throws a `ParseError` for
 the choice item, but only reports the text entry one to its `onError` callback, so
 core has to throw for that level too.
 
-## `match_correct` gives credit when there is no correct response
-
-**File:** `packages/cutie-core/src/lib/responseProcessing.ts`
-(`executeMatchCorrectTemplate`)
-
-**Spec:** the published `match_correct` template is a `qti-match` of the response
-and its `qti-correct`, setting `SCORE` to 1 if true and otherwise 0. `qti-correct`
-is "NULL if no correct value was declared" (Information Model §2.11.1.4), and
-`qti-match` is NULL if either side is (§2.11.3.28), so `SCORE` is 0. Empty
-strings and empty containers are NULL too (§2.2.2).
-
-**Cutie:** the template has its own implementation, which compares the two values
-without the NULL rule. A NULL response to an item with no correct response scores
-1, as does `""` or `[]` against an empty correct response. The same rules written
-inline score 0, though the verdict on the response is still "correct" for an empty
-correct response, because `evaluateResponse` skips the NULL rule too.
-
-**Suggested fix:** run the template's published rules through the normal
-evaluator, or share one NULL-aware match between the template, `qti-match` and
-`evaluateResponse`. A blank submission is still valid, so this doesn't belong in
-`validateSubmission`.
-
-## An authored response default keeps its whitespace padding
-
-**File:** `packages/cutie-core/src/lib/renderTemplate.ts`
-(`sanitizeResponseDeclarations`)
-
-**Issue:** core sends an authored response `qti-default-value` to the client as
-written, though it puts choice identifiers, and the values it writes itself, in
-canonical form. A default of ` A ` is sent beside a choice `A`, and the client
-compares the two exactly.
-
-**Impact:** the default isn't selected when the learner starts. Only hand-edited
-XML with padded values is affected.
-
-**Suggested fix:** read the authored default with `readValueContainer` and write
-it back with `createValueContainer`, as for a value from the attempt.

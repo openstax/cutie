@@ -3,12 +3,10 @@ import {
   canonicalValue,
   formatFloatLexical,
   formatValue,
-  normalizeDirectedPair,
-  normalizePair,
   parseFloatLexical,
   parseInteger,
+  parseLexical,
   parseNumber,
-  parseResponseValue,
   parseValue,
   splitDirectedPair,
   trimXmlWhitespace,
@@ -97,23 +95,87 @@ describe('formatValue', () => {
   });
 });
 
-describe.each([
-  ['parseValue', parseValue],
-  ['parseResponseValue', parseResponseValue],
-])('%s', (_name, parse) => {
+describe('parseValue', () => {
   describe.each(['float', 'duration'])('%s', (baseType) => {
     it.each([
       ['INF', Infinity],
       ['-INF', -Infinity],
       ['NaN', NaN],
-      ['1.5abc', NaN],
-      ['Infinity', NaN],
-      ['0x10', NaN],
-      // Only XML whitespace is trimmed
-      ['\u00a0INF', NaN],
     ])('reads %j as %d', (text, expected) => {
-      expect(parse(text, baseType)).toBe(expected);
+      expect(parseValue(text, baseType)).toBe(expected);
     });
+
+    // Only XML whitespace is trimmed
+    it.each(['1.5abc', 'Infinity', '0x10', '\u00a0INF'])('throws for %j', (text) => {
+      expect(() => parseValue(text, baseType)).toThrow(`isn't a valid ${baseType}`);
+    });
+  });
+
+  it.each([
+    ['integer', '2.5'],
+    ['integer', '2.0'],
+    ['integer', '1e3'],
+    ['integer', '3abc'],
+    ['boolean', 'yes'],
+    ['boolean', 'TRUE'],
+    ['point', '10.5 20'],
+    ['point', '10'],
+  ])('throws for the %s %j', (baseType, text) => {
+    expect(() => parseValue(text, baseType)).toThrow(`"${text}" isn't a valid ${baseType}`);
+  });
+
+  it.each(['pair', 'directedPair'])('throws for a %s that isn\'t one', (baseType) => {
+    expect(() => parseValue(' A ', baseType)).toThrow(`"A" isn't a valid ${baseType}`);
+  });
+
+  it.each(['identifier', 'boolean', 'integer', 'float', 'duration', 'point', 'pair', 'directedPair'])(
+    'reads empty %s text as NULL',
+    (baseType) => {
+      expect(parseValue('', baseType)).toBeNull();
+      expect(parseValue(' \n ', baseType)).toBeNull();
+    }
+  );
+
+  it.each(['uri', 'file', 'unknown'])('trims %s text', (baseType) => {
+    expect(parseValue(' https://example.com/a ', baseType)).toBe('https://example.com/a');
+  });
+
+  it('trims strings, keeping an empty one', () => {
+    expect(parseValue(' x ', 'string')).toBe('x');
+    expect(parseValue(' ', 'string')).toBe('');
+  });
+});
+
+describe('parseLexical', () => {
+  it.each([
+    ['boolean', ' true ', true],
+    ['boolean', '1', true],
+    ['boolean', 'false', false],
+    ['boolean', '0', false],
+    ['integer', '+02', 2],
+    ['float', 'INF', Infinity],
+    ['identifier', ' A ', 'A'],
+    ['pair', 'B  A', 'A B'],
+    ['directedPair', 'B  A', 'B A'],
+    ['point', ' +10\t020 ', '10 20'],
+    ['point', '-1 0', '-1 0'],
+    ['string', ' x ', ' x '],
+  ])('reads the %s %j as %j', (baseType, text, expected) => {
+    expect(parseLexical(text, baseType)).toBe(expected);
+  });
+
+  it.each([
+    ['boolean', 'yes'],
+    ['integer', '2.5'],
+    ['float', '1.5abc'],
+    ['duration', 'PT30S'],
+    ['pair', 'A'],
+    ['directedPair', 'A B C'],
+    ['point', '10,20'],
+    ['point', '1 2 3'],
+    ['point', ''],
+  ])('gives null for the %s %j', (baseType, text) => {
+    expect(parseLexical(text, baseType)).toBeNull();
   });
 });
 
@@ -164,32 +226,17 @@ describe('splitDirectedPair', () => {
   });
 });
 
-describe('normalizePair', () => {
-  it.each([
-    [' B \t A ', 'A B'],
-    ['A B', 'A B'],
-    [' C B A ', 'C B A'],
-  ])('normalizes %j to %j', (text, expected) => {
-    expect(normalizePair(text)).toBe(expected);
-  });
-});
-
-describe('normalizeDirectedPair', () => {
-  it.each([
-    [' A \t G1 ', 'A G1'],
-    ['G1 A', 'G1 A'],
-    [' A G1 junk ', 'A G1 junk'],
-  ])('normalizes %j to %j', (text, expected) => {
-    expect(normalizeDirectedPair(text)).toBe(expected);
-  });
-});
-
 describe('canonicalValue', () => {
   it.each([
     [' \t A\r\n', 'identifier', 'A'],
     ['\u00a0A', 'identifier', '\u00a0A'],
     ['B  A', 'pair', 'A B'],
+    [' C B A ', 'pair', 'C B A'],
     ['B  A', 'directedPair', 'B A'],
+    [' A G1 junk ', 'directedPair', 'A G1 junk'],
+    ['10  20', 'point', '10 20'],
+    ['10.5 20', 'point', '10.5 20'],
+    ['1', 'boolean', '1'],
     [' x  y ', 'string', ' x  y '],
   ])('gives %j as a %s the form %j', (text, baseType, expected) => {
     expect(canonicalValue(text, baseType)).toBe(expected);
