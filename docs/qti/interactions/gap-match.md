@@ -4,6 +4,7 @@
 - spec: https://www.imsglobal.org/spec/qti/v3p0/impl#h.7sroqk3xl8e1
 - vocab: https://www.imsglobal.org/spec/qti/v3p0/vocab#gap-match-interaction
 - conf: https://www.imsglobal.org/spec/qti/v3p0/conf
+- cert levels: see [Cert levels](../README.md#cert-levels)
 
 Note: gap-match is entirely **advanced** cert (Q6 is Level 2).
 
@@ -14,7 +15,7 @@ Note: QTI 3 types `match-group` as an IdentifierList and describes it only as "a
 | attribute | cert | cutie | notes |
 |---|---|---|---|
 | response-identifier | advanced | :white_check_mark: | |
-| shuffle | advanced | :white_check_mark: | server-side in cutie-core |
+| shuffle | elective | :white_check_mark: | server-side in cutie-core |
 | min-associations | advanced | :white_check_mark: | client + server validation |
 | max-associations | advanced | :white_check_mark: | client + server validation; 1 when unset, 0 = no limit |
 
@@ -23,35 +24,37 @@ Note: QTI 3 types `match-group` as an IdentifierList and describes it only as "a
 | attribute | cert | cutie | notes |
 |---|---|---|---|
 | identifier | advanced | :white_check_mark: | |
+| MathML or image content | advanced | :x: | choices show text only, so math and images are lost |
 | match-max | advanced | :white_check_mark: | 0 = unlimited reuse |
-| match-group | not in checklist | :white_check_mark: | client + server validation; the gaps it may fill (see note) |
-| match-min | not in checklist | :x: | |
-| template-identifier | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
-| show-hide | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
+| match-group | optional | :white_check_mark: | client + server validation; the gaps it may fill (see note) |
+| match-min | optional | :x: | no hint, and not checked on submission |
+| template-identifier | elective | :white_check_mark: | processed in processTemplateConditionals |
+| show-hide | elective | :white_check_mark: | processed in processTemplateConditionals |
 
 ## gap-img attributes (qti-gap-img)
 
 | attribute | cert | cutie | notes |
 |---|---|---|---|
 | identifier | advanced | :white_check_mark: | |
+| child `<img>` | advanced | :x: | the image doesn't show: the client reads `src` and `alt` from `qti-gap-img` itself |
 | match-max | advanced | :white_check_mark: | |
-| match-group | not in checklist | :white_check_mark: | client + server validation; the gaps it may fill (see note) |
-| match-min | not in checklist | :x: | |
-| object-label | not in checklist | :x: | alt text for the image |
-| top | not in checklist | :x: | CSS positioning |
-| left | not in checklist | :x: | CSS positioning |
-| template-identifier | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
-| show-hide | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
+| match-group | optional | :white_check_mark: | client + server validation; the gaps it may fill (see note) |
+| match-min | optional | :x: | no hint, and not checked on submission |
+| object-label | optional | :x: | label for the image |
+| top | optional | :x: | CSS positioning |
+| left | optional | :x: | CSS positioning |
+| template-identifier | elective | :white_check_mark: | processed in processTemplateConditionals |
+| show-hide | elective | :white_check_mark: | processed in processTemplateConditionals |
 
 ## gap attributes (qti-gap)
 
 | attribute | cert | cutie | notes |
 |---|---|---|---|
 | identifier | advanced | :white_check_mark: | |
-| match-group | not in checklist | :white_check_mark: | client + server validation; the choices it accepts (see note) |
-| required | not in checklist | :x: | |
-| template-identifier | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
-| show-hide | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
+| match-group | optional | :white_check_mark: | client + server validation; the choices it accepts (see note) |
+| required | optional | :x: | |
+| template-identifier | elective | :white_check_mark: | processed in processTemplateConditionals |
+| show-hide | elective | :white_check_mark: | processed in processTemplateConditionals |
 
 ## vocabulary classes
 
@@ -59,16 +62,16 @@ Note: QTI 3 types `match-group` as an IdentifierList and describes it only as "a
 
 | class | cutie | notes |
 |---|---|---|
-| qti-choices-top | :x: | word bank above content |
-| qti-choices-bottom | :x: | word bank below content |
-| qti-choices-left | :x: | word bank left of content |
-| qti-choices-right | :x: | word bank right of content |
+| qti-choices-top | :white_check_mark: | word bank above content |
+| qti-choices-bottom | :white_check_mark: | word bank below content |
+| qti-choices-left | :white_check_mark: | word bank left of content |
+| qti-choices-right | :white_check_mark: | word bank right of content |
 
 ### container sizing — advanced cert
 
 | attribute | cutie | notes |
 |---|---|---|
-| data-choices-container-width | :x: | width of the choices container |
+| data-choices-container-width | :white_check_mark: | sets the word bank's width in pixels |
 
 ### input width — advanced cert
 
@@ -82,6 +85,12 @@ Note: QTI 3 types `match-group` as an IdentifierList and describes it only as "a
 |---|---|---|
 | data-max-selections-message | :x: | custom message when max-associations violated |
 | data-min-selections-message | :x: | custom message when min-associations violated |
+
+### gap placement — unspecified
+
+| class | cutie | notes |
+|---|---|---|
+| qti-gap-placement | :x: | |
 
 ### data attributes — spec extensions
 

@@ -5,6 +5,9 @@ Known problems that sit between packages: a contract between them, or a rule
 each keeps its own copy of. An issue whose fix lands mostly in one package goes
 in that package's issues file instead. Fixed issues are removed.
 
+Features cutie doesn't support yet aren't issues: they're listed in the
+[QTI support tables](qti/README.md).
+
 ## The client and core each keep a copy of the match-group rule
 
 **Issue:** the client decides which pairings to offer with `matchGroupsAllow`

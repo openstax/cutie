@@ -1,7 +1,11 @@
+<!-- spell-checker: ignore hottext hottexts -->
 # cutie-client issues
 
 Known problems in `@openstax/cutie-client` that haven't been fixed yet. Fixed
 issues are removed.
+
+Features cutie doesn't support yet aren't issues: they're listed in the
+[QTI support tables](qti/README.md).
 
 ## Interactions natively disable their controls while a submission is pending
 
@@ -159,23 +163,6 @@ current item puts images in gap match or match choices.
 once in `startOwnDrag` (for example, making inner images non-draggable) rather than in each
 interaction.
 
-## xml:lang isn't mapped to HTML lang
-
-**Issue:** QTI 3 content elements can carry `xml:lang`, but no client handler
-turns it into the HTML `lang` attribute. `FeedbackBlockHandler`
-(`feedback/feedbackBlock.ts`) copies only `identifier`, `outcome-identifier`
-and `data-feedback-type`, and the other `qti-*` handlers drop it too. The HTML
-passthrough (`htmlPassthrough.ts`) copies it as a plain `xml:lang` attribute,
-which HTML ignores. Only the tab container reads `lang`, and only the HTML
-attribute.
-
-**Impact:** assistive technology doesn't get the content's language, so a
-screen reader reads a French passage or feedback with the page's voice and
-pronunciation.
-
-**Possible direction:** map `xml:lang` to `lang` in one shared step that every
-handler's output goes through, rather than in each handler.
-
 ## The client splits directedPairs on any JS whitespace
 
 **Issue:** `parseDirectedPair` (`cutie-client` `handlers/evaluation`) splits on
@@ -189,39 +176,6 @@ unchanged, so a hand-authored correct value like `A`, a no-break space, then
 **Possible direction:** the client splits on XML whitespace and requires
 exactly two tokens, as core's `splitDirectedPair` does.
 
-## Extended-text entries show one field for a multiple or ordered response
-
-**Issue:** `qti-extended-text-interaction` can be bound to a multiple or ordered
-response, where each string is its own value. All three entries, plain text,
-rich text and formula (`handlers/extendedText/plainText.ts`, `richText.ts`,
-`formula.ts`), render one field whatever the cardinality, and submit a
-container with that one value. Of several default values, only the first is
-shown and submitted. `max-strings` is ignored.
-
-**Impact:**
-- With `min-strings` of 2 or more, the item can't be submitted: core rejects
-  the single string (`min-strings`).
-- With a lower `min-strings` it can be submitted, but a key that needs more than
-  one value can't be fully answered. This includes a formula response with
-  several values.
-
-A single response with `min-strings` above 1 is an invalid item (QTI 3
-Information Model §5.48.7). No sample or example item has any of these.
-
-**Possible direction:** render several fields, up to `max-strings`, in all three
-entries, and submit each field's text as its own value.
-
-## Record-bound text-entry and extended text aren't supported
-
-**Issue:** `qti-text-entry-interaction` and `qti-extended-text-interaction` can be
-bound to a record response (QTI 3 Information Model §2.4.2.2, §2.4.2.3). The
-client submits the typed text as a string, which isn't a record.
-
-**Impact:** such an item can't be submitted: core rejects the string (`shape`).
-No sample or example item has one.
-
-**Possible direction:** build the record §2.4.2.2 describes in the client.
-
 ## Interactions allow more selections than a single response holds
 
 **Issue:** when `max-choices` or `max-associations` is 0 or above 1, the choice,
@@ -234,3 +188,26 @@ Information Model §5.30.2, §5.89.2, §5.57.3).
 sees a failed submission.
 
 **Possible direction:** cap the selections at 1 for a single response.
+
+## Gap images don't show
+
+**Issue:** QTI 3 puts a `qti-gap-img` choice's image in a child `<img>`. The client
+(`gapMatchInteraction/gapMatchInteractionHandler.ts`) reads `src` and `alt` from `qti-gap-img`
+itself, so a valid item renders an image with an empty `src` and no text alternative.
+
+**Impact:** an image choice is blank, and is announced as "image option".
+
+**Possible direction:** render the choice's child content, as other handlers do. QTI 3 also allows
+`<picture>` and `<object>` there.
+
+## The max-choices message for hottext isn't shown
+
+**Issue:** when a learner selects more hottexts than `max-choices` allows, `activate`
+(`hottextInteraction.ts`) refuses the selection and only announces
+`data-max-selections-message`. Choice also shows its message, with `showNotice`.
+
+**Impact:** a sighted learner's click does nothing, and the author's message never appears; only the
+standing hint ("Select up to 2 items.") shows. Advanced certification (Q11) requires the message
+to be presented.
+
+**Possible direction:** show the notice as choice does.

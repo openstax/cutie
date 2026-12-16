@@ -4,6 +4,7 @@
 - spec: https://www.imsglobal.org/spec/qti/v3p0/impl#h.be4ll1tm4t99
 - vocab: https://www.imsglobal.org/spec/qti/v3p0/vocab#match-interaction
 - conf: https://www.imsglobal.org/spec/qti/v3p0/conf
+- cert levels: see [Cert levels](../README.md#cert-levels)
 
 Note: match is entirely **advanced** cert (Q13 is Level 2).
 
@@ -14,9 +15,9 @@ Note: QTI 3 types `match-group` as an IdentifierList and describes it only as "a
 | attribute | cert | cutie | notes |
 |---|---|---|---|
 | response-identifier | advanced | :white_check_mark: | |
-| shuffle | advanced | :white_check_mark: | per match-set, server-side |
+| shuffle | elective | :white_check_mark: | per match-set, server-side |
 | max-associations | advanced | :white_check_mark: | client + server validation; 1 when unset, 0 = no limit |
-| min-associations | advanced | :white_check_mark: | client-side constraint messages |
+| min-associations | advanced | :white_check_mark: | client + server validation |
 
 ## simple-associable-choice attributes (qti-simple-associable-choice)
 
@@ -24,11 +25,11 @@ Note: QTI 3 types `match-group` as an IdentifierList and describes it only as "a
 |---|---|---|---|
 | identifier | advanced | :white_check_mark: | |
 | match-max | advanced | :white_check_mark: | limits associations per choice |
-| fixed | advanced | :white_check_mark: | respected during shuffle |
-| match-min | not in checklist | :white_check_mark: | client-side validity and constraint text; pre-allocates a target column's slots |
-| match-group | not in checklist | :white_check_mark: | client + server validation; the choices of the other set it may pair with (see note); when every source names exactly one target and every target is named, each target column gets its own bank |
-| template-identifier | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
-| show-hide | not in checklist | :white_check_mark: | processed in processTemplateConditionals |
+| fixed | elective | :white_check_mark: | respected during shuffle |
+| match-min | optional | :yellow_circle: | checked by the client, not on submission; pre-allocates a target column's slots |
+| match-group | optional | :white_check_mark: | client + server validation; the choices of the other set it may pair with (see note); when every source names exactly one target and every target is named, each target column gets its own bank |
+| template-identifier | elective | :white_check_mark: | processed in processTemplateConditionals |
+| show-hide | elective | :white_check_mark: | processed in processTemplateConditionals |
 
 ## vocabulary classes
 
@@ -68,7 +69,7 @@ Sources sit in word banks; each target is a column: a header over slots that sou
 
 In the table, a row whose source has a match-max of 1 is a radio group (choosing a cell replaces the row's pair), unless a column it may choose has a match-max that can fill up, or max-associations is less than the most matches the rows can make: a checked radio can't be unchecked, so such a row is checkboxes and is corrected by unchecking. Any other row is checkboxes. A cell the association rules exclude (match-group, a full row or column, max-associations) stays focusable but is `aria-disabled`, described by the reason, and refuses clicks; while the interaction isn't enabled, every input is natively disabled. A table wider than the item scrolls, and while it overflows its scroll container is a named region in the tab order. Once correct answers are shown, cells in the correct response are marked "Correct answer".
 
-### orientation — in vocab, not in cert checklist
+### orientation — unspecified
 
 | class | cutie | notes |
 |---|---|---|
