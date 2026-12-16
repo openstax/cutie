@@ -33,7 +33,13 @@ reader's own parsing. `literalOrVariable` (`expressionEvaluator/base.ts`), behin
 also accepts a padded variable name in a number-or-variable attribute, as
 leniency.
 
-**Suggested fix:** extend the parse-time normalizer to these attribute types.
+Most booleans are also compared with only `true` or `false`, though `xs:boolean`
+allows `1` and `0` too. So `case-sensitive="1"` on a map entry is read as false,
+and `case-sensitive="0"` on `qti-string-match` as true. `shuffle`, `fixed` and
+`required` have the same problem; `adaptive` and `math-variable` accept `1`.
+
+**Suggested fix:** extend the parse-time normalizer to these attribute types,
+writing booleans as `true` or `false`.
 If it also trims the number-or-variable ones whatever they hold, which keeps
 that leniency, `literalOrVariable`'s own trim becomes unnecessary.
 

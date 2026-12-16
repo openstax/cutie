@@ -1,19 +1,38 @@
+import { useId } from 'react';
 import { useStyle } from '../../hooks/useStyle.js';
 import type { MapEntry } from '../../utils/mappingDeclaration.js';
+import { PropertyError } from './PropertyError.js';
+import { describeSavedDouble, doubleMessages, readDouble } from './PropertyField.js';
+import { PropertyHint } from './PropertyHint.js';
+import { useNumberInput } from './useNumberInput.js';
+
+/** What a row's response control needs for its name and its warning */
+interface MapEntryRowInfo {
+  /** "Mapping N", to build the control's accessible name from */
+  labelBase: string;
+  /** The row error's id, while the response has a warning */
+  describedBy?: string;
+  /** Whether the response has a warning */
+  invalid?: boolean;
+}
+
+type ResponseDisplay = (
+  response: string,
+  onChange: (value: string) => void,
+  row: MapEntryRowInfo
+) => React.JSX.Element;
 
 interface MapEntryListProps {
   entries: MapEntry[];
   onEntriesChange: (entries: MapEntry[]) => void;
   /** Render prop for custom response display/input */
-  responseDisplay: (
-    response: string,
-    onChange: (value: string) => void,
-    index: number
-  ) => React.JSX.Element;
+  responseDisplay: ResponseDisplay;
   /** Called when user wants to add a new entry */
   onAddEntry: () => void;
   /** Optional custom add button content */
   addButtonLabel?: string;
+  /** What a row's key is called in its warnings */
+  keyName?: string;
 }
 
 /**
@@ -27,6 +46,7 @@ export function MapEntryList({
   responseDisplay,
   onAddEntry,
   addButtonLabel = 'Add entry',
+  keyName = 'response',
 }: MapEntryListProps): React.JSX.Element {
   useStyle('map-entry-list', MAP_ENTRY_LIST_STYLES);
 
@@ -37,12 +57,8 @@ export function MapEntryList({
   };
 
   const handlePointsChange = (index: number, value: string) => {
-    const mappedValue = parseFloat(value);
     const newEntries = [...entries];
-    newEntries[index] = {
-      ...newEntries[index],
-      mappedValue: isNaN(mappedValue) ? 0 : mappedValue,
-    };
+    newEntries[index] = { ...newEntries[index], mappedValue: value === '' ? undefined : value };
     onEntriesChange(newEntries);
   };
 
@@ -62,36 +78,16 @@ export function MapEntryList({
       )}
 
       {entries.map((entry, index) => (
-        <div key={index} className="map-entry-row">
-          <div className="map-entry-response">
-            {responseDisplay(
-              entry.mapKey,
-              (value) => handleResponseChange(index, value),
-              index
-            )}
-          </div>
-
-          <div className="map-entry-points">
-            <input
-              type="number"
-              step="any"
-              className="map-entry-points-input"
-              value={entry.mappedValue}
-              onChange={(e) => handlePointsChange(index, e.target.value)}
-            />
-          </div>
-
-          <div className="map-entry-action">
-            <button
-              type="button"
-              className="map-entry-remove-btn"
-              onClick={() => handleRemoveEntry(index)}
-              title="Remove entry"
-            >
-              &times;
-            </button>
-          </div>
-        </div>
+        <MapEntryRow
+          key={index}
+          entry={entry}
+          index={index}
+          keyName={keyName}
+          responseDisplay={responseDisplay}
+          onResponseChange={(value) => handleResponseChange(index, value)}
+          onPointsChange={(value) => handlePointsChange(index, value)}
+          onRemove={() => handleRemoveEntry(index)}
+        />
       ))}
 
       <button
@@ -101,6 +97,88 @@ export function MapEntryList({
       >
         + {addButtonLabel}
       </button>
+    </div>
+  );
+}
+
+interface MapEntryRowProps {
+  entry: MapEntry;
+  index: number;
+  keyName: string;
+  responseDisplay: ResponseDisplay;
+  onResponseChange: (value: string) => void;
+  onPointsChange: (value: string) => void;
+  onRemove: () => void;
+}
+
+/**
+ * One map entry. Its warnings share one message under the row, because the
+ * Points column is too narrow for one.
+ */
+function MapEntryRow({
+  entry,
+  index,
+  keyName,
+  responseDisplay,
+  onResponseChange,
+  onPointsChange,
+  onRemove,
+}: MapEntryRowProps): React.JSX.Element {
+  const rowErrorId = useId();
+  const noteId = useId();
+  const labelBase = `Mapping ${index + 1}`;
+  const pointsLabel = `${labelBase} points`;
+  const points = useNumberInput({
+    value: entry.mappedValue,
+    onChange: onPointsChange,
+    read: (input) => readDouble(input, pointsLabel),
+    describeSaved: (saved) => describeSavedDouble(pointsLabel, saved),
+  });
+  // Only an absent key is flagged: an empty one is a valid xs:normalizedString
+  const keyWarning = entry.mapKey === undefined ? `${labelBase} ${keyName} is missing.` : undefined;
+  const pointsWarning = points.warning
+    ?? (entry.mappedValue === undefined ? doubleMessages(pointsLabel).missing : undefined);
+  const message = [keyWarning, pointsWarning].filter(Boolean).join(' ');
+
+  return (
+    <div className="map-entry-row">
+      <div className="map-entry-response">
+        {responseDisplay(entry.mapKey ?? '', onResponseChange, {
+          labelBase,
+          describedBy: keyWarning ? rowErrorId : undefined,
+          invalid: keyWarning !== undefined,
+        })}
+      </div>
+
+      <div className="map-entry-points">
+        <input
+          ref={points.ref}
+          type="number"
+          step="any"
+          className="map-entry-points-input"
+          defaultValue={entry.mappedValue ?? ''}
+          onInput={points.onInput}
+          onBlur={points.onBlur}
+          aria-label={pointsLabel}
+          aria-invalid={pointsWarning ? true : undefined}
+          aria-describedby={[pointsWarning && rowErrorId, points.note && noteId].filter(Boolean).join(' ') || undefined}
+        />
+      </div>
+
+      <div className="map-entry-action">
+        <button
+          type="button"
+          className="map-entry-remove-btn"
+          onClick={onRemove}
+          aria-label={`Remove ${labelBase}`}
+          title="Remove entry"
+        >
+          &times;
+        </button>
+      </div>
+
+      <PropertyError id={rowErrorId} message={message} />
+      <PropertyHint id={noteId} text={points.note} />
     </div>
   );
 }
@@ -135,8 +213,19 @@ const MAP_ENTRY_LIST_STYLES = `
     display: grid;
     grid-template-columns: 1fr 80px 32px;
     gap: 8px;
+    row-gap: 0;
     align-items: center;
     margin-bottom: 8px;
+  }
+
+  .map-entry-row > .property-error,
+  .map-entry-row > .property-hint {
+    grid-column: 1 / -1;
+  }
+
+  .map-entry-response [aria-invalid="true"],
+  .map-entry-points-input[aria-invalid="true"] {
+    border-color: #d32f2f;
   }
 
   .map-entry-response select,

@@ -14,6 +14,10 @@ interface DirectedPairSelectsProps {
   sourceLabel: string;
   /** Accessible name of the target select */
   targetLabel: string;
+  /** Description id applied to both selects */
+  describedBy?: string;
+  /** Marks both selects invalid */
+  invalid?: boolean;
 }
 
 /**
@@ -33,6 +37,8 @@ export function DirectedPairSelects({
   targetPlaceholder,
   sourceLabel,
   targetLabel,
+  describedBy,
+  invalid,
 }: DirectedPairSelectsProps): React.JSX.Element {
   useStyle('directed-pair-selects', DIRECTED_PAIR_SELECTS_STYLES);
 
@@ -59,6 +65,8 @@ export function DirectedPairSelects({
         onChange={(e) => handleSourceChange(e.target.value)}
         className="property-select"
         aria-label={sourceLabel}
+        aria-describedby={describedBy}
+        aria-invalid={invalid || undefined}
       >
         {sourceValue === '' && <option value="">{sourcePlaceholder}</option>}
         {sourceIds.map((id) => (
@@ -73,6 +81,8 @@ export function DirectedPairSelects({
         onChange={(e) => handleTargetChange(e.target.value)}
         className="property-select"
         aria-label={targetLabel}
+        aria-describedby={describedBy}
+        aria-invalid={invalid || undefined}
       >
         {targetValue === '' && <option value="">{targetPlaceholder}</option>}
         {targetIds.map((id) => (

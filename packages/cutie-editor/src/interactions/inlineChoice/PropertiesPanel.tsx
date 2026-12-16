@@ -137,7 +137,7 @@ export function InlineChoicePropertiesPanel({
   const mappingEnabled = hasMapping(responseDecl);
   const mappingData = getMapping(responseDecl);
   const mappingEntries = mappingData?.entries ?? [];
-  const mappingMetadata: MappingMetadata = mappingData?.metadata ?? { defaultValue: 0 };
+  const mappingMetadata: MappingMetadata = mappingData?.metadata ?? {};
 
   const handleToggleMapping = (enabled: boolean) => {
     if (enabled) {
@@ -165,7 +165,7 @@ export function InlineChoicePropertiesPanel({
     const unmappedChoice = choices.find(c => !mappedKeys.has(c.identifier));
     const newEntry: MapEntry = {
       mapKey: unmappedChoice?.identifier || '',
-      mappedValue: 1,
+      mappedValue: '1',
     };
     handleMappingEntriesChange([...mappingEntries, newEntry]);
   };
@@ -351,11 +351,14 @@ export function InlineChoicePropertiesPanel({
         <MapEntryList
           entries={mappingEntries}
           onEntriesChange={handleMappingEntriesChange}
-          responseDisplay={(response, onChange) => (
+          responseDisplay={(response, onChange, row) => (
             <select
               className="property-select"
               value={response}
               onChange={(e) => onChange(e.target.value)}
+              aria-label={`${row.labelBase} response`}
+              aria-describedby={row.describedBy}
+              aria-invalid={row.invalid || undefined}
             >
               <option value="">Select choice...</option>
               {choices.map((choice) => (

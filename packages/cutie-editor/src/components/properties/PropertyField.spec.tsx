@@ -354,6 +354,134 @@ describe('PropertyField', () => {
     });
   });
 
+  describe('for a number', () => {
+    const renderNumber = (
+      value: string | undefined,
+      { bound, onChange = vi.fn<(value: string) => void>() }:
+      { bound?: 'lower' | 'upper'; onChange?: Mock<(value: string) => void> } = {},
+    ) => {
+      act(() => {
+        root.render(<PropertyField label="Field" type="number" value={value} onChange={onChange} bound={bound} />);
+      });
+      return onChange;
+    };
+    const note = () => container.querySelector('.property-hint');
+    const BAD_TYPING = 'Field must be a number, such as 2 or -0.5. Scoring can\'t use this value.';
+
+    it.each(['1.50', '1e2', '-0.5'])('shows a saved %s as written', (value) => {
+      const onChange = renderNumber(value);
+      expect(input().type).toBe('number');
+      expect(input().step).toBe('any');
+      expect(input().value).toBe(value);
+      expect(errorText()).toBe('');
+      expect(note()).toBeNull();
+
+      blur(input());
+      expect(input().value).toBe(value);
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it.each(['INF', '-INF', 'NaN', '+2', ' 2 '])('notes a saved "%s", which the input can\'t show', (value) => {
+      const onChange = renderNumber(value);
+      blur(input());
+      expect(input().value).toBe('');
+      expect(note()?.textContent).toBe(`Saved value: ${value}`);
+      expect(describedBy()).toEqual([note()!.id]);
+      expect(input().getAttribute('aria-invalid')).toBeNull();
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['upper', 'INF', true],
+      ['upper', '-INF', false],
+      ['lower', '-INF', true],
+      ['lower', 'INF', false],
+      ['lower', 'NaN', true],
+      ['upper', 'NaN', true],
+    ] as const)('says whether a saved %s bound of %s limits nothing', (bound, value, limitsNothing) => {
+      renderNumber(value, { bound });
+      expect(note()?.textContent).toBe(`Saved value: ${value}${limitsNothing ? ', same as leaving this empty' : ''}`);
+    });
+
+    it.each(['1.5abc', ''])('flags a saved "%s", quoting it', (value) => {
+      const onChange = renderNumber(value);
+      expect(input().value).toBe('');
+      expect(input().getAttribute('aria-invalid')).toBe('true');
+      expect(errorText())
+        .toBe(`Field must be a number, such as 2 or -0.5. Scoring can't use the saved value "${value}".`);
+      expect(errorIsDescribed()).toBe(true);
+      expect(note()).toBeNull();
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('shows an absent value as empty, with no warning', () => {
+      renderNumber(undefined);
+      expect(input().value).toBe('');
+      expect(input().getAttribute('aria-invalid')).toBeNull();
+      expect(errorText()).toBe('');
+      expect(note()).toBeNull();
+    });
+
+    it('saves valid text as typed', () => {
+      const onChange = renderNumber(undefined);
+      setValue(input(), '1e2');
+      setValue(input(), '1.50');
+      expect(onChange.mock.calls).toEqual([['1e2'], ['1.50']]);
+    });
+
+    it('saves "" when cleared', () => {
+      const onChange = renderNumber('2');
+      setValue(input(), '');
+      expect(onChange.mock.calls).toEqual([['']]);
+    });
+
+    it('does not save bad typing, warns the same way on each keystroke, and restores the value on blur', () => {
+      const onChange = renderNumber('2');
+      typeBadInput(input());
+      expect(errorText()).toBe(BAD_TYPING);
+      typeBadInput(input());
+      expect(errorText()).toBe(BAD_TYPING);
+      expect(input().getAttribute('aria-invalid')).toBe('true');
+
+      clearBadInput(input());
+      blur(input());
+      expect(input().value).toBe('2');
+      expect(errorText()).toBe('');
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('brings back the note on a saved value after bad typing', () => {
+      const onChange = renderNumber('INF');
+      typeBadInput(input());
+      expect(errorText()).toBe(BAD_TYPING);
+      expect(note()).toBeNull();
+
+      clearBadInput(input());
+      blur(input());
+      expect(errorText()).toBe('');
+      expect(note()?.textContent).toBe('Saved value: INF');
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('keeps flagging a saved "" after bad typing is deleted', () => {
+      const onChange = renderNumber('');
+      typeBadInput(input());
+      clearBadInput(input());
+      setValue(input(), '');
+      expect(errorText()).toContain('the saved value ""');
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('drops the note once a number is saved', () => {
+      const onChange = renderNumber('INF');
+      setValue(input(), '3');
+      expect(onChange.mock.calls).toEqual([['3']]);
+      renderNumber('3', { onChange });
+      expect(note()).toBeNull();
+      expect(input().value).toBe('3');
+    });
+  });
+
   it('leaves text fields saving every keystroke with no validation', () => {
     const onChange = render({ value: '', type: 'text' });
     expect(input().type).toBe('text');

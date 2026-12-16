@@ -165,7 +165,7 @@ export function ChoicePropertiesPanel({
   const mappingEnabled = hasMapping(responseDecl);
   const mappingData = getMapping(responseDecl);
   const mappingEntries = mappingData?.entries ?? [];
-  const mappingMetadata: MappingMetadata = mappingData?.metadata ?? { defaultValue: 0 };
+  const mappingMetadata: MappingMetadata = mappingData?.metadata ?? {};
 
   // Get choice identifiers that are not already mapped
   const mappedKeys = new Set(mappingEntries.map(e => e.mapKey));
@@ -191,7 +191,7 @@ export function ChoicePropertiesPanel({
     // Add a new entry with the first unmapped choice, or empty if none available
     const newEntry: MapEntry = {
       mapKey: unmappedChoices[0] || '',
-      mappedValue: 1,
+      mappedValue: '1',
     };
     handleMappingEntriesChange([...mappingEntries, newEntry]);
   };
@@ -289,10 +289,13 @@ export function ChoicePropertiesPanel({
         <MapEntryList
           entries={mappingEntries}
           onEntriesChange={handleMappingEntriesChange}
-          responseDisplay={(response, onChange) => (
+          responseDisplay={(response, onChange, row) => (
             <select
               value={response}
               onChange={(e) => onChange(e.target.value)}
+              aria-label={`${row.labelBase} response`}
+              aria-describedby={row.describedBy}
+              aria-invalid={row.invalid || undefined}
             >
               <option value="">Select choice...</option>
               {unmappedChoices.map(id => (

@@ -279,8 +279,8 @@ describe('ChoicePropertiesPanel', () => {
       setValue(maxChoices(), '12');
       for (const call of onUpdate.mock.calls.keys()) {
         expect(getMapping(savedDecl(onUpdate, call))?.entries).toEqual([
-          { mapKey: 'A', mappedValue: 1 },
-          { mapKey: 'B', mappedValue: 2 },
+          { mapKey: 'A', mappedValue: '1' },
+          { mapKey: 'B', mappedValue: '2' },
         ]);
       }
     });

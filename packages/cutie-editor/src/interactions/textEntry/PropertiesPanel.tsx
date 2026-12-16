@@ -119,7 +119,7 @@ export function TextEntryPropertiesPanel({
   const mappingEnabled = hasMapping(responseDecl);
   const mappingData = getMapping(responseDecl);
   const mappingEntries = mappingData?.entries ?? [];
-  const mappingMetadata: MappingMetadata = mappingData?.metadata ?? { defaultValue: 0 };
+  const mappingMetadata: MappingMetadata = mappingData?.metadata ?? {};
 
   const handleToggleMapping = (enabled: boolean) => {
     if (enabled) {
@@ -142,7 +142,7 @@ export function TextEntryPropertiesPanel({
   };
 
   const handleAddMappingEntry = () => {
-    const newEntry: MapEntry = { mapKey: '', mappedValue: 1 };
+    const newEntry: MapEntry = { mapKey: '', mappedValue: '1' };
     handleMappingEntriesChange([...mappingEntries, newEntry]);
   };
 
@@ -222,12 +222,15 @@ export function TextEntryPropertiesPanel({
         <MapEntryList
           entries={mappingEntries}
           onEntriesChange={handleMappingEntriesChange}
-          responseDisplay={(response, onChange) => (
+          responseDisplay={(response, onChange, row) => (
             <input
               type={getInputType(baseType)}
               step={getInputStep(baseType)}
               value={response}
               onChange={(e) => onChange(e.target.value)}
+              aria-label={`${row.labelBase} response`}
+              aria-describedby={row.describedBy}
+              aria-invalid={row.invalid || undefined}
               placeholder="Response value"
             />
           )}

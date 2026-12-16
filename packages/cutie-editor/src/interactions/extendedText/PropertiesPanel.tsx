@@ -109,7 +109,7 @@ export function ExtendedTextPropertiesPanel({
   const mappingEnabled = hasMapping(responseDecl);
   const mappingData = getMapping(responseDecl);
   const mappingEntries = mappingData?.entries ?? [];
-  const mappingMetadata: MappingMetadata = mappingData?.metadata ?? { defaultValue: 0 };
+  const mappingMetadata: MappingMetadata = mappingData?.metadata ?? {};
 
   const handleToggleMapping = (enabled: boolean) => {
     if (enabled) {
@@ -132,7 +132,7 @@ export function ExtendedTextPropertiesPanel({
   };
 
   const handleAddMappingEntry = () => {
-    const newEntry: MapEntry = { mapKey: '', mappedValue: 1 };
+    const newEntry: MapEntry = { mapKey: '', mappedValue: '1' };
     handleMappingEntriesChange([...mappingEntries, newEntry]);
   };
 
@@ -218,11 +218,14 @@ export function ExtendedTextPropertiesPanel({
         <MapEntryList
           entries={mappingEntries}
           onEntriesChange={handleMappingEntriesChange}
-          responseDisplay={(response, onChange) => (
+          responseDisplay={(response, onChange, row) => (
             <input
               type="text"
               value={response}
               onChange={(e) => onChange(e.target.value)}
+              aria-label={`${row.labelBase} response`}
+              aria-describedby={row.describedBy}
+              aria-invalid={row.invalid || undefined}
               placeholder="Response value"
             />
           )}

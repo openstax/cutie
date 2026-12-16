@@ -14,7 +14,7 @@ export interface ChoiceScoringInfo {
   /** Whether mapping is explicitly defined */
   hasMapping: boolean;
   /** Default value for unmapped choices */
-  defaultMappedValue: number;
+  defaultMappedValue: string;
 }
 
 const ChoiceScoringContext = createContext<ChoiceScoringInfo | null>(null);

@@ -160,25 +160,23 @@ applies to it (`role="status"`).
 ## Some editor property controls have no accessible name
 
 **Issue:** some editor controls (`cutie-editor`) have no programmatic name
-(WCAG 1.3.1, 4.1.2):
+(WCAG 1.3.1, 4.1.2), because their visible `<label>` has no `htmlFor` and
+doesn't wrap them:
 
-- The gap match correct-pairing selects (`interactions/gapMatch/PropertiesPanel.tsx`):
-  the visible "Gap {id} =" `<label>` has no `htmlFor`, and the select has no
-  `id` or `aria-label`.
-- The Points input in each mapping row (`components/properties/MapEntryList.tsx`).
-  In gap match and match it sits next to selects labelled "Mapping N …".
-- The response control in each mapping row of the choice, inline choice, text
-  entry and extended text panels (their `responseDisplay` callbacks in
-  `interactions/*/PropertiesPanel.tsx`): a bare `<select>` or `<input>`.
+- The gap match correct-pairing selects, labelled "Gap {id} ="
+  (`interactions/gapMatch/PropertiesPanel.tsx`).
+- Text entry's Response type and Correct value, and extended text's Correct
+  value and Comparison mode (`interactions/*/PropertiesPanel.tsx`).
+- Each inline choice's ID and Text (`interactions/inlineChoice/PropertiesPanel.tsx`).
+- The feedback condition, "Show this feedback when:"
+  (`elements/feedback/IdentifierSelector.tsx`), and the image panel's Replace
+  Image (`elements/image/PropertiesPanel.tsx`).
 
 **Impact:** screen reader users hear an unnamed select or field.
 
-**Possible direction:** wrap each gap select in its label, so the name matches
-the visible text (WCAG 2.5.3). (If `htmlFor` is used instead, take the `id`
-from `useId()`, since author-chosen gap ids can collide.) Give the Points input
-an aria-label of "Mapping N points", and the response controls "Mapping N
-response". A cleaner route: `MapEntryList` passes a row label base to
-`responseDisplay`.
+**Possible direction:** wrap each control in its label, or use `htmlFor`, so the
+name matches the visible text (WCAG 2.5.3). Take the `id` from `useId()`, since
+author-chosen gap ids can collide.
 
 ## setCorrectPairValues is duplicated in two panels
 
@@ -216,19 +214,20 @@ form on import (the padded and trimmed forms are the same NCName) or keep them
 as written and warn, in line with never dropping author data. Either way core
 would need to export its normalizer.
 
-## Mapping values the editor can't read are rewritten
+## Text entry shows some numeric values as empty
 
-**Issue:** `getMapping` (`cutie-editor` `utils/mappingDeclaration.ts`) reads
-mapping values with `parseFloat`, and turns any it can't read into 0 or, for a
-bound, into no bound. When the author edits the mapping in a properties panel,
-the values it read are written back (`updateMapping`).
+**Issue:** for an integer or float response, text entry's Correct value input
+and its map-key inputs (`cutie-editor` `interactions/textEntry/PropertiesPanel.tsx`)
+are controlled `type="number"` inputs. A number input shows text it can't read
+as a number, such as `INF` or `1.5abc`, as empty.
 
-**Impact:** author data is silently changed. `1.5abc` becomes 1.5, an `INF`
-mapped value or default becomes 0, and a bound `parseFloat` can't read, such as
-`INF`, is removed.
+**Impact:** the author sees an empty field for a value the item has, and isn't
+told why. Typing into it replaces the value.
 
-**Suggested fix:** read the values in XSD double lexical form, as core does, and
-warn about one that can't be read rather than rewriting it.
+**Suggested fix:** use the mapping fields' pattern (`useNumberInput` in
+`components/properties/`). Keep the saved text apart from the input, show a note
+for a valid value the input can't show, and show a warning quoting invalid text.
+Don't use `inputMode="decimal"`: the iOS keypad for it has no minus sign.
 
 ## Editing a Max Choices 1 choice item rewrites its multiple response as single
 
@@ -243,3 +242,16 @@ on that response is then invalid.
 
 **Possible direction:** keep a declared multiple cardinality when the edit doesn't
 call for changing it.
+
+## A shared stylesheet is removed while components still use it
+
+**Issue:** `useStyle` (`cutie-editor` `hooks/useStyle.ts`) adds one `<style>` per
+id, and only the component that added it removes it. When that component
+unmounts, the stylesheet goes even if other mounted components use the same id.
+They don't add it back.
+
+**Impact:** the remaining components lose those styles until one that uses the
+id mounts again.
+
+**Suggested fix:** count each id's users, and remove the stylesheet when the last
+one unmounts.

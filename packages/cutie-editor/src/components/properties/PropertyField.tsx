@@ -1,31 +1,50 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId } from 'react';
+import { parseFloatLexical } from '@openstax/cutie-core';
 import { useStyle } from '../../hooks/useStyle.js';
 import { PropertyError } from './PropertyError.js';
+import { PropertyHint } from './PropertyHint.js';
+import { useNumberInput, type NumberRead, type SavedMessages } from './useNumberInput.js';
 
 interface BaseProps {
   label: string;
-  value: string;
   onChange: (value: string) => void;
-  /**
-   * Shows the required marker. For count fields it also blocks saving an
-   * empty value; for text fields it only shows the marker.
-   */
-  required?: boolean;
   placeholder?: string;
   /** A hint shown under the input, and read as its description */
   description?: string;
 }
 
+interface TextualProps {
+  value: string;
+  /**
+   * Shows the required marker. For count fields it also blocks saving an
+   * empty value; for text fields it only shows the marker.
+   */
+  required?: boolean;
+}
+
+interface NumericProps {
+  /**
+   * An error from outside the field, such as a rule that spans fields.
+   * Shown when the field has no error of its own; doesn't block saving.
+   */
+  error?: string;
+}
+
+/** Which of a mapping's bounds a field holds */
+type Bound = 'lower' | 'upper';
+
 type PropertyFieldProps = BaseProps & (
-  | { type?: 'text'; error?: never }
-  | {
-    /** Takes a whole number, 0 or more (QTI NonNegativeInteger) */
-    type: 'count';
-    /**
-     * An error from outside the field, such as a rule that spans fields.
-     * Shown when the field has no error of its own; doesn't block saving.
-     */
-    error?: string;
+  | TextualProps & { type?: 'text'; error?: never }
+  /** Takes a whole number, 0 or more (QTI NonNegativeInteger) */
+  | TextualProps & NumericProps & { type: 'count' }
+  /** Takes any number (an xs:double). Saves its text as typed, or '' when cleared. */
+  | NumericProps & {
+    type: 'number';
+    /** The saved text: undefined when absent, '' when written as empty (which is flagged) */
+    value: string | undefined;
+    required?: never;
+    /** Set for a bound, so a saved value that limits nothing is described as such */
+    bound?: Bound;
   }
 );
 
@@ -33,7 +52,7 @@ type PropertyFieldProps = BaseProps & (
  * Reusable input field component for property editing
  */
 export function PropertyField(props: PropertyFieldProps): React.JSX.Element {
-  const { label, value, onChange, required = false, placeholder, description } = props;
+  const { label, onChange, required = false, placeholder, description } = props;
   useStyle('property-field', PROPERTY_FIELD_STYLES);
   const id = useId();
   const hintId = useId();
@@ -48,18 +67,29 @@ export function PropertyField(props: PropertyFieldProps): React.JSX.Element {
       {props.type === 'count' ? (
         <CountInput
           id={id}
-          value={value}
+          value={props.value}
           onChange={onChange}
           required={required}
           placeholder={placeholder}
           hintId={describedBy}
           error={props.error}
         />
+      ) : props.type === 'number' ? (
+        <DoubleInput
+          id={id}
+          label={label}
+          value={props.value}
+          onChange={onChange}
+          placeholder={placeholder}
+          hintId={describedBy}
+          error={props.error}
+          bound={props.bound}
+        />
       ) : (
         <input
           id={id}
           type="text"
-          value={value}
+          value={props.value}
           onChange={(e) => onChange(e.target.value)}
           className="property-input"
           placeholder={placeholder}
@@ -67,7 +97,7 @@ export function PropertyField(props: PropertyFieldProps): React.JSX.Element {
           aria-describedby={describedBy}
         />
       )}
-      {description && <p id={hintId} className="property-hint">{description}</p>}
+      <PropertyHint id={hintId} text={description} />
     </div>
   );
 }
@@ -114,61 +144,25 @@ interface CountInputProps {
   error?: string;
 }
 
-/**
- * Number input for a count. Saves only valid input, flags the rest, and
- * resets to the saved value on blur.
- *
- * The input is uncontrolled inside, though the component's API is controlled
- * (`value` in, `onChange` out). A number input reports `''` for text it can't
- * parse ("-", "2-"), so React state can't hold what's on screen. The DOM holds
- * the text, and the component writes it only when the saved value changes or
- * the field loses focus.
- */
+/** Number input for a count (see useNumberInput) */
 function CountInput({ id, value, onChange, required, placeholder, hintId, error }: CountInputProps): React.JSX.Element {
   const errorId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [ownError, setOwnError] = useState<CountError | null>(null);
+  const field = useNumberInput({
+    value: value || undefined, // a count's empty text means it's absent
+    onChange,
+    read: (input) => {
+      const { text, error: countError } = readCount(input, required);
+      return countError === null ? { text, error: null } : { text: '', error: COUNT_ERROR_TEXT[countError] };
+    },
+    describeSaved: () => ({ warning: COUNT_ERROR_TEXT.format }),
+  });
   // The field's own error wins while bad text is typed
-  const message = ownError ? COUNT_ERROR_TEXT[ownError] : error;
-
-  /** Check the field once it shows the saved value (flags a loaded -1, 1.5, abc) */
-  const checkSaved = (input: HTMLInputElement) => {
-    const lost = value !== '' && input.value === ''; // sanitized away, e.g. a loaded "abc"
-    setOwnError(lost ? 'format' : readCount(input, required).error);
-  };
-
-  // Write a new saved value (undo, loading an item, selecting another element)
-  // to the uncontrolled input. Runs before paint, so the old text never shows.
-  useLayoutEffect(() => {
-    const input = inputRef.current!;
-    const read = readCount(input, required);
-    // Keep text that already reads as this value ("007" just saved "7"). So
-    // non-canonical text (a loaded "1e2" or "07") can stay when switching to a
-    // sibling with an equal saved value; the number is right and nothing wrong
-    // is saved, so that's accepted.
-    if (read.error !== null || read.text !== value) input.value = value;
-    checkSaved(input);
-    // Only a new saved value needs this; edits are checked as they're typed
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
-
-  const handleInput = (e: React.FormEvent<HTMLInputElement>) => {
-    const read = readCount(e.currentTarget, required);
-    setOwnError(read.error);
-    if (read.error === null && read.text !== value) onChange(read.text);
-  };
-
-  // Put the saved value back (reverts invalid text, normalizes "007" to "7"),
-  // then check it
-  const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
-    e.currentTarget.value = value;
-    checkSaved(e.currentTarget);
-  };
+  const message = field.warning ?? error;
 
   return (
     <>
       <input
-        ref={inputRef}
+        ref={field.ref}
         id={id}
         type="number"
         min="0"
@@ -176,13 +170,98 @@ function CountInput({ id, value, onChange, required, placeholder, hintId, error 
         className="property-input"
         defaultValue={value}
         placeholder={placeholder}
-        onInput={handleInput}
-        onBlur={handleBlur}
+        onInput={field.onInput}
+        onBlur={field.onBlur}
         aria-required={required || undefined}
         aria-invalid={message ? true : undefined}
         aria-describedby={[hintId, message && errorId].filter(Boolean).join(' ') || undefined}
       />
       <PropertyError id={errorId} message={message} />
+    </>
+  );
+}
+
+/**
+ * The warnings for a field that takes a number. Each names the field, because
+ * they're announced from a live region, which doesn't read the label.
+ */
+export function doubleMessages(label: string) {
+  const rule = `${label} must be a number, such as 2 or -0.5.`;
+  return {
+    badTyping: `${rule} Scoring can't use this value.`,
+    invalidSaved: (text: string) => `${rule} Scoring can't use the saved value "${text}".`,
+    missing: `${label} is missing. Enter a number.`,
+  };
+}
+
+/**
+ * Read a `type="number" step="any"` input as xs:double text, exactly as typed:
+ * '' for empty, or an error
+ */
+export function readDouble(input: HTMLInputElement, label: string): NumberRead {
+  const { value, validity } = input;
+  if (validity.badInput || (value !== '' && parseFloatLexical(value) === null)) {
+    return { text: '', error: doubleMessages(label).badTyping };
+  }
+  return { text: value, error: null };
+}
+
+/**
+ * Describe saved text that a number input shows as empty: a note for a valid
+ * xs:double it can't show, such as INF, or a warning for anything else,
+ * including an attribute written as ""
+ */
+export function describeSavedDouble(label: string, value: string, bound?: Bound): SavedMessages {
+  const number = parseFloatLexical(value);
+  if (number === null) return { warning: doubleMessages(label).invalidSaved(value) };
+
+  const limitsNothing = bound !== undefined
+    && (Number.isNaN(number) || number === (bound === 'upper' ? Infinity : -Infinity));
+  return { note: `Saved value: ${value}${limitsNothing ? ', same as leaving this empty' : ''}` };
+}
+
+interface DoubleInputProps {
+  id: string;
+  label: string;
+  value: string | undefined;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  hintId?: string;
+  /** Shown when the field has no error of its own */
+  error?: string;
+  bound?: Bound;
+}
+
+/** Number input for an xs:double (see useNumberInput) */
+function DoubleInput({ id, label, value, onChange, placeholder, hintId, error, bound }: DoubleInputProps): React.JSX.Element {
+  const errorId = useId();
+  const noteId = useId();
+  const field = useNumberInput({
+    value,
+    onChange,
+    read: (input) => readDouble(input, label),
+    describeSaved: (saved) => describeSavedDouble(label, saved, bound),
+  });
+  // The field's own error wins while bad text is typed
+  const message = field.warning ?? error;
+
+  return (
+    <>
+      <input
+        ref={field.ref}
+        id={id}
+        type="number"
+        step="any"
+        className="property-input"
+        defaultValue={value ?? ''}
+        placeholder={placeholder}
+        onInput={field.onInput}
+        onBlur={field.onBlur}
+        aria-invalid={message ? true : undefined}
+        aria-describedby={[hintId, message && errorId, field.note && noteId].filter(Boolean).join(' ') || undefined}
+      />
+      <PropertyError id={errorId} message={message} />
+      <PropertyHint id={noteId} text={field.note} />
     </>
   );
 }
@@ -200,12 +279,6 @@ const PROPERTY_FIELD_STYLES = `
     margin-bottom: 6px;
   }
 
-  .property-hint {
-    margin: 4px 0 0 0;
-    font-size: 12px;
-    color: #666;
-  }
-
   .required-indicator {
     color: #d32f2f;
     margin-left: 4px;
@@ -221,14 +294,14 @@ const PROPERTY_FIELD_STYLES = `
     box-sizing: border-box;
   }
 
+  .property-input[aria-invalid="true"] {
+    border-color: #d32f2f;
+  }
+
   .property-input:focus {
     outline: none;
     border-color: #2196f3;
     box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.1);
-  }
-
-  .property-input[aria-invalid="true"] {
-    border-color: #d32f2f;
   }
 
   .property-input:disabled {
