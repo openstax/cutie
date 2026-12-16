@@ -242,3 +242,16 @@ on that response is then invalid.
 
 **Possible direction:** keep a declared multiple cardinality when the edit doesn't
 call for changing it.
+
+## A shared stylesheet is removed while components still use it
+
+**Issue:** `useStyle` (`cutie-editor` `hooks/useStyle.ts`) adds one `<style>` per
+id, and only the component that added it removes it. When that component
+unmounts, the stylesheet goes even if other mounted components use the same id.
+They don't add it back.
+
+**Impact:** the remaining components lose those styles until one that uses the
+id mounts again.
+
+**Suggested fix:** count each id's users, and remove the stylesheet when the last
+one unmounts.
