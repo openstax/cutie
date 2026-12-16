@@ -21,20 +21,35 @@ export function processTemplateConditionals(
   root: Element,
   variables: Record<string, unknown>
 ): void {
-  const templateElements = Array.from(root.getElementsByTagName('*')).filter((element) =>
-    element.hasAttribute('template-identifier')
-  );
-
-  for (const element of templateElements) {
-    const templateIdentifier = element.getAttribute('template-identifier') ?? '';
-    const identifier = element.getAttribute('identifier') ?? '';
-    const isMatch = valueContains(variables[templateIdentifier], identifier);
-    const shown = element.getAttribute('show-hide') === 'hide' ? !isMatch : isMatch;
-
-    if (!shown) {
+  for (const element of getTemplateControlledElements(root)) {
+    if (!isShown(element, variables[element.getAttribute('template-identifier') ?? ''])) {
       element.parentNode?.removeChild(element);
     }
   }
+}
+
+function getTemplateControlledElements(root: Element): Element[] {
+  return Array.from(root.getElementsByTagName('*')).filter((element) =>
+    element.hasAttribute('template-identifier')
+  );
+}
+
+/**
+ * Whether an element is shown, given the value of the variable that controls it.
+ *
+ * Without `show-hide` it follows `show`, the default on every element that has
+ * one. qti-simple-associable-choice states no default (Information Model Table
+ * 5.131.4), and follows the others. Invalid text is rejected as an attempt begins
+ * (see checkVisibilityAttributes); here it reads as `show`, so attempts already
+ * under way keep working.
+ *
+ * A missing or empty identifier matches nothing, not even an empty string, which
+ * is a NULL value (Information Model §2.2.2).
+ */
+function isShown(element: Element, value: unknown): boolean {
+  const identifier = element.getAttribute('identifier') ?? '';
+  const isMatch = identifier !== '' && valueContains(value, identifier);
+  return element.getAttribute('show-hide') === 'hide' ? !isMatch : isMatch;
 }
 
 /**
@@ -59,43 +74,46 @@ export function getFeedbackElements(root: Element): Element[] {
 }
 
 /**
- * Processes qti-feedback-block and qti-feedback-inline elements for conditional visibility.
- *
- * These elements have an outcome-identifier and identifier attribute.
- * - outcome-identifier: references the outcome variable to check
- * - identifier: the value to look for in that outcome variable
- * - show-hide: "show" means visible when identifier is in outcome variable,
- *              "hide" means hidden when identifier is in outcome variable
+ * Removes the feedback (block, inline and modal) its outcome variable hides:
+ * - `show-hide="show"` (the default): shown only if the variable named by
+ *   `outcome-identifier` matches, or contains, the `identifier`
+ * - `show-hide="hide"`: hidden if it does
  */
 export function processFeedbackVisibility(
   root: Element,
   variables: Record<string, unknown>
 ): void {
   for (const element of getFeedbackElements(root)) {
-    const outcomeIdentifier = element.getAttribute('outcome-identifier');
-    const identifier = element.getAttribute('identifier');
-    const showHide = element.getAttribute('show-hide');
-
-    if (!outcomeIdentifier || !identifier) continue;
-
-    // Get the outcome variable value
-    const outcomeValue = variables[outcomeIdentifier];
-
-    // Check if the identifier is in the outcome variable
-    const isMatch = valueContains(outcomeValue, identifier);
-
-    // Determine if element should be removed
-    let shouldRemove = false;
-    if (showHide === 'show') {
-      // Remove if it doesn't match
-      shouldRemove = !isMatch;
-    } else if (showHide === 'hide') {
-      // Remove if it does match
-      shouldRemove = isMatch;
-    }
-
-    if (shouldRemove) {
+    if (!isShown(element, variables[element.getAttribute('outcome-identifier') ?? ''])) {
       element.parentNode?.removeChild(element);
+    }
+  }
+}
+
+/**
+ * Throws when an attribute that decides an element's visibility is invalid:
+ * `show-hide` text other than `show` or `hide`, or feedback missing an attribute
+ * it requires. Covers the whole item, including content this attempt never
+ * shows, so an item fails as an attempt begins or not at all.
+ */
+export function checkVisibilityAttributes(root: Element): void {
+  const feedback = getFeedbackElements(root);
+
+  for (const element of feedback) {
+    const required = ['outcome-identifier', 'identifier'];
+    if (element.localName === 'qti-modal-feedback') required.push('show-hide');
+
+    for (const name of required) {
+      if (!element.hasAttribute(name)) {
+        throw new Error(`<${element.localName}> requires a ${name} attribute`);
+      }
+    }
+  }
+
+  for (const element of [...feedback, ...getTemplateControlledElements(root)]) {
+    const showHide = element.getAttribute('show-hide') ?? '';
+    if (element.hasAttribute('show-hide') && showHide !== 'show' && showHide !== 'hide') {
+      throw new Error(`<${element.localName}> unsupported show-hide: "${showHide}"`);
     }
   }
 }

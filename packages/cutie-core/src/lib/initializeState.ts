@@ -11,20 +11,22 @@ import { shuffledOrder, shuffleOrderKey } from './interactionHelpers/shuffleGrou
 import { interactionsIn } from './interactions/index.js';
 import { resolveMaxTries } from './maxTries.js';
 import { extractStandardOutcomes } from './scoreUtils.js';
+import { checkVisibilityAttributes } from './visibility.js';
 
 /**
  * Initializes the attempt state by processing template declarations and
  * template processing rules from a QTI assessment item.
  *
  * This function:
- * 1. Starts template variables at their declared defaults
- * 2. Executes qti-template-processing rules to set initial values (randomization, etc.),
+ * 1. Checks the attributes that decide what is shown (see checkVisibilityAttributes)
+ * 2. Starts template variables at their declared defaults
+ * 3. Executes qti-template-processing rules to set initial values (randomization, etc.),
  *    restarting from the declared defaults whenever a qti-template-constraint
  *    fails. When iterations run out, the declared defaults are used and
  *    processing continues after the constraint.
- * 3. Initializes outcome variables to their default values, and the
+ * 4. Initializes outcome variables to their default values, and the
  *    built-in numAttempts to 0
- * 4. Creates the initial AttemptState with all variables, and the tries the
+ * 5. Creates the initial AttemptState with all variables, and the tries the
  *    delivery options allow
  *
  * Template processing only runs once at the beginning of an attempt.
@@ -33,11 +35,14 @@ import { extractStandardOutcomes } from './scoreUtils.js';
  * @param itemDoc - Parsed QTI assessment item XML document
  * @param options - Resolved delivery options the attempt begins under
  * @returns Initial attempt state with template and outcome variables
+ * @throws When the item has an invalid `show-hide`, or feedback missing a required attribute
  */
 export function initializeState(
   itemDoc: Document,
   options: Required<DeliveryOptions> = resolveDeliveryOptions()
 ): AttemptState {
+  checkVisibilityAttributes(itemDoc.documentElement);
+
   // Each run starts afresh, so nothing a run that failed its constraint set
   // carries over
   const { variables, results } = runTemplateProcessing(itemDoc);

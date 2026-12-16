@@ -313,21 +313,27 @@ valid response.
 alongside `match-max`. Gap match shares this check but doesn't support
 `match-min` in the client, so leave it out until it does.
 
-## Choices and gaps hidden by template processing still pass pair validation
+## Submissions are checked against content the learner isn't shown
 
-**Issue:** `disallowedPairViolations`
-(`packages/cutie-core/src/lib/interactionHelpers/constraints.ts`) checks each
-gap match and match pair against the choices and targets the item declares.
-`instantiateTemplate` (`templateInstance.ts`) only swaps in correct responses;
-it doesn't remove choices or gaps that template processing hides
-(`template-identifier` with `show-hide`). So a pair naming a hidden choice or
-gap is accepted.
+**Issue:** `validateSubmission`
+(`packages/cutie-core/src/lib/validateResponses.ts`) checks a submission against
+the item as authored. `instantiateTemplate` (`templateInstance.ts`) only swaps in
+correct responses; it doesn't remove content hidden by template processing
+(`template-identifier` with `show-hide`) or by feedback conditions. So:
 
-**Impact:** only a crafted submission can name a hidden choice or gap. The
-check is too loose here, never too strict.
+- An interaction inside a hidden template block or hidden feedback still has its
+  constraints checked, such as `min-choices`.
+- `disallowedPairViolations`
+  (`packages/cutie-core/src/lib/interactionHelpers/constraints.ts`) accepts a gap
+  match or match pair naming a hidden choice or gap.
 
-**Suggested fix:** validate against the template-processed item, with hidden
-choices and gaps removed.
+**Impact:** if a hidden interaction requires a response, the learner's
+submissions are rejected and they can't finish the item. Only a crafted
+submission can name a hidden choice or gap.
+
+**Suggested fix:** validate against what the learner was shown when they
+submitted: the item with hidden template content removed, and feedback hidden by
+the outcomes before the submission.
 
 ## Choices hidden by template processing still count toward the maximum score
 
@@ -452,26 +458,6 @@ moves after it. Text that isn't XML at all fails with an unrelated `TypeError`.
 malformed. `@xmldom/xmldom` 0.9 detects both items: it throws a `ParseError` for
 the choice item, but only reports the text entry one to its `onError` callback, so
 core has to throw for that level too.
-
-## Feedback without `show-hide` is always shown
-
-**File:** `packages/cutie-core/src/lib/visibility.ts`
-(`processFeedbackVisibility`)
-
-**Spec:** `show-hide` is optional on `qti-feedback-block` and
-`qti-feedback-inline`, and the XSD defaults it to `show`: the feedback is hidden
-until its outcome matches its identifier. (`qti-modal-feedback` requires it.)
-
-**Cutie:** the outcome is only checked when `show-hide` is `show` or `hide`.
-Without the attribute, the feedback is never removed.
-
-**Impact:** the feedback is sent to the learner before they answer, and stays
-after a wrong answer, so it can give the answer away. No sample or example item
-leaves the attribute out.
-
-**Suggested fix:** treat anything other than `hide` as `show`, as
-`processTemplateConditionals` in the same file does, with one check shared by
-both.
 
 ## `match_correct` gives credit when there is no correct response
 
