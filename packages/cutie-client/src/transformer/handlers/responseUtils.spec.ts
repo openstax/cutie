@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getResponseCardinality, numberConstraint, typedResponse } from './responseUtils.js';
+import { getResponseCardinality, numberConstraint, typedFieldResponse, typedResponse } from './responseUtils.js';
 
 function declare(attributes: string, baseType = 'string'): Document {
   return new DOMParser().parseFromString(
@@ -58,13 +58,31 @@ describe('typedResponse', () => {
     expect(typedResponse(declare('cardinality="multiple"', baseType), 'R1', [text])).toEqual({ list: { [baseType]: [value] } });
   });
 
-  it('has no value for text that is not a number', () => {
-    expect(typedResponse(declare('', 'float'), 'R1', ['9.8 m/s'])).toEqual({ base: null });
-    expect(typedResponse(declare('cardinality="multiple"', 'integer'), 'R1', ['2.5'])).toEqual({ list: null });
+  it('sends text that is not a number as text, for core to reject', () => {
+    expect(typedResponse(declare('', 'float'), 'R1', ['9.8 m/s'])).toEqual({ base: { string: '9.8 m/s' } });
+    expect(typedResponse(declare('cardinality="multiple"', 'integer'), 'R1', ['2', '2.5'])).toEqual({ list: { string: ['2', '2.5'] } });
+    expect(typedResponse(declare('', 'float'), 'R1', ['A'])).toEqual({ base: { string: 'A' } });
   });
 
   it('sends a type no interaction collects as text, for core to reject', () => {
     expect(typedResponse(declare('', 'duration'), 'R1', ['30'])).toEqual({ base: { string: '30' } });
+  });
+});
+
+describe('typedFieldResponse', () => {
+  it('has no value for no text or an empty string', () => {
+    expect(typedFieldResponse(declare('', 'float'), 'R1', null)).toEqual({ base: null });
+    expect(typedFieldResponse(declare('', 'string'), 'R1', '')).toEqual({ base: null });
+  });
+
+  it('types text as the response is declared', () => {
+    expect(typedFieldResponse(declare('', 'float'), 'R1', '2.5')).toEqual({ base: { float: 2.5 } });
+    expect(typedFieldResponse(declare('', 'string'), 'R1', '9.8 m/s')).toEqual({ base: { string: '9.8 m/s' } });
+  });
+
+  it('reads a half-typed number as NULL', () => {
+    expect(typedFieldResponse(declare('', 'float'), 'R1', '1e')).toEqual({ base: null });
+    expect(typedFieldResponse(declare('', 'integer'), 'R1', '2.5')).toEqual({ base: null });
   });
 });
 

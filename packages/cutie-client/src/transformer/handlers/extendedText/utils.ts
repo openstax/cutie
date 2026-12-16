@@ -5,7 +5,7 @@ import {
 import { addAriaDescribedBy } from '../../../utils/aria.js';
 import { announce } from '../../../utils/liveRegion.js';
 import type { StyleManager, TransformContext, TypedValue } from '../../types.js';
-import { getDefaultValue, type NumberConstraint, numberConstraint, toValueList, typedResponse } from '../responseUtils.js';
+import { getDefaultValue, type NumberConstraint, numberConstraint, toValueList, typedFieldResponse } from '../responseUtils.js';
 
 /**
  * Create the outer container div for an extended-text interaction variant.
@@ -42,7 +42,7 @@ export function fieldResponse(
   responseIdentifier: string,
   text: string | null
 ): TypedValue {
-  return typedResponse(element.ownerDocument, responseIdentifier, text === null ? [] : [text]);
+  return typedFieldResponse(element.ownerDocument, responseIdentifier, text);
 }
 
 export interface PromptResult {
