@@ -91,6 +91,7 @@ function openAttempt(state: AttemptState, itemXml: string): { current: RuntimeSt
  * @param itemXml - Complete QTI v3 assessment item XML definition
  * @param processing - Optional processing options (e.g., asset resolver)
  * @returns Promise resolving to the unchanged state and its sanitized template XML
+ * @throws When the state doesn't fit the item, such as a variable the item doesn't declare or a value that isn't of its declared type
  */
 export async function resumeAttempt(
   state: AttemptState,
@@ -120,7 +121,9 @@ export async function resumeAttempt(
  *   manual scoring; and a ResponseValidationError when the submission names an
  *   undeclared response, gives a value that doesn't have its declared type,
  *   breaks the constraints of an interaction shown, or has a key, even a NULL
- *   one, for one that isn't (a backstop to the client's own checks)
+ *   one, for one that isn't (a backstop to the client's own checks). Also when
+ *   processing gives a variable a value of another type or cardinality, or the
+ *   state doesn't fit the item.
  *
  * @example
  * ```typescript
