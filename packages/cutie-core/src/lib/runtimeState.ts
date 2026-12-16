@@ -18,9 +18,12 @@ export type RuntimeState = StateHolding<unknown>;
 
 /**
  * The state for a host to hold. Throws when it has a variable the item doesn't
- * declare, or one holding something that isn't a value of its declared type,
+ * declare, or one holding something that can't be a value of its declared type,
  * which a processing rule can set: "floating point values can not be assigned
- * to integer variables", for example (QTI 3 Information Model §6.39.4).
+ * to integer variables", for example (QTI 3 Information Model §6.39.4). It
+ * doesn't catch everything: an integer in a float variable passes, as does a
+ * value of a type that shares a plain form with the declared one, such as a pair
+ * in a directedPair variable.
  */
 export function encodeState(itemDoc: Document, state: RuntimeState): AttemptState {
   return convertState(state, (value, identifier): TypedValue => {
