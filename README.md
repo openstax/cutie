@@ -65,7 +65,7 @@ for QTI variables in PCI"):
 - Points and pairs are arrays of two: `{ "base": { "point": [10, 20] } }`, `{ "base": { "directedPair": ["A", "G1"] } }`.
 - JSON has no number for `INF`, `-INF` or `NaN`, so cutie writes them as that text: `{ "base": { "float": "INF" } }`. Floats
   and durations can be any of them, and integers `INF` or `-INF`.
-- A duration is ISO 8601 text, such as `PT90.5S`. Years and months aren't accepted: they aren't a fixed number of seconds.
+- A duration is ISO 8601 text, such as `PT90.5S`. Years and months aren't accepted: they aren't a fixed number of seconds. Weeks aren't either: xs:duration has none.
 - `submitResponse` throws a `ResponseValidationError` for a value that doesn't have the type its response declares.
 
 ### Benefits

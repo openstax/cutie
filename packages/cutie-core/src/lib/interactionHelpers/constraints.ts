@@ -1,5 +1,5 @@
 import { byIdentifier } from '../../utils/dom.js';
-import { splitDirectedPair, toStringList } from '../../utils/typeParser.js';
+import { splitDirectedPair, toStringList, toValueList } from '../../utils/typeParser.js';
 import { matchesXmlSchemaPattern } from '../../utils/xmlSchemaPattern.js';
 import { allowsPairing, type Target, targetById, usesOf } from './pairings.js';
 
@@ -150,6 +150,16 @@ function disallowedPairViolations(sources: Element[], targets: Target[], pairs: 
       ? []
       : [{ constraint: 'match-group', message: `Choice ${sourceId} can't be paired with ${target.noun} ${targetId}` }];
   });
+}
+
+/**
+ * The texts of a response that its text constraints are checked on: its strings,
+ * one empty string for NULL, and none for a value that isn't text. A number has
+ * lost the text the learner typed, so only the client can check that text.
+ */
+export function textsToCheck(response: unknown): string[] {
+  const values = toValueList(response);
+  return values.length > 0 ? values.filter((value): value is string => typeof value === 'string') : [''];
 }
 
 /** The interaction's pattern-mask, when it has one that a text value doesn't match */

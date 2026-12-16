@@ -88,13 +88,12 @@ function getResponseBaseType(doc: Document | null, responseIdentifier: string): 
 /**
  * An interaction's values as its response declaration types them, for
  * submission: a list for multiple or ordered cardinality, otherwise one value.
- * No values is NULL, the only value sent for a record. Text that isn't a value of a numeric response has no typed
- * form, so it is left out: the interaction has to report it as invalid (see
- * numberConstraint).
+ * No values is NULL, the only value sent for a record.
  *
- * Several values for a single response, which only an invalid item allows, stay
- * a list, so cutie-core rejects them rather than the client dropping a
- * selection.
+ * It never drops a value, so cutie-core rejects what doesn't fit rather than the
+ * client hiding it: several values for a single response, which only an invalid
+ * item allows, stay a list, and a numeric response with text that isn't a number
+ * is sent as text.
  */
 export function typedResponse(doc: Document | null, responseIdentifier: string, values: string[]): TypedValue {
   const baseType = getResponseBaseType(doc, responseIdentifier);
@@ -105,8 +104,8 @@ export function typedResponse(doc: Document | null, responseIdentifier: string, 
   switch (baseType) {
     case 'integer':
     case 'float': {
-      const numbers = values.map((text) => parseNumber(text, baseType)).filter((number) => number !== null);
-      return typed(isList, baseType, numbers);
+      const numbers = values.map((text) => parseNumber(text, baseType));
+      return numbers.includes(null) ? typed(isList, 'string', values) : typed(isList, baseType, numbers);
     }
     case 'pair':
     case 'directedPair':
@@ -117,6 +116,17 @@ export function typedResponse(doc: Document | null, responseIdentifier: string, 
       // A type no interaction collects is sent as the text it is, for cutie-core to reject
       return typed(isList, 'string', values);
   }
+}
+
+/**
+ * The response for the text a learner typed into a field, where none or an empty
+ * string is no value. Text that isn't a number, for a numeric response, is NULL
+ * too: the learner may still be typing it, and the interaction reports it as
+ * invalid (see numberConstraint).
+ */
+export function typedFieldResponse(doc: Document | null, responseIdentifier: string, text: string | null): TypedValue {
+  const isNumber = numberConstraint(doc, responseIdentifier)?.isMet(text ?? '') ?? true;
+  return typedResponse(doc, responseIdentifier, text === null || text === '' || !isNumber ? [] : [text]);
 }
 
 function typed(isList: boolean, baseType: keyof BaseTypeValues, values: unknown[]): TypedValue {

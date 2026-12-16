@@ -1,5 +1,5 @@
 import { toValueList } from '../../utils/typeParser.js';
-import { type ConstraintViolation, patternMaskViolations } from '../interactionHelpers/constraints.js';
+import { type ConstraintViolation, patternMaskViolations, textsToCheck } from '../interactionHelpers/constraints.js';
 import { isFormulaResponse } from '../responseDeclarations.js';
 import type { InteractionHooks } from './types.js';
 
@@ -17,11 +17,9 @@ function validate(interaction: Element, response: unknown): ConstraintViolation[
   const isXhtml = interaction.getAttribute('format') === 'xhtml';
   // For xhtml format, strip HTML tags before checking length
   const lengthOf = (text: string) => (isXhtml ? stripHtmlTags(text) : text).trim().length;
-  // Each string of a multiple or ordered response is checked on its own; a
-  // NULL response is checked as one empty string. A number has lost the text
-  // the learner typed, so only the client can check that text.
+  // Each string of a multiple or ordered response is checked on its own
   const values = toValueList(response);
-  const strings = values.length > 0 ? values.filter((value): value is string => typeof value === 'string') : [''];
+  const strings = textsToCheck(response);
 
   const minStrings = parseInt(interaction.getAttribute('min-strings') ?? '', 10);
   const filled = values.filter((value) => typeof value !== 'string' || lengthOf(value) > 0).length;

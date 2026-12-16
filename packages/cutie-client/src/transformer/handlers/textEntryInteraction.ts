@@ -16,7 +16,7 @@ import {
   readCorrectResponse,
 } from './evaluation/index.js';
 import { createInlineValueBox } from './inlineValueBox.js';
-import { getDefaultValue, numberConstraint, typedResponse } from './responseUtils.js';
+import { getDefaultValue, numberConstraint, typedFieldResponse } from './responseUtils.js';
 
 /**
  * Handler for qti-text-entry-interaction elements.
@@ -172,7 +172,7 @@ class TextEntryInteractionHandler implements ElementHandler {
 
       const responseAccessor = (options?: ResponseAccessorOptions) => {
         const text = input.value.trim();
-        const value = typedResponse(element.ownerDocument, responseIdentifier, text === '' ? [] : [text]);
+        const value = typedFieldResponse(element.ownerDocument, responseIdentifier, text);
         if (options?.silent) return { value, valid: findViolation() === null };
 
         const violation = validate();

@@ -117,6 +117,8 @@ describe('what is refused', () => {
     ['duration', 'P'],
     ['duration', 'PT1e-7S'],
     ['duration', 'PT'],
+    ['duration', 'P1DT'],
+    ['duration', 'P2W'],
     ['duration', 'P10Y3M20DT4H30M25S'],
     ['string', 1],
     ['string', null],
@@ -174,22 +176,50 @@ describe('what is refused', () => {
     expect(() => decodeValue(encodeValue('A', type), type)).toThrow('expected a value of multiple cardinality, as {"list": {"identifier": [...]}}');
   });
 
-  // encodeValue leaves the checking to decodeValue
+  // encodeValue leaves the checking to decodeValue, except for a value that isn't in the plain form of its base type
   test.each<[string, string, unknown]>([
     ['single', 'integer', 2.5],
     ['single', 'integer', NaN],
-    ['single', 'integer', '2'],
-    ['single', 'string', 2],
-    ['single', 'float', [1, 2]],
-    ['single', 'identifier', ['A']],
-    ['single', 'pair', ['A', 'B']],
-    ['single', 'point', 'A B'],
     ['single', 'file', 'text'],
     ['multiple', 'identifier', 'A'],
-    ['multiple', 'float', [1, 'a']],
+    ['multiple', 'float', 5],
   ])('a %s %s variable holding %j', (cardinality, baseType, value) => {
     const type = { cardinality, baseType };
     expect(() => decodeValue(encodeValue(value, type), type)).toThrow(TypedValueError);
+  });
+
+  test.each<[string, string | null, unknown]>([
+    ['single', 'integer', '2'],
+    ['single', 'integer', 'INF'],
+    ['single', 'float', 'INF'],
+    ['single', 'float', [1, 2]],
+    ['single', 'duration', 'PT5S'],
+    ['single', 'boolean', 'true'],
+    ['single', 'string', 2],
+    ['single', 'identifier', ['A']],
+    ['single', 'pair', ['A', 'B']],
+    ['single', 'pair', ['A B']],
+    ['single', 'pair', { a: { baseType: 'string', value: 'A B' } }],
+    ['single', 'directedPair', ['A B']],
+    ['single', 'point', [10, 20]],
+    ['single', 'point', ['10 20']],
+    ['multiple', 'float', [1, 'a']],
+    ['multiple', 'float', ['INF']],
+    ['multiple', 'pair', [['A B']]],
+    ['multiple', 'point', [['10 20']]],
+    ['ordered', 'directedPair', [['A', 'B']]],
+    ['record', null, 'hey'],
+    ['record', null, 5],
+    ['record', null, ['A']],
+    ['record', null, { x: { baseType: 'float', value: 'INF' } }],
+    ['record', null, { x: { baseType: 'pair', value: ['A B'] } }],
+  ])('a %s %s variable holding %j is refused when encoded', (cardinality, baseType, value) => {
+    const type = { cardinality, baseType: cardinality === 'record' ? null : baseType };
+    expect(() => encodeValue(value, type)).toThrow(TypedValueError);
+  });
+
+  test('says which value and type it refused', () => {
+    expect(() => encodeValue('INF', { cardinality: 'single', baseType: 'float' })).toThrow('"INF" isn\'t a valid float');
   });
 });
 

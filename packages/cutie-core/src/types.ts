@@ -31,7 +31,7 @@ export type NonFinite = 'INF' | '-INF' | 'NaN';
 
 /**
  * How a value of each QTI base type is written in a TypedValue. A duration
- * is ISO 8601 text without years or months, such as `PT90.5S`, unless it isn't
+ * is ISO 8601 text without years, months or weeks, such as `PT90.5S`, unless it isn't
  * finite. File values aren't supported.
  */
 export interface BaseTypeValues {

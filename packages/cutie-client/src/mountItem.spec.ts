@@ -289,6 +289,18 @@ describe('mountItem onResponseChange', () => {
     expect(item.collectResponses()).toEqual({ B: { base: null } });
   });
 
+  it('collectResponses sends a choice on a float response as text, for core to reject', () => {
+    const xml = itemXml(
+      '<qti-response-declaration identifier="R1" cardinality="single" base-type="float"/>',
+      `<qti-choice-interaction response-identifier="R1" max-choices="1">
+        <qti-simple-choice identifier="A">A</qti-simple-choice>
+      </qti-choice-interaction>`,
+    );
+    const item = mount(xml);
+    toggle(q<HTMLInputElement>(container, 'input'));
+    expect(item.collectResponses()).toEqual({ R1: { base: { string: 'A' } } });
+  });
+
   it('collectResponses still validates and shows errors on demand', () => {
     const item = mount(TEXT_ENTRY_XML);
     typeInto(q<HTMLInputElement>(container, 'input'), 'abc');
