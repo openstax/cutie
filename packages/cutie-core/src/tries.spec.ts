@@ -606,6 +606,34 @@ describe('tries', () => {
       expect(itemVerdictOf(result.template)).toBeNull();
     });
 
+    test('a wrong answer that maps to a value that is not a number throws, and a right one completes', async () => {
+      // The malformed default leaves the item without a maximum, and so without a score
+      const item = `<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="malformed-default" title="Malformed default">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+    <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
+    <qti-mapping default-value=""><qti-map-entry map-key="A" mapped-value="1"/></qti-mapping>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
+      <qti-simple-choice identifier="A">A</qti-simple-choice>
+      <qti-simple-choice identifier="B">B</qti-simple-choice>
+    </qti-choice-interaction>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="SCORE"><qti-map-response identifier="RESPONSE"/></qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>`;
+      const begun = await begin(item, { maxTries: 3, showEvaluation: 'correctness' });
+      await expect(submitResponse({ RESPONSE: 'B' }, begun.state, item)).rejects.toThrow('SCORE must be a finite number, got NaN');
+
+      const right = await submitResponse({ RESPONSE: 'A' }, begun.state, item);
+      expect(right.state.score).toBeNull();
+      expect(right.state.completionStatus).toBe('completed');
+      expect(itemVerdictOf(right.template)).toBe('correct');
+    });
+
     test('ignores interactions inside hidden feedback', async () => {
       const item = noScoreItem(
         `<qti-feedback-block outcome-identifier="STEP" identifier="second" show-hide="show">

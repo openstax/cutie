@@ -320,39 +320,20 @@ describe('deriveMaxScore', () => {
     });
 
     test.each([
+      ['an INF mapped value has no maximum', '', 'INF', null],
       ['an INF mapped value is capped at upper-bound', 'upper-bound="4"', 'INF', 4],
-      ['an INF mapped value is a maximum that is not finite', '', 'INF', 'INF'],
-      ['a mapped value that is not a number is a maximum that is not finite', '', '2abc', 'NaN'],
+      ['a mapped value that is not a number has no maximum', '', '2abc', null],
     ])('%s', (_label, attributes, mappedValue, expected) => {
       const itemDoc = parseXML(`
         <qti-assessment-item>
           <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
             <qti-mapping ${attributes}><qti-map-entry map-key="A" mapped-value="${mappedValue}"/></qti-mapping>
           </qti-response-declaration>
-          <qti-response-processing>
-            <qti-set-outcome-value identifier="SCORE"><qti-map-response identifier="RESPONSE"/></qti-set-outcome-value>
-          </qti-response-processing>
         </qti-assessment-item>
       `);
 
-      if (typeof expected === 'number') expect(deriveMaxScore(itemDoc, {})).toBe(expected);
-      else expect(() => deriveMaxScore(itemDoc, {})).toThrow(`The maximum score inferred from the item must be a finite number, got ${expected}`);
-      expect(inferResponseMaxScore(itemDoc, 'RESPONSE')).toBe(typeof expected === 'number' ? expected : null);
+      expect(deriveMaxScore(itemDoc, {})).toBe(expected);
     });
-  });
-
-  test('a mapping SCORE doesn\'t read gives no maximum when it isn\'t finite, and its best value when it is', () => {
-    const itemWith = (mappedValue: string) => parseXML(`
-      <qti-assessment-item>
-        <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
-          <qti-mapping><qti-map-entry map-key="A" mapped-value="${mappedValue}"/></qti-mapping>
-        </qti-response-declaration>
-        <qti-response-processing template="https://example.com/match_correct.xml"/>
-      </qti-assessment-item>
-    `);
-    expect(deriveMaxScore(itemWith('INF'), {})).toBe(1);
-    expect(deriveMaxScore(itemWith('5'), {})).toBe(5);
-    expect(deriveMaxScore(parseXML('<qti-assessment-item><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-mapping><qti-map-entry map-key="A" mapped-value="INF"/></qti-mapping></qti-response-declaration></qti-assessment-item>'), {})).toBeNull();
   });
 
   describe('Mapped values that are not numbers, for multiple cardinality', () => {
@@ -371,22 +352,16 @@ describe('deriveMaxScore', () => {
             ${extraChoice}
           </qti-choice-interaction>
         </qti-item-body>
-        <qti-response-processing>
-          <qti-set-outcome-value identifier="SCORE"><qti-map-response identifier="RESPONSE"/></qti-set-outcome-value>
-        </qti-response-processing>
       </qti-assessment-item>
     `);
 
-    const notFinite = 'The maximum score inferred from the item must be a finite number, got NaN';
-
-    test('a choice item with a malformed entry has a maximum that is not finite', () => {
-      expect(() => deriveMaxScore(choiceItem('0', '1abc'), {})).toThrow(notFinite);
-      expect(inferResponseMaxScore(choiceItem('0', '1abc'), 'RESPONSE')).toBeNull();
+    test('a choice item with a malformed entry has no maximum', () => {
+      expect(deriveMaxScore(choiceItem('0', '1abc'), {})).toBeNull();
     });
 
-    test('a choice item with an unlisted choice and a malformed default has a maximum that is not finite', () => {
+    test('a choice item with an unlisted choice and a malformed default has no maximum', () => {
       const unlisted = '<qti-simple-choice identifier="C">C</qti-simple-choice>';
-      expect(() => deriveMaxScore(choiceItem('', '1', unlisted), {})).toThrow(notFinite);
+      expect(deriveMaxScore(choiceItem('', '1', unlisted), {})).toBeNull();
     });
 
     test('a malformed default is ignored when every choice has an entry', () => {
@@ -398,7 +373,7 @@ describe('deriveMaxScore', () => {
       ['a malformed default and no point limit', 'default-value=""', '2', '0'],
       ['a malformed area value', 'default-value="0"', '2abc', '2'],
       ['a malformed area value and no point limit', 'default-value="1" upper-bound="4"', '2abc', '0'],
-    ])('an area mapping with %s has a maximum that is not finite', (_label, attributes, mappedValue, maxChoices) => {
+    ])('an area mapping with %s has no maximum', (_label, attributes, mappedValue, maxChoices) => {
       const itemDoc = parseXML(`
         <qti-assessment-item>
           <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="point">
@@ -410,14 +385,10 @@ describe('deriveMaxScore', () => {
           <qti-item-body>
             <qti-select-point-interaction response-identifier="RESPONSE" max-choices="${maxChoices}"/>
           </qti-item-body>
-          <qti-response-processing>
-            <qti-set-outcome-value identifier="SCORE"><qti-map-response identifier="RESPONSE"/></qti-set-outcome-value>
-          </qti-response-processing>
         </qti-assessment-item>
       `);
 
-      expect(() => deriveMaxScore(itemDoc, {})).toThrow('The maximum score inferred from the item must be a finite number, got NaN');
-      expect(inferResponseMaxScore(itemDoc, 'RESPONSE')).toBeNull();
+      expect(deriveMaxScore(itemDoc, {})).toBeNull();
     });
   });
 

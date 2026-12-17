@@ -20,9 +20,11 @@ import {
  * Strategy (in priority order):
  * 1. Check for explicit MAXSCORE variable
  * 1b. Check for normal-maximum attribute on SCORE outcome declaration
- * 2. Infer it from the response processing rules (see inferMaxScore). One that
- *    isn't finite throws, which a mapped value that is INF or isn't a number
- *    makes it for every learner.
+ * 2. Infer it from the response processing rules (see inferMaxScore)
+ *
+ * A maximum the item doesn't declare is a best guess: it can be wrong, or not
+ * be found. Authors should declare MAXSCORE. A guess that isn't finite is no
+ * guess, so the result is null.
  *
  * Identifier attributes are read as written; pass a document from
  * `parseQtiDocument` (as core's entry points do).
@@ -30,7 +32,7 @@ import {
  * @param itemDoc The QTI assessment item document
  * @param variables The current variable state (used to check for explicit MAXSCORE)
  * @returns The derived maximum score, or null if it cannot be determined
- * @throws When the maximum, declared or inferred, isn't a finite number
+ * @throws When a declared maximum (MAXSCORE or normal-maximum) isn't a finite number
  */
 export function deriveMaxScore(
   itemDoc: Document,
@@ -49,8 +51,7 @@ export function deriveMaxScore(
   }
 
   // 2. Infer it from the response processing rules
-  const inferred = inferMaxScore(itemDoc);
-  return inferred === null ? null : requireFinite(inferred, 'The maximum score inferred from the item');
+  return finiteNumber(inferMaxScore(itemDoc));
 }
 
 /**
@@ -69,14 +70,13 @@ export function deriveMaxScore(
  * 5. Return null (graceful failure)
  *
  * @param itemDoc The QTI assessment item document
- * @returns The inferred maximum score, or null if it cannot be determined. It isn't
- *   checked to be finite: see deriveMaxScore.
+ * @returns The inferred maximum score, or null if it cannot be determined
  */
 export function inferMaxScore(itemDoc: Document): number | null {
   // 1. SCORE set by a single unconditional rule
   const scoreExpression = findUnconditionalScoreExpression(itemDoc);
   if (scoreExpression) {
-    return isConstantExpression(scoreExpression) ? null : inferExpressionMaximum(itemDoc, scoreExpression);
+    return isConstantExpression(scoreExpression) ? null : inferExpressionMaxScore(itemDoc, scoreExpression);
   }
 
   // 2. Try pattern: Sum of outcome variables
@@ -112,8 +112,7 @@ export function inferMaxScore(itemDoc: Document): number | null {
  * - qti-sum: the sum of its operands' maximums
  * - qti-max / qti-min: the largest / smallest of its operands' maximums
  *
- * Anything else, or any operand that can't be inferred, gives null, and so does
- * a maximum that isn't finite.
+ * Anything else, or any operand that can't be inferred, gives null.
  *
  * Identifier attributes are read as written; pass a document from
  * `parseQtiDocument` (as core's entry points do).
@@ -123,18 +122,9 @@ export function inferMaxScore(itemDoc: Document): number | null {
  * @param options.ignoreOutcomeDefaults Treat outcome variables as starting at 0,
  *   whatever their declared default: for response processing that's about to
  *   be saved with new outcome declarations
- * @returns The inferred maximum, or null if it cannot be determined or isn't finite
+ * @returns The inferred maximum, or null if it cannot be determined
  */
 export function inferExpressionMaxScore(
-  itemDoc: Document,
-  expression: Element,
-  options: { ignoreOutcomeDefaults?: boolean } = {}
-): number | null {
-  return finiteNumber(inferExpressionMaximum(itemDoc, expression, options));
-}
-
-/** The maximum inferExpressionMaxScore infers, before checking that it is finite */
-function inferExpressionMaximum(
   itemDoc: Document,
   expression: Element,
   options: { ignoreOutcomeDefaults?: boolean } = {}
@@ -144,7 +134,7 @@ function inferExpressionMaximum(
       return parseNumericBaseValue(expression);
     case 'qti-map-response':
     case 'qti-map-response-point':
-      return inferMappingMaximum(itemDoc, expression.getAttribute('identifier') || 'RESPONSE');
+      return inferResponseMaxScore(itemDoc, expression.getAttribute('identifier') || 'RESPONSE');
     case 'qti-variable': {
       const identifier = expression.getAttribute('identifier');
       const scope = findAncestor(expression, 'qti-response-processing') ?? itemDoc;
@@ -154,7 +144,7 @@ function inferExpressionMaximum(
     case 'qti-max':
     case 'qti-min': {
       const operands = Array.from(getChildElements(expression)).map(
-        (operand) => inferExpressionMaximum(itemDoc, operand, options)
+        (operand) => inferExpressionMaxScore(itemDoc, operand, options)
       );
       if (operands.length === 0 || operands.some((operand) => operand === null)) return null;
       const values = operands as number[];
@@ -436,10 +426,6 @@ function findOutcomeAssignments(
  * qti-area-mapping): the most that mapping can award is then the most SCORE can
  * be. With several mappings, how they combine into SCORE is up to response
  * processing, so no guess is made.
- *
- * The guess is a maximum that isn't finite only when SCORE reads the mapping
- * (see scoreReadsMapping): otherwise the mapping may be unused, so it
- * is no guess at all.
  */
 function tryDeriveFromSingleMapping(itemDoc: Document): number | null {
   const mappedDeclarations = Array.from(
@@ -459,39 +445,25 @@ function tryDeriveFromSingleMapping(itemDoc: Document): number | null {
     return null;
   }
 
-  const maximum = inferMappingMaximum(itemDoc, identifier);
-  return scoreReadsMapping(itemDoc, identifier) ? maximum : finiteNumber(maximum);
-}
-
-/**
- * Whether SCORE is set from a response's mapping: by the map_response or
- * map_response_point template, or by a qti-set-outcome-value for SCORE that
- * holds a qti-map-response or qti-map-response-point of that response. Other
- * outcomes SCORE is set from aren't followed.
- */
-function scoreReadsMapping(itemDoc: Document, identifier: string): boolean {
-  if (['map_response', 'CC2_map_response', 'map_response_point'].includes(responseProcessingTemplate(itemDoc))) return true;
-
-  return findOutcomeAssignments(itemDoc, 'SCORE').some((assignment) =>
-    ['qti-map-response', 'qti-map-response-point'].some((tagName) =>
-      Array.from(assignment.getElementsByTagName(tagName)).some(
-        (mapped) => (mapped.getAttribute('identifier') || 'RESPONSE') === identifier
-      )
-    )
-  );
-}
-
-/** The name of the standard template the item's response processing uses, or '' */
-function responseProcessingTemplate(itemDoc: Document): string {
-  const template = itemDoc.getElementsByTagName('qti-response-processing')[0]?.getAttribute('template') ?? '';
-  return template.split('/').pop()?.replace('.xml', '') ?? '';
+  return inferResponseMaxScore(itemDoc, identifier);
 }
 
 /**
  * Try to derive maxScore from response processing template.
  */
 function tryDeriveFromTemplate(itemDoc: Document): number | null {
-  const templateName = responseProcessingTemplate(itemDoc);
+  const responseProcessing = itemDoc.getElementsByTagName('qti-response-processing')[0];
+  if (!responseProcessing) {
+    return null;
+  }
+
+  const template = responseProcessing.getAttribute('template');
+  if (!template) {
+    return null;
+  }
+
+  // Normalize template URL to get the template name
+  const templateName = template.split('/').pop()?.replace('.xml', '') || '';
 
   // match_correct template and similar templates always score 0 or 1
   if (
