@@ -21,8 +21,8 @@ import {
  * 1. Check for explicit MAXSCORE variable
  * 1b. Check for normal-maximum attribute on SCORE outcome declaration
  * 2. Infer it from the response processing rules (see inferMaxScore). One that
- *    isn't finite throws, though inferMaxScore gives null for it: a mapped
- *    value that is INF or isn't a number makes it so for every learner.
+ *    isn't finite throws, which a mapped value that is INF or isn't a number
+ *    makes it for every learner.
  *
  * Identifier attributes are read as written; pass a document from
  * `parseQtiDocument` (as core's entry points do).
@@ -49,7 +49,7 @@ export function deriveMaxScore(
   }
 
   // 2. Infer it from the response processing rules
-  const inferred = inferMaximum(itemDoc);
+  const inferred = inferMaxScore(itemDoc);
   return inferred === null ? null : requireFinite(inferred, 'The maximum score inferred from the item');
 }
 
@@ -69,14 +69,10 @@ export function deriveMaxScore(
  * 5. Return null (graceful failure)
  *
  * @param itemDoc The QTI assessment item document
- * @returns The inferred maximum score, or null if it cannot be determined or isn't finite
+ * @returns The inferred maximum score, or null if it cannot be determined. It isn't
+ *   checked to be finite: see deriveMaxScore.
  */
 export function inferMaxScore(itemDoc: Document): number | null {
-  return finiteNumber(inferMaximum(itemDoc));
-}
-
-/** The maximum inferMaxScore infers, before checking that it is finite */
-function inferMaximum(itemDoc: Document): number | null {
   // 1. SCORE set by a single unconditional rule
   const scoreExpression = findUnconditionalScoreExpression(itemDoc);
   if (scoreExpression) {
@@ -440,6 +436,10 @@ function findOutcomeAssignments(
  * qti-area-mapping): the most that mapping can award is then the most SCORE can
  * be. With several mappings, how they combine into SCORE is up to response
  * processing, so no guess is made.
+ *
+ * The guess is a maximum that isn't finite only when SCORE reads the mapping
+ * (see scoreReadsMapping): otherwise the mapping may be unused, so it
+ * is no guess at all.
  */
 function tryDeriveFromSingleMapping(itemDoc: Document): number | null {
   const mappedDeclarations = Array.from(
@@ -459,7 +459,28 @@ function tryDeriveFromSingleMapping(itemDoc: Document): number | null {
     return null;
   }
 
-  return inferMappingMaximum(itemDoc, identifier);
+  const maximum = inferMappingMaximum(itemDoc, identifier);
+  return scoreReadsMapping(itemDoc, identifier) ? maximum : finiteNumber(maximum);
+}
+
+/**
+ * Whether SCORE is set from a response's mapping: by the map_response or
+ * map_response_point template, or by a qti-set-outcome-value for SCORE that
+ * holds a qti-map-response or qti-map-response-point of that response. Other
+ * outcomes SCORE is set from aren't followed.
+ */
+function scoreReadsMapping(itemDoc: Document, identifier: string): boolean {
+  const template = itemDoc.getElementsByTagName('qti-response-processing')[0]?.getAttribute('template') ?? '';
+  const templateName = template.split('/').pop()?.replace('.xml', '') ?? '';
+  if (['map_response', 'CC2_map_response', 'map_response_point'].includes(templateName)) return true;
+
+  return findOutcomeAssignments(itemDoc, 'SCORE').some((assignment) =>
+    ['qti-map-response', 'qti-map-response-point'].some((tagName) =>
+      Array.from(assignment.getElementsByTagName(tagName)).some(
+        (mapped) => (mapped.getAttribute('identifier') || 'RESPONSE') === identifier
+      )
+    )
+  );
 }
 
 /**
