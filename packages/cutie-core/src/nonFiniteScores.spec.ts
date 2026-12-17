@@ -114,10 +114,15 @@ describe('a score, maximum or scaled score that is not finite', () => {
       }
     });
 
-    test('throws when the maximum or the scaled score isn\'t finite', async () => {
+    test('throws when the scaled score isn\'t finite', async () => {
       const xml = humanScored('normal-maximum="1e-5"');
       const { state } = await submit(xml);
       await expect(setScore(1e308, '', state, xml)).rejects.toThrow('The scaled score must be a finite number');
+    });
+
+    test('throws when the maximum isn\'t finite', async () => {
+      const xml = item(response('string') + outcome('SCORE', 'float', undefined, 'external-scored="human"') + outcome('MAXSCORE', 'float', '2'), '');
+      const { state } = await submit(xml);
       await expect(setScore(1, '', { ...state, variables: { ...state.variables, MAXSCORE: Infinity } }, xml)).rejects.toThrow('MAXSCORE must be a finite number');
     });
   });
