@@ -197,7 +197,8 @@ class ExtendedTextInteractionHandler implements ElementHandler {
         }
 
         // Pattern-mask check: non-empty but wrong format
-        if (constraints.patternMask && !matchesPatternMask(constraints.patternMask, value)) {
+        const submitted = constraints.numberFormat?.submittedText(value) ?? value;
+        if (constraints.patternMask && !matchesPatternMask(constraints.patternMask, submitted)) {
           return { text: constraintResult?.patternText ?? null };
         }
 

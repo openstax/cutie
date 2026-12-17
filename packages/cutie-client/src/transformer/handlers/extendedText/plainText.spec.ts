@@ -1688,6 +1688,19 @@ describe('an extended text bound to a numeric response', () => {
     expect(constraint.textContent).toBe('Two decimal places.');
   });
 
+  // cutie-core checks the mask against the text submitted, so the client does too
+  it('checks a pattern-mask against the integer submitted', () => {
+    const { itemState, textarea } = render('integer', 'pattern-mask="[0-9]{1,4}"');
+    textarea.value = '150.0';
+    expect(itemState.collectAll()).toMatchObject({ responses: { R1: { base: { integer: '150' } } }, valid: true });
+  });
+
+  it('refuses an integer that a mask asking for decimal places can never match', () => {
+    const { itemState, textarea } = render('integer', 'pattern-mask="[0-9]+\\.[0-9]{2}"');
+    textarea.value = '150.00';
+    expect(itemState.collectAll().valid).toBe(false);
+  });
+
   it('still reports its other constraints', () => {
     const { itemState, constraint } = render('integer', 'min-strings="1"');
     expect(itemState.collectAll().valid).toBe(false);

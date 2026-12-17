@@ -150,7 +150,8 @@ class TextEntryInteractionHandler implements ElementHandler {
       const findViolation = (): string | null => {
         const text = input.value.trim();
         if (numberFormat && (input.validity.badInput || !numberFormat.isMet(text))) return numberFormat.text;
-        if (patternMask !== null && !matchesPatternMask(patternMask, text)) return patternMessage;
+        const submitted = numberFormat?.submittedText(text) ?? text;
+        if (patternMask !== null && !matchesPatternMask(patternMask, submitted)) return patternMessage;
         return null;
       };
 

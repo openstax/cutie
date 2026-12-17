@@ -171,6 +171,12 @@ export interface NumberConstraint {
   text: string;
   /** Whether trimmed text is such a number, or blank */
   isMet: (text: string) => boolean;
+  /**
+   * The text submitted for trimmed text (see typedResponse), which a pattern-mask
+   * is checked against, as cutie-core checks it: 150.0 is 150 for an integer.
+   * Text that isn't a number is itself.
+   */
+  submittedText: (text: string) => string;
 }
 
 /** The constraint a response's base type puts on typed text, or null when it isn't numeric */
@@ -181,6 +187,7 @@ export function numberConstraint(doc: Document | null, responseIdentifier: strin
     baseType,
     text: baseType === 'integer' ? 'Enter a whole number.' : 'Enter a number.',
     isMet: (text) => text === '' || parseNumber(text, baseType) !== null,
+    submittedText: (text) => numberText(text, baseType) ?? text,
   };
 }
 
