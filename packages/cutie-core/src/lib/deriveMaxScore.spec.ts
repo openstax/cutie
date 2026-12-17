@@ -371,10 +371,10 @@ describe('deriveMaxScore', () => {
             ${extraChoice}
           </qti-choice-interaction>
         </qti-item-body>
-      <qti-response-processing>
+        <qti-response-processing>
           <qti-set-outcome-value identifier="SCORE"><qti-map-response identifier="RESPONSE"/></qti-set-outcome-value>
-          </qti-response-processing>
-</qti-assessment-item>
+        </qti-response-processing>
+      </qti-assessment-item>
     `);
 
     const notFinite = 'The maximum score inferred from the item must be a finite number, got NaN';
