@@ -1119,23 +1119,60 @@ describe('response type', () => {
 });
 
 describe('a numeric response', () => {
-  const accepts = (interaction: string, response: unknown) => () => {
+  const MASK = '[0-9]\\.[0-9]{2}';
+  const check = (interaction: string, typed: unknown, baseType = 'float', cardinality = 'single') => {
     const doc = parseItem(`<qti-assessment-item xmlns="${NS}">
-      <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="float"/>
+      <qti-response-declaration identifier="RESPONSE" cardinality="${cardinality}" base-type="${baseType}"/>
       <qti-item-body>${interaction}</qti-item-body>
     </qti-assessment-item>`);
-    validateSubmission({ RESPONSE: response }, doc);
+    return () => readSubmission({ RESPONSE: typed } as ResponseData, doc, initializeState(doc));
   };
-  const textEntry = '<p><qti-text-entry-interaction response-identifier="RESPONSE" pattern-mask="[0-9]\\.[0-9]{2}"/></p>';
-  const extendedText = '<qti-extended-text-interaction response-identifier="RESPONSE" min-strings="1" data-min-characters="4" pattern-mask="[0-9]\\.[0-9]{2}"/>';
+  const textEntry = `<p><qti-text-entry-interaction response-identifier="RESPONSE" pattern-mask="${MASK}"/></p>`;
+  const extendedText = `<qti-extended-text-interaction response-identifier="RESPONSE" min-strings="1" data-min-characters="4" data-max-characters="2" pattern-mask="${MASK}"/>`;
+  const both = [['text entry', textEntry], ['extended text', extendedText]];
 
-  // The learner typed 1.50, which the client checked
-  it.each([['text entry', textEntry], ['extended text', extendedText]])('isn\'t checked as text in %s', (_, interaction) => {
-    expect(accepts(interaction, 1.5)).not.toThrow();
+  // The mask applies to the text the learner entered, which the number is
+  // written as, so 1.50 and 1.5 differ
+  it.each(both)('is checked against its text in %s', (_, interaction) => {
+    expect(check(interaction, { base: { float: '1.50' } })()).toEqual({ RESPONSE: 1.5 });
+    expect(check(interaction, { base: { float: '1.5' } })).toThrow(/does not match pattern/);
+    expect(check(interaction, { base: { float: '1.500' } })).toThrow(/does not match pattern/);
   });
 
-  it.each([['text entry', textEntry], ['extended text', extendedText]])('still has to be given in %s', (_, interaction) => {
-    expect(accepts(interaction, null)).toThrow(ResponseValidationError);
+  // A JSON number has no text, so its canonical lexical text is checked
+  it.each(both)('is checked against its canonical text when it is a JSON number in %s', (_, interaction) => {
+    expect(check(interaction, { base: { float: 1.5 } })).toThrow(/does not match pattern/);
+    expect(check(interaction, { base: { float: 1.25 } })).not.toThrow();
+  });
+
+  it.each(both)('has to be a number as well as match the mask in %s', (_, interaction) => {
+    expect(check(interaction, { base: { float: 'one' } })).toThrow(/isn't a valid float/);
+    expect(check(interaction, { base: { integer: '1.50' } })).toThrow(ResponseValidationError);
+    expect(check(interaction, { base: { float: ' 1.50' } })).toThrow(/isn't a valid float/);
+  });
+
+  it.each(both)('is checked in each member of a list in %s', (_, interaction) => {
+    const list = (...texts: unknown[]) => check(interaction, { list: { float: texts } }, 'float', 'multiple');
+    expect(list('1.50', '2.25', 3.5)).toThrow(/does not match pattern/);
+    expect(list('1.50', '2.25')).not.toThrow();
+    expect(list('1.50', '2.2')).toThrow(/does not match pattern/);
+  });
+
+  it('is checked as an integer against its text', () => {
+    const interaction = '<p><qti-text-entry-interaction response-identifier="RESPONSE" pattern-mask="[0-9]{1,4}"/></p>';
+    expect(check(interaction, { base: { integer: '150' } }, 'integer')).not.toThrow();
+    expect(check(interaction, { base: { integer: '-5' } }, 'integer')).toThrow(/does not match pattern/);
+    expect(check(interaction, { base: { integer: -5 } }, 'integer')).toThrow(/does not match pattern/);
+    expect(check(interaction, { base: { integer: '150.0' } }, 'integer')).toThrow(/isn't a valid integer/);
+  });
+
+  it('keeps the character limits of extended text off numbers', () => {
+    const interaction = '<qti-extended-text-interaction response-identifier="RESPONSE" data-min-characters="9" data-max-characters="2"/>';
+    expect(check(interaction, { base: { float: '1.50' } })).not.toThrow();
+  });
+
+  it.each(both)('still has to be given in %s', (_, interaction) => {
+    expect(check(interaction, { base: null })).toThrow(ResponseValidationError);
   });
 });
 

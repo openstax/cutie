@@ -94,6 +94,10 @@ function getResponseBaseType(doc: Document | null, responseIdentifier: string): 
  * client hiding it: several values for a single response, which only an invalid
  * item allows, stay a list, and a numeric response with text that isn't a number
  * is sent as text.
+ *
+ * A number is sent as the text the learner entered, in XSD lexical form, so
+ * cutie-core can check it against the interaction's pattern-mask (see
+ * numberText).
  */
 export function typedResponse(doc: Document | null, responseIdentifier: string, values: string[]): TypedValue {
   const baseType = getResponseBaseType(doc, responseIdentifier);
@@ -104,7 +108,7 @@ export function typedResponse(doc: Document | null, responseIdentifier: string, 
   switch (baseType) {
     case 'integer':
     case 'float': {
-      const numbers = values.map((text) => parseNumber(text, baseType));
+      const numbers = values.map((text) => numberText(text, baseType));
       return numbers.includes(null) ? typed(isList, 'string', values) : typed(isList, baseType, numbers);
     }
     case 'pair':
@@ -145,6 +149,19 @@ const DECIMAL_NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i;
 function parseNumber(text: string, baseType: 'integer' | 'float'): number | null {
   const number = DECIMAL_NUMBER.test(text) ? Number(text) : NaN;
   return Number.isFinite(number) && (baseType === 'float' || Number.isInteger(number)) ? number : null;
+}
+
+/**
+ * The text of a number a learner typed in XSD lexical form, or null when it
+ * isn't one. It is sent as entered, but an integer written as another number,
+ * such as 150.0 or 1e3, is written as 150 or 1000: the client accepts that, but
+ * cutie-core doesn't.
+ */
+function numberText(text: string, baseType: 'integer' | 'float'): string | null {
+  const number = parseNumber(text, baseType);
+  if (number === null) return null;
+  if (baseType === 'float') return text;
+  return /^[+-]?\d+$/.test(text) ? text : BigInt(number).toString();
 }
 
 /** What a typed entry for a numeric response has to be */

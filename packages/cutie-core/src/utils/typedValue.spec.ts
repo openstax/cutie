@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { decodeValue, encodeValue, isBaseType, TypedValueError } from './typedValue.js';
+import { decodeValue, encodeValue, isBaseType, submittedNumberTexts, TypedValueError } from './typedValue.js';
 
 const overTheWire = (typed: unknown): unknown => JSON.parse(JSON.stringify(typed));
 
@@ -94,6 +94,39 @@ test.each([
   expect(decodeValue({ base: { [baseType]: json } }, { cardinality: 'single', baseType })).toBe(expected);
 });
 
+describe('a number as text', () => {
+  const type = (baseType: string, cardinality = 'single') => ({ cardinality, baseType });
+
+  test.each([
+    ['float', '2.50', 2.5],
+    ['float', '-.5', -0.5],
+    ['float', '1e3', 1000],
+    ['float', 'INF', Infinity],
+    ['float', 'NaN', NaN],
+    ['integer', '150', 150],
+    ['integer', '+007', 7],
+    ['integer', '-INF', -Infinity],
+  ])('reads %s text %j', (baseType, text, expected) => {
+    expect(decodeValue({ base: { [baseType]: text } }, type(baseType))).toBe(expected);
+    expect(decodeValue({ list: { [baseType]: [text, 1] } }, type(baseType, 'multiple'))).toEqual([expected, 1]);
+  });
+
+  test.each([
+    ['single', { base: { float: '2.50' } }, ['2.50']],
+    ['single', { base: { float: 2.5 } }, ['2.5']],
+    ['single', { base: { integer: 'INF' } }, ['INF']],
+    ['multiple', { list: { integer: ['150', 7] } }, ['150', '7']],
+    ['single', { base: null }, []],
+  ])('gives the text of %s %j', (cardinality, typed, texts) => {
+    const baseType = JSON.stringify(typed).includes('integer') ? 'integer' : 'float';
+    expect(submittedNumberTexts(typed, type(baseType, cardinality))).toEqual(texts);
+  });
+
+  test('has no text for a type that is its own text', () => {
+    expect(submittedNumberTexts({ base: { string: 'a' } }, type('string'))).toBeNull();
+  });
+});
+
 test('reads the days, hours and minutes of a duration', () => {
   const type = { cardinality: 'single', baseType: 'duration' };
   expect(decodeValue({ base: { duration: 'P20DT4H30M25S' } }, type)).toBe(20 * 86400 + 4 * 3600 + 30 * 60 + 25);
@@ -105,10 +138,18 @@ describe('what is refused', () => {
     ['boolean', 'true'],
     ['boolean', 1],
     ['integer', 2.5],
-    ['integer', '2'],
+    ['integer', '2.0'],
+    ['integer', '150.0'],
+    ['integer', '1e3'],
+    ['integer', ' 2'],
+    ['integer', '2 '],
+    ['integer', ''],
     ['integer', 'NaN'],
     ['integer', Infinity],
-    ['float', '2.5'],
+    ['float', ' 2.5'],
+    ['float', '2.5\n'],
+    ['float', '\t2.5'],
+    ['float', '2,5'],
     ['float', '9.8 m/s'],
     ['float', Infinity],
     ['float', 'Infinity'],

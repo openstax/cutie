@@ -70,6 +70,9 @@ for QTI variables in PCI"):
 - Points and pairs are arrays of two: `{ "base": { "point": [10, 20] } }`, `{ "base": { "directedPair": ["A", "G1"] } }`.
 - JSON has no number for `INF`, `-INF` or `NaN`, so cutie writes them as that text: `{ "base": { "float": "INF" } }`. Floats
   and durations can be any of them, and integers `INF` or `-INF`.
+- An integer or float may also be the text the learner entered, in XSD lexical form: `{ "base": { "float": "2.50" } }`,
+  `{ "base": { "integer": "150" } }`. The client sends it that way, and core checks a `pattern-mask` against it. A JSON number
+  is checked against its canonical text instead. Text for an integer must be an integer: `"150.0"` is rejected, as is any whitespace.
 - A duration is ISO 8601 text, such as `PT90.5S`. Years and months aren't accepted: they aren't a fixed number of seconds. Weeks aren't either: xs:duration has none.
 - `submitResponse` throws a `ResponseValidationError` for a value that doesn't have the type its response declares.
 

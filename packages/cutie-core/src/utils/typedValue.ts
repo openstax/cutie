@@ -7,7 +7,7 @@
 
 import type { TypedValue } from '../types.js';
 import { isNullValue } from './nullValue.js';
-import { formatFloatLexical, parseFloatLexical, parseInteger, parseLexical, toValueList, xmlTokens } from './typeParser.js';
+import { formatFloatLexical, parseFloatLexical, parseInteger, parseLexical, toValueList, trimXmlWhitespace, xmlTokens } from './typeParser.js';
 
 /** The cardinality and base type a variable is declared with; a record has no base type */
 export interface VariableType {
@@ -60,15 +60,24 @@ function encodeNumber(value: unknown): unknown {
 }
 
 /**
- * An integer can be INF or -INF, which is what rounding or truncating one gives
- * (QTI 3 Information Model §2.11.3.37, §2.11.3.38), but never NaN
+ * An integer is a JSON number, or text in XSD lexical form (QTI 3 Information
+ * Model Table 8.13), so "150" but not "150.0". It can be INF or -INF, which is
+ * what rounding or truncating one gives (§2.11.3.37, §2.11.3.38), but never NaN.
  */
 function decodeInteger(json: unknown): number | null {
-  return Number.isInteger(json) || json === 'INF' || json === '-INF' ? decodeFloat(json) : null;
+  if (typeof json === 'string') return isPadded(json) ? null : parseInteger(json) ?? (json === 'INF' || json === '-INF' ? decodeFloat(json) : null);
+  return Number.isInteger(json) ? decodeFloat(json) : null;
 }
 
+/** A float is a JSON number, or text in XSD lexical form such as "2.50", with no whitespace around it */
 function decodeFloat(json: unknown): number | null {
-  return typeof json === 'number' && Number.isFinite(json) ? json : decodeNonFinite(json);
+  if (typeof json === 'string') return isPadded(json) ? null : parseFloatLexical(json);
+  return typeof json === 'number' && Number.isFinite(json) ? json : null;
+}
+
+/** Whether text has whitespace around it, which the strict parsers would trim off */
+function isPadded(text: string): boolean {
+  return trimXmlWhitespace(text) !== text;
 }
 
 function decodeNonFinite(json: unknown): number | null {
@@ -240,6 +249,21 @@ function decodeMember(json: unknown, baseType: string | null): unknown {
 function onlyMember(json: unknown, name: string): unknown {
   const entries = Object.entries(Object(json) as object);
   return entries.length === 1 && entries[0][0] === name ? entries[0][1] : undefined;
+}
+
+/**
+ * The text of each value of a number in a typed value that decodeValue has
+ * accepted, as the learner entered it: the text itself when it was submitted
+ * as text, otherwise the number's canonical lexical text (see formatFloatLexical).
+ * Null for any other type, whose plain value is its text.
+ */
+export function submittedNumberTexts(typed: unknown, { cardinality, baseType }: VariableType): string[] | null {
+  const key = typedKey(cardinality);
+  if (key === 'record' || (baseType !== 'integer' && baseType !== 'float')) return null;
+  const content = onlyMember(onlyMember(typed, key), baseType);
+  const members = key === 'list' ? content : [content];
+  if (!Array.isArray(members)) return [];
+  return members.flatMap((member) => (typeof member === 'string' ? [member] : typeof member === 'number' ? [formatFloatLexical(member)] : []));
 }
 
 type TypedKey = 'base' | 'list' | 'record';
