@@ -177,12 +177,13 @@ Sketch out the structure of a quiz that will meet the user on their level based 
 export const scoreExternalResponse = async (
   modelId: number,
   itemXml: string,
-  maxScore: number,
+  maxScore: number | null,
   responses: ResponseData
 ): Promise<{ score: number; comments: string }> => {
 
+  const awardable = z.number().min(0);
   const scoringResultSchema = z.object({
-    score: z.number().min(0).max(maxScore).describe('The score awarded based on the rubric'),
+    score: (maxScore === null ? awardable : awardable.max(maxScore)).describe('The score awarded based on the rubric'),
     comments: z.string().describe('Your justification for the given score, to be reviewed by human instructors (not visible to student)'),
   });
 
@@ -194,7 +195,7 @@ ${itemXml}
 Student's response:
 ${JSON.stringify(responses)}
 
-Maximum score: ${maxScore}
+${maxScore === null ? 'The item states no maximum score: use the scale its rubric gives.' : `Maximum score: ${maxScore}`}
 
 Score the response according to the details in the item.`;
 

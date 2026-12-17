@@ -1,5 +1,5 @@
 import { findAncestor, getChildElements } from '../utils/dom.js';
-import { finiteNumber, parseLexical, parseNumber } from '../utils/typeParser.js';
+import { finiteNumber, formatFloatLexical, parseFloatLexical, parseLexical } from '../utils/typeParser.js';
 import { initialOutcomeValue } from '../utils/valueContainer.js';
 import { findInteraction } from './interactions/index.js';
 import {
@@ -27,16 +27,17 @@ import {
  *
  * @param itemDoc The QTI assessment item document
  * @param variables The current variable state (used to check for explicit MAXSCORE)
- * @returns The derived maximum score, or null if it cannot be determined or isn't finite
+ * @returns The derived maximum score, or null if it cannot be determined
+ * @throws When the maximum, declared or inferred, isn't a finite number
  */
 export function deriveMaxScore(
   itemDoc: Document,
   variables: Record<string, unknown>
 ): number | null {
   // 1. Check for explicit MAXSCORE variable
-  const explicitMax = finiteNumber(variables['MAXSCORE']);
-  if (explicitMax !== null) {
-    return explicitMax;
+  const explicitMax = variables['MAXSCORE'];
+  if (typeof explicitMax === 'number') {
+    return requireFinite(explicitMax, 'MAXSCORE');
   }
 
   // 1b. Check for normal-maximum attribute on SCORE outcome declaration
@@ -46,7 +47,14 @@ export function deriveMaxScore(
   }
 
   // 2. Infer it from the response processing rules
-  return finiteNumber(inferMaxScore(itemDoc));
+  const inferred = inferMaxScore(itemDoc);
+  return inferred === null ? null : requireFinite(inferred, 'The inferred maximum score');
+}
+
+/** The number, or throws naming what it is when it isn't finite, which JSON can't hold and no score can be scaled by */
+function requireFinite(value: number, name: string): number {
+  if (!Number.isFinite(value)) throw new Error(`${name} must be a finite number, got ${formatFloatLexical(value)}`);
+  return value;
 }
 
 /**
@@ -293,9 +301,11 @@ function isConstantExpression(expression: Element): boolean {
  * Attempt to derive maxScore from the normal-maximum attribute on the SCORE outcome declaration.
  */
 function tryDeriveFromNormalMaximum(itemDoc: Document): number | null {
+  const normalMax = parseFloatLexical(getOutcomeDeclaration(itemDoc, 'SCORE')?.getAttribute('normal-maximum') ?? '');
+  if (normalMax === null) return null;
+  requireFinite(normalMax, 'normal-maximum');
   // The spec requires it to be positive
-  const normalMax = parseNumber(getOutcomeDeclaration(itemDoc, 'SCORE')?.getAttribute('normal-maximum') ?? '');
-  return normalMax !== null && normalMax > 0 ? normalMax : null;
+  return normalMax > 0 ? normalMax : null;
 }
 
 /**

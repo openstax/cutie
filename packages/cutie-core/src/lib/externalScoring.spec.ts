@@ -49,7 +49,7 @@ describe('getExternalScoredInfo', () => {
     expect(result!.maxScore).toBe(1);
   });
 
-  test('returns null when externally scored but maxScore cannot be derived', () => {
+  test('gives no maxScore when externally scored but it cannot be derived', () => {
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
       <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0">
         <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>
@@ -60,7 +60,7 @@ describe('getExternalScoredInfo', () => {
     const doc = parser.parseFromString(xml, 'application/xml');
     const result = getExternalScoredInfo(doc, {});
 
-    expect(result).toBeNull();
+    expect(result).toEqual({ maxScore: null });
   });
 
   test('ignores external-scored on non-SCORE outcomes', () => {

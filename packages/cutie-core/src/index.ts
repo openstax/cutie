@@ -11,8 +11,9 @@ import { isTerminal, resolveDeliveryOptions } from './lib/deliveryOptions.js';
 import { deriveMaxScore } from './lib/deriveMaxScore.js';
 import { initializeState } from './lib/initializeState.js';
 import { buildPreviewDocument, serializeTemplate } from './lib/renderTemplate.js';
+import { getOutcomeDeclaration } from './lib/responseDeclarations.js';
 import { processResponse } from './lib/responseProcessing.js';
-import { buildScore } from './lib/scoreUtils.js';
+import { buildScore, requireFiniteScore } from './lib/scoreUtils.js';
 import {
   buildStimulusDocument,
   collectStimulusReferences,
@@ -44,7 +45,7 @@ import { parseQtiDocument } from './utils/dom.js';
  * @param options - Delivery options the attempt is fixed to for its life;
  *   recorded, defaults filled in, in `state.options`
  * @returns Promise resolving to initial state and sanitized template XML
- * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, or authored text that isn't a value of its type
+ * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, authored text that isn't a value of its type, or a score or maximum score that isn't a finite number
  *
  * @example
  * ```typescript
@@ -108,7 +109,8 @@ export async function resumeAttempt(
  *   manual scoring; and a ResponseValidationError when the submission names an
  *   undeclared response, gives a value in the wrong shape for its cardinality,
  *   breaks the constraints of an interaction shown, or has a key, even a NULL
- *   one, for one that isn't (a backstop to the client's own checks)
+ *   one, for one that isn't (a backstop to the client's own checks); also when the
+ *   score, the maximum or the scaled score isn't a finite number
  *
  * @example
  * ```typescript
@@ -154,7 +156,8 @@ export async function submitResponse(
  * Used after `submitResponse` returns a state with `pendingManualScoring`
  * to finalize the score (e.g., after AI or human grading). Clears the
  * `pendingManualScoring` flag and re-renders the template so that any
- * score-based feedback becomes visible.
+ * score-based feedback becomes visible. When the item's maximum score isn't
+ * known, the score is kept in `SCORE` and `state.score` stays null.
  *
  * @param score - The score awarded by the external scorer
  * @param comments - Feedback or comments from the external scorer
@@ -162,7 +165,7 @@ export async function submitResponse(
  * @param itemXml - Complete QTI v3 assessment item XML definition
  * @param processing - Optional processing options (e.g., asset resolver)
  * @returns Promise resolving to updated state and sanitized template XML
- * @throws When the item's maximum score isn't known, or the score isn't a finite number
+ * @throws When the item declares no SCORE, or the score, the maximum or the scaled score isn't a finite number
  */
 export async function setScore(
   score: number,
@@ -173,14 +176,14 @@ export async function setScore(
 ): Promise<AttemptResult> {
   const itemDoc = instantiateTemplate(parseQtiDocument(itemXml), state);
 
+  if (!getOutcomeDeclaration(itemDoc, 'SCORE')) {
+    throw new Error('The item declares no SCORE to set');
+  }
+
+  requireFiniteScore(score);
+  // With no known maximum there is no scaled score to give, only the SCORE a person set
   const maxScore = deriveMaxScore(itemDoc, state.variables);
-  if (maxScore === null) {
-    throw new Error('Cannot determine max score for item');
-  }
-  const newScore = buildScore(score, maxScore);
-  if (newScore === null) {
-    throw new Error(`Score must be a finite number, got ${score}`);
-  }
+  const newScore = maxScore === null ? null : buildScore(score, maxScore);
 
   const updatedState: AttemptState = {
     ...state,
@@ -217,7 +220,7 @@ export async function setScore(
  * @param processing - Optional processing options (e.g., asset resolver)
  * @param options - Preview options
  * @returns Promise resolving to the sanitized preview XML
- * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, or authored text that isn't a value of its type
+ * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, authored text that isn't a value of its type, or a score or maximum score that isn't a finite number
  *
  * @example
  * ```typescript
