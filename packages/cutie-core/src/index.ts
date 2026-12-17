@@ -160,6 +160,10 @@ export async function submitResponse(
  * known, the score is kept in `SCORE` and `state.score` stays null, and nothing
  * judges the item as a whole.
  *
+ * A score above the maximum score is refused, when the maximum is known. A
+ * maximum the item doesn't declare is a best guess (see `deriveMaxScore`), so
+ * items should declare MAXSCORE.
+ *
  * It is meant for a state with `pendingManualScoring`: other items with no known
  * maximum keep the verdict of their responses.
  *
@@ -169,7 +173,8 @@ export async function submitResponse(
  * @param itemXml - Complete QTI v3 assessment item XML definition
  * @param processing - Optional processing options (e.g., asset resolver)
  * @returns Promise resolving to updated state and sanitized template XML
- * @throws When the item declares no SCORE, or the score, the maximum or the scaled score isn't a finite number
+ * @throws When the item declares no SCORE, the score, the maximum or the scaled score isn't a
+ *   finite number, or the score is above the maximum score
  */
 export async function setScore(
   score: number,
@@ -184,7 +189,12 @@ export async function setScore(
     throw new Error('The item declares no SCORE to set');
   }
 
-  const newScore = scoreFor(score, deriveMaxScore(itemDoc, state.variables));
+  const maxScore = deriveMaxScore(itemDoc, state.variables);
+  const newScore = scoreFor(score, maxScore);
+  // Scores compare as they are rounded, so a score equal to the maximum is fine
+  if (newScore && newScore.raw > newScore.max) {
+    throw new Error(`The score ${score} is above the maximum score ${maxScore}`);
+  }
 
   const updatedState: AttemptState = {
     ...state,
