@@ -618,7 +618,7 @@ describe('markKeyGrades', () => {
       });
 
       test('grades nothing below the key value when another choice maps to a value that is not a number', async () => {
-        const doc = await finish(withoutScoring(choiceItem({ A: 1, B: 0.5, C: '1abc', D: 1 }, ['A'])), ['B', 'D']);
+        const doc = await finish(choiceItem({ A: 1, B: 0.5, C: '1abc', D: 1 }, ['A']), ['B', 'D']);
         expect(graded(doc, 'qti-simple-choice')).toEqual(['D:correct']);
       });
 
