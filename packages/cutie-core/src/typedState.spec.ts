@@ -23,11 +23,11 @@ const item = (declarations: string, rules: string, body = '<p><qti-text-entry-in
 
 describe('state stored as JSON', () => {
   const infinite = item(
-    `${response('float')}${outcome('SCORE', 'float')}<qti-template-declaration identifier="T" cardinality="single" base-type="float"/>
+    `${response('float')}${outcome('SCORE', 'float')}${outcome('N', 'float')}<qti-template-declaration identifier="T" cardinality="single" base-type="float"/>
      <qti-template-processing>
        ${set('template-value', 'T', base('float', 'INF'))}
        ${set('correct-response', 'RESPONSE', '<qti-variable identifier="T"/>')}
-       ${set('default-value', 'SCORE', base('float', '-INF'))}
+       ${set('default-value', 'N', base('float', '-INF'))}
      </qti-template-processing>`,
     template('match_correct'),
     '<p>T is <qti-printed-variable identifier="T"/> <qti-text-entry-interaction response-identifier="RESPONSE"/></p>'
@@ -37,10 +37,10 @@ describe('state stored as JSON', () => {
     const begun = await beginAttempt(infinite);
     expect(begun.template).toContain('T is INF');
     expect(begun.state).toMatchObject({
-      variables: { T: { base: { float: 'INF' } }, SCORE: { base: { float: '-INF' } }, numAttempts: { base: { integer: 0 } } },
+      variables: { T: { base: { float: 'INF' } }, N: { base: { float: '-INF' } }, numAttempts: { base: { integer: 0 } } },
       correctResponses: { RESPONSE: { base: { float: 'INF' } } },
-      defaultValues: { SCORE: { base: { float: '-INF' } } },
-      score: null,
+      defaultValues: { N: { base: { float: '-INF' } } },
+      score: { raw: 0, max: 1 },
     });
 
     const resumed = await resumeAttempt(stored(begun.state), infinite);

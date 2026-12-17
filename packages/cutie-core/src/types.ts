@@ -112,8 +112,11 @@ export interface AttemptState {
 
   /**
    * xAPI-compatible score for this attempt.
-   * Null if either raw score or max score cannot be determined (non-scored
-   * items) or isn't a finite number.
+   * Null when the item has no scaled score to give, because it sets no score
+   * or its maximum isn't known. That is valid, not an error: whether a person
+   * needs to score the item is signalled by `pendingManualScoring` alone.
+   * Always finite when set: a score, maximum or scaled score that isn't makes
+   * the operation throw.
    * While `pendingManualScoring` is set it reflects the outcomes before
    * external scoring (a numeric outcome with no default starts at 0) and
    * isn't final.
@@ -151,11 +154,12 @@ export interface AttemptState {
   comments?: string | null;
 
   /**
-   * Present when the item needs external scoring (e.g., human or AI grading).
-   * Contains metadata for the scorer to use. Cleared by `setScore()`;
-   * `score` isn't final until then.
+   * Present when the item needs external scoring (e.g., human or AI grading):
+   * its SCORE is `external-scored="human"`. Contains metadata for the scorer to
+   * use, the item's maximum score, or null when it isn't known. Cleared by
+   * `setScore()`; `score` isn't final until then.
    */
-  pendingManualScoring?: { maxScore: number };
+  pendingManualScoring?: { maxScore: number | null };
 
   /**
    * The delivery options this attempt began under, defaults filled in.

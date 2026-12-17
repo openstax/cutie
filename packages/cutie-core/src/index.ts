@@ -13,7 +13,7 @@ import { initializeState } from './lib/initializeState.js';
 import { buildPreviewDocument, serializeTemplate } from './lib/renderTemplate.js';
 import { processResponse } from './lib/responseProcessing.js';
 import { decodeState, encodeState, type RuntimeState } from './lib/runtimeState.js';
-import { buildScore } from './lib/scoreUtils.js';
+import { buildScore, requireFiniteScore } from './lib/scoreUtils.js';
 import {
   buildStimulusDocument,
   collectStimulusReferences,
@@ -45,7 +45,7 @@ import { parseQtiDocument } from './utils/dom.js';
  * @param options - Delivery options the attempt is fixed to for its life;
  *   recorded, defaults filled in, in `state.options`
  * @returns Promise resolving to initial state and sanitized template XML
- * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, authored text that isn't a value of its type, processing that sets an undeclared variable, or template processing that gives one a value of another type or cardinality
+ * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, authored text that isn't a value of its type, processing that sets an undeclared variable, template processing that gives one a value of another type or cardinality, or a score or maximum score that isn't a finite number
  *
  * @example
  * ```typescript
@@ -123,7 +123,8 @@ export async function resumeAttempt(
  *   breaks the constraints of an interaction shown, or has a key, even a NULL
  *   one, for one that isn't (a backstop to the client's own checks). Also when
  *   processing gives a variable a value of another type or cardinality, or the
- *   state doesn't fit the item.
+ *   state doesn't fit the item; or the score, the maximum or the scaled score
+ *   isn't a finite number.
  *
  * @example
  * ```typescript
@@ -172,7 +173,8 @@ export async function submitResponse(
  * Used after `submitResponse` returns a state with `pendingManualScoring`
  * to finalize the score (e.g., after AI or human grading). Clears the
  * `pendingManualScoring` flag and re-renders the template so that any
- * score-based feedback becomes visible.
+ * score-based feedback becomes visible. When the item's maximum score isn't
+ * known, the score is kept in `SCORE` and `state.score` stays null.
  *
  * @param score - The score awarded by the external scorer
  * @param comments - Feedback or comments from the external scorer
@@ -180,9 +182,9 @@ export async function submitResponse(
  * @param itemXml - Complete QTI v3 assessment item XML definition
  * @param processing - Optional processing options (e.g., asset resolver)
  * @returns Promise resolving to updated state and sanitized template XML
- * @throws When the item's maximum score isn't known, the score isn't a finite
- *   number, or the item's SCORE can't hold it: it isn't declared, or is an integer
- *   and the score isn't (SCORE "MUST be a float", QTI 3 Information Model §2.2.2.3)
+ * @throws When the item's SCORE can't hold the score: it isn't declared, or is an
+ *   integer and the score isn't (SCORE "MUST be a float", QTI 3 Information Model
+ *   §2.2.2.3); or the score, the maximum or the scaled score isn't a finite number
  */
 export async function setScore(
   score: number,
@@ -193,14 +195,10 @@ export async function setScore(
 ): Promise<AttemptResult> {
   const { current, itemDoc } = openAttempt(state, itemXml);
 
+  requireFiniteScore(score);
+  // With no known maximum there is no scaled score to give, only the SCORE a person set
   const maxScore = deriveMaxScore(itemDoc, current.variables);
-  if (maxScore === null) {
-    throw new Error('Cannot determine max score for item');
-  }
-  const newScore = buildScore(score, maxScore);
-  if (newScore === null) {
-    throw new Error(`Score must be a finite number, got ${score}`);
-  }
+  const newScore = maxScore === null ? null : buildScore(score, maxScore);
 
   const updatedState: RuntimeState = {
     ...current,
@@ -237,7 +235,7 @@ export async function setScore(
  * @param processing - Optional processing options (e.g., asset resolver)
  * @param options - Preview options
  * @returns Promise resolving to the sanitized preview XML
- * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, authored text that isn't a value of its type, processing that sets an undeclared variable, or template processing that gives one a value of another type or cardinality
+ * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, authored text that isn't a value of its type, processing that sets an undeclared variable, template processing that gives one a value of another type or cardinality, or a score or maximum score that isn't a finite number
  *
  * @example
  * ```typescript

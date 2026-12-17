@@ -43,8 +43,11 @@ declare the same variables with the same types. It contains:
 - Opaque `variables` object managed by QTI processing (host application doesn't interpret)
 - Standardized `completionStatus` field: `completed` once the attempt is terminal. No further submissions are
   taken, except that a response awaiting manual scoring (`pendingManualScoring`) can still be resubmitted
-- `score`, the xAPI-style score of the attempt (the last try's, with [multiple tries](#multiple-tries)), or `null` when
-  it isn't known or isn't a finite number
+- `score`, the xAPI-style score of the attempt (the last try's, with [multiple tries](#multiple-tries)). It is `null`
+  when the item has no scaled score to give, because it sets no score or its maximum isn't known. That is valid, not an
+  error. A score, maximum or scaled score that isn't a finite number makes the operation throw instead.
+- `pendingManualScoring`, set when the item's `SCORE` is `external-scored="human"`, holds its `maxScore`, or `null` when
+  that isn't known. It is the only signal that a person needs to score the item, and `setScore` clears it
 - `options`, the [delivery options](#delivery-extensions) the attempt began under, and the
   [tries](#multiple-tries) counts `triesAllowed`, `triesUsed` and `triesRemaining`
 - `correctResponses` and `defaultValues`, the values template processing set with `qti-set-correct-response`

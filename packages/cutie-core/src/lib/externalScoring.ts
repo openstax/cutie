@@ -4,7 +4,8 @@ import { deriveMaxScore } from './deriveMaxScore.js';
  * Information about an externally-scored item.
  */
 export interface ExternalScoredInfo {
-  maxScore: number;
+  /** What the item can score, or null when it isn't known */
+  maxScore: number | null;
 }
 
 /**
@@ -31,11 +32,12 @@ export function isExternallyScored(itemDoc: Document): boolean {
 
 /**
  * Checks whether an item is externally scored (see isExternallyScored) and,
- * if so, what it can score.
+ * if so, what it can score, when that is known.
  *
  * @param itemDoc - Parsed QTI assessment item XML document
  * @param variables - The current variable state (passed through to deriveMaxScore)
- * @returns Object with maxScore if externally scored, or null if not
+ * @returns Object with maxScore (null when not known) if externally scored, or null if not
+ * @throws When the maximum score isn't a finite number (see deriveMaxScore)
  */
 export function getExternalScoredInfo(
   itemDoc: Document,
@@ -43,6 +45,5 @@ export function getExternalScoredInfo(
 ): ExternalScoredInfo | null {
   if (!isExternallyScored(itemDoc)) return null;
 
-  const maxScore = deriveMaxScore(itemDoc, variables);
-  return maxScore === null ? null : { maxScore };
+  return { maxScore: deriveMaxScore(itemDoc, variables) };
 }
