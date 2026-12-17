@@ -6,6 +6,7 @@ import { CutieItemView } from './CutieItemView';
 import type { CutieItemHandle } from './CutieItemView';
 import { isEffectivelyEmptyTemplate } from './utils/qtiUtils';
 import { TopicScores } from './TopicScores';
+import type { QuestionResult } from './utils/ai';
 import { DeliveryOptionsPanel } from './DeliveryOptionsPanel';
 import { EmptyState } from './EmptyState';
 import { SidebarLayout } from './SidebarLayout';
@@ -21,11 +22,11 @@ interface QuizModeProps {
   isLoadingNext: boolean;
   history: {
     topic: string;
-    questions: { result: 'correct' | 'incorrect' | 'partial-credit' }[];
+    questions: { result: QuestionResult }[];
   }[];
   currentQuiz: {
     topic: string;
-    questions: { result?: 'correct' | 'incorrect' | 'partial-credit' }[];
+    questions: { result?: QuestionResult }[];
   } | null;
 }
 

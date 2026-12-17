@@ -13,7 +13,7 @@ import { initializeState } from './lib/initializeState.js';
 import { buildPreviewDocument, serializeTemplate } from './lib/renderTemplate.js';
 import { getOutcomeDeclaration } from './lib/responseDeclarations.js';
 import { processResponse } from './lib/responseProcessing.js';
-import { buildScore, requireFiniteScore } from './lib/scoreUtils.js';
+import { scoreFor } from './lib/scoreUtils.js';
 import {
   buildStimulusDocument,
   collectStimulusReferences,
@@ -160,7 +160,11 @@ export async function submitResponse(
  * to finalize the score (e.g., after AI or human grading). Clears the
  * `pendingManualScoring` flag and re-renders the template so that any
  * score-based feedback becomes visible. When the item's maximum score isn't
- * known, the score is kept in `SCORE` and `state.score` stays null.
+ * known, the score is kept in `SCORE` and `state.score` stays null, and nothing
+ * judges the item as a whole.
+ *
+ * It is meant for a state with `pendingManualScoring`: other items with no known
+ * maximum keep the verdict of their responses.
  *
  * @param score - The score awarded by the external scorer
  * @param comments - Feedback or comments from the external scorer
@@ -183,10 +187,7 @@ export async function setScore(
     throw new Error('The item declares no SCORE to set');
   }
 
-  requireFiniteScore(score);
-  // With no known maximum there is no scaled score to give, only the SCORE a person set
-  const maxScore = deriveMaxScore(itemDoc, state.variables);
-  const newScore = maxScore === null ? null : buildScore(score, maxScore);
+  const newScore = scoreFor(score, deriveMaxScore(itemDoc, state.variables));
 
   const updatedState: AttemptState = {
     ...state,
