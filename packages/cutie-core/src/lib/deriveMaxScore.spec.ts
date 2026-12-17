@@ -82,9 +82,19 @@ describe('deriveMaxScore', () => {
       </qti-assessment-item>
     `, 'text/xml');
 
-    test('ignores a MAXSCORE that is not a finite number', () => {
-      expect(deriveMaxScore(scoreItem('3'), { MAXSCORE: NaN })).toBe(3);
-      expect(deriveMaxScore(scoreItem('3'), { MAXSCORE: Infinity })).toBe(3);
+    test('throws for a MAXSCORE that is not a finite number', () => {
+      expect(() => deriveMaxScore(scoreItem('3'), { MAXSCORE: NaN })).toThrow('MAXSCORE must be a finite number, got NaN');
+      expect(() => deriveMaxScore(scoreItem('3'), { MAXSCORE: Infinity })).toThrow('MAXSCORE must be a finite number, got INF');
+    });
+
+    test('falls through a MAXSCORE that is NULL', () => {
+      expect(deriveMaxScore(scoreItem('3'), { MAXSCORE: null })).toBe(3);
+      expect(deriveMaxScore(scoreItem('3'), {})).toBe(3);
+    });
+
+    test('throws for a normal-maximum that is not a finite number', () => {
+      expect(() => deriveMaxScore(scoreItem('INF'), {})).toThrow('normal-maximum must be a finite number, got INF');
+      expect(() => deriveMaxScore(scoreItem('NaN'), {})).toThrow('normal-maximum must be a finite number, got NaN');
     });
 
     test('ignores a normal-maximum that is not positive', () => {

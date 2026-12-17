@@ -83,7 +83,7 @@ describe('resumeAttempt reproduces every result across the example items', () =>
     }
 
     if (result.state.pendingManualScoring) {
-      result = await setScore(result.state.pendingManualScoring.maxScore, 'Scored', result.state, item);
+      result = await setScore(result.state.pendingManualScoring.maxScore ?? 1, 'Scored', result.state, item);
       await expectResumable(result, item);
     }
   });

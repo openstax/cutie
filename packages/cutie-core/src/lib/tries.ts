@@ -1,6 +1,7 @@
 import { AttemptState } from '../types.js';
 import { isAdaptive } from './adaptive.js';
 import { evaluateResponse, ResponseEvaluation } from './evaluateResponses.js';
+import { isExternallyScored } from './externalScoring.js';
 import { resetOutcomeVariables } from './initializeState.js';
 import { shownItem } from './visibility.js';
 
@@ -63,7 +64,9 @@ function continueTry(priorState: AttemptState, processedState: AttemptState): At
  * known, otherwise by the verdicts of the responses collected by the
  * interactions shown, counting any in withheld feedback (see evaluateResponse).
  * A try is only correct when every one of those responses was judged correct.
- * Null when neither can judge it.
+ * Null when neither can judge it: nor can the responses when a person scores
+ * the item and its maximum isn't known, since they don't say what the person
+ * gave points for.
  */
 export function evaluateTry(itemDoc: Document, state: AttemptState): ResponseEvaluation | null {
   if (state.score) {
@@ -72,6 +75,7 @@ export function evaluateTry(itemDoc: Document, state: AttemptState): ResponseEva
     if (raw >= max) return 'correct';
     return raw <= 0 ? 'incorrect' : 'partial';
   }
+  if (isExternallyScored(itemDoc)) return null;
 
   const evaluations = shownResponseIdentifiers(itemDoc, state).map((identifier) =>
     evaluateResponse(itemDoc, identifier, state.variables)
