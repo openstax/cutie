@@ -149,16 +149,19 @@ describe('a score, maximum or scaled score that is not finite', () => {
     };
     const matchCorrect = '<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>';
 
+    // The score for the right answer A and the wrong answer B
+    const matchCorrectScores = [{ raw: 1, min: 0, max: 1, scaled: 1 }, { raw: 0, min: 0, max: 1, scaled: 0 }];
     test.each([
-      ['a SCORE set by a condition', item(mapped(), matched('SCORE', '0'), choices)],
-      ['no SCORE', item(response('identifier', correct + mapping('0', 'INF')), '', choices)],
-      ['a mapping that only feeds another outcome', item(mapped() + outcome('X', 'float'), processing(set('outcome-value', 'X', map)), choices)],
-      ['the match_correct template', item(mapped(), matchCorrect, choices)],
-      ['the match_correct template and a default that isn\'t a number', item(mapped('', '0'), matchCorrect, choices)],
-    ])('%s begins and completes, with no score where no maximum is known', async (_, xml) => {
-      for (const choice of ['A', 'B']) {
+      ['a SCORE set by a condition', item(mapped(), matched('SCORE', '0'), choices), [null, null]],
+      ['no SCORE', item(response('identifier', correct + mapping('0', 'INF')), '', choices), [null, null]],
+      ['a mapping that only feeds another outcome', item(mapped() + outcome('X', 'float'), processing(set('outcome-value', 'X', map)), choices), [null, null]],
+      ['the match_correct template', item(mapped(), matchCorrect, choices), matchCorrectScores],
+      ['the match_correct template and a default that isn\'t a number', item(mapped('', '0'), matchCorrect, choices), matchCorrectScores],
+    ])('%s begins and completes, with the score the item gives', async (_, xml, scores) => {
+      for (const [index, choice] of ['A', 'B'].entries()) {
         const { state } = await submitChoice(xml, choice);
         expect(state.completionStatus).toBe('completed');
+        expect(state.score).toEqual(scores[index]);
         expect(state.pendingManualScoring).toBeUndefined();
       }
     });
