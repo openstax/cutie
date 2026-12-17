@@ -7,7 +7,7 @@
 
 import type { TypedValue } from '../types.js';
 import { isNullValue } from './nullValue.js';
-import { formatFloatLexical, parseFloatLexical, parseLexical, toValueList, xmlTokens } from './typeParser.js';
+import { formatFloatLexical, parseFloatLexical, parseInteger, parseLexical, toValueList, xmlTokens } from './typeParser.js';
 
 /** The cardinality and base type a variable is declared with; a record has no base type */
 export interface VariableType {
@@ -40,7 +40,7 @@ const BASE_TYPES = new Map<string | null, BaseTypeFormat>([
   ['uri', { plain: 'string', encode: asIs, decode: decodeText('uri') }],
   ['pair', { plain: 'string', encode: (value) => String(value).split(' '), decode: decodePair('pair') }],
   ['directedPair', { plain: 'string', encode: (value) => String(value).split(' '), decode: decodePair('directedPair') }],
-  ['point', { plain: 'string', encode: (value) => String(value).split(' ').map(Number), decode: decodePoint }],
+  ['point', { plain: 'string', encode: (value) => String(value).split(' ').map((part) => parseInteger(part)), decode: decodePoint }],
 ]);
 
 /**

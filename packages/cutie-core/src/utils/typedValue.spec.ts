@@ -180,6 +180,10 @@ describe('what is refused', () => {
   test.each<[string, string, unknown]>([
     ['single', 'integer', 2.5],
     ['single', 'integer', NaN],
+    ['single', 'point', 'A B'],
+    ['single', 'point', '10 '],
+    ['single', 'point', ' 10'],
+    ['single', 'point', '0x10 1'],
     ['single', 'file', 'text'],
     ['multiple', 'identifier', 'A'],
     ['multiple', 'float', 5],
