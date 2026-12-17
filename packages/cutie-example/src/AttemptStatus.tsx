@@ -2,7 +2,8 @@ import type { AttemptState } from '@openstax/cutie-core';
 
 /**
  * The learner-facing status of an attempt: tries remaining while it is in
- * progress, and the score once it is completed and not awaiting manual scoring.
+ * progress, and once it is completed and not awaiting manual scoring, its score
+ * if it has one and the scorer's comments if there are any.
  */
 export function AttemptStatus({ attemptState }: { attemptState: AttemptState | null }) {
   return (
@@ -13,9 +14,9 @@ export function AttemptStatus({ attemptState }: { attemptState: AttemptState | n
           Try {attemptState.triesUsed + 1} of {attemptState.triesAllowed}
         </div>
       )}
-      {attemptState?.completionStatus === 'completed' && attemptState.score && !attemptState.pendingManualScoring && (
+      {attemptState?.completionStatus === 'completed' && !attemptState.pendingManualScoring && (attemptState.score || attemptState.comments) && (
         <div className="score-display">
-          <span>Score: {attemptState.score.raw} / {attemptState.score.max}</span>
+          {attemptState.score && <span>Score: {attemptState.score.raw} / {attemptState.score.max}</span>}
           {attemptState.comments && (
             <div className="scoring-rationale">
               <strong>Scoring Rationale:</strong> {attemptState.comments}

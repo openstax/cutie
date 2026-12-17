@@ -192,6 +192,26 @@ alongside `maxChoices` and `selectable` (`lib/interactions/<x>.ts`), not in
 `deriveMaxScore.ts`. Never bound it by the correct response's mapped value,
 which is a reference for full credit, not a maximum.
 
+## `setScore` doesn't keep the scaled score in range
+
+**Files:** `packages/cutie-core/src/lib/scoreUtils.ts` (`buildScore`) and
+`packages/cutie-core/src/index.ts` (`setScore`)
+
+**Spec:** xAPI's `scaled` is between -1 and 1, and `raw` between `min` and `max`.
+QTI 3 truncates the normalized score to [-1.0, 1.0] (§4.5.7). `Score` is
+documented as xAPI-compatible.
+
+**Issue:** `setScore` accepts any finite score. With `normal-maximum="2"`,
+`setScore(3)` gives `raw: 3` and `scaled: 1.5`, and `setScore(-5)` gives `raw: -5`
+and `scaled: -2.5`.
+
+**Impact:** a host gets a score outside the range the type promises. The AI
+scorer in the example app limits its score to the maximum, but nothing in core
+does.
+
+**Suggested fix:** undecided: truncate `scaled` to [-1, 1], or refuse a score
+above the maximum or below 0.
+
 ## A full-credit answer can fall just short of its full-credit value
 
 **Issue:** `mapResponse` (`packages/cutie-core/src/lib/responseDeclarations.ts`)

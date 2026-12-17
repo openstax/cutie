@@ -155,9 +155,12 @@ ${topic}
 `, quizResponse);
 };
 
+/** How a learner did on a question. Unscored: it has no score to judge by, such as a person's scoring that gave no maximum. */
+export type QuestionResult = 'correct' | 'incorrect' | 'partial-credit' | 'unscored';
+
 export const continueQuiz = (
   topic: string,
-  history: {topic: string; questions: {description: string; result: 'correct' | 'incorrect' | 'partial-credit' | 'pending'}[]}[],
+  history: {topic: string; questions: {description: string; result: QuestionResult | 'pending'}[]}[],
   modelId: number = DEFAULT_MODEL_ID
 ) => {
   const formattedHistory = history.slice(-3).map(quiz => `## ${quiz.topic}

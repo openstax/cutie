@@ -1,13 +1,14 @@
 import './TopicScores.css';
+import type { QuestionResult } from './utils/ai';
 
 interface TopicScoresProps {
   history: {
     topic: string;
-    questions: { result: 'correct' | 'incorrect' | 'partial-credit' }[];
+    questions: { result: QuestionResult }[];
   }[];
   currentQuiz: {
     topic: string;
-    questions: { result?: 'correct' | 'incorrect' | 'partial-credit' }[];
+    questions: { result?: QuestionResult }[];
   } | null;
 }
 
@@ -30,7 +31,8 @@ function buildRows(
     for (const q of quiz.questions) {
       if (q.result === 'correct') row.correct++;
       else if (q.result === 'partial-credit') row.partial++;
-      else row.incorrect++;
+      else if (q.result === 'incorrect') row.incorrect++;
+      // unscored: counted in total but not in any bucket
     }
     rows.push(row);
   }

@@ -1,5 +1,5 @@
 import type { Score } from '../types.js';
-import { formatFloatLexical } from '../utils/typeParser.js';
+import { requireFinite } from '../utils/typeParser.js';
 import { deriveMaxScore } from './deriveMaxScore.js';
 
 /**
@@ -12,27 +12,31 @@ export function roundScore(score: number): number {
   return Number(score.toPrecision(12));
 }
 
-/** The score, or throws when it isn't a finite number, which JSON can't hold and no scaled score can come from */
-export function requireFiniteScore(score: number): number {
-  if (!Number.isFinite(score)) throw new Error(`Score must be a finite number, got ${formatFloatLexical(score)}`);
-  return score;
-}
-
 /**
  * Builds an xAPI-compatible Score object from raw score and max score values.
  * Raw, max and scaled are rounded (see roundScore), so a full score scales to exactly 1.
  *
- * @param raw - The raw score achieved
- * @param max - The maximum possible score, finite (see deriveMaxScore)
+ * @param raw - The raw score achieved, finite
+ * @param max - The maximum possible score, finite
  * @returns A Score object with raw, min, max, and scaled values
- * @throws When the raw score or the scaled score isn't a finite number
+ * @throws When the scaled score isn't a finite number
  */
 export function buildScore(raw: number, max: number): Score {
-  const rawScore = roundScore(requireFiniteScore(raw));
+  const rawScore = roundScore(raw);
   const maxScore = roundScore(max);
-  const scaled = maxScore > 0 ? roundScore(rawScore / maxScore) : 0;
-  if (!Number.isFinite(scaled)) throw new Error(`The scaled score must be a finite number, got ${formatFloatLexical(scaled)}`);
+  const scaled = requireFinite(maxScore > 0 ? roundScore(rawScore / maxScore) : 0, 'The scaled score');
   return { raw: rawScore, min: 0, max: maxScore, scaled };
+}
+
+/**
+ * The Score for a raw score and the item's maximum, which may not be known:
+ * with no maximum there is no scaled score to give, so null.
+ *
+ * @throws When the raw score or the scaled score isn't a finite number
+ */
+export function scoreFor(raw: number, max: number | null): Score | null {
+  requireFinite(raw, 'SCORE');
+  return max === null ? null : buildScore(raw, max);
 }
 
 /**
@@ -45,7 +49,7 @@ export function buildScore(raw: number, max: number): Score {
  * @param variables - The current variable state
  * @param itemDoc - The QTI assessment item document
  * @returns A Score object or null if score cannot be determined
- * @throws When the score, the maximum or the scaled score isn't a finite number
+ * @throws When the score, the maximum or the scaled score isn't a finite number, whether or not the others are known
  */
 export function extractStandardOutcomes(
   variables: Record<string, unknown>,
@@ -59,10 +63,5 @@ export function extractStandardOutcomes(
   // no SCORE skips the rest
   const maxScore = deriveMaxScore(itemDoc, variables);
 
-  // Return null if either value cannot be determined
-  if (rawScore === null || maxScore === null) {
-    return null;
-  }
-
-  return buildScore(rawScore, maxScore);
+  return rawScore === null ? null : scoreFor(rawScore, maxScore);
 }

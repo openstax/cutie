@@ -12,7 +12,7 @@ import { GenerateDialog } from './GenerateDialog';
 import { Tabs, TabList, TabPanel } from './Tabs';
 import { Toast } from './Toast';
 import { beginQuiz, continueQuiz, DEFAULT_FAST_MODEL_ID, generateQtiItem, scoreExternalResponse } from './utils/ai';
-import type { QuizResponse, InteractionType } from './utils/ai';
+import type { InteractionType, QuestionResult, QuizResponse } from './utils/ai';
 import { shouldRenewToken } from './utils/auth';
 import { loadDeliveryOptions, saveDeliveryOptions } from './utils/deliveryOptions';
 import type { ResolvedDeliveryOptions } from './utils/deliveryOptions';
@@ -26,7 +26,7 @@ interface QuizQuestion {
   description: string;
   interactions: InteractionType[];
   xml?: string;
-  result?: 'correct' | 'incorrect' | 'partial-credit';
+  result?: QuestionResult;
 }
 
 interface QuizState {
@@ -38,7 +38,7 @@ interface QuizState {
   currentQuestionIndex: number;
   history: {
     topic: string;
-    questions: { description: string; result: 'correct' | 'incorrect' | 'partial-credit' }[];
+    questions: { description: string; result: QuestionResult }[];
   }[];
   isActive: boolean;
   modelId: number;
@@ -63,8 +63,8 @@ interface PrefetchedContent {
   };
 }
 
-const determineResult = (state: AttemptState): 'correct' | 'incorrect' | 'partial-credit' => {
-  if (state.score === null) return 'incorrect';
+const determineResult = (state: AttemptState): QuestionResult => {
+  if (state.score === null) return 'unscored';
   if (state.score.raw === state.score.max) return 'correct';
   if (state.score.raw === 0) return 'incorrect';
   return 'partial-credit';
@@ -307,7 +307,7 @@ export function App() {
           topic: quiz.topic,
           questions: quiz.questions.map(q => ({
             description: q.description,
-            result: ('result' in q ? q.result : 'pending') as 'correct' | 'incorrect' | 'partial-credit' | 'pending',
+            result: ('result' in q ? q.result : 'pending') as QuestionResult | 'pending',
           })),
         }
       ];
