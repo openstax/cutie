@@ -153,9 +153,10 @@ function disallowedPairViolations(sources: Element[], targets: Target[], pairs: 
 }
 
 /**
- * The texts of a response that its text constraints are checked on: its strings,
- * one empty string for NULL, and none for a value that isn't text. A number has
- * lost the text the learner typed, so only the client can check that text.
+ * The strings of a response that its length constraints are checked on: one
+ * empty string for NULL, and none for a number. A number's length isn't
+ * checked: the data-max-characters and data-min-characters attributes are
+ * Cutie's, and the character count of a number is the learner's formatting.
  */
 export function textsToCheck(response: unknown): string[] {
   const values = toValueList(response);
@@ -167,4 +168,17 @@ export function patternMaskViolations(interaction: Element, value: string): Cons
   const patternMask = interaction.getAttribute('pattern-mask');
   if (!patternMask || matchesXmlSchemaPattern(patternMask, value)) return [];
   return [{ constraint: 'pattern-mask', message: `Value does not match pattern "${patternMask}"` }];
+}
+
+/**
+ * The pattern-mask violations of a response's texts, one empty string for NULL.
+ * The mask applies to the text of any base type ("the candidate's response must
+ * match in order to be considered valid", QTI 3 Information Model §5.162.5,
+ * §5.48.4), so a number is checked on the text it was submitted as. A number
+ * submitted as a JSON number has no text, so it's checked on its canonical
+ * lexical text: a rule that doesn't depend on how a host would have written it.
+ */
+export function patternMaskViolationsOfTexts(interaction: Element, response: unknown, texts: string[]): ConstraintViolation[] {
+  const toCheck = toValueList(response).length > 0 ? texts : [''];
+  return toCheck.flatMap((text) => patternMaskViolations(interaction, text));
 }

@@ -1,5 +1,5 @@
 import { toValueList } from '../../utils/typeParser.js';
-import { type ConstraintViolation, patternMaskViolations, textsToCheck } from '../interactionHelpers/constraints.js';
+import { type ConstraintViolation, patternMaskViolationsOfTexts, textsToCheck } from '../interactionHelpers/constraints.js';
 import { isFormulaResponse } from '../responseDeclarations.js';
 import type { InteractionHooks } from './types.js';
 
@@ -12,7 +12,7 @@ export const extendedTextInteraction: InteractionHooks = {
   validate,
 };
 
-function validate(interaction: Element, response: unknown): ConstraintViolation[] {
+function validate(interaction: Element, response: unknown, texts: string[]): ConstraintViolation[] {
   const violations: ConstraintViolation[] = [];
   const isXhtml = interaction.getAttribute('format') === 'xhtml';
   // For xhtml format, strip HTML tags before checking length
@@ -47,10 +47,10 @@ function validate(interaction: Element, response: unknown): ConstraintViolation[
         message: `Expected at most ${maxChars} character(s), got ${length}`,
       });
     }
-
-    // Skip pattern-mask for xhtml: a regex on HTML is meaningless
-    if (!isXhtml) violations.push(...patternMaskViolations(interaction, text));
   });
+
+  // Skip pattern-mask for xhtml: a regex on HTML is meaningless
+  if (!isXhtml) violations.push(...patternMaskViolationsOfTexts(interaction, response, texts));
 
   return violations;
 }

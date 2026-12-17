@@ -865,10 +865,10 @@ describe('a numeric text entry', () => {
   });
 
   it.each([
-    ['integer', '150', 150],
-    ['integer', '150.0', 150],
-    ['integer', '1e3', 1000],
-    ['float', '1.50', 1.5],
+    ['integer', '150', '150'],
+    ['integer', '150.0', '150'],
+    ['integer', '1e3', '1000'],
+    ['float', '1.50', '1.50'],
   ])('submits a %s typed as %s', (baseType, text, value) => {
     const { itemState, type } = render(baseType);
     type(text);
@@ -907,7 +907,7 @@ describe('a numeric text entry', () => {
     const { itemState, indicator, type } = render('float', 'pattern-mask="[0-9]+\\.[0-9]{2}" data-patternmask-message="Two decimal places"');
     expect(indicator.hidden).toBe(false);
     type('1.50');
-    expect(itemState.collectAll()).toMatchObject({ responses: { R1: { base: { float: 1.5 } } }, valid: true });
+    expect(itemState.collectAll()).toMatchObject({ responses: { R1: { base: { float: '1.50' } } }, valid: true });
 
     type('1.5');
     expect(itemState.collectAll().valid).toBe(false);

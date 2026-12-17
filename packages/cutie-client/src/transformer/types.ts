@@ -44,8 +44,9 @@ export type ResponseChangeListener = (responses: ResponseData) => void;
  * TypedValue
  */
 export interface BaseTypeValues {
-  integer: number;
-  float: number;
+  /** The text the learner entered, in XSD lexical form (see typedResponse) */
+  integer: string;
+  float: string;
   string: string;
   identifier: string;
   pair: [string, string];
@@ -55,7 +56,7 @@ export interface BaseTypeValues {
 /**
  * A response's value with its type, the form cutie-core takes: `base` for
  * single cardinality, `list` for multiple and ordered, each holding the value
- * under its base type, such as `{ base: { float: 2.5 } }` or
+ * under its base type, such as `{ base: { float: "2.5" } }` or
  * `{ list: { identifier: ['A', 'B'] } }`. null is NULL, the only value
  * interactions give a record response.
  *

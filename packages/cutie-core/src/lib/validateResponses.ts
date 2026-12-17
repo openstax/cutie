@@ -1,5 +1,6 @@
 import type { AttemptState, ResponseData } from '../types.js';
-import { decodeValue, TypedValueError } from '../utils/typedValue.js';
+import { toValueList } from '../utils/typeParser.js';
+import { decodeValue, submittedNumberTexts, TypedValueError } from '../utils/typedValue.js';
 import { interactionsIn } from './interactions/index.js';
 import { getResponseDeclaration } from './responseDeclarations.js';
 import { getVariableType } from './variableTypes.js';
@@ -63,7 +64,11 @@ export function readSubmission(
   for (const { interaction, hooks, responseIdentifier } of interactionsIn(shownDoc)) {
     if (!hooks.validate || misfits.has(responseIdentifier)) continue;
 
-    for (const violation of hooks.validate(interaction, responses[responseIdentifier])) {
+    const response = responses[responseIdentifier];
+    const type = getVariableType(itemDoc, responseIdentifier);
+    const texts = submittedNumberTexts(submission[responseIdentifier], type)
+      ?? toValueList(response).filter((value): value is string => typeof value === 'string');
+    for (const violation of hooks.validate(interaction, response, texts)) {
       errors.push({ responseIdentifier, ...violation });
     }
   }

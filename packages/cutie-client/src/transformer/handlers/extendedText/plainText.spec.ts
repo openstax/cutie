@@ -1673,7 +1673,7 @@ describe('an extended text bound to a numeric response', () => {
     expect(constraint.textContent).toBe('Enter a number.');
 
     textarea.value = ' 9.8 ';
-    expect(itemState.collectAll()).toMatchObject({ responses: { R1: { base: { float: 9.8 } } }, valid: true });
+    expect(itemState.collectAll()).toMatchObject({ responses: { R1: { base: { float: '9.8' } } }, valid: true });
     expect(textarea.hasAttribute('aria-invalid')).toBe(false);
   });
 

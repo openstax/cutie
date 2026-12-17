@@ -51,8 +51,14 @@ describe('typedResponse', () => {
     ['identifier', 'A', 'A'],
     ['directedPair', 'A G1', ['A', 'G1']],
     ['pair', 'A B', ['A', 'B']],
-    ['integer', '-12', -12],
-    ['float', '2.50', 2.5],
+    ['integer', '-12', '-12'],
+    ['integer', '+007', '+007'],
+    ['integer', '150.0', '150'],
+    ['integer', '1e3', '1000'],
+    ['integer', '1e21', '1000000000000000000000'],
+    ['float', '2.50', '2.50'],
+    ['float', '1e3', '1e3'],
+    ['float', '.5', '.5'],
   ])('types a value as %s', (baseType, text, value) => {
     expect(typedResponse(declare('', baseType), 'R1', [text])).toEqual({ base: { [baseType]: value } });
     expect(typedResponse(declare('cardinality="multiple"', baseType), 'R1', [text])).toEqual({ list: { [baseType]: [value] } });
@@ -76,7 +82,7 @@ describe('typedFieldResponse', () => {
   });
 
   it('types text as the response is declared', () => {
-    expect(typedFieldResponse(declare('', 'float'), 'R1', '2.5')).toEqual({ base: { float: 2.5 } });
+    expect(typedFieldResponse(declare('', 'float'), 'R1', '2.5')).toEqual({ base: { float: '2.5' } });
     expect(typedFieldResponse(declare('', 'string'), 'R1', '9.8 m/s')).toEqual({ base: { string: '9.8 m/s' } });
   });
 

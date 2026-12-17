@@ -33,11 +33,15 @@ export type NonFinite = 'INF' | '-INF' | 'NaN';
  * How a value of each QTI base type is written in a TypedValue. A duration
  * is ISO 8601 text without years, months or weeks, such as `PT90.5S`, unless it isn't
  * finite. File values aren't supported.
+ *
+ * An integer or float is a JSON number or its text in XSD lexical form, such as
+ * `"2.50"`: the text a learner entered, which core checks a `pattern-mask` against.
+ * Text is the only way to write INF, -INF and NaN.
  */
 export interface BaseTypeValues {
   boolean: boolean;
-  integer: number | Exclude<NonFinite, 'NaN'>;
-  float: number | NonFinite;
+  integer: number | string;
+  float: number | string;
   duration: string;
   string: string;
   identifier: string;
