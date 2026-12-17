@@ -913,4 +913,15 @@ describe('a numeric text entry', () => {
     expect(itemState.collectAll().valid).toBe(false);
     expect(indicator.title).toBe('Two decimal places');
   });
+
+  // cutie-core checks the mask against the text submitted, so the client does too
+  it.each([
+    ['150.0', '[0-9]{1,4}', true],
+    ['1e3', '[0-9]{1,4}', true],
+    ['150.0', '[0-9]+\\.0', false],
+  ])('checks a pattern-mask against the integer submitted for %s', (text, mask, valid) => {
+    const { itemState, type } = render('integer', `pattern-mask="${mask}"`);
+    type(text);
+    expect(itemState.collectAll().valid).toBe(valid);
+  });
 });
