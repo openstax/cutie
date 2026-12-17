@@ -209,7 +209,7 @@ describe('a score, maximum or scaled score that is not finite', () => {
       await expect(setScore(1e308, '', state, xml)).rejects.toThrow('The scaled score must be a finite number');
     });
 
-    describe('a score above the maximum', () => {
+    describe('a score outside the range the maximum allows', () => {
       const withMaximum = (maximum: string | null) =>
         humanScored(maximum === null ? '' : `normal-maximum="${maximum}"`);
       const scoreWith = async (xml: string, score: number) => {
@@ -222,6 +222,7 @@ describe('a score, maximum or scaled score that is not finite', () => {
         const { state } = await submit(xml);
         const before = structuredClone(state);
         await expect(setScore(3, '', state, xml)).rejects.toThrow('The score 3 is above the maximum score 2');
+        await expect(setScore(-2.5, '', state, xml)).rejects.toThrow('The score -2.5 is below the minimum score -2');
         expect(state).toEqual(before);
       });
 
@@ -230,19 +231,29 @@ describe('a score, maximum or scaled score that is not finite', () => {
         expect((await scoreWith(withMaximum('0.3'), 0.1 + 0.2)).state.score).toMatchObject({ raw: 0.3, max: 0.3, scaled: 1 });
       });
 
-      test('is not capped when no maximum is known', async () => {
-        expect((await scoreWith(withMaximum(null), 1000)).state.variables.SCORE).toBe(1000);
+      test('is fine when negative but not below the negative of the maximum, including after rounding', async () => {
+        expect((await scoreWith(withMaximum('2'), -1)).state.score).toMatchObject({ raw: -1, max: 2, scaled: -0.5 });
+        expect((await scoreWith(withMaximum('2'), -2)).state.score).toMatchObject({ raw: -2, max: 2, scaled: -1 });
+        expect((await scoreWith(withMaximum('0.3'), -(0.1 + 0.2))).state.score).toMatchObject({ raw: -0.3, max: 0.3, scaled: -1 });
       });
 
-      test('a score of 0 is fine for a maximum of 0', async () => {
+      test('has no limits when no maximum is known', async () => {
+        expect((await scoreWith(withMaximum(null), 1000)).state.variables.SCORE).toBe(1000);
+        expect((await scoreWith(withMaximum(null), -1000)).state.variables.SCORE).toBe(-1000);
+      });
+
+      test('only 0 is fine for a maximum of 0', async () => {
         const xml = item(response('string') + outcome('SCORE', 'float', undefined, 'external-scored="human"') + outcome('MAXSCORE', 'float', '0'), '');
         expect((await scoreWith(xml, 0)).state.score).toEqual({ raw: 0, min: 0, max: 0, scaled: 0 });
         await expect(scoreWith(xml, 1)).rejects.toThrow('The score 1 is above the maximum score 0');
+        await expect(scoreWith(xml, -1)).rejects.toThrow('The score -1 is below the minimum score 0');
       });
 
       test('only limits setScore, not a SCORE response processing sets', async () => {
-        const xml = item(response('string') + outcome('SCORE', 'float') + outcome('MAXSCORE', 'float', '1'), setScoreTo('5'));
-        expect((await submit(xml)).state.score).toMatchObject({ raw: 5, max: 1 });
+        for (const raw of [5, -5]) {
+          const xml = item(response('string') + outcome('SCORE', 'float') + outcome('MAXSCORE', 'float', '1'), setScoreTo(String(raw)));
+          expect((await submit(xml)).state.score).toMatchObject({ raw, max: 1 });
+        }
       });
     });
 

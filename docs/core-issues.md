@@ -205,6 +205,21 @@ alongside `maxChoices` and `selectable` (`lib/interactions/<x>.ts`), not in
 `deriveMaxScore.ts`. Never bound it by the correct response's mapped value,
 which is a reference for full credit, not a maximum.
 
+## A negative score is below the minimum reported with it
+
+**File:** `packages/cutie-core/src/lib/scoreUtils.ts` (`buildScore`)
+
+**Spec:** a QTI 3 outcome can declare a `normal-minimum`, which may be negative
+(Information Model §4.5.8). xAPI's `raw` score is between `min` and `max`.
+
+**Cutie:** `score.min` is always 0, and `normal-minimum` is ignored. An item can
+score below 0, with a negative mapped value for example, and its `raw` is then
+below its `min`.
+
+**Suggested fix:** report the declared `normal-minimum` as `min`, leave `min` out
+when it isn't declared, and have `setScore` refuse a score below a declared
+minimum.
+
 ## A full-credit answer can fall just short of its full-credit value
 
 **Issue:** `mapResponse` (`packages/cutie-core/src/lib/responseDeclarations.ts`)
