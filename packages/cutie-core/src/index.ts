@@ -177,6 +177,10 @@ export async function submitResponse(
  * known, the score is kept in `SCORE` and `state.score` stays null, and nothing
  * judges the item as a whole.
  *
+ * A score above the maximum score is refused, when the maximum is known. A
+ * maximum the item doesn't declare is a best guess (see `deriveMaxScore`), so
+ * items should declare MAXSCORE.
+ *
  * It is meant for a state with `pendingManualScoring`: other items with no known
  * maximum keep the verdict of their responses.
  *
@@ -188,7 +192,8 @@ export async function submitResponse(
  * @returns Promise resolving to updated state and sanitized template XML
  * @throws When the item's SCORE can't hold the score: it isn't declared, or is an
  *   integer and the score isn't (SCORE "MUST be a float", QTI 3 Information Model
- *   §2.2.2.3); or the score, the maximum or the scaled score isn't a finite number
+ *   §2.2.2.3); when the score, the maximum or the scaled score isn't a finite
+ *   number; or when the score is above the maximum score
  */
 export async function setScore(
   score: number,
@@ -199,7 +204,12 @@ export async function setScore(
 ): Promise<AttemptResult> {
   const { current, itemDoc } = openAttempt(state, itemXml);
 
-  const newScore = scoreFor(score, deriveMaxScore(itemDoc, current.variables));
+  const maxScore = deriveMaxScore(itemDoc, current.variables);
+  const newScore = scoreFor(score, maxScore);
+  // Scores compare as they are rounded, so a score equal to the maximum is fine
+  if (newScore && newScore.raw > newScore.max) {
+    throw new Error(`The score ${score} is above the maximum score ${maxScore}`);
+  }
 
   const updatedState: RuntimeState = {
     ...current,
