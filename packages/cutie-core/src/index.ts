@@ -160,9 +160,10 @@ export async function submitResponse(
  * known, the score is kept in `SCORE` and `state.score` stays null, and nothing
  * judges the item as a whole.
  *
- * A score above the maximum score is refused, when the maximum is known. A
- * maximum the item doesn't declare is a best guess (see `deriveMaxScore`), so
- * items should declare MAXSCORE.
+ * When the maximum score is known, a score above it is refused, and so is one
+ * below its negative, since an xAPI scaled score is from -1 to 1. A maximum the
+ * item doesn't declare is a best guess (see `deriveMaxScore`), so items should
+ * declare MAXSCORE.
  *
  * It is meant for a state with `pendingManualScoring`: other items with no known
  * maximum keep the verdict of their responses.
@@ -174,7 +175,7 @@ export async function submitResponse(
  * @param processing - Optional processing options (e.g., asset resolver)
  * @returns Promise resolving to updated state and sanitized template XML
  * @throws When the item declares no SCORE, the score, a declared maximum or the scaled score isn't a
- *   finite number, or the score is above the maximum score
+ *   finite number, or the score is above the maximum score or below its negative
  */
 export async function setScore(
   score: number,
@@ -191,9 +192,12 @@ export async function setScore(
 
   const maxScore = deriveMaxScore(itemDoc, state.variables);
   const newScore = scoreFor(score, maxScore);
-  // Scores compare as they are rounded, so a score equal to the maximum is fine
+  // Scores compare as they are rounded, so a score equal to either limit is fine
   if (newScore && newScore.raw > newScore.max) {
     throw new Error(`The score ${score} is above the maximum score ${maxScore}`);
+  }
+  if (newScore && newScore.raw < -newScore.max) {
+    throw new Error(`The score ${score} is below the minimum score ${-newScore.max}`);
   }
 
   const updatedState: AttemptState = {
