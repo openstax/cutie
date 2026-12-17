@@ -49,7 +49,7 @@ export function scoreFor(raw: number, max: number | null): Score | null {
  * @param variables - The current variable state
  * @param itemDoc - The QTI assessment item document
  * @returns A Score object or null if score cannot be determined
- * @throws When the score, the maximum or the scaled score isn't a finite number, whether or not the others are known
+ * @throws When the score, a declared maximum or the scaled score isn't a finite number, whether or not the others are known
  */
 export function extractStandardOutcomes(
   variables: Record<string, unknown>,
