@@ -45,7 +45,7 @@ import { parseQtiDocument } from './utils/dom.js';
  * @param options - Delivery options the attempt is fixed to for its life;
  *   recorded, defaults filled in, in `state.options`
  * @returns Promise resolving to initial state and sanitized template XML
- * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, authored text that isn't a value of its type, or a score or maximum score that isn't a finite number
+ * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, authored text that isn't a value of its type, or a score or declared maximum score that isn't a finite number
  *
  * @example
  * ```typescript
@@ -110,7 +110,7 @@ export async function resumeAttempt(
  *   undeclared response, gives a value in the wrong shape for its cardinality,
  *   breaks the constraints of an interaction shown, or has a key, even a NULL
  *   one, for one that isn't (a backstop to the client's own checks); also when the
- *   score, the maximum or the scaled score isn't a finite number
+ *   score, a declared maximum or the scaled score isn't a finite number
  *
  * @example
  * ```typescript
@@ -173,7 +173,7 @@ export async function submitResponse(
  * @param itemXml - Complete QTI v3 assessment item XML definition
  * @param processing - Optional processing options (e.g., asset resolver)
  * @returns Promise resolving to updated state and sanitized template XML
- * @throws When the item declares no SCORE, the score, the maximum or the scaled score isn't a
+ * @throws When the item declares no SCORE, the score, a declared maximum or the scaled score isn't a
  *   finite number, or the score is above the maximum score
  */
 export async function setScore(
@@ -231,7 +231,7 @@ export async function setScore(
  * @param processing - Optional processing options (e.g., asset resolver)
  * @param options - Preview options
  * @returns Promise resolving to the sanitized preview XML
- * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, authored text that isn't a value of its type, or a score or maximum score that isn't a finite number
+ * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, authored text that isn't a value of its type, or a score or declared maximum score that isn't a finite number
  *
  * @example
  * ```typescript

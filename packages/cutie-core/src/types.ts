@@ -65,7 +65,7 @@ export interface AttemptState {
    * Null when the item has no scaled score to give, because it sets no score
    * or its maximum isn't known. That is valid, not an error: whether a person
    * needs to score the item is signalled by `pendingManualScoring` alone.
-   * Always finite when set: a score, maximum or scaled score that isn't makes
+   * Always finite when set: a score, declared maximum or scaled score that isn't makes
    * the operation throw.
    * While `pendingManualScoring` is set it reflects the outcomes before
    * external scoring (a numeric outcome with no default starts at 0) and
