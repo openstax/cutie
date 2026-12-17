@@ -1,13 +1,14 @@
 import './TopicScores.css';
+import type { QuestionResult } from './utils/ai';
 
 interface TopicScoresProps {
   history: {
     topic: string;
-    questions: { result: 'correct' | 'incorrect' | 'partial-credit' }[];
+    questions: { result: QuestionResult }[];
   }[];
   currentQuiz: {
     topic: string;
-    questions: { result?: 'correct' | 'incorrect' | 'partial-credit' }[];
+    questions: { result?: QuestionResult }[];
   } | null;
 }
 
@@ -19,6 +20,10 @@ interface TopicRow {
   total: number;
 }
 
+/** How many questions count towards a topic's total: all but those left unscored, which can't be judged */
+const countedQuestions = (questions: { result?: QuestionResult }[]): number =>
+  questions.filter((question) => question.result !== 'unscored').length;
+
 function buildRows(
   history: TopicScoresProps['history'],
   currentQuiz: TopicScoresProps['currentQuiz'],
@@ -26,17 +31,18 @@ function buildRows(
   const rows: TopicRow[] = [];
 
   for (const quiz of history) {
-    const row: TopicRow = { topic: quiz.topic, correct: 0, incorrect: 0, partial: 0, total: quiz.questions.length };
+    const row: TopicRow = { topic: quiz.topic, correct: 0, incorrect: 0, partial: 0, total: countedQuestions(quiz.questions) };
     for (const q of quiz.questions) {
       if (q.result === 'correct') row.correct++;
       else if (q.result === 'partial-credit') row.partial++;
-      else row.incorrect++;
+      else if (q.result === 'incorrect') row.incorrect++;
+      // unscored: left out of the total and every bucket
     }
     rows.push(row);
   }
 
   if (currentQuiz) {
-    const row: TopicRow = { topic: currentQuiz.topic, correct: 0, incorrect: 0, partial: 0, total: currentQuiz.questions.length };
+    const row: TopicRow = { topic: currentQuiz.topic, correct: 0, incorrect: 0, partial: 0, total: countedQuestions(currentQuiz.questions) };
     for (const q of currentQuiz.questions) {
       if (q.result === 'correct') row.correct++;
       else if (q.result === 'partial-credit') row.partial++;

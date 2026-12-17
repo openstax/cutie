@@ -604,13 +604,16 @@ describe('markKeyGrades', () => {
         expect(graded(doc, 'qti-simple-choice')).toEqual(['A:correct']);
       });
 
+      // Key grades never read response processing, so these items set no score
+      const withoutScoring = (xml: string) => xml.replace(mapScore(), '');
+
       test('grades nothing that maps to a value that is not a number', async () => {
-        const doc = await finish(choiceItem({ A: 1 }, ['A'], 'default-value=""'), ['A', 'B']);
+        const doc = await finish(withoutScoring(choiceItem({ A: 1 }, ['A'], 'default-value=""')), ['A', 'B']);
         expect(graded(doc, 'qti-simple-choice')).toEqual(['A:correct']);
       });
 
       test('grades only correct values when the correct value maps to INF', async () => {
-        const doc = await finish(choiceItem({ A: 'INF', B: 1 }, ['A']), ['A', 'B']);
+        const doc = await finish(withoutScoring(choiceItem({ A: 'INF', B: 1 }, ['A'])), ['A', 'B']);
         expect(graded(doc, 'qti-simple-choice')).toEqual(['A:correct']);
       });
 

@@ -11,8 +11,9 @@ import { isTerminal, resolveDeliveryOptions } from './lib/deliveryOptions.js';
 import { deriveMaxScore } from './lib/deriveMaxScore.js';
 import { initializeState } from './lib/initializeState.js';
 import { buildPreviewDocument, serializeTemplate } from './lib/renderTemplate.js';
+import { getOutcomeDeclaration } from './lib/responseDeclarations.js';
 import { processResponse } from './lib/responseProcessing.js';
-import { buildScore } from './lib/scoreUtils.js';
+import { scoreFor } from './lib/scoreUtils.js';
 import {
   buildStimulusDocument,
   collectStimulusReferences,
@@ -44,7 +45,7 @@ import { parseQtiDocument } from './utils/dom.js';
  * @param options - Delivery options the attempt is fixed to for its life;
  *   recorded, defaults filled in, in `state.options`
  * @returns Promise resolving to initial state and sanitized template XML
- * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, or authored text that isn't a value of its type
+ * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, authored text that isn't a value of its type, or a score or declared maximum score that isn't a finite number
  *
  * @example
  * ```typescript
@@ -108,7 +109,8 @@ export async function resumeAttempt(
  *   manual scoring; and a ResponseValidationError when the submission names an
  *   undeclared response, gives a value in the wrong shape for its cardinality,
  *   breaks the constraints of an interaction shown, or has a key, even a NULL
- *   one, for one that isn't (a backstop to the client's own checks)
+ *   one, for one that isn't (a backstop to the client's own checks); also when the
+ *   score, a declared maximum or the scaled score isn't a finite number
  *
  * @example
  * ```typescript
@@ -154,7 +156,17 @@ export async function submitResponse(
  * Used after `submitResponse` returns a state with `pendingManualScoring`
  * to finalize the score (e.g., after AI or human grading). Clears the
  * `pendingManualScoring` flag and re-renders the template so that any
- * score-based feedback becomes visible.
+ * score-based feedback becomes visible. When the item's maximum score isn't
+ * known, the score is kept in `SCORE` and `state.score` stays null, and nothing
+ * judges the item as a whole.
+ *
+ * When the maximum score is known, a score above it is refused, and so is one
+ * below its negative, since an xAPI scaled score is from -1 to 1. A maximum the
+ * item doesn't declare is a best guess (see `deriveMaxScore`), so items should
+ * declare MAXSCORE.
+ *
+ * It is meant for a state with `pendingManualScoring`: other items with no known
+ * maximum keep the verdict of their responses.
  *
  * @param score - The score awarded by the external scorer
  * @param comments - Feedback or comments from the external scorer
@@ -162,6 +174,8 @@ export async function submitResponse(
  * @param itemXml - Complete QTI v3 assessment item XML definition
  * @param processing - Optional processing options (e.g., asset resolver)
  * @returns Promise resolving to updated state and sanitized template XML
+ * @throws When the item declares no SCORE, the score, a declared maximum or the scaled score isn't a
+ *   finite number, or the score is above the maximum score or below its negative
  */
 export async function setScore(
   score: number,
@@ -172,15 +186,24 @@ export async function setScore(
 ): Promise<AttemptResult> {
   const itemDoc = instantiateTemplate(parseQtiDocument(itemXml), state);
 
+  if (!getOutcomeDeclaration(itemDoc, 'SCORE')) {
+    throw new Error('The item declares no SCORE to set');
+  }
+
   const maxScore = deriveMaxScore(itemDoc, state.variables);
-  if (maxScore === null) {
-    throw new Error('Cannot determine max score for item');
+  const newScore = scoreFor(score, maxScore);
+  // Scores compare as they are rounded, so a score equal to either limit is fine
+  if (newScore && newScore.raw > newScore.max) {
+    throw new Error(`The score ${score} is above the maximum score ${maxScore}`);
+  }
+  if (newScore && newScore.raw < -newScore.max) {
+    throw new Error(`The score ${score} is below the minimum score ${-newScore.max}`);
   }
 
   const updatedState: AttemptState = {
     ...state,
     variables: { ...state.variables, SCORE: score },
-    score: buildScore(score, maxScore),
+    score: newScore,
     comments,
     pendingManualScoring: undefined,
   };
@@ -212,7 +235,7 @@ export async function setScore(
  * @param processing - Optional processing options (e.g., asset resolver)
  * @param options - Preview options
  * @returns Promise resolving to the sanitized preview XML
- * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, or authored text that isn't a value of its type
+ * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, authored text that isn't a value of its type, or a score or declared maximum score that isn't a finite number
  *
  * @example
  * ```typescript

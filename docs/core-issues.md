@@ -184,25 +184,6 @@ from valid text (`INF`). No sample or example item does.
 encode non-finite floats, for example in their lexical form
 (`formatFloatLexical`).
 
-## A NaN score is judged partially correct when the item declares a maximum
-
-**Files:** `packages/cutie-core/src/lib/scoreUtils.ts`
-(`extractStandardOutcomes`) and `packages/cutie-core/src/lib/tries.ts`
-(`evaluateTry`)
-
-**Issue:** when an item declares its maximum (`MAXSCORE` or `normal-maximum`)
-and response processing sets `SCORE` to NaN, `state.score` holds NaN as its raw
-and scaled scores. `evaluateTry` compares the raw score with 0 and the maximum,
-and since NaN is neither, judges the try "partial".
-
-**Impact:** a wrong answer can be shown as partially correct, and the host gets
-a NaN score. A malformed mapped value or default causes it, for example
-`default-value=""` when the learner picks an unlisted choice. No sample or
-example item does.
-
-**Suggested fix:** have `extractStandardOutcomes` give no score when `SCORE`
-isn't finite. `evaluateTry` then uses the verdict on each response.
-
 ## Formula responses are compared as text outside `qti-match` and `match_correct`
 
 **File:** `packages/cutie-core/src/lib/responseDeclarations.ts` (`findMapEntry`,
@@ -278,6 +259,21 @@ best answer gets `_partial` feedback where the item has it.
 alongside `maxChoices` and `selectable` (`lib/interactions/<x>.ts`), not in
 `deriveMaxScore.ts`. Never bound it by the correct response's mapped value,
 which is a reference for full credit, not a maximum.
+
+## A negative score is below the minimum reported with it
+
+**File:** `packages/cutie-core/src/lib/scoreUtils.ts` (`buildScore`)
+
+**Spec:** a QTI 3 outcome can declare a `normal-minimum`, which may be negative
+(Information Model §4.5.8). xAPI's `raw` score is between `min` and `max`.
+
+**Cutie:** `score.min` is always 0, and `normal-minimum` is ignored. An item can
+score below 0, with a negative mapped value for example, and its `raw` is then
+below its `min`.
+
+**Suggested fix:** report the declared `normal-minimum` as `min`, leave `min` out
+when it isn't declared, and have `setScore` refuse a score below a declared
+minimum.
 
 ## A full-credit answer can fall just short of its full-credit value
 

@@ -1,4 +1,5 @@
 import type { Score } from '../types.js';
+import { requireFinite } from '../utils/typeParser.js';
 import { deriveMaxScore } from './deriveMaxScore.js';
 
 /**
@@ -15,30 +16,40 @@ export function roundScore(score: number): number {
  * Builds an xAPI-compatible Score object from raw score and max score values.
  * Raw, max and scaled are rounded (see roundScore), so a full score scales to exactly 1.
  *
- * @param raw - The raw score achieved
- * @param max - The maximum possible score
+ * @param raw - The raw score achieved, finite
+ * @param max - The maximum possible score, finite
  * @returns A Score object with raw, min, max, and scaled values
+ * @throws When the scaled score isn't a finite number
  */
 export function buildScore(raw: number, max: number): Score {
   const rawScore = roundScore(raw);
   const maxScore = roundScore(max);
-  return {
-    raw: rawScore,
-    min: 0,
-    max: maxScore,
-    scaled: maxScore > 0 ? roundScore(rawScore / maxScore) : 0,
-  };
+  const scaled = requireFinite(maxScore > 0 ? roundScore(rawScore / maxScore) : 0, 'The scaled score');
+  return { raw: rawScore, min: 0, max: maxScore, scaled };
+}
+
+/**
+ * The Score for a raw score and the item's maximum, which may not be known:
+ * with no maximum there is no scaled score to give, so null.
+ *
+ * @throws When the raw score or the scaled score isn't a finite number
+ */
+export function scoreFor(raw: number, max: number | null): Score | null {
+  requireFinite(raw, 'SCORE');
+  return max === null ? null : buildScore(raw, max);
 }
 
 /**
  * Extract standard outcome variables (SCORE, MAXSCORE) from variables object
  * and build an xAPI-compatible Score.
  *
- * Returns null if either raw score or max score cannot be determined.
+ * Returns null if either raw score or max score cannot be determined: the item
+ * sets no score, or its maximum isn't known.
  *
  * @param variables - The current variable state
  * @param itemDoc - The QTI assessment item document
  * @returns A Score object or null if score cannot be determined
+ * @throws When the score, a declared maximum or the scaled score isn't a finite number, whether or not the others are known
  */
 export function extractStandardOutcomes(
   variables: Record<string, unknown>,
@@ -48,13 +59,9 @@ export function extractStandardOutcomes(
   const scoreValue = variables['SCORE'];
   const rawScore = typeof scoreValue === 'number' ? scoreValue : null;
 
-  // Derive MAXSCORE using shared function
+  // Derive MAXSCORE using shared function, which checks it before an item with
+  // no SCORE skips the rest
   const maxScore = deriveMaxScore(itemDoc, variables);
 
-  // Return null if either value cannot be determined
-  if (rawScore === null || maxScore === null) {
-    return null;
-  }
-
-  return buildScore(rawScore, maxScore);
+  return rawScore === null ? null : scoreFor(rawScore, maxScore);
 }

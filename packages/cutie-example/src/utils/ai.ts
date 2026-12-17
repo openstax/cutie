@@ -155,9 +155,12 @@ ${topic}
 `, quizResponse);
 };
 
+/** How a learner did on a question. Unscored: it has no score to judge by, such as a person's scoring that gave no maximum. */
+export type QuestionResult = 'correct' | 'incorrect' | 'partial-credit' | 'unscored';
+
 export const continueQuiz = (
   topic: string,
-  history: {topic: string; questions: {description: string; result: 'correct' | 'incorrect' | 'partial-credit' | 'pending'}[]}[],
+  history: {topic: string; questions: {description: string; result: QuestionResult | 'pending'}[]}[],
   modelId: number = DEFAULT_MODEL_ID
 ) => {
   const formattedHistory = history.slice(-3).map(quiz => `## ${quiz.topic}
@@ -177,12 +180,13 @@ Sketch out the structure of a quiz that will meet the user on their level based 
 export const scoreExternalResponse = async (
   modelId: number,
   itemXml: string,
-  maxScore: number,
+  maxScore: number | null,
   responses: ResponseData
 ): Promise<{ score: number; comments: string }> => {
 
+  const nonNegative = z.number().min(0);
   const scoringResultSchema = z.object({
-    score: z.number().min(0).max(maxScore).describe('The score awarded based on the rubric'),
+    score: (maxScore === null ? nonNegative : nonNegative.max(maxScore)).describe('The score awarded based on the rubric'),
     comments: z.string().describe('Your justification for the given score, to be reviewed by human instructors (not visible to student)'),
   });
 
@@ -194,7 +198,7 @@ ${itemXml}
 Student's response:
 ${JSON.stringify(responses)}
 
-Maximum score: ${maxScore}
+${maxScore === null ? 'The item states no maximum score: use the scale its rubric gives.' : `Maximum score: ${maxScore}`}
 
 Score the response according to the details in the item.`;
 
