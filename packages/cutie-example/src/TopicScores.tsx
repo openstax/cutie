@@ -20,6 +20,10 @@ interface TopicRow {
   total: number;
 }
 
+/** How many questions count towards a topic: those that could be scored, or are still to answer */
+const answered = (questions: { result?: QuestionResult }[]): number =>
+  questions.filter((question) => question.result !== 'unscored').length;
+
 function buildRows(
   history: TopicScoresProps['history'],
   currentQuiz: TopicScoresProps['currentQuiz'],
@@ -27,18 +31,18 @@ function buildRows(
   const rows: TopicRow[] = [];
 
   for (const quiz of history) {
-    const row: TopicRow = { topic: quiz.topic, correct: 0, incorrect: 0, partial: 0, total: quiz.questions.length };
+    const row: TopicRow = { topic: quiz.topic, correct: 0, incorrect: 0, partial: 0, total: answered(quiz.questions) };
     for (const q of quiz.questions) {
       if (q.result === 'correct') row.correct++;
       else if (q.result === 'partial-credit') row.partial++;
       else if (q.result === 'incorrect') row.incorrect++;
-      // unscored: counted in total but not in any bucket
+      // unscored: left out of the total and every bucket
     }
     rows.push(row);
   }
 
   if (currentQuiz) {
-    const row: TopicRow = { topic: currentQuiz.topic, correct: 0, incorrect: 0, partial: 0, total: currentQuiz.questions.length };
+    const row: TopicRow = { topic: currentQuiz.topic, correct: 0, incorrect: 0, partial: 0, total: answered(currentQuiz.questions) };
     for (const q of currentQuiz.questions) {
       if (q.result === 'correct') row.correct++;
       else if (q.result === 'partial-credit') row.partial++;

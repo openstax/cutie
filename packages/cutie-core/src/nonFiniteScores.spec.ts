@@ -132,6 +132,51 @@ describe('a score, maximum or scaled score that is not finite', () => {
     await expect(renderPreview(xml)).rejects.toThrow(message);
   });
 
+  describe('a mapping that isn\'t finite, which the score doesn\'t read', () => {
+    const mapping = (defaultValue: string, b: string) =>
+      `<qti-mapping default-value="${defaultValue}"><qti-map-entry map-key="A" mapped-value="1"/><qti-map-entry map-key="B" mapped-value="${b}"/></qti-mapping>`;
+    const mapped = (defaultValue = '0', b = 'INF', attributes = '') => response('identifier', correct + mapping(defaultValue, b)) + outcome('SCORE', 'float', undefined, attributes);
+    const choices = `<qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
+      <qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice>
+    </qti-choice-interaction>`;
+    const matched = (to: string, otherwise: string) => processing(
+      `<qti-response-condition><qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match>${set('outcome-value', to, base('float', '1'))}</qti-response-if>
+        <qti-response-else>${set('outcome-value', to, base('float', otherwise))}</qti-response-else></qti-response-condition>`
+    );
+    const map = '<qti-map-response identifier="RESPONSE"/>';
+    const submitChoice = async (xml: string, identifier: string) => {
+      const { state } = await beginAttempt(xml);
+      return submitResponse({ RESPONSE: identifier }, state, xml);
+    };
+    const matchCorrect = '<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>';
+
+    test.each([
+      ['a SCORE set by a condition', item(mapped(), matched('SCORE', '0'), choices)],
+      ['no SCORE', item(response('identifier', correct + mapping('0', 'INF')), '', choices)],
+      ['a mapping that only feeds another outcome', item(mapped() + outcome('X', 'float'), processing(set('outcome-value', 'X', map)), choices)],
+      ['the match_correct template', item(mapped(), matchCorrect, choices)],
+      ['the match_correct template and a default that isn\'t a number', item(mapped('', '0'), matchCorrect, choices)],
+    ])('%s begins and completes, with no score where no maximum is known', async (_, xml) => {
+      for (const choice of ['A', 'B']) {
+        const { state } = await submitChoice(xml, choice);
+        expect(state.completionStatus).toBe('completed');
+        expect(state.pendingManualScoring).toBeUndefined();
+      }
+    });
+
+    test('a human-scored item begins and completes, awaiting scoring with no maximum', async () => {
+      const xml = item(mapped('0', 'INF', 'external-scored="human"'), '', choices);
+      expect((await submitChoice(xml, 'A')).state).toMatchObject({ completionStatus: 'completed', score: null, pendingManualScoring: { maxScore: null } });
+    });
+
+    test.each([
+      ['the map_response template', item(mapped(), '<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/map_response.xml"/>', choices)],
+      ['a SCORE set from the mapping by a condition', item(mapped(), matched('SCORE', '0').replace(base('float', '1'), map), choices)],
+    ])('%s still throws from begin', async (_, xml) => {
+      await expect(beginAttempt(xml)).rejects.toThrow('The maximum score inferred from the item must be a finite number, got INF');
+    });
+  });
+
   test('a maximum of 0 works, scaling to 0', async () => {
     const { state } = await submit(scored('0', outcome('MAXSCORE', 'float', '0')));
     expect(state.score).toEqual({ raw: 0, min: 0, max: 0, scaled: 0 });

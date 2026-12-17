@@ -329,6 +329,9 @@ describe('deriveMaxScore', () => {
           <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
             <qti-mapping ${attributes}><qti-map-entry map-key="A" mapped-value="${mappedValue}"/></qti-mapping>
           </qti-response-declaration>
+          <qti-response-processing>
+            <qti-set-outcome-value identifier="SCORE"><qti-map-response identifier="RESPONSE"/></qti-set-outcome-value>
+          </qti-response-processing>
         </qti-assessment-item>
       `);
 
@@ -336,6 +339,20 @@ describe('deriveMaxScore', () => {
       else expect(() => deriveMaxScore(itemDoc, {})).toThrow(`The maximum score inferred from the item must be a finite number, got ${expected}`);
       expect(inferResponseMaxScore(itemDoc, 'RESPONSE')).toBe(typeof expected === 'number' ? expected : null);
     });
+  });
+
+  test('a mapping SCORE doesn\'t read gives no maximum when it isn\'t finite, and its best value when it is', () => {
+    const itemWith = (mappedValue: string) => parseXML(`
+      <qti-assessment-item>
+        <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+          <qti-mapping><qti-map-entry map-key="A" mapped-value="${mappedValue}"/></qti-mapping>
+        </qti-response-declaration>
+        <qti-response-processing template="https://example.com/match_correct.xml"/>
+      </qti-assessment-item>
+    `);
+    expect(deriveMaxScore(itemWith('INF'), {})).toBe(1);
+    expect(deriveMaxScore(itemWith('5'), {})).toBe(5);
+    expect(deriveMaxScore(parseXML('<qti-assessment-item><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-mapping><qti-map-entry map-key="A" mapped-value="INF"/></qti-mapping></qti-response-declaration></qti-assessment-item>'), {})).toBeNull();
   });
 
   describe('Mapped values that are not numbers, for multiple cardinality', () => {
@@ -354,7 +371,10 @@ describe('deriveMaxScore', () => {
             ${extraChoice}
           </qti-choice-interaction>
         </qti-item-body>
-      </qti-assessment-item>
+      <qti-response-processing>
+          <qti-set-outcome-value identifier="SCORE"><qti-map-response identifier="RESPONSE"/></qti-set-outcome-value>
+          </qti-response-processing>
+</qti-assessment-item>
     `);
 
     const notFinite = 'The maximum score inferred from the item must be a finite number, got NaN';
@@ -390,6 +410,9 @@ describe('deriveMaxScore', () => {
           <qti-item-body>
             <qti-select-point-interaction response-identifier="RESPONSE" max-choices="${maxChoices}"/>
           </qti-item-body>
+          <qti-response-processing>
+            <qti-set-outcome-value identifier="SCORE"><qti-map-response identifier="RESPONSE"/></qti-set-outcome-value>
+          </qti-response-processing>
         </qti-assessment-item>
       `);
 
