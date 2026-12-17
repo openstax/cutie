@@ -49,7 +49,7 @@ declare the same variables with the same types. It contains:
   maximum or a scaled score that isn't a finite number makes the operation throw instead.
 - `pendingManualScoring`, set once a submission completes an item whose `SCORE` is `external-scored="human"`, holds its
   `maxScore`, or `null` when that isn't known. It is the only signal that a person needs to score the item, and
-  `setScore` clears it. `setScore` refuses a score above the maximum, when that is known
+  `setScore` clears it. When the maximum is known, `setScore` refuses a score above it or below its negative
 - `options`, the [delivery options](#delivery-extensions) the attempt began under, and the
   [tries](#multiple-tries) counts `triesAllowed`, `triesUsed` and `triesRemaining`
 - `correctResponses` and `defaultValues`, the values template processing set with `qti-set-correct-response`
