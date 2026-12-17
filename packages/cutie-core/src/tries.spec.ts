@@ -626,9 +626,9 @@ describe('tries', () => {
   </qti-response-processing>
 </qti-assessment-item>`;
       const begun = await begin(item, { maxTries: 3, showEvaluation: 'correctness' });
-      await expect(submitResponse({ RESPONSE: 'B' }, begun.state, item)).rejects.toThrow('SCORE must be a finite number, got NaN');
+      await expect(submitValues({ RESPONSE: 'B' }, begun.state, item)).rejects.toThrow('SCORE must be a finite number, got NaN');
 
-      const right = await submitResponse({ RESPONSE: 'A' }, begun.state, item);
+      const right = await submitValues({ RESPONSE: 'A' }, begun.state, item);
       expect(right.state.score).toBeNull();
       expect(right.state.completionStatus).toBe('completed');
       expect(itemVerdictOf(right.template)).toBe('correct');

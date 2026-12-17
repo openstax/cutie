@@ -130,8 +130,8 @@ describe('a score, maximum or scaled score that is not finite', () => {
     // Its maximum is no guess, so the item begins and the score is null
     await renderPreview(xml);
     const { state } = await beginAttempt(xml);
-    await expect(submitResponse({ RESPONSE: 'B' }, state, xml)).rejects.toThrow('SCORE must be a finite number, got NaN');
-    expect((await submitResponse({ RESPONSE: 'A' }, state, xml)).state).toMatchObject({ completionStatus: 'completed', score: null });
+    await expect(submitValues({ RESPONSE: 'B' }, state, xml)).rejects.toThrow('SCORE must be a finite number, got NaN');
+    expect((await submitValues({ RESPONSE: 'A' }, state, xml)).state).toMatchObject({ completionStatus: 'completed', score: null });
   });
 
   describe('a mapping with a value that isn\'t finite', () => {
