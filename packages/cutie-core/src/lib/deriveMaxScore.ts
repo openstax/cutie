@@ -470,9 +470,7 @@ function tryDeriveFromSingleMapping(itemDoc: Document): number | null {
  * outcomes SCORE is set from aren't followed.
  */
 function scoreReadsMapping(itemDoc: Document, identifier: string): boolean {
-  const template = itemDoc.getElementsByTagName('qti-response-processing')[0]?.getAttribute('template') ?? '';
-  const templateName = template.split('/').pop()?.replace('.xml', '') ?? '';
-  if (['map_response', 'CC2_map_response', 'map_response_point'].includes(templateName)) return true;
+  if (['map_response', 'CC2_map_response', 'map_response_point'].includes(responseProcessingTemplate(itemDoc))) return true;
 
   return findOutcomeAssignments(itemDoc, 'SCORE').some((assignment) =>
     ['qti-map-response', 'qti-map-response-point'].some((tagName) =>
@@ -483,22 +481,17 @@ function scoreReadsMapping(itemDoc: Document, identifier: string): boolean {
   );
 }
 
+/** The name of the standard template the item's response processing uses, or '' */
+function responseProcessingTemplate(itemDoc: Document): string {
+  const template = itemDoc.getElementsByTagName('qti-response-processing')[0]?.getAttribute('template') ?? '';
+  return template.split('/').pop()?.replace('.xml', '') ?? '';
+}
+
 /**
  * Try to derive maxScore from response processing template.
  */
 function tryDeriveFromTemplate(itemDoc: Document): number | null {
-  const responseProcessing = itemDoc.getElementsByTagName('qti-response-processing')[0];
-  if (!responseProcessing) {
-    return null;
-  }
-
-  const template = responseProcessing.getAttribute('template');
-  if (!template) {
-    return null;
-  }
-
-  // Normalize template URL to get the template name
-  const templateName = template.split('/').pop()?.replace('.xml', '') || '';
+  const templateName = responseProcessingTemplate(itemDoc);
 
   // match_correct template and similar templates always score 0 or 1
   if (

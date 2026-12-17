@@ -20,8 +20,8 @@ interface TopicRow {
   total: number;
 }
 
-/** How many questions count towards a topic: those that could be scored, or are still to answer */
-const answered = (questions: { result?: QuestionResult }[]): number =>
+/** How many questions count towards a topic's total: all but those left unscored, which can't be judged */
+const countedQuestions = (questions: { result?: QuestionResult }[]): number =>
   questions.filter((question) => question.result !== 'unscored').length;
 
 function buildRows(
@@ -31,7 +31,7 @@ function buildRows(
   const rows: TopicRow[] = [];
 
   for (const quiz of history) {
-    const row: TopicRow = { topic: quiz.topic, correct: 0, incorrect: 0, partial: 0, total: answered(quiz.questions) };
+    const row: TopicRow = { topic: quiz.topic, correct: 0, incorrect: 0, partial: 0, total: countedQuestions(quiz.questions) };
     for (const q of quiz.questions) {
       if (q.result === 'correct') row.correct++;
       else if (q.result === 'partial-credit') row.partial++;
@@ -42,7 +42,7 @@ function buildRows(
   }
 
   if (currentQuiz) {
-    const row: TopicRow = { topic: currentQuiz.topic, correct: 0, incorrect: 0, partial: 0, total: answered(currentQuiz.questions) };
+    const row: TopicRow = { topic: currentQuiz.topic, correct: 0, incorrect: 0, partial: 0, total: countedQuestions(currentQuiz.questions) };
     for (const q of currentQuiz.questions) {
       if (q.result === 'correct') row.correct++;
       else if (q.result === 'partial-credit') row.partial++;
