@@ -181,9 +181,9 @@ export const scoreExternalResponse = async (
   responses: ResponseData
 ): Promise<{ score: number; comments: string }> => {
 
-  const awardable = z.number().min(0);
+  const nonNegative = z.number().min(0);
   const scoringResultSchema = z.object({
-    score: (maxScore === null ? awardable : awardable.max(maxScore)).describe('The score awarded based on the rubric'),
+    score: (maxScore === null ? nonNegative : nonNegative.max(maxScore)).describe('The score awarded based on the rubric'),
     comments: z.string().describe('Your justification for the given score, to be reviewed by human instructors (not visible to student)'),
   });
 
