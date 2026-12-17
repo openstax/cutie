@@ -596,7 +596,7 @@ describe('markKeyGrades', () => {
     describe('where the key can\'t be read: no grade, never a guess', () => {
       // A mapped value that isn't finite can't be scored or give a maximum, so the item
       // declares its maximum and sets no score: the grades come from the key alone
-      const unscorable = (xml: string) => xml
+      const withoutScoring = (xml: string) => xml
         .replace(mapScore(), '')
         .replace('<qti-item-body>', '<qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>1</qti-value></qti-default-value></qti-outcome-declaration><qti-item-body>');
 
@@ -611,17 +611,17 @@ describe('markKeyGrades', () => {
       });
 
       test('grades nothing that maps to a value that is not a number', async () => {
-        const doc = await finish(unscorable(choiceItem({ A: 1 }, ['A'], 'default-value=""')), ['A', 'B']);
+        const doc = await finish(withoutScoring(choiceItem({ A: 1 }, ['A'], 'default-value=""')), ['A', 'B']);
         expect(graded(doc, 'qti-simple-choice')).toEqual(['A:correct']);
       });
 
       test('grades only correct values when the correct value maps to INF', async () => {
-        const doc = await finish(unscorable(choiceItem({ A: 'INF', B: 1 }, ['A'])), ['A', 'B']);
+        const doc = await finish(withoutScoring(choiceItem({ A: 'INF', B: 1 }, ['A'])), ['A', 'B']);
         expect(graded(doc, 'qti-simple-choice')).toEqual(['A:correct']);
       });
 
       test('grades nothing below the key value when another choice maps to a value that is not a number', async () => {
-        const doc = await finish(unscorable(choiceItem({ A: 1, B: 0.5, C: '1abc', D: 1 }, ['A'])), ['B', 'D']);
+        const doc = await finish(withoutScoring(choiceItem({ A: 1, B: 0.5, C: '1abc', D: 1 }, ['A'])), ['B', 'D']);
         expect(graded(doc, 'qti-simple-choice')).toEqual(['D:correct']);
       });
 
