@@ -32,14 +32,14 @@ describe('a score, maximum or scaled score that is not finite', () => {
     const xml = scored(value);
     const { state } = await beginAttempt(xml);
     const before = structuredClone(state);
-    await expect(submitResponse({ RESPONSE: 'B' }, state, xml)).rejects.toThrow(`Score must be a finite number, got ${value}`);
+    await expect(submitResponse({ RESPONSE: 'B' }, state, xml)).rejects.toThrow(`SCORE must be a finite number, got ${value}`);
     expect(state).toEqual(before);
   });
 
   test.each(['NaN', 'INF', '-INF'])('beginAttempt and renderPreview throw for a SCORE that starts as %s', async (value) => {
     const xml = item(response('string') + outcome('SCORE', 'float', value) + outcome('MAXSCORE', 'float', '1'), '');
-    await expect(beginAttempt(xml)).rejects.toThrow(`Score must be a finite number, got ${value}`);
-    await expect(renderPreview(xml)).rejects.toThrow(`Score must be a finite number, got ${value}`);
+    await expect(beginAttempt(xml)).rejects.toThrow(`SCORE must be a finite number, got ${value}`);
+    await expect(renderPreview(xml)).rejects.toThrow(`SCORE must be a finite number, got ${value}`);
   });
 
   test.each(['NaN', 'INF'])('a MAXSCORE of %s throws, from beginAttempt, renderPreview and submitResponse', async (value) => {
@@ -87,11 +87,48 @@ describe('a score, maximum or scaled score that is not finite', () => {
       response('string') + outcome('SCORE', 'float') + huge,
       processing(set('outcome-value', 'SCORE', '<qti-sum><qti-variable identifier="A"/><qti-variable identifier="B"/></qti-sum>'))
     );
-    await expect(submit(sum)).rejects.toThrow('The inferred maximum score must be a finite number, got INF');
+    await expect(submit(sum)).rejects.toThrow('The maximum score inferred from the item must be a finite number, got INF');
   });
 
   test('a scaled score out of range throws', async () => {
     await expect(submit(scored('1e308', outcome('MAXSCORE', 'float', '1e-5')))).rejects.toThrow('The scaled score must be a finite number, got INF');
+  });
+
+  describe('when the maximum is not known', () => {
+    const unknown = (attributes = '', value?: string) =>
+      item(response('string') + outcome('SCORE', 'float', value, attributes), value === undefined ? setScoreTo('1') : '');
+
+    test.each(['NaN', 'INF', '-INF'])('a SCORE of %s throws from begin, preview and submit', async (value) => {
+      const message = `SCORE must be a finite number, got ${value}`;
+      for (const attributes of ['', 'external-scored="human"']) {
+        const starting = unknown(attributes, value);
+        await expect(beginAttempt(starting)).rejects.toThrow(message);
+        await expect(renderPreview(starting)).rejects.toThrow(message);
+
+        const setting = item(response('string') + outcome('SCORE', 'float', undefined, attributes), setScoreTo(value));
+        await expect(submit(setting)).rejects.toThrow(message);
+      }
+    });
+
+    test('a finite SCORE gives no score and no error', async () => {
+      expect((await submit(unknown())).state.score).toBeNull();
+    });
+  });
+
+  test('a mapping that gives an unlisted choice a value that is not a number throws, from begin and preview', async () => {
+    const xml = item(
+      `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
+        <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
+        <qti-mapping default-value=""><qti-map-entry map-key="A" mapped-value="1"/></qti-mapping>
+      </qti-response-declaration>` + outcome('SCORE', 'float'),
+      processing(set('outcome-value', 'SCORE', '<qti-map-response identifier="RESPONSE"/>')),
+      `<qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
+         <qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice>
+       </qti-choice-interaction>`
+    );
+    const message = 'The maximum score inferred from the item must be a finite number, got NaN';
+    await expect(beginAttempt(xml)).rejects.toThrow(message);
+    await expect(renderPreview(xml)).rejects.toThrow(message);
   });
 
   test('a maximum of 0 works, scaling to 0', async () => {
@@ -108,7 +145,7 @@ describe('a score, maximum or scaled score that is not finite', () => {
         const xml = humanScored(attributes);
         const { state } = await submit(xml);
         const before = structuredClone(state);
-        await expect(setScore(value, '', state, xml)).rejects.toThrow('Score must be a finite number');
+        await expect(setScore(value, '', state, xml)).rejects.toThrow('SCORE must be a finite number');
         expect(state).toEqual(before);
         expect((await setScore(1, '', state, xml)).state.variables.SCORE).toBe(1);
       }

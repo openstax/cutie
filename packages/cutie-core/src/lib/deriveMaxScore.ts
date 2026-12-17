@@ -1,5 +1,5 @@
 import { findAncestor, getChildElements } from '../utils/dom.js';
-import { finiteNumber, formatFloatLexical, parseFloatLexical, parseLexical } from '../utils/typeParser.js';
+import { finiteNumber, parseFloatLexical, parseLexical, requireFinite } from '../utils/typeParser.js';
 import { initialOutcomeValue } from '../utils/valueContainer.js';
 import { findInteraction } from './interactions/index.js';
 import {
@@ -20,7 +20,9 @@ import {
  * Strategy (in priority order):
  * 1. Check for explicit MAXSCORE variable
  * 1b. Check for normal-maximum attribute on SCORE outcome declaration
- * 2. Infer it from the response processing rules (see inferMaxScore)
+ * 2. Infer it from the response processing rules (see inferMaxScore). One that
+ *    isn't finite throws, though inferMaxScore gives null for it: a mapped
+ *    value that is INF or isn't a number makes it so for every learner.
  *
  * Identifier attributes are read as written; pass a document from
  * `parseQtiDocument` (as core's entry points do).
@@ -47,14 +49,8 @@ export function deriveMaxScore(
   }
 
   // 2. Infer it from the response processing rules
-  const inferred = inferMaxScore(itemDoc);
-  return inferred === null ? null : requireFinite(inferred, 'The inferred maximum score');
-}
-
-/** The number, or throws naming what it is when it isn't finite, which JSON can't hold and no score can be scaled by */
-function requireFinite(value: number, name: string): number {
-  if (!Number.isFinite(value)) throw new Error(`${name} must be a finite number, got ${formatFloatLexical(value)}`);
-  return value;
+  const inferred = inferMaximum(itemDoc);
+  return inferred === null ? null : requireFinite(inferred, 'The maximum score inferred from the item');
 }
 
 /**
@@ -73,13 +69,18 @@ function requireFinite(value: number, name: string): number {
  * 5. Return null (graceful failure)
  *
  * @param itemDoc The QTI assessment item document
- * @returns The inferred maximum score, or null if it cannot be determined
+ * @returns The inferred maximum score, or null if it cannot be determined or isn't finite
  */
 export function inferMaxScore(itemDoc: Document): number | null {
+  return finiteNumber(inferMaximum(itemDoc));
+}
+
+/** The maximum inferMaxScore infers, before checking that it is finite */
+function inferMaximum(itemDoc: Document): number | null {
   // 1. SCORE set by a single unconditional rule
   const scoreExpression = findUnconditionalScoreExpression(itemDoc);
   if (scoreExpression) {
-    return isConstantExpression(scoreExpression) ? null : inferExpressionMaxScore(itemDoc, scoreExpression);
+    return isConstantExpression(scoreExpression) ? null : inferExpressionMaximum(itemDoc, scoreExpression);
   }
 
   // 2. Try pattern: Sum of outcome variables
@@ -115,7 +116,8 @@ export function inferMaxScore(itemDoc: Document): number | null {
  * - qti-sum: the sum of its operands' maximums
  * - qti-max / qti-min: the largest / smallest of its operands' maximums
  *
- * Anything else, or any operand that can't be inferred, gives null.
+ * Anything else, or any operand that can't be inferred, gives null, and so does
+ * a maximum that isn't finite.
  *
  * Identifier attributes are read as written; pass a document from
  * `parseQtiDocument` (as core's entry points do).
@@ -125,9 +127,18 @@ export function inferMaxScore(itemDoc: Document): number | null {
  * @param options.ignoreOutcomeDefaults Treat outcome variables as starting at 0,
  *   whatever their declared default: for response processing that's about to
  *   be saved with new outcome declarations
- * @returns The inferred maximum, or null if it cannot be determined
+ * @returns The inferred maximum, or null if it cannot be determined or isn't finite
  */
 export function inferExpressionMaxScore(
+  itemDoc: Document,
+  expression: Element,
+  options: { ignoreOutcomeDefaults?: boolean } = {}
+): number | null {
+  return finiteNumber(inferExpressionMaximum(itemDoc, expression, options));
+}
+
+/** The maximum inferExpressionMaxScore infers, before checking that it is finite */
+function inferExpressionMaximum(
   itemDoc: Document,
   expression: Element,
   options: { ignoreOutcomeDefaults?: boolean } = {}
@@ -137,7 +148,7 @@ export function inferExpressionMaxScore(
       return parseNumericBaseValue(expression);
     case 'qti-map-response':
     case 'qti-map-response-point':
-      return inferResponseMaxScore(itemDoc, expression.getAttribute('identifier') || 'RESPONSE');
+      return inferMappingMaximum(itemDoc, expression.getAttribute('identifier') || 'RESPONSE');
     case 'qti-variable': {
       const identifier = expression.getAttribute('identifier');
       const scope = findAncestor(expression, 'qti-response-processing') ?? itemDoc;
@@ -147,7 +158,7 @@ export function inferExpressionMaxScore(
     case 'qti-max':
     case 'qti-min': {
       const operands = Array.from(getChildElements(expression)).map(
-        (operand) => inferExpressionMaxScore(itemDoc, operand, options)
+        (operand) => inferExpressionMaximum(itemDoc, operand, options)
       );
       if (operands.length === 0 || operands.some((operand) => operand === null)) return null;
       const values = operands as number[];
@@ -448,7 +459,7 @@ function tryDeriveFromSingleMapping(itemDoc: Document): number | null {
     return null;
   }
 
-  return inferResponseMaxScore(itemDoc, identifier);
+  return inferMappingMaximum(itemDoc, identifier);
 }
 
 /**

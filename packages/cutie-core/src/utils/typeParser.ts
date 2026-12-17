@@ -191,6 +191,15 @@ export function finiteNumber(value: unknown): number | null {
 }
 
 /**
+ * The number, or throws naming what it is when it isn't finite: JSON can't hold
+ * a score that isn't, and no score can be scaled by a maximum that isn't
+ */
+export function requireFinite(value: number, name: string): number {
+  if (!Number.isFinite(value)) throw new Error(`${name} must be a finite number, got ${formatFloatLexical(value)}`);
+  return value;
+}
+
+/**
  * Parse text as a finite decimal number, or return null for anything else
  * (including empty or whitespace-only text)
  */
