@@ -146,7 +146,7 @@ describe('a score, maximum or scaled score that is not finite', () => {
     const map = '<qti-map-response identifier="RESPONSE"/>';
     const submitChoice = async (xml: string, identifier: string) => {
       const { state } = await beginAttempt(xml);
-      return submitResponse({ RESPONSE: identifier }, state, xml);
+      return submitValues({ RESPONSE: identifier }, state, xml);
     };
     const matchCorrect = '<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>';
 
