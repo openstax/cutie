@@ -210,13 +210,20 @@ export function App() {
             setError('AI scoring unavailable — please log in');
           } else {
             const scoringModelId = quizState.isActive ? quizState.fastModelId : DEFAULT_FAST_MODEL_ID;
-            const aiResult = await scoreExternalResponse(
-              scoringModelId,
-              itemXml,
-              result.state.pendingManualScoring.maxScore,
-              newResponses,
-            );
-            result = await setScore(aiResult.score, aiResult.comments, result.state, itemXml, { resolveAssets });
+            try {
+              const aiResult = await scoreExternalResponse(
+                scoringModelId,
+                itemXml,
+                result.state.pendingManualScoring.maxScore,
+                newResponses,
+              );
+              result = await setScore(aiResult.score, aiResult.comments, result.state, itemXml, { resolveAssets });
+            } catch (err) {
+              // The model's score isn't checked, so it can be one setScore refuses.
+              // The submitted state is still pending, so scoring can be tried again.
+              console.error(err);
+              setError(err instanceof Error ? `AI scoring failed: ${err.message}` : 'AI scoring failed');
+            }
           }
         } else {
           // Brief delay to show submitting state when scoring is instant

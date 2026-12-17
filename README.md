@@ -43,10 +43,11 @@ Response and template processing are separated from the presentational layer usi
   taken, except that a response awaiting manual scoring (`pendingManualScoring`) can still be resubmitted
 - `score`, the xAPI-style score of the attempt (the last try's, with [multiple tries](#multiple-tries)). It is `null`
   when the item has no scaled score to give, because it sets no score or its maximum isn't known. That is valid, not an
-  error. A score, maximum or scaled score that isn't a finite number makes the operation throw instead.
+  error. A maximum the item doesn't declare is a best guess, so authors should declare `MAXSCORE`. A score, a declared
+  maximum or a scaled score that isn't a finite number makes the operation throw instead.
 - `pendingManualScoring`, set once a submission completes an item whose `SCORE` is `external-scored="human"`, holds its
   `maxScore`, or `null` when that isn't known. It is the only signal that a person needs to score the item, and
-  `setScore` clears it
+  `setScore` clears it. `setScore` refuses a score above the maximum, when that is known
 - `options`, the [delivery options](#delivery-extensions) the attempt began under, and the
   [tries](#multiple-tries) counts `triesAllowed`, `triesUsed` and `triesRemaining`
 - `correctResponses` and `defaultValues`, the values template processing set with `qti-set-correct-response`
