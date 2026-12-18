@@ -13,11 +13,8 @@ export interface InteractionHooks {
    * isn't removing the element with its content (see
    * processTemplateConditionals). Only one interaction may handle a tag.
    * A handler applies to every element of its tag, wherever it appears, not
-   * only inside the registering interaction. Several tags are shared
-   * (qti-simple-choice in choice and order, qti-simple-associable-choice in
-   * match and associate, qti-gap-text in gap match and graphic gap match), so
-   * a module should only register a tag whose rule the spec states for that
-   * tag.
+   * only inside the registering interaction, so register only a tag whose
+   * hide rule the spec states for the tag itself.
    */
   templateHide?: Readonly<Record<string, TemplateHide>>;
 
