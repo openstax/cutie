@@ -62,13 +62,6 @@ describe('feedback without show-hide', () => {
     expect((await submitValues({ RESPONSE: 'A' }, state, xml)).template).toContain('SECRET');
   });
 
-  test('an interaction in it is not judged while the feedback is hidden', async () => {
-    const xml = visibilityItem(feedbackBlock('outcome-identifier="FEEDBACK" identifier="B"', choiceInteraction('R2')), { score: false });
-    const { state } = await beginAttempt(xml, undefined, { showEvaluation: 'correctness' });
-    const result = await submitValues({ RESPONSE: 'A' }, state, xml);
-    expect(result.template).toContain('data-cutie-evaluation="correct"');
-  });
-
   test('the preview with all feedback shows it', async () => {
     expect(await renderPreview(visibilityItem(feedbackBlock(feedbackIds)))).toContain('SECRET');
   });

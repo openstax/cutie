@@ -15,6 +15,7 @@ import {
 } from './responseDeclarations.js';
 import type { RuntimeState } from './runtimeState.js';
 import { extractStandardOutcomes } from './scoreUtils.js';
+import { standardTemplate } from './standardTemplates.js';
 
 /**
  * Processes a response submission by executing response processing rules
@@ -121,31 +122,22 @@ export function responseProcessingTargets(itemDoc: Document): string[] {
 }
 
 /**
- * Execute a standard response processing template
+ * Execute the standard response processing template the item names (see
+ * standardTemplate), which is templateUrl
  */
-function executeResponseTemplate(
-  templateUrl: string,
-  itemDoc: Document,
-  variables: Record<string, unknown>
-): void {
-  // Normalize template URL to get the template name
-  const templateName = templateUrl.split('/').pop()?.replace('.xml', '') || '';
-
-  switch (templateName) {
+function executeResponseTemplate(templateUrl: string, itemDoc: Document, variables: Record<string, unknown>): void {
+  switch (standardTemplate(itemDoc)) {
     case 'match_correct':
-    case 'CC2_match_basic':
-    case 'CC2_match':
       executeMatchCorrectTemplate(itemDoc, variables);
       break;
     case 'map_response':
-    case 'CC2_map_response':
       executeMapResponseTemplate(itemDoc, variables);
       break;
     case 'map_response_point':
       executeMapResponsePointTemplate(itemDoc, variables);
       break;
     default:
-      throw new Error(`Unknown response processing template: ${templateName}`);
+      throw new Error(`Unknown response processing template: ${templateUrl}`);
   }
 }
 

@@ -215,7 +215,9 @@ describe('markKeyGrades', () => {
   });
 
   test('stamps nothing on a fresh try', async () => {
-    const retry = await finish(textEntryItem, 'hydrogn', { showEvaluation: 'correctResponse', maxTries: 2 });
+    // A declared maximum gives the try a verdict, so a wrong answer gets a fresh try
+    const withMaximum = textEntryItem.replace('<qti-item-body>', '<qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>1</qti-value></qti-default-value></qti-outcome-declaration><qti-item-body>');
+    const retry = await finish(withMaximum, 'hydrogn', { showEvaluation: 'correctResponse', maxTries: 2 });
     expect(marked(retry, 'qti-text-entry-interaction')).toEqual([]);
     expect(retry.getElementsByTagName('qti-correct-response')).toHaveLength(0);
   });

@@ -105,8 +105,12 @@ describe('hidden and shown choices otherwise', () => {
   });
 
   test('hidden hottexts are not countable choices for the smart number of tries', () => {
+    // An item with no maximum gets one try, so the state holds one
     const count = (choices: string) =>
-      deriveSmartMaxTries(new DOMParser().parseFromString(item(hottextInteraction(choices)), 'text/xml'), { SHOWN: 'x' });
+      deriveSmartMaxTries(new DOMParser().parseFromString(item(hottextInteraction(choices)), 'text/xml'), {
+        SHOWN: 'x',
+        MAXSCORE: 1,
+      });
 
     // Four hottexts, none hidden: 2 tries
     expect(count(['a', 'b', 'c', 'd'].map((id) => plainHottext(id, id)).join(' '))).toBe(2);

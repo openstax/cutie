@@ -1,4 +1,5 @@
 import { DeliveryOptions } from '../types.js';
+import { deriveMaxScore } from './deriveMaxScore.js';
 import { hasExternalScoring } from './externalScoring.js';
 import { countGuessableOptions } from './guessableOptions.js';
 import { processTemplateConditionals } from './visibility.js';
@@ -38,10 +39,14 @@ export const SMART_MAX_TRIES_CAP = 4;
  * template conditionals), pooled (see countGuessableOptions). The item allows
  * half of them, rounded down, at least one and at most SMART_MAX_TRIES_CAP.
  * An item with an interaction whose options can't be counted, an externally
- * scored item, or an item with no options gets one try.
+ * scored item, an item with no maximum above 0 when the attempt begins, or an
+ * item with no options gets one try.
  */
 export function deriveSmartMaxTries(itemDoc: Document, variables: Record<string, unknown>): number {
   if (hasExternalScoring(itemDoc)) return 1;
+  // Without a maximum above 0 when the attempt begins, a try has no verdict, so the attempt ends at its first try
+  const maxScore = deriveMaxScore(itemDoc, variables);
+  if (maxScore === null || maxScore <= 0) return 1;
 
   const authoredBody = itemDoc.getElementsByTagName('qti-item-body')[0];
   if (!authoredBody) return 1;

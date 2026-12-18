@@ -780,7 +780,7 @@ describe('responseProcessingClassifier', () => {
     });
 
     describe('declared MAXSCORE', () => {
-      // A worth 2 and B worth 1, so the inferred maximum is 3 - 2 = 1
+      // A worth 2 and B worth 1, so the calculated maximum is 3 - 2 = 1
       const withMaxScore = (maxScore: string | null, expression: string) => new DOMParser().parseFromString(`
         <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="test-item">
           <qti-response-declaration identifier="A" cardinality="single" base-type="identifier">
@@ -809,17 +809,17 @@ describe('responseProcessingClassifier', () => {
       const floored = (inner: string) => `<qti-max><qti-base-value base-type="float">0</qti-base-value>${inner}</qti-max>`;
       const capped = (cap: number) => `<qti-min><qti-base-value base-type="float">${cap}</qti-base-value>${offsetSum}</qti-min>`;
 
-      it('should leave the maximum to inference when MAXSCORE matches it', () => {
+      it('should leave the maximum to the calculation when MAXSCORE matches it', () => {
         expect(classify(withMaxScore('1.0', floored(offsetSum))))
           .toEqual({ mode: 'sumScores', scoreOffset: -2 });
       });
 
-      it('should leave the maximum to inference without a MAXSCORE', () => {
+      it('should leave the maximum to the calculation without a MAXSCORE', () => {
         expect(classify(withMaxScore(null, floored(offsetSum))))
           .toEqual({ mode: 'sumScores', scoreOffset: -2 });
       });
 
-      it('should keep a MAXSCORE that differs from inference without a cap as custom', () => {
+      it('should keep a MAXSCORE that differs from the calculation without a cap as custom', () => {
         expect(classify(withMaxScore('4', offsetSum)).mode).toBe('custom');
         expect(classify(withMaxScore('0.5', floored(offsetSum))).mode).toBe('custom');
       });

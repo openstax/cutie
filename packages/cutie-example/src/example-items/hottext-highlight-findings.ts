@@ -26,6 +26,11 @@ export const item = `<?xml version="1.0" encoding="UTF-8"?>
 		</qti-mapping>
 	</qti-response-declaration>
 	<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+	<qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float">
+		<qti-default-value>
+			<qti-value>6</qti-value>
+		</qti-default-value>
+	</qti-outcome-declaration>
 	<qti-item-body>
 		<qti-rubric-block view="candidate" use="instructions">
 			<qti-content-body>

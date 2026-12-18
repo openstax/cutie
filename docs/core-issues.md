@@ -167,26 +167,19 @@ the operators.
 ## A mapped match, gap match or associate response has no inferred maximum
 
 **Issue:** `inferResponseMaxScore`
-(`packages/cutie-core/src/lib/deriveMaxScore.ts`) only infers the most a
+(`packages/cutie-core/src/lib/deriveMaxScore.ts`) only works out the most a
 multiple-cardinality mapping can award where the interaction limits how many
 values count by `max-choices` (choice, hottext, select point). For match, gap
 match and associate interactions it returns null, though their gaps,
 `match-max` and `max-associations` bound how many pairs can count at once.
 
-**Impact:** an item scoring such a response with `qti-map-response`, and no
-declared `MAXSCORE`, has no known maximum score (the spec's gap match, match
-and associate examples), so it gets no scaled score and its verdict comes from
-each response's full-credit value (`getResponseFullCredit`, the correct
-response's mapped value) rather than from the score.
+**Impact:** an item scoring such a response with the `map_response` template,
+and no declared maximum, has no known maximum, so no scaled score and no
+verdict (the spec's gap match, match and associate examples). The editor can't
+calculate a maximum for partial credit over such a response either, and asks
+the author for one.
 
-Until then, the editor's generated correctness check for such a response with
-no correct response never passes (it falls back to `qti-match` against a
-missing correct response). Under allCorrect scoring the item always scores 0,
-even for the best answer; the editor reaches this whenever an author maps a gap
-match or match response and turns its correct answer off. Under sumScores the
-best answer gets `_partial` feedback where the item has it.
-
-**Suggested fix:** infer the best placement under the interaction's gap,
+**Suggested fix:** work out the best placement under the interaction's gap,
 `match-max` and `max-associations` limits through a per-interaction hook
 alongside `maxChoices` and `selectable` (`lib/interactions/<x>.ts`), not in
 `deriveMaxScore.ts`. Never bound it by the correct response's mapped value,
@@ -220,8 +213,8 @@ differs when the choices are shuffled, or when the correct response isn't
 authored in display order, since the client submits in document order.
 
 **Impact:** that full-credit answer scores 0 under the editor's allCorrect
-check (`qti-gte` against the full-credit value) and gets a "partial" verdict
-and feedback. This predates the shared full-credit value: the old
+check (`qti-gte` against the full-credit value) and gets the partially
+correct feedback. This predates the shared full-credit value: the old
 `qti-equal` check had it too. Current samples and examples use exact values
 (1, 0.5), so none of them hit it.
 
@@ -242,23 +235,6 @@ valid response.
 **Suggested fix:** count each match choice's uses against its `match-min`
 alongside `match-max`. Gap match shares this check but doesn't support
 `match-min` in the client, so leave it out until it does.
-
-## Choices hidden by template processing still count toward the maximum score
-
-**File:** `packages/cutie-core/src/lib/deriveMaxScore.ts` (`inferMappingMaximum`)
-
-**Issue:** for a mapped response, the inferred maximum counts every choice and
-map entry, including those whose choice template processing hides
-(`template-identifier` with `show-hide`).
-
-**Impact:** the maximum can be more than a learner can score. With a hidden
-choice worth 2 and a visible best choice worth 1, the best possible answer
-scores 1 out of 2 and is judged partially correct.
-
-**Suggested fix:** infer the maximum from the template-processed item. `shownItem`
-(`lib/visibility.ts`) and the smart number of tries each remove template-hidden
-content for themselves. Removing it once, in `instantiateTemplate`, would cover
-both and this, but `initializeState` works out a score before that step.
 
 ## Choice-based interactions don't reject identifiers they don't declare
 

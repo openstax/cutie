@@ -39,7 +39,7 @@ Requirements:
 - Use the QTI v3 namespace: xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
 - Include item-body with appropriate interaction(s)
 - When an example includes authoring guidance, follow that guidance for items of the same type
-- For automatically scored items: include response-declaration with correct-response, outcome-declaration for SCORE and FEEDBACK, and feedback (inline, block, or modal) that explains why answers are correct/incorrect
+- For automatically scored items: include response-declaration with correct-response, outcome-declaration for SCORE, MAXSCORE (its default value is the most SCORE can reach) and FEEDBACK, and feedback (inline, block, or modal) that explains why answers are correct/incorrect
 - For items scored by a human grader (a SCORE outcome with external-scored="human", such as extended text): omit the correct response, response processing, and built-in feedback
 - Do NOT include images or external resources
 - Output ONLY the XML, no explanations or markdown
@@ -155,7 +155,7 @@ ${topic}
 `, quizResponse);
 };
 
-/** How a learner did on a question. Unscored: it has no score to judge by, such as a person's scoring that gave no maximum. */
+/** How a learner did on a question. Unscored: it has no scaled score to judge by (it sets no score or its maximum isn't known). */
 export type QuestionResult = 'correct' | 'incorrect' | 'partial-credit' | 'unscored';
 
 export const continueQuiz = (

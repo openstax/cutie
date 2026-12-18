@@ -155,7 +155,7 @@ describe('responseProcessingGenerator', () => {
       expect(sum.firstElementChild!.textContent).toBe('-2');
     });
 
-    it('should infer the maximum score without a qti-min', () => {
+    it('should calculate the maximum score without a qti-min', () => {
       const { generated, expression } = generateSumScores({ mode: 'sumScores', scoreOffset: -2 }, triad);
 
       expect(generated.calculatedMaximumScore).toBe(2);
@@ -184,8 +184,8 @@ describe('responseProcessingGenerator', () => {
       expect(expression!.tagName === 'qti-max').toBe(floored);
     });
 
-    it('should leave the maximum unknown when it cannot be inferred', () => {
-      // A pairing response: its maximum depends on the interaction, so isn't inferred
+    it('should leave the maximum unknown when it cannot be calculated', () => {
+      // A pairing response: its maximum depends on the interaction, so isn't calculated
       const pairs: XmlNode = {
         ...mapped('A', '1', {}, 'multiple', 'C1 G1'),
         attributes: { identifier: 'A', cardinality: 'multiple', 'base-type': 'directedPair' },
@@ -225,7 +225,7 @@ describe('responseProcessingGenerator', () => {
       }
     });
 
-    it('should infer the maximum score for the map_response template', () => {
+    it('should calculate the maximum score for the map_response template', () => {
       const { doc, generated } = generateSumScores({ mode: 'sumScores' }, [mapped('RESPONSE', '1')]);
 
       expect(doc.querySelector('qti-response-processing')!.getAttribute('template')).toMatch(/map_response/);
@@ -242,6 +242,13 @@ describe('responseProcessingGenerator', () => {
 
       expect(generated.calculatedMaximumScore).toBe(0.3);
       expect(generated.declaredMaximumScore).toEqual({ value: 0.3 });
+    });
+
+    it.each(['INF', '2abc', '1e308'])('should leave the maximum unknown when a mapped value of %s makes it not finite', (mappedValue) => {
+      const { generated } = generateSumScores({ mode: 'sumScores' }, [mapped('A', mappedValue), mapped('B', '1e308')]);
+
+      expect(generated.calculatedMaximumScore).toBeNull();
+      expect(generated.declaredMaximumScore).toEqual({ value: null });
     });
 
     it('should not set SCORE without responses', () => {

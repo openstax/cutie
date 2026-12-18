@@ -12,8 +12,7 @@ import type { RuntimeState } from './runtimeState.js';
 /**
  * A copy of the item holding only what a state shows the learner. Templates
  * are built from it and submissions are checked against it, so a learner is
- * only held to what they can see. Judging a try starts from it too, but counts
- * withheld feedback (see evaluateTry).
+ * only held to what they can see.
  *
  * @param allFeedback - Keep every feedback element, for a preview
  */

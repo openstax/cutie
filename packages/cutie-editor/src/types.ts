@@ -44,7 +44,7 @@ export interface ResponseProcessingConfig {
   scoreOffset?: number;
   /**
    * For 'sumScores' mode: the highest the total score can be, set by the author.
-   * When unset, the maximum inferred from the responses is used.
+   * When unset, the maximum calculated from the responses is used.
    */
   maximumScore?: number;
 }
