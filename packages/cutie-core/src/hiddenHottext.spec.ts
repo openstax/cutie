@@ -6,7 +6,7 @@ import { beginAttempt } from './index.js';
 
 const NS = 'http://www.imsglobal.org/xsd/imsqtiasi_v3p0';
 
-/** Template variables: HIDE and SHOW hold "x", V holds "filled" */
+/** Declares the response, the template variables SHOWN ("x") and V ("filled"), and the outcome FB ("on") */
 const declarations = `
   <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier"/>
   <qti-template-declaration identifier="SHOWN" cardinality="single" base-type="identifier">
@@ -104,13 +104,14 @@ describe('hidden and shown choices otherwise', () => {
     expect(template).not.toContain('gone');
   });
 
-  test('the smart number of tries counts only the shown hottexts', () => {
+  test('hidden hottexts are not countable choices for the smart number of tries', () => {
     const count = (choices: string) =>
       deriveSmartMaxTries(new DOMParser().parseFromString(item(hottextInteraction(choices)), 'text/xml'), { SHOWN: 'x' });
 
     // Four hottexts, none hidden: 2 tries
     expect(count(['a', 'b', 'c', 'd'].map((id) => plainHottext(id, id)).join(' '))).toBe(2);
-    // One of them hidden: 3 options, still 1 try; two hidden: 2 options, 1 try
+    // Hidden hottexts leave no choice to count: 3 options and 2 options both give 1 try
     expect(count([hiddenHottext('a'), plainHottext('b', 'b'), plainHottext('c', 'c'), plainHottext('d', 'd')].join(' '))).toBe(1);
+    expect(count([hiddenHottext('a'), hiddenHottext('b'), plainHottext('c', 'c'), plainHottext('d', 'd')].join(' '))).toBe(1);
   });
 });
