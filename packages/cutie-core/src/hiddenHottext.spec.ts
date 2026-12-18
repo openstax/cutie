@@ -104,6 +104,25 @@ describe('hidden and shown choices otherwise', () => {
     expect(template).not.toContain('gone');
   });
 
+  test('a hidden template inline inside a hottext interaction is still removed with its content', async () => {
+    const hiddenInline = '<qti-template-inline identifier="x" template-identifier="SHOWN" show-hide="hide">gone</qti-template-inline>';
+    const template = await templateOf(item(hottextInteraction(`two ${hiddenInline} ${plainHottext('a', 'kept')} three`)));
+
+    expect(template).toContain('kept');
+    expect(template).not.toContain('gone');
+  });
+
+  test('a hidden choice of an interaction core has no hooks for is removed with its content', async () => {
+    const template = await templateOf(item(`
+      <qti-associate-interaction response-identifier="RESPONSE" max-associations="0">
+        <qti-simple-associable-choice identifier="A" match-max="1">kept</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="x" match-max="1" template-identifier="SHOWN" show-hide="hide">gone</qti-simple-associable-choice>
+      </qti-associate-interaction>`));
+
+    expect(template).toContain('kept');
+    expect(template).not.toContain('gone');
+  });
+
   test('hidden hottexts are not countable choices for the smart number of tries', () => {
     // An item with no maximum gets one try, so the state holds one
     const count = (choices: string) =>

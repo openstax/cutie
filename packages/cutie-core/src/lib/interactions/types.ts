@@ -9,6 +9,19 @@ import type { ShuffleGroup } from '../interactionHelpers/shuffleGroups.js';
  */
 export interface InteractionHooks {
   /**
+   * How template processing hides its elements, by tag name, where hiding
+   * isn't removing the element with its content (see
+   * processTemplateConditionals). Only one interaction may handle a tag.
+   * A handler applies to every element of its tag, wherever it appears, not
+   * only inside the registering interaction. Several tags are shared
+   * (qti-simple-choice in choice and order, qti-simple-associable-choice in
+   * match and associate, qti-gap-text in gap match and graphic gap match), so
+   * a module should only register a tag whose rule the spec states for that
+   * tag.
+   */
+  templateHide?: Readonly<Record<string, TemplateHide>>;
+
+  /**
    * The options it offers a learner guessing through tries: each one a
    * learner can pick (a choice) or make (a pairing). Null when its options
    * can't be counted, so retrying it can't be bounded (see
@@ -55,6 +68,14 @@ export interface InteractionHooks {
    */
   keyAnswers?(interaction: Element, correct: string[], response: string[], credits: Credits): Map<Element, string[]>;
 }
+
+/**
+ * Hides an element for template processing: takes it out of the copy of the
+ * item the learner is shown, leaving whatever of it they are still presented.
+ * Elements are hidden in document order, so its descendants are processed
+ * after it, wherever it leaves them.
+ */
+export type TemplateHide = (element: Element) => void;
 
 /**
  * The elements holding a value, and what a holder's stamp lists for it:
