@@ -1,15 +1,15 @@
-import { AttemptState } from '../types.js';
 import { isAdaptive } from './adaptive.js';
 import { evaluateResponse, ResponseEvaluation } from './evaluateResponses.js';
 import { isExternallyScored } from './externalScoring.js';
 import { resetOutcomeVariables } from './initializeState.js';
+import type { RuntimeState } from './runtimeState.js';
 import { shownItem } from './visibility.js';
 
 /**
  * The state a submission leaves the attempt in, and whether it ended a try.
  */
 export interface TryOutcome {
-  state: AttemptState;
+  state: RuntimeState;
   tryConsumed: boolean;
 }
 
@@ -26,7 +26,7 @@ export interface TryOutcome {
  * @param priorState - The state the submission was made to
  * @param processedState - The state response processing produced
  */
-export function endTry(itemDoc: Document, priorState: AttemptState, processedState: AttemptState): TryOutcome {
+export function endTry(itemDoc: Document, priorState: RuntimeState, processedState: RuntimeState): TryOutcome {
   if (processedState.completionStatus !== 'completed' || priorState.pendingManualScoring) {
     return { state: continueTry(priorState, processedState), tryConsumed: false };
   }
@@ -54,7 +54,7 @@ export function endTry(itemDoc: Document, priorState: AttemptState, processedSta
  * verdict and score stand: the score response processing produced belongs to
  * a try still in progress.
  */
-function continueTry(priorState: AttemptState, processedState: AttemptState): AttemptState {
+function continueTry(priorState: RuntimeState, processedState: RuntimeState): RuntimeState {
   if (!priorState.retryVerdict) return processedState;
   return { ...processedState, score: priorState.score, retryVerdict: priorState.retryVerdict };
 }
@@ -68,7 +68,7 @@ function continueTry(priorState: AttemptState, processedState: AttemptState): At
  * the item and its maximum isn't known, since they don't say what the person
  * gave points for.
  */
-export function evaluateTry(itemDoc: Document, state: AttemptState): ResponseEvaluation | null {
+export function evaluateTry(itemDoc: Document, state: RuntimeState): ResponseEvaluation | null {
   if (state.score) {
     const { raw, max } = state.score;
     if (max <= 0) return null;
@@ -97,7 +97,7 @@ export function evaluateTry(itemDoc: Document, state: AttemptState): ResponseEva
  * nothing to judge. Withheld feedback counts as shown: what to withhold is only
  * decided after a try is judged, and judging it again has to agree.
  */
-function shownResponseIdentifiers(itemDoc: Document, state: AttemptState): string[] {
+function shownResponseIdentifiers(itemDoc: Document, state: RuntimeState): string[] {
   const itemBody = shownItem(itemDoc, { ...state, withheldFeedback: undefined }).getElementsByTagName('qti-item-body')[0];
   if (!itemBody) return [];
 
@@ -120,9 +120,9 @@ function shownResponseIdentifiers(itemDoc: Document, state: AttemptState): strin
  */
 function beginNextTry(
   itemDoc: Document,
-  ended: AttemptState,
+  ended: RuntimeState,
   verdict: 'incorrect' | 'partial'
-): AttemptState {
+): RuntimeState {
   const variables = { ...ended.variables };
 
   resetOutcomeVariables(itemDoc, variables, ended.defaultValues);

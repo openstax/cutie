@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { resolveDeliveryOptions } from './lib/deliveryOptions.js';
-import { submitValues } from './testing/plainValues.js';
+import { plainValues, submitValues } from './testing/plainValues.js';
 import type { AttemptState } from './types.js';
 import {
   beginAttempt,
@@ -61,7 +61,7 @@ describe('submitResponse - external scoring', () => {
 
     // SCORE starts at 0 (QTI 3 Information Model §2.2.2.3) until it is scored
     expect(result.state.pendingManualScoring).toEqual({ maxScore: 5 });
-    expect(result.state.variables.SCORE).toBe(0);
+    expect(plainValues(result.state.variables).SCORE).toBe(0);
     expect(result.state.score).toMatchObject({ raw: 0, max: 5 });
     expect(result.state.comments).toBeUndefined();
   });
@@ -273,7 +273,7 @@ describe('pair values from base values', () => {
   async function scoreOf(itemXml: string): Promise<unknown> {
     const { state } = await beginAttempt(itemXml);
     const result = await submitValues({ RESPONSE: ['S2 T1', 'S1 T2'] }, state, itemXml);
-    return result.state.variables.SCORE;
+    return plainValues(result.state.variables).SCORE;
   }
 
   test('matches a response against a correct response set by template processing', async () => {
@@ -329,7 +329,7 @@ describe('undirected pairs', () => {
   async function scoreOf(itemXml: string): Promise<unknown> {
     const { state } = await beginAttempt(itemXml);
     const result = await submitValues({ RESPONSE: ['B A', 'D C'] }, state, itemXml);
-    return result.state.variables.SCORE;
+    return plainValues(result.state.variables).SCORE;
   }
 
   test('matches the correct response in either order', async () => {
@@ -373,7 +373,7 @@ describe('undirected pairs', () => {
     const itemXml = pairItem('', '').replace('base-type="pair"', 'base-type="directedPair"');
     const { state } = await beginAttempt(itemXml);
     const result = await submitValues({ RESPONSE: ['B A'] }, state, itemXml);
-    expect(result.state.variables.RESPONSE).toEqual(['B A']);
+    expect(plainValues(result.state.variables).RESPONSE).toEqual(['B A']);
   });
 });
 

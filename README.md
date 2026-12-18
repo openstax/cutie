@@ -37,7 +37,9 @@ Response and template processing are separated from the presentational layer usi
 - Text formatting and media embedding
 - Strives to be non-destructive to unrecognized elements
 
-**Learner state**: A serializable `AttemptState` object representing a learner's attempt at an item, containing:
+**Learner state**: `AttemptState`, a plain object holding only JSON data, representing a learner's attempt at an item. A host can
+store it as it is or as JSON. It belongs to the item it began with: that item's later versions can open it only while they
+declare the same variables with the same types. It contains:
 - Opaque `variables` object managed by QTI processing (host application doesn't interpret)
 - Standardized `completionStatus` field: `completed` once the attempt is terminal. No further submissions are
   taken, except that a response awaiting manual scoring (`pendingManualScoring`) can still be resubmitted
@@ -54,8 +56,9 @@ Response and template processing are separated from the presentational layer usi
   and `qti-set-default-value`, kept apart from `variables`. They make the attempt its own clone of an item
   template, taking the place of the declared values
 
-**Typed values**: Each response says what type it is, as `collectResponses()` and `onResponseChange` give it and
-`submitResponse` takes it. The format is that of the QTI 3 Implementation Guide, Appendix C ("JSON Binding
+**Typed values**: Every value of a QTI variable that crosses a package boundary says what type it is: the responses
+`collectResponses()` and `onResponseChange` give, which `submitResponse` takes, and the `variables`, `correctResponses`
+and `defaultValues` of an `AttemptState`. The format is that of the QTI 3 Implementation Guide, Appendix C ("JSON Binding
 for QTI variables in PCI"):
 
 | Cardinality | Form | NULL |

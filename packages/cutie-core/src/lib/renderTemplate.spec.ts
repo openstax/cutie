@@ -2,7 +2,7 @@
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
 import { beginAttempt, renderPreview } from '../index.js';
-import { submitValues } from '../testing/plainValues.js';
+import { plainValues, submitValues } from '../testing/plainValues.js';
 import { resolveDeliveryOptions } from './deliveryOptions.js';
 import { initializeState } from './initializeState.js';
 import { buildPreviewDocument, renderTemplate } from './renderTemplate.js';
@@ -1389,7 +1389,7 @@ describe('renderTemplate', () => {
         const attempt = await beginAttempt(itemXml);
         const submitted = await submitValues({ RESPONSE: 'ChoiceA' }, attempt.state, itemXml);
 
-        expect(submitted.state.variables.SCORE).toBe(1);
+        expect(plainValues(submitted.state.variables).SCORE).toBe(1);
         expectNamesKept(submitted.template);
       });
 

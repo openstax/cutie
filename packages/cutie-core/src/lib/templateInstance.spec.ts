@@ -1,10 +1,10 @@
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
-import { AttemptState } from '../types.js';
 import { resolveDeliveryOptions } from './deliveryOptions.js';
+import type { RuntimeState } from './runtimeState.js';
 import { instantiateTemplate } from './templateInstance.js';
 
-function state(correctResponses: Record<string, unknown>): AttemptState {
+function state(correctResponses: Record<string, unknown>): RuntimeState {
   return {
     variables: {},
     completionStatus: 'not_attempted',

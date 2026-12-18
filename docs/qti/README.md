@@ -158,7 +158,7 @@ level, but nothing tests them.
 - **`duration`:** not maintained, so it reads as NULL.
 - **`completionStatus`:** kept on the attempt state. It isn't a variable until response processing
   sets it.
-- **`file`:** a value can't be submitted.
+- **`file`:** a value can't be submitted or kept in the attempt state.
 - **Record responses:** a `qti-correct-response` of record cardinality is ignored. Only custom
   interactions and PCIs commonly use one.
 

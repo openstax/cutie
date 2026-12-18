@@ -199,7 +199,7 @@ describe('a score, maximum or scaled score that is not finite', () => {
         const before = structuredClone(state);
         await expect(setScore(value, '', state, xml)).rejects.toThrow('SCORE must be a finite number');
         expect(state).toEqual(before);
-        expect((await setScore(1, '', state, xml)).state.variables.SCORE).toBe(1);
+        expect((await setScore(1, '', state, xml)).state.variables.SCORE).toEqual({ base: { float: 1 } });
       }
     });
 
@@ -238,8 +238,8 @@ describe('a score, maximum or scaled score that is not finite', () => {
       });
 
       test('has no limits when no maximum is known', async () => {
-        expect((await scoreWith(withMaximum(null), 1000)).state.variables.SCORE).toBe(1000);
-        expect((await scoreWith(withMaximum(null), -1000)).state.variables.SCORE).toBe(-1000);
+        expect((await scoreWith(withMaximum(null), 1000)).state.variables.SCORE).toEqual({ base: { float: 1000 } });
+        expect((await scoreWith(withMaximum(null), -1000)).state.variables.SCORE).toEqual({ base: { float: -1000 } });
       });
 
       test('only 0 is fine for a maximum of 0', async () => {
@@ -260,7 +260,7 @@ describe('a score, maximum or scaled score that is not finite', () => {
     test('throws when the maximum isn\'t finite', async () => {
       const xml = item(response('string') + outcome('SCORE', 'float', undefined, 'external-scored="human"') + outcome('MAXSCORE', 'float', '2'), '');
       const { state } = await submit(xml);
-      await expect(setScore(1, '', { ...state, variables: { ...state.variables, MAXSCORE: Infinity } }, xml)).rejects.toThrow('MAXSCORE must be a finite number');
+      await expect(setScore(1, '', { ...state, variables: { ...state.variables, MAXSCORE: { base: { float: 'INF' } } } }, xml)).rejects.toThrow('MAXSCORE must be a finite number');
     });
   });
 });
@@ -276,7 +276,7 @@ describe('an item a person scores, with no maximum', () => {
   test('takes the score setScore gives, and leaves the score null', async () => {
     const { state } = await submit(humanScored);
     const scoredState = (await setScore(3, 'Good', state, humanScored)).state;
-    expect(scoredState).toMatchObject({ score: null, comments: 'Good', variables: { SCORE: 3 } });
+    expect(scoredState).toMatchObject({ score: null, comments: 'Good', variables: { SCORE: { base: { float: 3 } } } });
     expect(scoredState.pendingManualScoring).toBeUndefined();
   });
 
@@ -307,7 +307,7 @@ describe('an item a person scores, with no maximum', () => {
   test('setScore throws for an item that declares no SCORE', async () => {
     const xml = item(response('string'), '');
     const { state } = await submit(xml);
-    await expect(setScore(1, '', state, xml)).rejects.toThrow('The item declares no SCORE to set');
+    await expect(setScore(1, '', state, xml)).rejects.toThrow('The item doesn\'t declare the variable "SCORE"');
   });
 
   test('an item that sets no SCORE completes with no score and no flag', async () => {

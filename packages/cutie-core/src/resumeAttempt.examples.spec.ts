@@ -1,8 +1,8 @@
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
+// Test fixtures only: the example app's items exercise every supported feature
 import { examples } from '../../cutie-example/src/example-items/index.js';
 import { typedResponses } from './testing/plainValues.js';
-// Test fixtures only: the example app's items exercise every supported feature
 import {
   type AttemptResult,
   type AttemptState,
@@ -31,7 +31,8 @@ const optionSets: DeliveryOptions[] = [
  */
 function correctSubmission(itemXml: string, state: AttemptState): ResponseData {
   const doc = new DOMParser().parseFromString(itemXml.trim(), 'text/xml');
-  const submission: Record<string, unknown> = {};
+  const submission: ResponseData = {};
+  const plain: Record<string, unknown> = {};
 
   for (const declaration of Array.from(doc.getElementsByTagName('qti-response-declaration'))) {
     const identifier = declaration.getAttribute('identifier');
@@ -44,17 +45,22 @@ function correctSubmission(itemXml: string, state: AttemptState): ResponseData {
     } else if (correct) {
       const values = Array.from(correct.getElementsByTagName('qti-value')).map((el) => el.textContent ?? '');
       const cardinality = declaration.getAttribute('cardinality') || 'single';
-      submission[identifier] = cardinality === 'single' ? values[0] : values;
+      plain[identifier] = cardinality === 'single' ? values[0] : values;
     } else if (declaration.getAttribute('base-type') === 'string') {
-      submission[identifier] = 'filler '.repeat(20).trim();
+      plain[identifier] = 'filler '.repeat(20).trim();
     }
   }
 
-  return typedResponses(doc, submission);
+  return { ...typedResponses(doc, plain), ...submission };
+}
+
+/** A state as a host that stores it as JSON reads it back */
+function stored(state: AttemptState): AttemptState {
+  return JSON.parse(JSON.stringify(state)) as AttemptState;
 }
 
 async function expectResumable(result: AttemptResult, itemXml: string): Promise<void> {
-  const resumed = await resumeAttempt(structuredClone(result.state), itemXml);
+  const resumed = await resumeAttempt(stored(result.state), itemXml);
   expect(resumed.template).toBe(result.template);
   expect(resumed.state).toEqual(result.state);
   expect(resumed.hasNewFeedback).toBe(false);
@@ -72,7 +78,7 @@ describe('resumeAttempt reproduces every result across the example items', () =>
     const submission = correctSubmission(item, result.state);
     for (let turn = 0; turn < MAX_TURNS && result.state.completionStatus !== 'completed'; turn++) {
       try {
-        result = await submitResponse(submission, result.state, item);
+        result = await submitResponse(submission, stored(result.state), item);
       } catch (error) {
         // The generic submission can't satisfy every item's constraints; the
         // states reached so far have been checked

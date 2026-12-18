@@ -1,8 +1,9 @@
-import type { AttemptState, ResponseData } from '../types.js';
+import type { ResponseData } from '../types.js';
 import { toValueList } from '../utils/typeParser.js';
 import { decodeValue, submittedNumberTexts, TypedValueError } from '../utils/typedValue.js';
 import { interactionsIn } from './interactions/index.js';
 import { getResponseDeclaration } from './responseDeclarations.js';
+import type { RuntimeState } from './runtimeState.js';
 import { getVariableType } from './variableTypes.js';
 import { shownItem } from './visibility.js';
 
@@ -53,7 +54,7 @@ export class ResponseValidationError extends Error {
 export function readSubmission(
   submission: ResponseData,
   itemDoc: Document,
-  priorState: AttemptState
+  priorState: RuntimeState
 ): Record<string, unknown> {
   const shownDoc = shownItem(itemDoc, priorState);
   const { responses, errors } = decodeSubmission(submission, itemDoc);

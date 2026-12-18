@@ -1,4 +1,5 @@
-import { AttemptState, DeliveryOptions } from '../types.js';
+import { DeliveryOptions } from '../types.js';
+import type { RuntimeState } from './runtimeState.js';
 
 const DEFAULT_DELIVERY_OPTIONS: Required<DeliveryOptions> = {
   showFeedback: true,
@@ -25,7 +26,7 @@ export function resolveDeliveryOptions(options?: DeliveryOptions): Required<Deli
  * Whether the attempt is terminal: completed, with no further submissions.
  * Feedback that appears from here on is subject to `showFeedback`.
  */
-export function isTerminal(state: AttemptState): boolean {
+export function isTerminal(state: RuntimeState): boolean {
   return state.completionStatus === 'completed';
 }
 
@@ -33,6 +34,6 @@ export function isTerminal(state: AttemptState): boolean {
  * Whether the attempt's responses may be evaluated for the learner: terminal,
  * with no manual scoring pending. Governs `showEvaluation`.
  */
-export function canEvaluate(state: AttemptState): boolean {
+export function canEvaluate(state: RuntimeState): boolean {
   return isTerminal(state) && !state.pendingManualScoring;
 }

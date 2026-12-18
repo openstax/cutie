@@ -2,7 +2,7 @@
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
 import { deriveSmartMaxTries, SMART_MAX_TRIES_CAP } from './lib/maxTries.js';
-import { submitValues } from './testing/plainValues.js';
+import { plainValues, submitValues } from './testing/plainValues.js';
 import {
   type AttemptResult,
   beginAttempt,
@@ -287,15 +287,15 @@ describe('tries', () => {
 
     test('resets outcomes and numAttempts for the fresh try, keeping template defaults', async () => {
       const begun = await begin(choiceItem, { maxTries: 2 });
-      expect(begun.state.variables.BONUS).toBe(7);
-      expect(begun.state.defaultValues).toEqual({ BONUS: 7 });
-      expect(begun.state.variables.numAttempts).toBe(0);
+      expect(plainValues(begun.state.variables).BONUS).toBe(7);
+      expect(plainValues(begun.state.defaultValues)).toEqual({ BONUS: 7 });
+      expect(plainValues(begun.state.variables).numAttempts).toBe(0);
 
       const result = await submitValues({ RESPONSE: 'B' }, begun.state, choiceItem);
-      expect(result.state.variables.BONUS).toBe(7);
-      expect(result.state.variables.FEEDBACK).toBeUndefined();
-      expect(result.state.variables.SCORE).toBe(0);
-      expect(result.state.variables.numAttempts).toBe(0);
+      expect(plainValues(result.state.variables).BONUS).toBe(7);
+      expect(plainValues(result.state.variables).FEEDBACK).toBeUndefined();
+      expect(plainValues(result.state.variables).SCORE).toBe(0);
+      expect(plainValues(result.state.variables).numAttempts).toBe(0);
     });
 
     test('ends the attempt on a correct try, with feedback', async () => {
@@ -433,8 +433,8 @@ describe('tries', () => {
       expect(result.state.triesRemaining).toBe(1);
       expect(result.state.retryVerdict).toBe('partial');
       expect(result.state.score?.raw).toBe(0.5);
-      expect(result.state.variables.RESPONSE).toBeUndefined();
-      expect(result.state.variables.numAttempts).toBe(0);
+      expect(plainValues(result.state.variables).RESPONSE).toBeUndefined();
+      expect(plainValues(result.state.variables).numAttempts).toBe(0);
 
       expect(feedbackIdentifiers(result.template)).toEqual([]);
       expect(defaultValueOf(result.template, 'RESPONSE')).toEqual([]);
@@ -506,12 +506,12 @@ describe('tries', () => {
   <qti-item-body>`
       );
       const begun = await begin(item, { maxTries: 2 });
-      expect(begun.state.variables.RESPONSE).toBe('B');
+      expect(plainValues(begun.state.variables).RESPONSE).toBe('B');
       const hinted = await submitValues({ RESPONSE: 'B' }, begun.state, item);
       const retry = await submitValues({ RESPONSE: 'B' }, hinted.state, item);
 
       expect(retry.state.retryVerdict).toBeDefined();
-      expect(retry.state.variables.RESPONSE).toBe('B');
+      expect(plainValues(retry.state.variables).RESPONSE).toBe('B');
       expect(defaultValueOf(retry.template, 'RESPONSE')).toEqual(['B']);
     });
 

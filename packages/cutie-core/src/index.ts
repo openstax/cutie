@@ -11,8 +11,8 @@ import { isTerminal, resolveDeliveryOptions } from './lib/deliveryOptions.js';
 import { deriveMaxScore } from './lib/deriveMaxScore.js';
 import { initializeState } from './lib/initializeState.js';
 import { buildPreviewDocument, serializeTemplate } from './lib/renderTemplate.js';
-import { getOutcomeDeclaration } from './lib/responseDeclarations.js';
 import { processResponse } from './lib/responseProcessing.js';
+import { decodeState, encodeState, type RuntimeState } from './lib/runtimeState.js';
 import { scoreFor } from './lib/scoreUtils.js';
 import {
   buildStimulusDocument,
@@ -45,7 +45,7 @@ import { parseQtiDocument } from './utils/dom.js';
  * @param options - Delivery options the attempt is fixed to for its life;
  *   recorded, defaults filled in, in `state.options`
  * @returns Promise resolving to initial state and sanitized template XML
- * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, authored text that isn't a value of its type, or a score or declared maximum score that isn't a finite number
+ * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, authored text that isn't a value of its type, processing that sets an undeclared variable, template processing that gives one a value of another type or cardinality, or a score or declared maximum score that isn't a finite number
  *
  * @example
  * ```typescript
@@ -70,6 +70,16 @@ export async function beginAttempt(
 }
 
 /**
+ * The attempt a host's state holds: the state as core works on it, and the
+ * item as the attempt's clone (see instantiateTemplate)
+ */
+function openAttempt(state: AttemptState, itemXml: string): { current: RuntimeState; itemDoc: Document } {
+  const itemDoc = parseQtiDocument(itemXml);
+  const current = decodeState(itemDoc, state);
+  return { current, itemDoc: instantiateTemplate(itemDoc, current) };
+}
+
+/**
  * Renders an existing attempt state without advancing it.
  *
  * Returns the template exactly as the call that produced `state` rendered it,
@@ -81,13 +91,15 @@ export async function beginAttempt(
  * @param itemXml - Complete QTI v3 assessment item XML definition
  * @param processing - Optional processing options (e.g., asset resolver)
  * @returns Promise resolving to the unchanged state and its sanitized template XML
+ * @throws When the state doesn't fit the item, such as a variable the item doesn't declare or a value that isn't of its declared type
  */
 export async function resumeAttempt(
   state: AttemptState,
   itemXml: string,
   processing?: ProcessingOptions
 ): Promise<AttemptResult> {
-  return presentState(instantiateTemplate(parseQtiDocument(itemXml), state), state, processing);
+  const { current, itemDoc } = openAttempt(state, itemXml);
+  return presentState(itemDoc, current, processing);
 }
 
 /**
@@ -109,8 +121,10 @@ export async function resumeAttempt(
  *   manual scoring; and a ResponseValidationError when the submission names an
  *   undeclared response, gives a value that doesn't have its declared type,
  *   breaks the constraints of an interaction shown, or has a key, even a NULL
- *   one, for one that isn't (a backstop to the client's own checks); also when the
- *   score, a declared maximum or the scaled score isn't a finite number
+ *   one, for one that isn't (a backstop to the client's own checks). Also when
+ *   processing gives a variable a value of another type or cardinality, or the
+ *   state doesn't fit the item; or the score, a declared maximum or the scaled score
+ *   isn't a finite number.
  *
  * @example
  * ```typescript
@@ -138,19 +152,19 @@ export async function submitResponse(
     throw new Error('The attempt is complete; it takes no further submissions');
   }
 
-  const itemDoc = instantiateTemplate(parseQtiDocument(itemXml), state);
+  const { current, itemDoc } = openAttempt(state, itemXml);
 
   // Read the submission, checking it against what the learner was shown, before processing
-  const responses = readSubmission(submission, itemDoc, state);
+  const responses = readSubmission(submission, itemDoc, current);
 
   // Process the response submission to update state
-  const processedState = processResponse(itemDoc, responses, state);
+  const processedState = processResponse(itemDoc, responses, current);
 
   // Count the try it ended, continuing with a fresh one if it fell short
-  const { state: updatedState, tryConsumed } = endTry(itemDoc, state, processedState);
+  const { state: updatedState, tryConsumed } = endTry(itemDoc, current, processedState);
 
   // Render the updated template with new state (feedback may now be visible)
-  return completeTurn(itemDoc, state, updatedState, processing, tryConsumed);
+  return completeTurn(itemDoc, current, updatedState, processing, tryConsumed);
 }
 
 /**
@@ -177,8 +191,11 @@ export async function submitResponse(
  * @param itemXml - Complete QTI v3 assessment item XML definition
  * @param processing - Optional processing options (e.g., asset resolver)
  * @returns Promise resolving to updated state and sanitized template XML
- * @throws When the item declares no SCORE, the score, a declared maximum or the scaled score isn't a
- *   finite number, or the score is above the maximum score or below its negative
+ * @throws When the item's SCORE can't hold the score: it isn't declared, or is an
+ *   integer and the score isn't (SCORE "MUST be a float", QTI 3 Information Model
+ *   §2.2.2.3); when the score, a declared maximum or the scaled score isn't a finite
+ *   number; or when the score is above the maximum score or below its
+ *   negative
  */
 export async function setScore(
   score: number,
@@ -187,13 +204,9 @@ export async function setScore(
   itemXml: string,
   processing?: ProcessingOptions
 ): Promise<AttemptResult> {
-  const itemDoc = instantiateTemplate(parseQtiDocument(itemXml), state);
+  const { current, itemDoc } = openAttempt(state, itemXml);
 
-  if (!getOutcomeDeclaration(itemDoc, 'SCORE')) {
-    throw new Error('The item declares no SCORE to set');
-  }
-
-  const maxScore = deriveMaxScore(itemDoc, state.variables);
+  const maxScore = deriveMaxScore(itemDoc, current.variables);
   const newScore = scoreFor(score, maxScore);
   // Scores compare as they are rounded, so a score equal to either limit is fine
   if (newScore && newScore.raw > newScore.max) {
@@ -203,15 +216,15 @@ export async function setScore(
     throw new Error(`The score ${score} is below the minimum score ${-newScore.max}`);
   }
 
-  const updatedState: AttemptState = {
-    ...state,
-    variables: { ...state.variables, SCORE: score },
+  const updatedState: RuntimeState = {
+    ...current,
+    variables: { ...current.variables, SCORE: score },
     score: newScore,
     comments,
     pendingManualScoring: undefined,
   };
 
-  return completeTurn(itemDoc, state, updatedState, processing);
+  return completeTurn(itemDoc, current, updatedState, processing);
 }
 
 /**
@@ -238,7 +251,7 @@ export async function setScore(
  * @param processing - Optional processing options (e.g., asset resolver)
  * @param options - Preview options
  * @returns Promise resolving to the sanitized preview XML
- * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, authored text that isn't a value of its type, or a score or declared maximum score that isn't a finite number
+ * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, authored text that isn't a value of its type, processing that sets an undeclared variable, template processing that gives one a value of another type or cardinality, or a score or declared maximum score that isn't a finite number
  *
  * @example
  * ```typescript
@@ -255,6 +268,9 @@ export async function renderPreview(
   const state = initializeState(itemDoc, resolveDeliveryOptions({ shuffleOverride: 'never' }));
   const instance = instantiateTemplate(itemDoc, state);
   checkAuthoredValues(instance);
+  // Throws as beginAttempt would, so an author doesn't see a good preview of an
+  // item no learner can start. A preview has no state to return.
+  encodeState(instance, state);
   const allFeedback = !options?.compact && !isAdaptive(itemDoc);
 
   return serializeTemplate(

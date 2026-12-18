@@ -1,6 +1,6 @@
 // spell-checker: ignore HIDEME
 import { describe, expect, test } from 'vitest';
-import { submitValues } from './testing/plainValues.js';
+import { plainValues, submitValues } from './testing/plainValues.js';
 import type { StimulusResolver } from './types.js';
 import { beginAttempt, listItemDependencies } from './index.js';
 
@@ -52,16 +52,16 @@ describe('scoring and feedback', () => {
 
   test('a padded qti-set-outcome-value sets the declared outcome', async () => {
     const { state } = await submitA();
-    expect(state.variables.SCORE).toBe(1);
-    expect(state.variables).not.toHaveProperty([' SCORE ']);
+    expect(plainValues(state.variables).SCORE).toBe(1);
+    expect(plainValues(state.variables)).not.toHaveProperty([' SCORE ']);
   });
 
   test('a padded qti-map-response maps the response', async () => {
-    expect((await submitA()).state.variables.MAPPED).toBe(2);
+    expect(plainValues((await submitA()).state.variables).MAPPED).toBe(2);
   });
 
   test('a padded qti-variable reads the response', async () => {
-    expect((await submitA()).state.variables.ECHO).toBe('A');
+    expect(plainValues((await submitA()).state.variables).ECHO).toBe('A');
   });
 
   test('the template sends a padded choice identifier trimmed', async () => {
@@ -97,7 +97,7 @@ describe('submission', () => {
     // Submit under the identifier the template gives the interaction, as the client does
     const key = /<qti-choice-interaction response-identifier="([^"]*)"/.exec(template)?.[1] ?? '';
     const result = await submitValues({ [key]: ['A'] }, state, bothWays);
-    expect(result.state.variables.SCORE).toBe(1);
+    expect(plainValues(result.state.variables).SCORE).toBe(1);
   });
 });
 
@@ -124,7 +124,7 @@ describe('map keys', () => {
     // Submit the identifier as the template gives it, as the client does
     const sent = /<qti-simple-choice identifier="([^"]*)"/.exec(template)?.[1] ?? '';
     const result = await submitValues({ RESPONSE: sent }, state, mapped);
-    expect(result.state.variables.SCORE).toBe(2);
+    expect(plainValues(result.state.variables).SCORE).toBe(2);
   });
 });
 
@@ -145,8 +145,8 @@ describe('template processing', () => {
     </qti-choice-interaction>
   </qti-item-body>`));
 
-    expect(state.variables.T).toBe('A');
-    expect(state.variables).not.toHaveProperty([' T ']);
+    expect(plainValues(state.variables).T).toBe('A');
+    expect(plainValues(state.variables)).not.toHaveProperty([' T ']);
     expect(template).toContain('identifier="A"');
     expect(template).not.toContain('identifier="B"');
   });

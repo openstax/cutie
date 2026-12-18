@@ -1,5 +1,5 @@
-import { AttemptState, DeliveryOptions } from '../types.js';
-import { getChildElements, getFirstChildElement } from '../utils/dom.js';
+import { DeliveryOptions } from '../types.js';
+import { getChildElements, getFirstChildElement, identifiersOf } from '../utils/dom.js';
 import { initialOutcomeValue, readValueContainer } from '../utils/valueContainer.js';
 import { resolveDeliveryOptions } from './deliveryOptions.js';
 import {
@@ -10,6 +10,7 @@ import {
 import { shuffledOrder, shuffleOrderKey } from './interactionHelpers/shuffleGroups.js';
 import { interactionsIn } from './interactions/index.js';
 import { resolveMaxTries } from './maxTries.js';
+import type { RuntimeState } from './runtimeState.js';
 import { extractStandardOutcomes } from './scoreUtils.js';
 import { checkVisibilityAttributes } from './visibility.js';
 
@@ -26,7 +27,7 @@ import { checkVisibilityAttributes } from './visibility.js';
  *    processing continues after the constraint.
  * 4. Initializes outcome variables to their default values, and the
  *    built-in numAttempts to 0
- * 5. Creates the initial AttemptState with all variables, and the tries the
+ * 5. Creates the initial RuntimeState with all variables, and the tries the
  *    delivery options allow
  *
  * Template processing only runs once at the beginning of an attempt.
@@ -40,7 +41,7 @@ import { checkVisibilityAttributes } from './visibility.js';
 export function initializeState(
   itemDoc: Document,
   options: Required<DeliveryOptions> = resolveDeliveryOptions()
-): AttemptState {
+): RuntimeState {
   checkVisibilityAttributes(itemDoc.documentElement);
 
   // Each run starts afresh, so nothing a run that failed its constraint set
@@ -247,6 +248,16 @@ function executeTemplateProcessing(itemDoc: Document, finalRun: boolean): RunRes
     throw error;
   }
   return { kind: 'completed', run };
+}
+
+/**
+ * The variables template processing can set, or set the correct response or
+ * default of, in the rules executeTemplateRule runs
+ */
+export function templateProcessingTargets(itemDoc: Document): string[] {
+  return ['qti-set-template-value', 'qti-set-correct-response', 'qti-set-default-value'].flatMap((tagName) =>
+    identifiersOf(Array.from(itemDoc.getElementsByTagName(tagName)))
+  );
 }
 
 /**

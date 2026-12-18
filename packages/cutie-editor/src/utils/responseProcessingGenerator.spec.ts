@@ -343,14 +343,18 @@ describe('responseProcessingGenerator', () => {
     }
 
     /** Score a submission through cutie-core, as delivery does */
-    async function submit(doc: Document, response: string[]): Promise<Record<string, unknown>> {
+    async function submit(doc: Document, response: string[]): Promise<{ SCORE: unknown; FEEDBACK: unknown }> {
       const xml = new XMLSerializer().serializeToString(doc);
       const begun = await beginAttempt(xml);
       const typed: TypedValue = response[0].includes(' ')
         ? { list: { directedPair: response.map((pair) => pair.split(' ') as [string, string]) } }
         : { list: { identifier: response } };
-      const { state } = await submitResponse({ RESPONSE: typed }, begun.state, xml);
-      return state.variables;
+      const { SCORE, FEEDBACK } = (await submitResponse({ RESPONSE: typed }, begun.state, xml)).state.variables;
+      expect(SCORE).toEqual({ base: { float: expect.any(Number) } });
+      return {
+        SCORE: 'base' in SCORE && SCORE.base && 'float' in SCORE.base ? SCORE.base.float : null,
+        FEEDBACK: FEEDBACK && 'list' in FEEDBACK && FEEDBACK.list && 'identifier' in FEEDBACK.list ? FEEDBACK.list.identifier : null,
+      };
     }
 
     /** The check in the first qti-response-if, as [operator, value] */
