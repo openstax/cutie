@@ -1,3 +1,4 @@
+/* spell-checker: ignore hottext inlines ssml */
 /**
  * Visibility rules shared by rendering, validating and judging:
  * template-controlled content (fixed for the attempt), feedback (driven by
@@ -52,17 +53,41 @@ function removeOtherViews(root: Element): void {
  *   contains, the identifier
  * - `show-hide="hide"`: hidden if the variable matches, or contains, the identifier
  *
- * Hidden elements are removed. Elements without `template-identifier` are left alone.
+ * A hidden choice is not selectable and its content is not visible to the
+ * candidate unless otherwise stated (e.g. SimpleChoice, Table 5.132.3), so hidden
+ * elements are removed. The one stated exception is `qti-hottext` (§5.65): its
+ * content must still be presented as if it were part of the surrounding
+ * material, so a hidden hottext is replaced by its child nodes. Its own
+ * attributes (`lang`, `dir`, `data-ssml` and the like) don't survive that, as
+ * with template inlines. Elements without `template-identifier` are left alone.
  */
 export function processTemplateConditionals(
   root: Element,
   variables: Record<string, unknown>
 ): void {
   for (const element of getTemplateControlledElements(root)) {
-    if (!isShown(element, variables[element.getAttribute('template-identifier') ?? ''])) {
+    if (isShown(element, variables[element.getAttribute('template-identifier') ?? ''])) continue;
+
+    if (element.localName === 'qti-hottext') {
+      unwrapElement(element);
+    } else {
       element.parentNode?.removeChild(element);
     }
   }
+}
+
+/**
+ * Replaces an element with the child nodes of `content` (the element itself
+ * by default), in the element's place. Does nothing for an element with no parent.
+ */
+export function unwrapElement(element: Element, content: Element = element): void {
+  const parent = element.parentNode;
+  if (!parent) return;
+
+  while (content.firstChild) {
+    parent.insertBefore(content.firstChild, element);
+  }
+  parent.removeChild(element);
 }
 
 function getTemplateControlledElements(root: Element): Element[] {

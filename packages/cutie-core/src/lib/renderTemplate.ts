@@ -21,7 +21,7 @@ import { getCorrectResponse } from './responseDeclarations.js';
 import type { RuntimeState } from './runtimeState.js';
 import { inlineDockedStimuli } from './stimulus.js';
 import { evaluateTry } from './tries.js';
-import { shownItem } from './visibility.js';
+import { shownItem, unwrapElement } from './visibility.js';
 
 /**
  * Renders a sanitized QTI template for client consumption.
@@ -359,17 +359,10 @@ function unwrapTemplateContent(root: Element): void {
   ];
 
   for (const element of templateElements) {
-    const parent = element.parentNode;
-    if (!parent) continue;
-
     const contentBody = Array.from(element.childNodes).find(
       (node): node is Element => node.nodeType === 1 && (node as Element).tagName === 'qti-content-body'
     );
-    const content = contentBody ?? element;
-    while (content.firstChild) {
-      parent.insertBefore(content.firstChild, element);
-    }
-    parent.removeChild(element);
+    unwrapElement(element, contentBody ?? element);
   }
 }
 
