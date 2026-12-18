@@ -15,7 +15,7 @@ import {
 } from './responseDeclarations.js';
 import type { RuntimeState } from './runtimeState.js';
 import { extractStandardOutcomes } from './scoreUtils.js';
-import { standardTemplate } from './standardTemplates.js';
+import { standardTemplateNamed } from './standardTemplates.js';
 
 /**
  * Processes a response submission by executing response processing rules
@@ -122,11 +122,11 @@ export function responseProcessingTargets(itemDoc: Document): string[] {
 }
 
 /**
- * Execute the standard response processing template the item names (see
- * standardTemplate), which is templateUrl
+ * Execute the standard response processing template a template URL names (see
+ * standardTemplateNamed)
  */
 function executeResponseTemplate(templateUrl: string, itemDoc: Document, variables: Record<string, unknown>): void {
-  switch (standardTemplate(itemDoc)) {
+  switch (standardTemplateNamed(templateUrl)) {
     case 'match_correct':
       executeMatchCorrectTemplate(itemDoc, variables);
       break;

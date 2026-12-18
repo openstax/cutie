@@ -2,6 +2,7 @@ import { DeliveryOptions } from '../types.js';
 import { deriveMaxScore } from './deriveMaxScore.js';
 import { hasExternalScoring } from './externalScoring.js';
 import { countGuessableOptions } from './guessableOptions.js';
+import { hasVerdictMaximum } from './tries.js';
 import { processTemplateConditionals } from './visibility.js';
 
 /**
@@ -44,9 +45,8 @@ export const SMART_MAX_TRIES_CAP = 4;
  */
 export function deriveSmartMaxTries(itemDoc: Document, variables: Record<string, unknown>): number {
   if (hasExternalScoring(itemDoc)) return 1;
-  // Without a maximum above 0 when the attempt begins, a try has no verdict, so the attempt ends at its first try
-  const maxScore = deriveMaxScore(itemDoc, variables);
-  if (maxScore === null || maxScore <= 0) return 1;
+  // A try without a verdict (see hasVerdictMaximum) ends the attempt at its first try
+  if (!hasVerdictMaximum(deriveMaxScore(itemDoc, variables))) return 1;
 
   const authoredBody = itemDoc.getElementsByTagName('qti-item-body')[0];
   if (!authoredBody) return 1;

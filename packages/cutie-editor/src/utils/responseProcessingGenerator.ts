@@ -11,6 +11,11 @@ import { effectiveMaximumScore } from './maximumScore.js';
 const QTI_NAMESPACE = 'http://www.imsglobal.org/xsd/imsqtiasi_v3p0';
 
 /**
+ * What a response without a mapping scores when it matches its correct response
+ */
+const UNMAPPED_RESPONSE_SCORE = 1;
+
+/**
  * Standard template URLs
  */
 export const TEMPLATES = {
@@ -264,16 +269,17 @@ function generateSumScoresXml(
 }
 
 /**
- * The most the sum of the response scores can reach: the score offset, 1 for each
- * unmapped response, and the most each mapped response can award. Null without
- * responses, or when a mapped response's most can't be worked out.
+ * The most the sum of the response scores can reach: the score offset,
+ * UNMAPPED_RESPONSE_SCORE for each unmapped response, and the most each mapped
+ * response can award. Null without responses, or when a mapped response's most
+ * can't be worked out. Mirrors the sum appendSumScoreRule builds.
  */
 function calculateMostFromResponses(offset: number, responseIdentifiers: string[], doc: Document): number | null {
   if (responseIdentifiers.length === 0) return null;
 
   let total = offset;
   for (const id of responseIdentifiers) {
-    const most = isMappedResponse(doc, id) ? inferResponseMaxScore(doc, id) : 1;
+    const most = isMappedResponse(doc, id) ? inferResponseMaxScore(doc, id) : UNMAPPED_RESPONSE_SCORE;
     if (most === null) return null;
     total += most;
   }
@@ -487,7 +493,7 @@ function createScoreConditionForUnmapped(identifier: string, doc: Document): Ele
 
   const responseIf = doc.createElementNS(QTI_NAMESPACE, 'qti-response-if');
   responseIf.appendChild(createMatchElement(identifier, doc));
-  responseIf.appendChild(createSetOutcomeElement(`${identifier}_SCORE`, 1, doc));
+  responseIf.appendChild(createSetOutcomeElement(`${identifier}_SCORE`, UNMAPPED_RESPONSE_SCORE, doc));
   condition.appendChild(responseIf);
 
   const responseElse = doc.createElementNS(QTI_NAMESPACE, 'qti-response-else');

@@ -8,8 +8,14 @@ export type StandardTemplate = 'match_correct' | 'map_response' | 'map_response_
  */
 export function standardTemplate(itemDoc: Document): StandardTemplate | null {
   const url = itemDoc.getElementsByTagName('qti-response-processing')[0]?.getAttribute('template');
-  if (!url) return null;
+  return url ? standardTemplateNamed(url) : null;
+}
 
+/**
+ * The standard template a template URL names (see standardTemplate), or null
+ * when it names none core knows.
+ */
+export function standardTemplateNamed(url: string): StandardTemplate | null {
   const name = url.split('/').pop()?.replace('.xml', '') || '';
   switch (name) {
     case 'match_correct':

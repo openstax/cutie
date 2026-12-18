@@ -21,8 +21,7 @@ import {
  *    isn't finite, the most the mapping can award where that can be inferred
  *    (see inferResponseMaxScore).
  *
- * This is a reference, not a bound: another response may map higher. The
- * editor checks a response against it for full credit.
+ * This is a reference, not a bound: another response may map higher.
  *
  * Identifier attributes are read as written; pass a document from
  * `parseQtiDocument` (as core's entry points do).

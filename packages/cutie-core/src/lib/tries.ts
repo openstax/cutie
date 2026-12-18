@@ -62,6 +62,14 @@ function continueTry(priorState: RuntimeState, processedState: RuntimeState): Ru
 export type ResponseEvaluation = 'correct' | 'incorrect' | 'partial';
 
 /**
+ * Whether a maximum score can judge a try: a try has no verdict without a
+ * maximum above 0 (see evaluateTry).
+ */
+export function hasVerdictMaximum(max: number | null): max is number {
+  return max !== null && max > 0;
+}
+
+/**
  * Judges a finished try as a whole, by its score: correct at the maximum,
  * incorrect at 0 or below, partial between. Null when there is no score to
  * judge by: the item sets no score, its maximum isn't known, or the maximum
@@ -71,7 +79,7 @@ export type ResponseEvaluation = 'correct' | 'incorrect' | 'partial';
 export function evaluateTry(state: RuntimeState): ResponseEvaluation | null {
   if (!state.score) return null;
   const { raw, max } = state.score;
-  if (max <= 0) return null;
+  if (!hasVerdictMaximum(max)) return null;
   if (raw >= max) return 'correct';
   return raw <= 0 ? 'incorrect' : 'partial';
 }
