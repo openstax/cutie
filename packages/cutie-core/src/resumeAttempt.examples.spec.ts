@@ -1,6 +1,5 @@
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
-// Test fixtures only: the example app's items exercise every supported feature
 import { examples } from '../../cutie-example/src/example-items/index.js';
 import { typedResponses } from './testing/plainValues.js';
 import {
