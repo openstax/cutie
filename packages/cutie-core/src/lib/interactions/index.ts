@@ -9,9 +9,9 @@ import { matchInteraction } from './match.js';
 import { orderInteraction } from './order.js';
 import { selectPointInteraction } from './selectPoint.js';
 import { textEntryInteraction } from './textEntry.js';
-import type { InteractionHooks } from './types.js';
+import type { InteractionHooks, TemplateHide } from './types.js';
 
-export type { InteractionHooks, KeyHolding } from './types.js';
+export type { InteractionHooks, KeyHolding, TemplateHide } from './types.js';
 
 /**
  * The hooks of every interaction core knows, by tag name. An interaction
@@ -30,6 +30,38 @@ const INTERACTIONS = new Map<string, InteractionHooks>([
   ['qti-select-point-interaction', selectPointInteraction],
   ['qti-text-entry-interaction', textEntryInteraction],
 ]);
+
+/**
+ * Every interaction's template hide handlers, by the tag they handle (see
+ * InteractionHooks.templateHide). Throws when two interactions handle one tag.
+ */
+export function collectTemplateHides(interactions: ReadonlyMap<string, InteractionHooks>): Map<string, TemplateHide> {
+  const handlers = new Map<string, TemplateHide>();
+  const owners = new Map<string, string>();
+
+  for (const [interactionTag, hooks] of interactions) {
+    for (const [tag, hide] of Object.entries(hooks.templateHide ?? {})) {
+      const owner = owners.get(tag);
+      if (owner) {
+        throw new Error(`<${tag}> has template hide handlers from both <${owner}> and <${interactionTag}>`);
+      }
+      owners.set(tag, interactionTag);
+      handlers.set(tag, hide);
+    }
+  }
+
+  return handlers;
+}
+
+const TEMPLATE_HIDES = collectTemplateHides(INTERACTIONS);
+
+/**
+ * How template processing hides an element, or undefined when no interaction
+ * handles its tag (see InteractionHooks.templateHide)
+ */
+export function templateHide(element: Element): TemplateHide | undefined {
+  return TEMPLATE_HIDES.get(element.tagName);
+}
 
 /** An interaction's hooks, or undefined for an element core has none for */
 export function interactionHooks(element: Element): InteractionHooks | undefined {
