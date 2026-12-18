@@ -260,21 +260,6 @@ scores 1 out of 2 and is judged partially correct.
 content for themselves. Removing it once, in `instantiateTemplate`, would cover
 both and this, but `initializeState` works out a score before that step.
 
-## A hottext hidden by template processing loses its text
-
-**File:** `packages/cutie-core/src/lib/visibility.ts` (`processTemplateConditionals`)
-
-**Issue:** a `qti-hottext` hidden by template processing is removed along with
-its text. QTI 3 Information Model §5.65 says the content of a hidden hottext
-choice "must still be presented to the candidate as if it were simply part of
-the surrounding material"; hiding only stops it being selected.
-
-**Impact:** the learner sees a passage with words missing. No example or sample
-item hides a hottext.
-
-**Suggested fix:** replace a hidden `qti-hottext` with its child nodes there.
-That covers rendering, validation, judging and the smart number of tries.
-
 ## Choice-based interactions don't reject identifiers they don't declare
 
 **Issue:** choice, hottext, hotspot, inline choice and order

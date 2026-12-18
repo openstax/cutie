@@ -1,6 +1,6 @@
 /* spell-checker: ignore inlines MATHML */
 import { ProcessingOptions } from '../types.js';
-import { copyAttributes } from '../utils/dom.js';
+import { copyAttributes, unwrapElement } from '../utils/dom.js';
 import { isNullValue } from '../utils/nullValue.js';
 import { formatValue } from '../utils/typeParser.js';
 import { createValueContainer, normalizeValueContainer } from '../utils/valueContainer.js';
@@ -359,17 +359,10 @@ function unwrapTemplateContent(root: Element): void {
   ];
 
   for (const element of templateElements) {
-    const parent = element.parentNode;
-    if (!parent) continue;
-
     const contentBody = Array.from(element.childNodes).find(
       (node): node is Element => node.nodeType === 1 && (node as Element).tagName === 'qti-content-body'
     );
-    const content = contentBody ?? element;
-    while (content.firstChild) {
-      parent.insertBefore(content.firstChild, element);
-    }
-    parent.removeChild(element);
+    unwrapElement(element, contentBody ?? element);
   }
 }
 
