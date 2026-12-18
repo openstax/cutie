@@ -1,14 +1,14 @@
 /* spell-checker: ignore hottext */
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
-import { deriveMaxScore, inferExpressionMaxScore, inferMaxScore, inferResponseMaxScore } from './deriveMaxScore.js';
+import { deriveMaxScore, inferResponseMaxScore } from './deriveMaxScore.js';
+
+// Helper to create Document from XML string
+const parseXML = (xml: string): Document => {
+  return new DOMParser().parseFromString(xml, 'text/xml');
+};
 
 describe('deriveMaxScore', () => {
-  // Helper to create Document from XML string
-  const parseXML = (xml: string): Document => {
-    return new DOMParser().parseFromString(xml, 'text/xml');
-  };
-
   describe('Explicit MAXSCORE variable (highest priority)', () => {
     test('should return explicit MAXSCORE when present', () => {
       const itemDoc = parseXML(`
@@ -92,196 +92,79 @@ describe('deriveMaxScore', () => {
       expect(deriveMaxScore(scoreItem('3'), {})).toBe(3);
     });
 
-    test('throws for a normal-maximum that is not a finite number', () => {
-      expect(() => deriveMaxScore(scoreItem('INF'), {})).toThrow('normal-maximum must be a finite number, got INF');
-      expect(() => deriveMaxScore(scoreItem('NaN'), {})).toThrow('normal-maximum must be a finite number, got NaN');
-    });
-
-    test('ignores a normal-maximum that is not positive', () => {
-      expect(deriveMaxScore(scoreItem('-1'), {})).toBeNull();
-      expect(deriveMaxScore(scoreItem('0'), {})).toBeNull();
+    test.each(['INF', 'NaN', '-1', '0', '1 pt', ''])('throws for a normal-maximum of "%s"', (normalMaximum) => {
+      expect(() => deriveMaxScore(scoreItem(normalMaximum), {})).toThrow(`normal-maximum must be a positive number, got "${normalMaximum}"`);
     });
   });
 
-  describe('Composite sum pattern (official QTI v3 multi-input.xml)', () => {
-    test('should derive maxScore from sum of component scores with literal values', () => {
-      const itemDoc = parseXML(`
-        <qti-assessment-item>
-          <qti-response-processing>
-            <qti-response-condition>
-              <qti-response-if>
-                <qti-match>
-                  <qti-variable identifier="RESPONSE1"/>
-                  <qti-correct identifier="RESPONSE1"/>
-                </qti-match>
-                <qti-set-outcome-value identifier="SCORE1">
-                  <qti-base-value base-type="float">1.0</qti-base-value>
-                </qti-set-outcome-value>
-              </qti-response-if>
-              <qti-response-else>
-                <qti-set-outcome-value identifier="SCORE1">
-                  <qti-base-value base-type="float">0.0</qti-base-value>
-                </qti-set-outcome-value>
-              </qti-response-else>
-            </qti-response-condition>
-            <qti-response-condition>
-              <qti-response-if>
-                <qti-match>
-                  <qti-variable identifier="RESPONSE2"/>
-                  <qti-correct identifier="RESPONSE2"/>
-                </qti-match>
-                <qti-set-outcome-value identifier="SCORE2">
-                  <qti-base-value base-type="float">1.0</qti-base-value>
-                </qti-set-outcome-value>
-              </qti-response-if>
-              <qti-response-else>
-                <qti-set-outcome-value identifier="SCORE2">
-                  <qti-base-value base-type="float">0.0</qti-base-value>
-                </qti-set-outcome-value>
-              </qti-response-else>
-            </qti-response-condition>
-            <qti-response-condition>
-              <qti-response-if>
-                <qti-match>
-                  <qti-variable identifier="RESPONSE3"/>
-                  <qti-base-value base-type="identifier">good king</qti-base-value>
-                </qti-match>
-                <qti-set-outcome-value identifier="SCORE3">
-                  <qti-base-value base-type="float">1.0</qti-base-value>
-                </qti-set-outcome-value>
-              </qti-response-if>
-              <qti-response-else-if>
-                <qti-match>
-                  <qti-variable identifier="RESPONSE3"/>
-                  <qti-base-value base-type="identifier">bad king</qti-base-value>
-                </qti-match>
-                <qti-set-outcome-value identifier="SCORE3">
-                  <qti-base-value base-type="float">0.5</qti-base-value>
-                </qti-set-outcome-value>
-              </qti-response-else-if>
-              <qti-response-else-if>
-                <qti-match>
-                  <qti-variable identifier="RESPONSE3"/>
-                  <qti-base-value base-type="identifier">king</qti-base-value>
-                </qti-match>
-                <qti-set-outcome-value identifier="SCORE3">
-                  <qti-base-value base-type="float">0.2</qti-base-value>
-                </qti-set-outcome-value>
-              </qti-response-else-if>
-              <qti-response-else>
-                <qti-set-outcome-value identifier="SCORE3">
-                  <qti-base-value base-type="float">0.0</qti-base-value>
-                </qti-set-outcome-value>
-              </qti-response-else>
-            </qti-response-condition>
-            <qti-response-condition>
-              <qti-response-if>
-                <qti-match>
-                  <qti-variable identifier="RESPONSE4"/>
-                  <qti-correct identifier="RESPONSE4"/>
-                </qti-match>
-                <qti-set-outcome-value identifier="SCORE4">
-                  <qti-base-value base-type="float">1.0</qti-base-value>
-                </qti-set-outcome-value>
-              </qti-response-if>
-              <qti-response-else>
-                <qti-set-outcome-value identifier="SCORE4">
-                  <qti-base-value base-type="float">0.0</qti-base-value>
-                </qti-set-outcome-value>
-              </qti-response-else>
-            </qti-response-condition>
-            <qti-set-outcome-value identifier="SCORE">
-              <qti-sum>
-                <qti-variable identifier="SCORE1"/>
-                <qti-variable identifier="SCORE2"/>
-                <qti-variable identifier="SCORE3"/>
-                <qti-variable identifier="SCORE4"/>
-              </qti-sum>
-            </qti-set-outcome-value>
-          </qti-response-processing>
-        </qti-assessment-item>
-      `);
+  describe('An item that declares no maximum', () => {
+    const mapped = '<qti-mapping upper-bound="3"><qti-map-entry map-key="A" mapped-value="2"/><qti-map-entry map-key="B" mapped-value="5"/></qti-mapping>';
+    const itemWith = (processing: string, declaration = `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">${mapped}</qti-response-declaration>`) => parseXML(`
+      <qti-assessment-item>
+        ${declaration}
+        <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+        ${processing}
+      </qti-assessment-item>
+    `);
+    const template = (name: string) => `<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/${name}.xml"/>`;
+    const setScore = (expression: string) => `<qti-set-outcome-value identifier="SCORE">${expression}</qti-set-outcome-value>`;
 
-      const variables: Record<string, unknown> = {
-        SCORE: 0
-      };
-
-      const result = deriveMaxScore(itemDoc, variables);
-      expect(result).toBe(4.0); // max of each: 1.0 + 1.0 + 1.0 + 1.0
+    test.each([
+      ['match_correct', 1],
+      ['CC2_match_basic', 1],
+      ['map_response', 3],
+      ['CC2_map_response', 3],
+    ])('has the most the %s template can score', (name, expected) => {
+      expect(deriveMaxScore(itemWith(template(name)), { SCORE: 0 })).toBe(expected);
     });
 
-    test('should handle partial credit with different maximums', () => {
-      const itemDoc = parseXML(`
-        <qti-assessment-item>
-          <qti-response-processing>
-            <qti-response-condition>
-              <qti-response-if>
-                <qti-match>
-                  <qti-variable identifier="RESPONSE1"/>
-                  <qti-correct identifier="RESPONSE1"/>
-                </qti-match>
-                <qti-set-outcome-value identifier="SCORE1">
-                  <qti-base-value base-type="float">2.0</qti-base-value>
-                </qti-set-outcome-value>
-              </qti-response-if>
-              <qti-response-else>
-                <qti-set-outcome-value identifier="SCORE1">
-                  <qti-base-value base-type="float">0.0</qti-base-value>
-                </qti-set-outcome-value>
-              </qti-response-else>
-            </qti-response-condition>
-            <qti-response-condition>
-              <qti-response-if>
-                <qti-match>
-                  <qti-variable identifier="RESPONSE2"/>
-                  <qti-correct identifier="RESPONSE2"/>
-                </qti-match>
-                <qti-set-outcome-value identifier="SCORE2">
-                  <qti-base-value base-type="float">1.0</qti-base-value>
-                </qti-set-outcome-value>
-              </qti-response-if>
-              <qti-response-else>
-                <qti-set-outcome-value identifier="SCORE2">
-                  <qti-base-value base-type="float">0.0</qti-base-value>
-                </qti-set-outcome-value>
-              </qti-response-else>
-            </qti-response-condition>
-            <qti-response-condition>
-              <qti-response-if>
-                <qti-match>
-                  <qti-variable identifier="RESPONSE3"/>
-                  <qti-correct identifier="RESPONSE3"/>
-                </qti-match>
-                <qti-set-outcome-value identifier="SCORE3">
-                  <qti-base-value base-type="float">0.5</qti-base-value>
-                </qti-set-outcome-value>
-              </qti-response-if>
-              <qti-response-else>
-                <qti-set-outcome-value identifier="SCORE3">
-                  <qti-base-value base-type="float">0.0</qti-base-value>
-                </qti-set-outcome-value>
-              </qti-response-else>
-            </qti-response-condition>
-            <qti-set-outcome-value identifier="SCORE">
-              <qti-sum>
-                <qti-variable identifier="SCORE1"/>
-                <qti-variable identifier="SCORE2"/>
-                <qti-variable identifier="SCORE3"/>
-              </qti-sum>
-            </qti-set-outcome-value>
-          </qti-response-processing>
-        </qti-assessment-item>
-      `);
+    test('has the most the map_response_point template can score, from the area mapping', () => {
+      const declaration = `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="point">
+        <qti-area-mapping><qti-area-map-entry shape="circle" coords="100,100,10" mapped-value="4"/></qti-area-mapping>
+      </qti-response-declaration>`;
+      expect(deriveMaxScore(itemWith(template('map_response_point'), declaration), {})).toBe(4);
+    });
 
-      const variables: Record<string, unknown> = {
-        SCORE: 0
-      };
+    test('has none from map_response when the most the mapping can award isn\'t known', () => {
+      const pairs = '<qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair"><qti-mapping><qti-map-entry map-key="A X" mapped-value="1"/></qti-mapping></qti-response-declaration>';
+      expect(deriveMaxScore(itemWith(template('map_response'), pairs), {})).toBeNull();
+    });
 
-      const result = deriveMaxScore(itemDoc, variables);
-      expect(result).toBe(3.5); // 2.0 + 1.0 + 0.5
+    test('reads only the kind of mapping the template uses, and only RESPONSE\'s', () => {
+      const area = '<qti-area-mapping><qti-area-map-entry shape="circle" coords="1,1,1" mapped-value="5"/></qti-area-mapping>';
+      const both = `<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="point">${area}</qti-response-declaration>`;
+      expect(deriveMaxScore(itemWith(template('map_response'), both), {})).toBeNull();
+      expect(deriveMaxScore(itemWith(template('map_response_point'), both), {})).toBe(5);
+
+      const other = (responseMapping: string) => `
+        <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">${responseMapping}</qti-response-declaration>
+        <qti-response-declaration identifier="OTHER" cardinality="single" base-type="identifier"><qti-mapping><qti-map-entry map-key="A" mapped-value="9"/></qti-mapping></qti-response-declaration>`;
+      expect(deriveMaxScore(itemWith(template('map_response'), other(mapped)), {})).toBe(3);
+      expect(deriveMaxScore(itemWith(template('map_response'), other('')), {})).toBeNull();
+    });
+
+    test('prefers a declared maximum to the template', () => {
+      expect(deriveMaxScore(itemWith(template('match_correct')), { MAXSCORE: 5 })).toBe(5);
+    });
+
+    test.each([
+      ['a mapped response', setScore('<qti-map-response identifier="RESPONSE"/>')],
+      ['a sum', setScore('<qti-sum><qti-map-response identifier="RESPONSE"/><qti-base-value base-type="float">1</qti-base-value></qti-sum>')],
+      ['the rules of match_correct, written inline', `<qti-response-condition>
+        <qti-response-if><qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match>${setScore('<qti-base-value base-type="float">1</qti-base-value>')}</qti-response-if>
+        <qti-response-else>${setScore('<qti-base-value base-type="float">0</qti-base-value>')}</qti-response-else>
+      </qti-response-condition>`],
+    ])('has none from inline rules: %s', (_, rules) => {
+      expect(deriveMaxScore(itemWith(`<qti-response-processing>${rules}</qti-response-processing>`), { SCORE: 0 })).toBeNull();
+    });
+
+    test('has none without response processing', () => {
+      expect(deriveMaxScore(itemWith(''), { SCORE: 0 })).toBeNull();
     });
   });
+});
 
+describe('inferResponseMaxScore', () => {
   describe('Mapping bounds', () => {
     test('caps the mapped maximum at upper-bound', () => {
       const itemDoc = parseXML(`
@@ -301,7 +184,7 @@ describe('deriveMaxScore', () => {
         </qti-assessment-item>
       `);
 
-      expect(deriveMaxScore(itemDoc, {})).toBe(2);
+      expect(inferResponseMaxScore(itemDoc, 'RESPONSE')).toBe(2);
     });
 
     test('ignores an upper-bound the mapping cannot reach', () => {
@@ -316,23 +199,26 @@ describe('deriveMaxScore', () => {
         </qti-assessment-item>
       `);
 
-      expect(deriveMaxScore(itemDoc, {})).toBe(2);
+      expect(inferResponseMaxScore(itemDoc, 'RESPONSE')).toBe(2);
     });
 
     test.each([
-      ['an INF mapped value has no maximum', '', 'INF', null],
       ['an INF mapped value is capped at upper-bound', 'upper-bound="4"', 'INF', 4],
-      ['a mapped value that is not a number has no maximum', '', '2abc', null],
+      ['an INF mapped value gives no maximum', '', 'INF', null],
+      ['a mapped value that is not a number gives no maximum', '', '2abc', null],
     ])('%s', (_label, attributes, mappedValue, expected) => {
       const itemDoc = parseXML(`
         <qti-assessment-item>
           <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
             <qti-mapping ${attributes}><qti-map-entry map-key="A" mapped-value="${mappedValue}"/></qti-mapping>
           </qti-response-declaration>
+          <qti-response-processing>
+            <qti-set-outcome-value identifier="SCORE"><qti-map-response identifier="RESPONSE"/></qti-set-outcome-value>
+          </qti-response-processing>
         </qti-assessment-item>
       `);
 
-      expect(deriveMaxScore(itemDoc, {})).toBe(expected);
+      expect(inferResponseMaxScore(itemDoc, 'RESPONSE')).toBe(expected);
     });
   });
 
@@ -352,20 +238,23 @@ describe('deriveMaxScore', () => {
             ${extraChoice}
           </qti-choice-interaction>
         </qti-item-body>
+        <qti-response-processing>
+          <qti-set-outcome-value identifier="SCORE"><qti-map-response identifier="RESPONSE"/></qti-set-outcome-value>
+        </qti-response-processing>
       </qti-assessment-item>
     `);
 
-    test('a choice item with a malformed entry has no maximum', () => {
-      expect(deriveMaxScore(choiceItem('0', '1abc'), {})).toBeNull();
+    test('a choice item with a malformed entry gives no maximum', () => {
+      expect(inferResponseMaxScore(choiceItem('0', '1abc'), 'RESPONSE')).toBeNull();
     });
 
-    test('a choice item with an unlisted choice and a malformed default has no maximum', () => {
+    test('a choice item with an unlisted choice and a malformed default gives no maximum', () => {
       const unlisted = '<qti-simple-choice identifier="C">C</qti-simple-choice>';
-      expect(deriveMaxScore(choiceItem('', '1', unlisted), {})).toBeNull();
+      expect(inferResponseMaxScore(choiceItem('', '1', unlisted), 'RESPONSE')).toBeNull();
     });
 
     test('a malformed default is ignored when every choice has an entry', () => {
-      expect(deriveMaxScore(choiceItem('', '1'), {})).toBe(2);
+      expect(inferResponseMaxScore(choiceItem('', '1'), 'RESPONSE')).toBe(2);
     });
 
     test.each([
@@ -373,7 +262,7 @@ describe('deriveMaxScore', () => {
       ['a malformed default and no point limit', 'default-value=""', '2', '0'],
       ['a malformed area value', 'default-value="0"', '2abc', '2'],
       ['a malformed area value and no point limit', 'default-value="1" upper-bound="4"', '2abc', '0'],
-    ])('an area mapping with %s has no maximum', (_label, attributes, mappedValue, maxChoices) => {
+    ])('an area mapping with %s gives no maximum', (_label, attributes, mappedValue, maxChoices) => {
       const itemDoc = parseXML(`
         <qti-assessment-item>
           <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="point">
@@ -385,10 +274,13 @@ describe('deriveMaxScore', () => {
           <qti-item-body>
             <qti-select-point-interaction response-identifier="RESPONSE" max-choices="${maxChoices}"/>
           </qti-item-body>
+          <qti-response-processing>
+            <qti-set-outcome-value identifier="SCORE"><qti-map-response identifier="RESPONSE"/></qti-set-outcome-value>
+          </qti-response-processing>
         </qti-assessment-item>
       `);
 
-      expect(deriveMaxScore(itemDoc, {})).toBeNull();
+      expect(inferResponseMaxScore(itemDoc, 'RESPONSE')).toBeNull();
     });
   });
 
@@ -410,7 +302,7 @@ describe('deriveMaxScore', () => {
         </qti-assessment-item>
       `);
 
-      expect(deriveMaxScore(itemDoc, {})).toBe(1);
+      expect(inferResponseMaxScore(itemDoc, 'RESPONSE')).toBe(1);
     });
   });
 
@@ -436,7 +328,7 @@ describe('deriveMaxScore', () => {
         </qti-assessment-item>
       `);
 
-      expect(deriveMaxScore(itemDoc, {})).toBe(2);
+      expect(inferResponseMaxScore(itemDoc, 'RESPONSE')).toBe(2);
     });
 
     test('counts a positive default-value for single cardinality', () => {
@@ -450,7 +342,7 @@ describe('deriveMaxScore', () => {
         </qti-assessment-item>
       `);
 
-      expect(deriveMaxScore(itemDoc, {})).toBe(2);
+      expect(inferResponseMaxScore(itemDoc, 'RESPONSE')).toBe(2);
     });
   });
 
@@ -468,7 +360,7 @@ describe('deriveMaxScore', () => {
         </qti-assessment-item>
       `);
 
-      expect(deriveMaxScore(itemDoc, {})).toBe(5);
+      expect(inferResponseMaxScore(itemDoc, 'RESPONSE')).toBe(5);
     });
 
     test('sums the positive areas for multiple cardinality', () => {
@@ -488,7 +380,7 @@ describe('deriveMaxScore', () => {
         </qti-assessment-item>
       `);
 
-      expect(deriveMaxScore(itemDoc, {})).toBe(5);
+      expect(inferResponseMaxScore(itemDoc, 'RESPONSE')).toBe(5);
     });
 
     test('caps the maximum at upper-bound', () => {
@@ -507,7 +399,7 @@ describe('deriveMaxScore', () => {
         </qti-assessment-item>
       `);
 
-      expect(deriveMaxScore(itemDoc, {})).toBe(4);
+      expect(inferResponseMaxScore(itemDoc, 'RESPONSE')).toBe(4);
     });
 
     test.each([
@@ -531,57 +423,9 @@ describe('deriveMaxScore', () => {
         </qti-assessment-item>
       `);
 
-      expect(deriveMaxScore(itemDoc, {})).toBe(expected);
+      expect(inferResponseMaxScore(itemDoc, 'RESPONSE')).toBe(expected);
     });
 
-    test('makes no guess when an area mapping and a mapping are both present', () => {
-      const itemDoc = parseXML(`
-        <qti-assessment-item>
-          <qti-response-declaration identifier="POINT" cardinality="single" base-type="point">
-            <qti-area-mapping>
-              <qti-area-map-entry shape="circle" coords="100,100,10" mapped-value="1"/>
-            </qti-area-mapping>
-          </qti-response-declaration>
-          <qti-response-declaration identifier="CHOICE" cardinality="single" base-type="identifier">
-            <qti-mapping><qti-map-entry map-key="A" mapped-value="1"/></qti-mapping>
-          </qti-response-declaration>
-        </qti-assessment-item>
-      `);
-
-      expect(deriveMaxScore(itemDoc, {})).toBeNull();
-    });
-  });
-
-  describe('Several mappings', () => {
-    test('makes no guess from mappings when several declarations have one', () => {
-      const itemDoc = parseXML(`
-        <qti-assessment-item>
-          <qti-response-declaration identifier="R1" cardinality="single" base-type="identifier">
-            <qti-mapping><qti-map-entry map-key="A" mapped-value="1"/></qti-mapping>
-          </qti-response-declaration>
-          <qti-response-declaration identifier="R2" cardinality="single" base-type="identifier">
-            <qti-mapping><qti-map-entry map-key="B" mapped-value="1"/></qti-mapping>
-          </qti-response-declaration>
-        </qti-assessment-item>
-      `);
-
-      expect(deriveMaxScore(itemDoc, {})).toBeNull();
-    });
-
-    test('still uses MAXSCORE when several declarations have mappings', () => {
-      const itemDoc = parseXML(`
-        <qti-assessment-item>
-          <qti-response-declaration identifier="R1" cardinality="single" base-type="identifier">
-            <qti-mapping><qti-map-entry map-key="A" mapped-value="1"/></qti-mapping>
-          </qti-response-declaration>
-          <qti-response-declaration identifier="R2" cardinality="single" base-type="identifier">
-            <qti-mapping><qti-map-entry map-key="B" mapped-value="1"/></qti-mapping>
-          </qti-response-declaration>
-        </qti-assessment-item>
-      `);
-
-      expect(deriveMaxScore(itemDoc, { MAXSCORE: 5 })).toBe(5);
-    });
   });
 
   describe('Mapping with map-entries', () => {
@@ -600,11 +444,7 @@ describe('deriveMaxScore', () => {
         </qti-assessment-item>
       `);
 
-      const variables: Record<string, unknown> = {
-        SCORE: 0
-      };
-
-      const result = deriveMaxScore(itemDoc, variables);
+      const result = inferResponseMaxScore(itemDoc, 'RESPONSE');
       expect(result).toBe(2); // max of 1, 2 for single cardinality
     });
 
@@ -626,11 +466,7 @@ describe('deriveMaxScore', () => {
         </qti-assessment-item>
       `);
 
-      const variables: Record<string, unknown> = {
-        SCORE: 0
-      };
-
-      const result = deriveMaxScore(itemDoc, variables);
+      const result = inferResponseMaxScore(itemDoc, 'RESPONSE');
       expect(result).toBe(1); // max of 1, 0.5 for single cardinality (not sum of 1.5)
     });
 
@@ -656,11 +492,7 @@ describe('deriveMaxScore', () => {
         </qti-assessment-item>
       `);
 
-      const variables: Record<string, unknown> = {
-        SCORE: 0
-      };
-
-      const result = deriveMaxScore(itemDoc, variables);
+      const result = inferResponseMaxScore(itemDoc, 'RESPONSE');
       expect(result).toBe(3); // sum: 1 + 2 for multiple cardinality
     });
 
@@ -676,7 +508,7 @@ describe('deriveMaxScore', () => {
       `);
 
       // Every unmapped value earns the default, so there is no limit
-      expect(deriveMaxScore(itemDoc, { SCORE: 0 })).toBeNull();
+      expect(inferResponseMaxScore(itemDoc, 'RESPONSE')).toBeNull();
     });
 
     test('maps unmapped choices to a positive default', () => {
@@ -699,7 +531,7 @@ describe('deriveMaxScore', () => {
       `);
 
       // A (1) plus B, C and D at the default (0.5 each)
-      expect(deriveMaxScore(itemDoc, { SCORE: 0 })).toBe(2.5);
+      expect(inferResponseMaxScore(itemDoc, 'RESPONSE')).toBe(2.5);
     });
 
     test('should return sum of positive mapped values for multiple cardinality with lower-bound', () => {
@@ -725,11 +557,7 @@ describe('deriveMaxScore', () => {
         </qti-assessment-item>
       `);
 
-      const variables: Record<string, unknown> = {
-        SCORE: 0
-      };
-
-      const result = deriveMaxScore(itemDoc, variables);
+      const result = inferResponseMaxScore(itemDoc, 'RESPONSE');
       expect(result).toBe(3); // sum of positive values: 2 + 1 for multiple cardinality
     });
 
@@ -748,121 +576,8 @@ describe('deriveMaxScore', () => {
         </qti-assessment-item>
       `);
 
-      const variables: Record<string, unknown> = {
-        SCORE: 0
-      };
-
-      const result = deriveMaxScore(itemDoc, variables);
+      const result = inferResponseMaxScore(itemDoc, 'RESPONSE');
       expect(result).toBe(2); // max positive value for single cardinality
-    });
-  });
-
-  describe('Template patterns (existing behavior)', () => {
-    test('should return 1 for match_correct template', () => {
-      const itemDoc = parseXML(`
-        <qti-assessment-item>
-          <qti-response-processing template="match_correct"/>
-        </qti-assessment-item>
-      `);
-
-      const variables: Record<string, unknown> = {
-        SCORE: 0
-      };
-
-      const result = deriveMaxScore(itemDoc, variables);
-      expect(result).toBe(1);
-    });
-
-    test('makes no guess from the map_response_point template alone', () => {
-      // Its maximum comes from the area mapping, not the template
-      const itemDoc = parseXML(`
-        <qti-assessment-item>
-          <qti-response-processing template="map_response_point"/>
-        </qti-assessment-item>
-      `);
-
-      expect(deriveMaxScore(itemDoc, {})).toBeNull();
-    });
-  });
-
-  describe('Edge cases', () => {
-    test('should return null for complex expression with product', () => {
-      const itemDoc = parseXML(`
-        <qti-assessment-item>
-          <qti-response-processing>
-            <qti-set-outcome-value identifier="SCORE">
-              <qti-product>
-                <qti-variable identifier="BASE_SCORE"/>
-                <qti-variable identifier="MULTIPLIER"/>
-              </qti-product>
-            </qti-set-outcome-value>
-          </qti-response-processing>
-        </qti-assessment-item>
-      `);
-
-      const variables: Record<string, unknown> = {
-        SCORE: 0
-      };
-
-      const result = deriveMaxScore(itemDoc, variables);
-      expect(result).toBeNull();
-    });
-
-    test('should return null when no derivable maxScore exists', () => {
-      const itemDoc = parseXML(`
-        <qti-assessment-item>
-          <qti-response-processing>
-            <qti-set-outcome-value identifier="SCORE">
-              <qti-base-value base-type="float">0</qti-base-value>
-            </qti-set-outcome-value>
-          </qti-response-processing>
-        </qti-assessment-item>
-      `);
-
-      const variables: Record<string, unknown> = {
-        SCORE: 0
-      };
-
-      const result = deriveMaxScore(itemDoc, variables);
-      expect(result).toBeNull();
-    });
-
-    test('should handle sum pattern with no component variables found', () => {
-      const itemDoc = parseXML(`
-        <qti-assessment-item>
-          <qti-response-processing>
-            <qti-set-outcome-value identifier="SCORE">
-              <qti-sum>
-                <qti-variable identifier="UNKNOWN1"/>
-                <qti-variable identifier="UNKNOWN2"/>
-              </qti-sum>
-            </qti-set-outcome-value>
-          </qti-response-processing>
-        </qti-assessment-item>
-      `);
-
-      const variables: Record<string, unknown> = {
-        SCORE: 0
-      };
-
-      const result = deriveMaxScore(itemDoc, variables);
-      expect(result).toBeNull();
-    });
-
-    test('should handle empty response processing', () => {
-      const itemDoc = parseXML(`
-        <qti-assessment-item>
-          <qti-response-processing>
-          </qti-response-processing>
-        </qti-assessment-item>
-      `);
-
-      const variables: Record<string, unknown> = {
-        SCORE: 0
-      };
-
-      const result = deriveMaxScore(itemDoc, variables);
-      expect(result).toBeNull();
     });
   });
 
@@ -888,12 +603,12 @@ describe('deriveMaxScore', () => {
     `);
 
     test('sums the best max-choices positive values', () => {
-      expect(deriveMaxScore(selectItem('2'), {})).toBe(5);
+      expect(inferResponseMaxScore(selectItem('2'), 'RESPONSE')).toBe(5);
     });
 
     test('sums every positive value when max-choices is 0 or allows them all', () => {
-      expect(deriveMaxScore(selectItem('0'), {})).toBe(6);
-      expect(deriveMaxScore(selectItem('4'), {})).toBe(6);
+      expect(inferResponseMaxScore(selectItem('0'), 'RESPONSE')).toBe(6);
+      expect(inferResponseMaxScore(selectItem('4'), 'RESPONSE')).toBe(6);
     });
   });
 
@@ -921,7 +636,7 @@ describe('deriveMaxScore', () => {
         </qti-assessment-item>
       `);
 
-      expect(deriveMaxScore(itemDoc, {})).toBe(2);
+      expect(inferResponseMaxScore(itemDoc, 'RESPONSE')).toBe(2);
     });
   });
 
@@ -948,15 +663,15 @@ describe('deriveMaxScore', () => {
     `);
 
     test('sums the best max-choices positive values', () => {
-      expect(deriveMaxScore(hotspotItem('max-choices="2"'), {})).toBe(5);
+      expect(inferResponseMaxScore(hotspotItem('max-choices="2"'), 'RESPONSE')).toBe(5);
     });
 
     test('defaults max-choices to 1', () => {
-      expect(deriveMaxScore(hotspotItem(''), {})).toBe(3);
+      expect(inferResponseMaxScore(hotspotItem(''), 'RESPONSE')).toBe(3);
     });
 
     test('sums every positive value when max-choices is 0', () => {
-      expect(deriveMaxScore(hotspotItem('max-choices="0"'), {})).toBe(6);
+      expect(inferResponseMaxScore(hotspotItem('max-choices="0"'), 'RESPONSE')).toBe(6);
     });
   });
 
@@ -1039,7 +754,7 @@ describe('deriveMaxScore', () => {
         </qti-assessment-item>
       `);
 
-      expect(deriveMaxScore(itemDoc, {})).toBeNull();
+      expect(inferResponseMaxScore(itemDoc, 'RESPONSE')).toBeNull();
     });
 
     test('makes no guess when the response has no interaction', () => {
@@ -1051,262 +766,7 @@ describe('deriveMaxScore', () => {
         </qti-assessment-item>
       `);
 
-      expect(deriveMaxScore(itemDoc, {})).toBeNull();
-    });
-  });
-
-  describe('Score expressions', () => {
-    // SCORE = max(0, min(CAP, -2 + map(A) + map(B) + map(C))), with A worth 2 and B and C worth 1
-    const offsetItem = (scoreAttributes: string, cap: string | null) => parseXML(`
-      <qti-assessment-item>
-        <qti-response-declaration identifier="A" cardinality="single" base-type="identifier">
-          <qti-mapping><qti-map-entry map-key="a" mapped-value="2"/></qti-mapping>
-        </qti-response-declaration>
-        <qti-response-declaration identifier="B" cardinality="single" base-type="identifier">
-          <qti-mapping><qti-map-entry map-key="b" mapped-value="1"/></qti-mapping>
-        </qti-response-declaration>
-        <qti-response-declaration identifier="C" cardinality="single" base-type="identifier">
-          <qti-mapping><qti-map-entry map-key="c" mapped-value="1"/></qti-mapping>
-        </qti-response-declaration>
-        <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" ${scoreAttributes}/>
-        <qti-response-processing>
-          <qti-set-outcome-value identifier="SCORE">
-            <qti-max>
-              <qti-base-value base-type="float">0</qti-base-value>
-              ${cap === null ? '' : `<qti-min><qti-base-value base-type="float">${cap}</qti-base-value>`}
-                <qti-sum>
-                  <qti-base-value base-type="float">-2</qti-base-value>
-                  <qti-map-response identifier="A"/>
-                  <qti-map-response identifier="B"/>
-                  <qti-map-response identifier="C"/>
-                </qti-sum>
-              ${cap === null ? '' : '</qti-min>'}
-            </qti-max>
-          </qti-set-outcome-value>
-        </qti-response-processing>
-      </qti-assessment-item>
-    `);
-
-    test('adds the offset to the mapped maximums and applies the floor', () => {
-      expect(deriveMaxScore(offsetItem('', null), {})).toBe(2);
-    });
-
-    test('applies a qti-min cap', () => {
-      expect(deriveMaxScore(offsetItem('', '1'), {})).toBe(1);
-    });
-
-    test('prefers a declared normal-maximum', () => {
-      expect(deriveMaxScore(offsetItem('normal-maximum="5"', null), {})).toBe(5);
-    });
-
-    test('inferMaxScore ignores a declared normal-maximum', () => {
-      expect(inferMaxScore(offsetItem('normal-maximum="5"', null))).toBe(2);
-    });
-
-    test('inferExpressionMaxScore infers from the given expression only', () => {
-      const itemDoc = offsetItem('', '1');
-      const sum = itemDoc.getElementsByTagName('qti-sum')[0];
-
-      expect(inferExpressionMaxScore(itemDoc, sum)).toBe(2);
-    });
-
-    test('reads intermediate scores from the expression\'s own response processing', () => {
-      // Response processing that isn't part of the item yet, as an editor builds it
-      const itemDoc = parseXML('<qti-assessment-item/>');
-      const responseProcessing = parseXML(`
-        <qti-response-processing>
-          <qti-response-condition>
-            <qti-response-if>
-              <qti-match><qti-variable identifier="A"/><qti-correct identifier="A"/></qti-match>
-              <qti-set-outcome-value identifier="A_SCORE">
-                <qti-base-value base-type="float">1</qti-base-value>
-              </qti-set-outcome-value>
-            </qti-response-if>
-          </qti-response-condition>
-          <qti-set-outcome-value identifier="SCORE">
-            <qti-sum>
-              <qti-base-value base-type="float">1</qti-base-value>
-              <qti-variable identifier="A_SCORE"/>
-            </qti-sum>
-          </qti-set-outcome-value>
-        </qti-response-processing>
-      `);
-      const sum = responseProcessing.getElementsByTagName('qti-sum')[0];
-
-      expect(inferExpressionMaxScore(itemDoc, sum)).toBe(2);
-    });
-
-    test('makes no guess when any part of the expression is unknown', () => {
-      const itemDoc = parseXML(`
-        <qti-assessment-item>
-          <qti-response-declaration identifier="A" cardinality="single" base-type="identifier">
-            <qti-mapping><qti-map-entry map-key="a" mapped-value="2"/></qti-mapping>
-          </qti-response-declaration>
-          <qti-response-processing>
-            <qti-set-outcome-value identifier="SCORE">
-              <qti-sum>
-                <qti-map-response identifier="A"/>
-                <qti-product>
-                  <qti-base-value base-type="float">2</qti-base-value>
-                  <qti-base-value base-type="float">2</qti-base-value>
-                </qti-product>
-              </qti-sum>
-            </qti-set-outcome-value>
-          </qti-response-processing>
-        </qti-assessment-item>
-      `);
-
-      expect(deriveMaxScore(itemDoc, {})).toBeNull();
-    });
-  });
-
-  describe('Outcome variables in score expressions', () => {
-    // SCORE = sum(map(A), B_SCORE), with A worth 3
-    const variableItem = (bScoreDeclaration: string, bScoreRules: string) => parseXML(`
-      <qti-assessment-item>
-        <qti-response-declaration identifier="A" cardinality="single" base-type="identifier">
-          <qti-mapping><qti-map-entry map-key="a" mapped-value="3"/></qti-mapping>
-        </qti-response-declaration>
-        ${bScoreDeclaration}
-        <qti-response-processing>
-          ${bScoreRules}
-          <qti-set-outcome-value identifier="SCORE">
-            <qti-sum>
-              <qti-map-response identifier="A"/>
-              <qti-variable identifier="B_SCORE"/>
-            </qti-sum>
-          </qti-set-outcome-value>
-        </qti-response-processing>
-      </qti-assessment-item>
-    `);
-    const conditional = (ifValue: string, elseValue: string) => `
-      <qti-response-condition>
-        <qti-response-if>
-          <qti-match><qti-variable identifier="B"/><qti-correct identifier="B"/></qti-match>
-          <qti-set-outcome-value identifier="B_SCORE">${ifValue}</qti-set-outcome-value>
-        </qti-response-if>
-        <qti-response-else>
-          <qti-set-outcome-value identifier="B_SCORE">${elseValue}</qti-set-outcome-value>
-        </qti-response-else>
-      </qti-response-condition>`;
-    const float = (value: string) => `<qti-base-value base-type="float">${value}</qti-base-value>`;
-
-    test('takes the largest constant assigned, integer or float', () => {
-      expect(inferMaxScore(variableItem('', conditional('<qti-base-value base-type="integer">2</qti-base-value>', float('0'))))).toBe(5);
-    });
-
-    test('counts the declared default when assignments only lower it', () => {
-      const declaration = `
-        <qti-outcome-declaration identifier="B_SCORE" cardinality="single" base-type="float">
-          <qti-default-value><qti-value>1</qti-value></qti-default-value>
-        </qti-outcome-declaration>`;
-      expect(inferMaxScore(variableItem(declaration, conditional(float('-1'), float('0'))))).toBe(4);
-    });
-
-    test('can ignore declared defaults, for outcomes about to be declared again', () => {
-      const declaration = `
-        <qti-outcome-declaration identifier="B_SCORE" cardinality="single" base-type="float">
-          <qti-default-value><qti-value>5</qti-value></qti-default-value>
-        </qti-outcome-declaration>`;
-      const itemDoc = variableItem(declaration, conditional(float('1'), float('0')));
-      const sum = itemDoc.getElementsByTagName('qti-sum')[0];
-
-      expect(inferExpressionMaxScore(itemDoc, sum)).toBe(8);
-      expect(inferExpressionMaxScore(itemDoc, sum, { ignoreOutcomeDefaults: true })).toBe(4);
-    });
-
-    // B_SCORE is set to at most 1, so a starting value d gives 3 + max(d, 1)
-    test.each([
-      ['trims whitespace around the default', 'cardinality="single" base-type="float"', '<qti-value> 2 </qti-value>', 5],
-      ['reads an integer default as an integer', 'cardinality="single" base-type="integer"', '<qti-value>+02</qti-value>', 5],
-      ['makes no guess for an empty default', 'cardinality="single" base-type="integer"', '<qti-value/>', null],
-      ['makes no guess without a base-type', 'cardinality="single"', '<qti-value>9</qti-value>', null],
-      ['makes no guess for an unknown cardinality', 'cardinality="Single" base-type="float"', '<qti-value>9</qti-value>', null],
-      ['makes no guess for a non-numeric outcome without a default', 'cardinality="single" base-type="identifier"', '', null],
-      ['makes no guess for multiple cardinality', 'cardinality="multiple" base-type="float"', '<qti-value>9</qti-value><qti-value>1</qti-value>', null],
-      ['makes no guess for record cardinality', 'cardinality="record"', '<qti-value field-identifier="x" base-type="float">9</qti-value>', null],
-      ['makes no guess for a non-numeric base-type', 'cardinality="single" base-type="identifier"', '<qti-value>7</qti-value>', null],
-    ])('starting value: %s', (_name, attributes, values, expected) => {
-      const defaultValue = values && `<qti-default-value>${values}</qti-default-value>`;
-      const declaration = `<qti-outcome-declaration identifier="B_SCORE" ${attributes}>${defaultValue}</qti-outcome-declaration>`;
-      expect(inferMaxScore(variableItem(declaration, conditional(float('1'), float('0'))))).toBe(expected);
-    });
-
-    test('makes no guess when an integer constant assigned is not an integer', () => {
-      expect(inferMaxScore(variableItem('', conditional('<qti-base-value base-type="integer">2.5</qti-base-value>', float('0'))))).toBeNull();
-    });
-
-    test('makes no guess when the outcome is also set by a lookup table', () => {
-      const lookup = `
-        <qti-lookup-outcome-value identifier="B_SCORE">
-          <qti-variable identifier="B"/>
-        </qti-lookup-outcome-value>`;
-      expect(inferMaxScore(variableItem('', lookup + conditional(float('1'), float('0'))))).toBeNull();
-    });
-
-    test('makes no guess when an assignment is not a constant', () => {
-      expect(inferMaxScore(variableItem('', conditional('<qti-map-response identifier="A"/>', float('0'))))).toBeNull();
-      expect(inferMaxScore(variableItem('', conditional(`<qti-product>${float('0.5')}${float('3')}</qti-product>`, float('0'))))).toBeNull();
-    });
-  });
-
-  describe('Conditionally set scores', () => {
-    test('infers a sum of outcome variables with the same rules as score expressions', () => {
-      // SCORE is set in a condition, so the sum of variables strategy applies. Two
-      // mappings, so no single mapping is relied on instead.
-      const itemDoc = parseXML(`
-        <qti-assessment-item>
-          <qti-response-declaration identifier="A" cardinality="single" base-type="identifier">
-            <qti-mapping><qti-map-entry map-key="a" mapped-value="1"/></qti-mapping>
-          </qti-response-declaration>
-          <qti-response-declaration identifier="B" cardinality="single" base-type="identifier">
-            <qti-mapping><qti-map-entry map-key="b" mapped-value="1"/></qti-mapping>
-          </qti-response-declaration>
-          <qti-response-processing>
-            <qti-set-outcome-value identifier="A_SCORE">
-              <qti-product>
-                <qti-base-value base-type="float">0.5</qti-base-value>
-                <qti-base-value base-type="float">4</qti-base-value>
-              </qti-product>
-            </qti-set-outcome-value>
-            <qti-response-condition>
-              <qti-response-if>
-                <qti-is-null><qti-variable identifier="A"/></qti-is-null>
-                <qti-set-outcome-value identifier="SCORE">
-                  <qti-base-value base-type="float">0</qti-base-value>
-                </qti-set-outcome-value>
-              </qti-response-if>
-              <qti-response-else>
-                <qti-set-outcome-value identifier="SCORE">
-                  <qti-sum><qti-variable identifier="A_SCORE"/></qti-sum>
-                </qti-set-outcome-value>
-              </qti-response-else>
-            </qti-response-condition>
-          </qti-response-processing>
-        </qti-assessment-item>
-      `);
-
-      // A_SCORE isn't set to a constant, so the 4 inside qti-product isn't its maximum
-      expect(inferMaxScore(itemDoc)).toBeNull();
-    });
-  });
-
-  describe('Constant scores', () => {
-    test('makes no guess from a mapping when SCORE is set to a constant', () => {
-      const itemDoc = parseXML(`
-        <qti-assessment-item>
-          <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
-            <qti-mapping><qti-map-entry map-key="A" mapped-value="3"/></qti-mapping>
-          </qti-response-declaration>
-          <qti-response-processing>
-            <qti-set-outcome-value identifier="SCORE">
-              <qti-base-value base-type="float">1</qti-base-value>
-            </qti-set-outcome-value>
-          </qti-response-processing>
-        </qti-assessment-item>
-      `);
-
-      expect(deriveMaxScore(itemDoc, {})).toBeNull();
+      expect(inferResponseMaxScore(itemDoc, 'RESPONSE')).toBeNull();
     });
   });
 });

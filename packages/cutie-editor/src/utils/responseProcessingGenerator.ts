@@ -1,4 +1,4 @@
-import { canMappingBeNegative, getResponseFullCredit, inferExpressionMaxScore, inferResponseMaxScore } from '@openstax/cutie-core';
+import { canMappingBeNegative, getResponseFullCredit, inferResponseMaxScore } from '@openstax/cutie-core';
 import { xmlNodeToDom } from '../serialization/xmlNode.js';
 import type { ResponseProcessingConfig, XmlNode } from '../types.js';
 import { ITEM_COMPLETED_FEEDBACK_ID, parseFeedbackIdentifier } from './feedbackIdentifiers.js';
@@ -9,6 +9,11 @@ import { effectiveMaximumScore } from './maximumScore.js';
  * QTI namespace URI
  */
 const QTI_NAMESPACE = 'http://www.imsglobal.org/xsd/imsqtiasi_v3p0';
+
+/**
+ * What a response without a mapping scores when it matches its correct response
+ */
+const UNMAPPED_RESPONSE_SCORE = 1;
 
 /**
  * Standard template URLs
@@ -45,7 +50,7 @@ export interface GeneratedResponseProcessing {
  * @param config - The response processing configuration
  * @param responseIdentifiers - List of response identifiers in the item
  * @param doc - The item document, with its response declarations and item body
- *   up to date (the maximum score is inferred from them)
+ *   up to date (the maximum score is calculated from them)
  * @param feedbackIdentifiersUsed - Set of feedback identifiers used by feedback elements
  * @returns The generated response processing and the item's maximum score
  */
@@ -213,22 +218,20 @@ function generateSumScoresXml(
   const { scoreOffset = 0, maximumScore } = config;
   const floored = canSumBeNegative(scoreOffset, maximumScore, responseIdentifiers, doc);
   const needsInlineRule = scoreOffset !== 0 || maximumScore !== undefined || floored;
+  const mostFromResponses = calculateMostFromResponses(scoreOffset, responseIdentifiers, doc);
+  const maximumScores = {
+    declaredMaximumScore: {
+      value: responseIdentifiers.length > 0 ? effectiveMaximumScore(maximumScore, mostFromResponses, floored) : null,
+    },
+    calculatedMaximumScore: effectiveMaximumScore(undefined, mostFromResponses, floored),
+  };
 
   // Single interaction with standard identifier, no feedback and a plain sum: use template
   // Both match_correct and map_response templates require identifier to be exactly "RESPONSE"
   if (responseIdentifiers.length === 1 && responseIdentifiers[0] === 'RESPONSE' && !hasFeedback && !needsInlineRule) {
-    const id = responseIdentifiers[0];
-
-    if (isMappedResponse(doc, id)) {
-      // The template sets SCORE to the mapped response
-      responseProcessing.setAttribute('template', TEMPLATES.mapResponse);
-      const calculatedMaximumScore = effectiveMaximumScore(undefined, inferResponseMaxScore(doc, id), false);
-      return { responseProcessing, declaredMaximumScore: { value: calculatedMaximumScore }, calculatedMaximumScore };
-    }
-
-    // No mapping -> use match_correct (1 if correct, 0 if not)
-    responseProcessing.setAttribute('template', TEMPLATES.matchCorrect);
-    return { responseProcessing, declaredMaximumScore: { value: 1 }, calculatedMaximumScore: 1 };
+    // map_response sets SCORE to the mapped response, match_correct to 1 if correct and 0 if not
+    responseProcessing.setAttribute('template', isMappedResponse(doc, 'RESPONSE') ? TEMPLATES.mapResponse : TEMPLATES.matchCorrect);
+    return { responseProcessing, ...maximumScores };
   }
 
   // Multiple interactions or has feedback: generate inline pattern
@@ -246,10 +249,9 @@ function generateSumScoresXml(
     responseProcessing.appendChild(createScoreConditionForUnmapped(id, doc));
   }
 
-  const hasScoreRule = responseIdentifiers.length > 0;
-  const inferredMaximumScore = hasScoreRule
-    ? appendSumScoreRule(responseProcessing, withMapping, withoutMapping, config, floored, doc)
-    : null;
+  if (responseIdentifiers.length > 0) {
+    appendSumScoreRule(responseProcessing, withMapping, withoutMapping, config, floored, doc);
+  }
 
   // Generate feedback processing rules if feedback elements are used
   if (hasFeedback) {
@@ -263,14 +265,25 @@ function generateSumScoresXml(
     }
   }
 
-  return {
-    responseProcessing,
-    declaredMaximumScore: {
-      value: hasScoreRule ? effectiveMaximumScore(maximumScore, inferredMaximumScore, floored) : null,
-    },
-    calculatedMaximumScore: effectiveMaximumScore(undefined, inferredMaximumScore, floored),
-    intermediateOutcomeDeclarations,
-  };
+  return { responseProcessing, ...maximumScores, intermediateOutcomeDeclarations };
+}
+
+/**
+ * The most the sum of the response scores can reach: the score offset,
+ * UNMAPPED_RESPONSE_SCORE for each unmapped response, and the most each mapped
+ * response can award. Null without responses, or when a mapped response's most
+ * can't be worked out. Mirrors the sum appendSumScoreRule builds.
+ */
+function calculateMostFromResponses(offset: number, responseIdentifiers: string[], doc: Document): number | null {
+  if (responseIdentifiers.length === 0) return null;
+
+  let total = offset;
+  for (const id of responseIdentifiers) {
+    const most = isMappedResponse(doc, id) ? inferResponseMaxScore(doc, id) : UNMAPPED_RESPONSE_SCORE;
+    if (most === null) return null;
+    total += most;
+  }
+  return Number.isFinite(total) ? total : null;
 }
 
 /**
@@ -289,12 +302,6 @@ function generateSumScoresXml(
  *     </qti-min>
  *   </qti-max>
  * </qti-set-outcome-value>
- *
- * The rule is appended after the conditions that set the intermediate scores,
- * where cutie-core finds them when inferring the sum's maximum.
- *
- * @returns The maximum the sum can reach, inferred by cutie-core (so delivery
- *   agrees), or null when it can't be inferred
  */
 function appendSumScoreRule(
   responseProcessing: Element,
@@ -303,7 +310,7 @@ function appendSumScoreRule(
   config: ResponseProcessingConfig,
   floored: boolean,
   doc: Document
-): number | null {
+): void {
   const setScore = doc.createElementNS(QTI_NAMESPACE, 'qti-set-outcome-value');
   setScore.setAttribute('identifier', 'SCORE');
 
@@ -321,15 +328,12 @@ function appendSumScoreRule(
   setScore.appendChild(sum);
   responseProcessing.appendChild(setScore);
 
-  // The intermediate scores are declared afresh with a default of 0 on save
-  const inferredMaximumScore = inferExpressionMaxScore(doc, sum, { ignoreOutcomeDefaults: true });
   if (config.maximumScore !== undefined) {
     wrapScoreExpression(setScore, 'qti-min', config.maximumScore, doc);
   }
   if (floored) {
     wrapScoreExpression(setScore, 'qti-max', 0, doc);
   }
-  return inferredMaximumScore;
 }
 
 /**
@@ -394,7 +398,7 @@ function createFloatBaseValue(value: number, doc: Document): Element {
  * correct/partial/incorrect feedback.
  *
  * A mapped response with a full-credit value (cutie-core's
- * getResponseFullCredit, the value delivery judges it by) is checked by what
+ * getResponseFullCredit) is checked by what
  * it maps to:
  * <qti-gte>
  *   <qti-map-response identifier="ID"/>
@@ -489,7 +493,7 @@ function createScoreConditionForUnmapped(identifier: string, doc: Document): Ele
 
   const responseIf = doc.createElementNS(QTI_NAMESPACE, 'qti-response-if');
   responseIf.appendChild(createMatchElement(identifier, doc));
-  responseIf.appendChild(createSetOutcomeElement(`${identifier}_SCORE`, 1, doc));
+  responseIf.appendChild(createSetOutcomeElement(`${identifier}_SCORE`, UNMAPPED_RESPONSE_SCORE, doc));
   condition.appendChild(responseIf);
 
   const responseElse = doc.createElementNS(QTI_NAMESPACE, 'qti-response-else');

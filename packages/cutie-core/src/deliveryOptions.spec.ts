@@ -541,7 +541,7 @@ describe('delivery options', () => {
       expect(itemVerdict(one.template)).toBe('partial');
     });
 
-    test('judges each response by its full-credit value when the item\'s maximum is unknown', async () => {
+    test('gives no verdict when the item\'s maximum is unknown, even for a full-credit answer', async () => {
       const declaration = (id: string) => `
   <qti-response-declaration identifier="${id}" cardinality="multiple" base-type="identifier">
     <qti-correct-response><qti-value>A</qti-value><qti-value>B</qti-value></qti-correct-response>
@@ -557,7 +557,7 @@ describe('delivery options', () => {
       <qti-simple-choice identifier="B">B</qti-simple-choice>
       <qti-simple-choice identifier="C">C</qti-simple-choice>
     </qti-choice-interaction>`;
-      // SCORE is set conditionally, so the item's maximum can't be inferred
+      // Inline rules, and no declared maximum: no maximum is known
       const itemXml = `<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="limited" adaptive="false" time-dependent="false">
   ${declaration('R1')}${declaration('R2')}
@@ -578,10 +578,7 @@ describe('delivery options', () => {
 
       const full = await submitValues({ R1: ['A', 'B'], R2: ['B', 'C'] }, begun.state, itemXml);
       expect(full.state.score).toBeNull();
-      expect(itemVerdict(full.template)).toBe('correct');
-
-      const partial = await submitValues({ R1: ['A', 'B'], R2: ['C'] }, begun.state, itemXml);
-      expect(itemVerdict(partial.template)).toBe('partial');
+      expect(itemVerdict(full.template)).toBeNull();
     });
 
     test('marks only the item, judged by its score, even when each interaction is correct', async () => {

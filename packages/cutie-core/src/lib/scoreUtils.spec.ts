@@ -146,35 +146,4 @@ describe('extractStandardOutcomes', () => {
     expect(result!.scaled).toBe(0.5);
   });
 
-  test('returns Score when MAXSCORE derived from mapping upper-bound', () => {
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>
-      <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0">
-        <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier">
-          <qti-mapping lower-bound="0" upper-bound="5">
-            <qti-map-entry map-key="A" mapped-value="3"/>
-            <qti-map-entry map-key="B" mapped-value="4"/>
-            <qti-map-entry map-key="C" mapped-value="-1"/>
-          </qti-mapping>
-        </qti-response-declaration>
-        <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
-        <qti-item-body>
-          <qti-choice-interaction response-identifier="RESPONSE" max-choices="0">
-            <qti-simple-choice identifier="A">A</qti-simple-choice>
-            <qti-simple-choice identifier="B">B</qti-simple-choice>
-            <qti-simple-choice identifier="C">C</qti-simple-choice>
-          </qti-choice-interaction>
-        </qti-item-body>
-      </qti-assessment-item>`;
-
-    const doc = parser.parseFromString(xml, 'application/xml');
-    const variables: Record<string, unknown> = { SCORE: 3 };
-
-    const result = extractStandardOutcomes(variables, doc);
-
-    expect(result).not.toBeNull();
-    expect(result!.raw).toBe(3);
-    expect(result!.min).toBe(0);
-    expect(result!.max).toBe(5);
-    expect(result!.scaled).toBe(0.6);
-  });
 });

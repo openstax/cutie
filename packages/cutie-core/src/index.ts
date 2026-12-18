@@ -45,7 +45,7 @@ import { parseQtiDocument } from './utils/dom.js';
  * @param options - Delivery options the attempt is fixed to for its life;
  *   recorded, defaults filled in, in `state.options`
  * @returns Promise resolving to initial state and sanitized template XML
- * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, authored text that isn't a value of its type, processing that sets an undeclared variable, template processing that gives one a value of another type or cardinality, or a score or declared maximum score that isn't a finite number
+ * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, authored text that isn't a value of its type, processing that sets an undeclared variable, template processing that gives one a value of another type or cardinality, a declared maximum score that isn't valid (a `normal-maximum` that isn't a positive number, a MAXSCORE that isn't a single finite number), or a score that isn't a finite number
  *
  * @example
  * ```typescript
@@ -123,8 +123,8 @@ export async function resumeAttempt(
  *   breaks the constraints of an interaction shown, or has a key, even a NULL
  *   one, for one that isn't (a backstop to the client's own checks). Also when
  *   processing gives a variable a value of another type or cardinality, or the
- *   state doesn't fit the item; or the score, a declared maximum or the scaled score
- *   isn't a finite number.
+ *   state doesn't fit the item; or a declared maximum isn't valid, or the
+ *   score, the maximum or the scaled score isn't a finite number.
  *
  * @example
  * ```typescript
@@ -178,12 +178,9 @@ export async function submitResponse(
  * judges the item as a whole.
  *
  * When the maximum score is known, a score above it is refused, and so is one
- * below its negative, since an xAPI scaled score is from -1 to 1. A maximum the
- * item doesn't declare is a best guess (see `deriveMaxScore`), so items should
- * declare MAXSCORE.
+ * below its negative, since an xAPI scaled score is from -1 to 1.
  *
- * It is meant for a state with `pendingManualScoring`: other items with no known
- * maximum keep the verdict of their responses.
+ * It is meant for a state with `pendingManualScoring`.
  *
  * @param score - The score awarded by the external scorer
  * @param comments - Feedback or comments from the external scorer
@@ -193,8 +190,8 @@ export async function submitResponse(
  * @returns Promise resolving to updated state and sanitized template XML
  * @throws When the item's SCORE can't hold the score: it isn't declared, or is an
  *   integer and the score isn't (SCORE "MUST be a float", QTI 3 Information Model
- *   §2.2.2.3); when the score, a declared maximum or the scaled score isn't a finite
- *   number; or when the score is above the maximum score or below its
+ *   §2.2.2.3); when a declared maximum isn't valid, or the score, the maximum
+ *   or the scaled score isn't a finite number; or when the score is above the maximum score or below its
  *   negative
  */
 export async function setScore(
@@ -251,7 +248,7 @@ export async function setScore(
  * @param processing - Optional processing options (e.g., asset resolver)
  * @param options - Preview options
  * @returns Promise resolving to the sanitized preview XML
- * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, authored text that isn't a value of its type, processing that sets an undeclared variable, template processing that gives one a value of another type or cardinality, or a score or declared maximum score that isn't a finite number
+ * @throws When the item has an invalid `show-hide`, feedback missing a required attribute, authored text that isn't a value of its type, processing that sets an undeclared variable, template processing that gives one a value of another type or cardinality, a declared maximum score that isn't valid (a `normal-maximum` that isn't a positive number, a MAXSCORE that isn't a single finite number), or a score that isn't a finite number
  *
  * @example
  * ```typescript
@@ -363,15 +360,15 @@ export function listStimulusDependencies(stimulusXml: string): StimulusDependenc
 }
 
 export { ResponseValidationError } from './lib/validateResponses.js';
-export { deriveMaxScore, inferExpressionMaxScore, inferResponseMaxScore, parseNumericBaseValue } from './lib/deriveMaxScore.js';
-export { getResponseFullCredit } from './lib/evaluateResponses.js';
+export { deriveMaxScore, inferResponseMaxScore } from './lib/deriveMaxScore.js';
+export { getResponseFullCredit } from './lib/responseFullCredit.js';
 export { canMappingBeNegative } from './lib/responseDeclarations.js';
 export { roundScore } from './lib/scoreUtils.js';
-export { isReadableValue, parseFloatLexical, parseNumber, splitDirectedPair } from './utils/typeParser.js';
+export { isReadableValue, parseFloatLexical, parseNumber, parseNumericBaseValue, splitDirectedPair } from './utils/typeParser.js';
 
 // Re-export types for convenience
 export type { AttemptResult } from './lib/attemptTurn.js';
-export type { ResponseEvaluation } from './lib/evaluateResponses.js';
+export type { ResponseEvaluation } from './lib/tries.js';
 export type {
   AssetRequest,
   AssetResolver,

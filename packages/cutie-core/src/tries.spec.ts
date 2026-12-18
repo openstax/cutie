@@ -65,11 +65,13 @@ function choices(count: number): string {
   return Array.from({ length: count }, (_, i) => `<qti-simple-choice identifier="C${i}">${i}</qti-simple-choice>`).join('');
 }
 
+/** An item scored by match_correct, so it has a maximum and a try can fall short */
 function itemWithBody(body: string, extra = ''): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="smart" title="Smart">
   ${extra}
   <qti-item-body>${body}</qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
 </qti-assessment-item>`;
 }
 
@@ -398,7 +400,8 @@ describe('tries', () => {
       <qti-response-declaration identifier="RESPONSE" cardinality="${cardinality}" base-type="string">
         <qti-default-value><qti-value>dog</qti-value></qti-default-value>
         <qti-correct-response><qti-value>cat</qti-value></qti-correct-response>
-      </qti-response-declaration>`);
+      </qti-response-declaration>
+      <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>`);
     const begun = await beginAttempt(item, undefined, { maxTries: 3 });
     expect(defaultValueOf(begun.template, 'RESPONSE')).toEqual(['dog']);
 
@@ -576,7 +579,7 @@ describe('tries', () => {
   });
 
   describe('without a score to judge by', () => {
-    /** Without a score, tries are judged by the interactions' own verdicts */
+    /** Without a score, a try isn't judged, so the attempt ends */
     const noScoreItem = (body: string, declarations: string) => `<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="no-score" title="No score">
   <qti-response-declaration identifier="CHOICE" cardinality="single" base-type="identifier">
@@ -592,22 +595,19 @@ describe('tries', () => {
   </qti-item-body>
 </qti-assessment-item>`;
 
-    test('is not correct while a response can\'t be judged', async () => {
-      const item = noScoreItem(
-        '<qti-extended-text-interaction response-identifier="ESSAY"/>',
-        '<qti-response-declaration identifier="ESSAY" cardinality="single" base-type="string"/>'
-      );
-      const begun = await begin(item, { maxTries: 2, showEvaluation: 'correctness' });
-      const result = await submitValues({ CHOICE: 'A', ESSAY: 'Words' }, begun.state, item);
-
-      // Unknown, so the attempt ends, without claiming the response is correct
-      expect(result.state.completionStatus).toBe('completed');
-      expect(evaluationOf(result.template, 'CHOICE')).toBeNull();
-      expect(itemVerdictOf(result.template)).toBeNull();
+    test('gives no verdict and no fresh try, even when every response is right or wrong', async () => {
+      const item = noScoreItem('', '');
+      for (const answer of ['A', 'B']) {
+        const begun = await begin(item, { maxTries: 2, showEvaluation: 'correctness' });
+        const result = await submitValues({ CHOICE: answer }, begun.state, item);
+        expect(result.state).toMatchObject({ completionStatus: 'completed', triesUsed: 1, triesRemaining: 0 });
+        expect(result.state.retryVerdict).toBeUndefined();
+        expect(itemVerdictOf(result.template)).toBeNull();
+      }
     });
 
     test('a wrong answer that maps to a value that is not a number throws, and a right one completes', async () => {
-      // The malformed default leaves the item without a maximum, and so without a score
+      // Inline rules and no declared maximum, so the item has no score
       const item = `<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="malformed-default" title="Malformed default">
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
@@ -631,39 +631,9 @@ describe('tries', () => {
       const right = await submitValues({ RESPONSE: 'A' }, begun.state, item);
       expect(right.state.score).toBeNull();
       expect(right.state.completionStatus).toBe('completed');
-      expect(itemVerdictOf(right.template)).toBe('correct');
+      expect(itemVerdictOf(right.template)).toBeNull();
     });
 
-    test('ignores interactions inside hidden feedback', async () => {
-      const item = noScoreItem(
-        `<qti-feedback-block outcome-identifier="STEP" identifier="second" show-hide="show">
-          <p><qti-text-entry-interaction response-identifier="EXTRA"/></p>
-        </qti-feedback-block>`,
-        `<qti-response-declaration identifier="EXTRA" cardinality="single" base-type="string">
-          <qti-correct-response><qti-value>x</qti-value></qti-correct-response>
-        </qti-response-declaration>
-        <qti-outcome-declaration identifier="STEP" cardinality="single" base-type="identifier"/>`
-      );
-      const begun = await begin(item, { maxTries: 2, showEvaluation: 'correctness' });
-      const result = await submitValues({ CHOICE: 'A' }, begun.state, item);
-
-      expect(result.state.completionStatus).toBe('completed');
-      expect(itemVerdictOf(result.template)).toBe('correct');
-    });
-
-    test('ignores declarations no interaction uses', async () => {
-      const item = noScoreItem(
-        '',
-        `<qti-response-declaration identifier="EXTRA" cardinality="single" base-type="string">
-          <qti-correct-response><qti-value>x</qti-value></qti-correct-response>
-        </qti-response-declaration>`
-      );
-      const begun = await begin(item, { maxTries: 2, showEvaluation: 'correctness' });
-      const result = await submitValues({ CHOICE: 'A' }, begun.state, item);
-
-      expect(result.state.completionStatus).toBe('completed');
-      expect(itemVerdictOf(result.template)).toBe('correct');
-    });
   });
 
   describe('manual scoring', () => {
@@ -803,6 +773,11 @@ describe('tries', () => {
           `<qti-choice-interaction response-identifier="R">${choices(6)}</qti-choice-interaction>`,
           '<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" external-scored="externalMachine"/>'
         ),
+      ],
+      [
+        'no maximum',
+        itemWithBody(`<qti-choice-interaction response-identifier="R">${choices(6)}</qti-choice-interaction>`)
+          .replace(/<qti-response-processing[^>]*>/, ''),
       ],
       [
         'external scoring',

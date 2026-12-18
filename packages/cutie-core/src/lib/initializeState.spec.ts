@@ -2557,31 +2557,6 @@ describe('initializeState', () => {
       expect(state.score?.max).toBe(10.0);
     });
 
-    test('derives maxScore from mapping upper-bound when MAXSCORE not declared', () => {
-      const xml = `<?xml version="1.0" encoding="UTF-8"?>
-        <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
-          identifier="mapping-test" title="Mapping Test">
-          <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
-            <qti-mapping default-value="0" upper-bound="5">
-              <qti-map-entry map-key="A" mapped-value="6"/>
-              <qti-map-entry map-key="B" mapped-value="2"/>
-            </qti-mapping>
-          </qti-response-declaration>
-          <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
-            <qti-default-value>
-              <qti-value>0.0</qti-value>
-            </qti-default-value>
-          </qti-outcome-declaration>
-          <qti-item-body><p>Test</p></qti-item-body>
-        </qti-assessment-item>`;
-
-      const itemDoc = parser.parseFromString(xml, 'text/xml');
-      const state = initializeState(itemDoc);
-
-      expect(state.score?.raw).toBe(0.0);
-      expect(state.score?.max).toBe(5);
-    });
-
     test('returns null score when neither MAXSCORE nor upper-bound exists', () => {
       const xml = `<?xml version="1.0" encoding="UTF-8"?>
         <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
@@ -2633,31 +2608,6 @@ describe('initializeState', () => {
       // With new xAPI score format, score is null if max cannot be determined
       expect(state.score).toBe(null);
       expect(state.variables.SCORE).toBe(5.0);
-    });
-
-    test('handles invalid upper-bound value gracefully', () => {
-      const xml = `<?xml version="1.0" encoding="UTF-8"?>
-        <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
-          identifier="invalid-bound-test" title="Invalid Bound Test">
-          <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier">
-            <qti-mapping default-value="0" upper-bound="invalid">
-              <qti-map-entry map-key="A" mapped-value="1"/>
-            </qti-mapping>
-          </qti-response-declaration>
-          <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
-            <qti-default-value>
-              <qti-value>0.0</qti-value>
-            </qti-default-value>
-          </qti-outcome-declaration>
-          <qti-item-body><p>Test</p></qti-item-body>
-        </qti-assessment-item>`;
-
-      const itemDoc = parser.parseFromString(xml, 'text/xml');
-      const state = initializeState(itemDoc);
-
-      // With improved deriveMaxScore, invalid upper-bound falls back to sum of map-entries
-      expect(state.score?.raw).toBe(0.0);
-      expect(state.score?.max).toBe(1);
     });
 
     test('derives maxScore of 1 for match_correct template', () => {

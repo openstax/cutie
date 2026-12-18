@@ -996,8 +996,8 @@ export function serializeSlateToQti(
   // Update response declarations using collected data from serialization
   updateResponseDeclarations(assessmentItem, itemBodyResult.responseDeclarations, doc);
 
-  // Parse the new item-body (before response processing, which infers the
-  // maximum score from the interactions)
+  // Parse the new item-body (before response processing, whose maximum score is
+  // calculated from the interactions)
   const newItemBodyDoc = parser.parseFromString(itemBodyResult.xml, 'application/xml');
   const newItemBody = newItemBodyDoc.documentElement;
 

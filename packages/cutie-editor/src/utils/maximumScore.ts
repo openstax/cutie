@@ -8,15 +8,15 @@ import type { ResponseProcessingMode } from '../types.js';
 
 /**
  * The maximum score sumScores response processing declares: the maximum set by
- * the author or the one inferred from the responses, at least 0 when the score
+ * the author or the one calculated from the responses, at least 0 when the score
  * is floored at 0, or null when neither is known.
  *
  * @param override - The maximum score set by the author, if any
- * @param inferred - The maximum inferred from the responses, or null
+ * @param calculated - The maximum calculated from the responses, or null
  * @param floored - Whether the score is floored at 0
  */
-export function effectiveMaximumScore(override: number | undefined, inferred: number | null, floored: boolean): number | null {
-  const maximum = override ?? inferred;
+export function effectiveMaximumScore(override: number | undefined, calculated: number | null, floored: boolean): number | null {
+  const maximum = override ?? calculated;
   if (maximum === null) return null;
   return roundScore(floored ? Math.max(maximum, 0) : maximum);
 }

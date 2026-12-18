@@ -11,17 +11,34 @@ Features cutie doesn't support yet aren't issues: they're listed in the
 
 **Issue:** the editor writes a mapped response's full-credit value into its
 generated check as a literal (`qti-gte(qti-map-response, n)`), taken from the
-authored `qti-correct-response`. Core judges each response against the
-attempt's own correct response, which `qti-set-correct-response` in template
-processing can change.
+authored `qti-correct-response`. An attempt's own correct response can differ:
+`qti-set-correct-response` in template processing changes it.
 
 **Impact:** in an item whose template processing sets a mapped response's
-correct response, the editor's generated score and feedback can disagree with
-core's verdict for that attempt. Such items need custom response processing.
+correct response, the generated score and feedback can be wrong for that
+variant, and disagree with the key marks, which use the attempt's correct
+response. Such items need custom response processing.
 
 **Suggested fix:** have the classifier keep an item whose template processing
 sets a correct response in custom mode, so the editor never writes the literal
 for it.
+
+## The generated check can't pass for a response with no correct response
+
+**Issue:** the editor checks each response for full credit (`createCorrectnessCheck`
+in `utils/responseProcessingGenerator.ts`). When a response has no correct response
+and no full-credit value (cutie-core's `getResponseFullCredit`: none for an unmapped
+response, or for a mapped gap match or match), the check compares it with the
+missing correct response, which never matches. The editor writes this whenever an
+author leaves out a correct answer, or turns it off.
+
+**Impact:** under "All or nothing" the item always scores 0, even for the best
+answer. Its correct feedback never shows, and its partially correct or incorrect
+feedback shows for the best answer instead.
+
+**Suggested fix:** QTI makes a correct response optional, so warn only where the
+generated rules check for full credit: under "All or nothing", or when the item
+has correct, partially correct or incorrect feedback for the response.
 
 ## Score settings flag invalid text by color only
 
@@ -198,9 +215,9 @@ item. The editor doesn't, which causes two separate problems:
 
 - Its own reads compare imported attributes as written, e.g.
   `serialization/xmlToSlate.ts` matching `response-identifier` to a declaration.
-- The documents it passes to core's max-score and mapping helpers
+- The documents it passes to core's mapping helpers
   (`utils/responseProcessingGenerator.ts`: `inferResponseMaxScore`,
-  `inferExpressionMaxScore`, `canMappingBeNegative`, `getResponseFullCredit`)
+  `canMappingBeNegative`, `getResponseFullCredit`)
   still hold padded identifiers, and those helpers find declarations,
   interactions and variables by their identifiers as written.
 

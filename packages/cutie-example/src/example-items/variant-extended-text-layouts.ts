@@ -24,10 +24,6 @@ adaptive="false" time-dependent="false" xml:lang="en">
   <qti-response-declaration identifier="R12" cardinality="single" base-type="string"/>
   <qti-response-declaration identifier="R13" cardinality="single" base-type="string"/>
 
-  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
-    <qti-default-value><qti-value>0</qti-value></qti-default-value>
-  </qti-outcome-declaration>
-
   <qti-item-body>
 
     <p><strong>Extended Text Size Variants</strong></p>
@@ -99,8 +95,6 @@ adaptive="false" time-dependent="false" xml:lang="en">
     </qti-extended-text-interaction>
 
   </qti-item-body>
-
-  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
 </qti-assessment-item>`;
 
 export const interactionTypes: string[] = ['extended-text'];

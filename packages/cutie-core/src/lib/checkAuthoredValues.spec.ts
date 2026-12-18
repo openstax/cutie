@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { beginAttempt, renderPreview } from '../index.js';
 import { plainValues, submitValues } from '../testing/plainValues.js';
-import { parseQtiDocument } from '../utils/dom.js';
-import { evaluateResponse } from './evaluateResponses.js';
 
 /* spell-checker: ignore rptemplates */
 const template = (name: string) =>
@@ -144,20 +142,5 @@ describe('an authored response default', () => {
       .replace('<p>x</p>', '<p><qti-text-entry-interaction response-identifier="R"/></p>');
     const { template } = await beginAttempt(xml);
     expect(Array.from(template.matchAll(/<qti-value[^>]*>([^<]*)/g), (match) => match[1])).toEqual(['A', '1.50', ' x ']);
-  });
-});
-
-describe('evaluateResponse', () => {
-  test.each([
-    ['single', '', '<qti-correct-response/>'],
-    ['single', '', '<qti-correct-response><qti-value/></qti-correct-response>'],
-    ['single', '', ''],
-    ['multiple', [], '<qti-correct-response/>'],
-    ['multiple', [], '<qti-correct-response><qti-value/></qti-correct-response>'],
-  ])('judges nothing against the empty %s correct response %j', (cardinality, answer, response) => {
-    for (const baseType of ['string', 'integer']) {
-      const xml = item({ baseType, response }).replace('cardinality="single"', `cardinality="${cardinality}"`);
-      expect(evaluateResponse(parseQtiDocument(xml), 'RESPONSE', { RESPONSE: answer })).toBeNull();
-    }
   });
 });

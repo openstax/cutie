@@ -3,7 +3,8 @@
  * sample at a time. */
 
 export const outcomes = `\
-Declare the outcomes \`SCORE\` (float, default 0) and \`MAXSCORE\` (float). When \
+Declare the outcomes \`SCORE\` (float, default 0) and \`MAXSCORE\` (float, default \
+the most \`SCORE\` can reach). When \
 the item has feedback, also declare \`FEEDBACK\` (identifier, multiple \
 cardinality); feedback elements use \`outcome-identifier="FEEDBACK"\` and \
 \`show-hide="show"\`. Put the content of each \`qti-feedback-block\` inside a \

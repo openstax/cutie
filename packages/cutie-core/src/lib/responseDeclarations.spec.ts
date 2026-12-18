@@ -1,7 +1,6 @@
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
 import { inferResponseMaxScore } from './deriveMaxScore.js';
-import { getResponseFullCredit } from './evaluateResponses.js';
 import {
   canMappingBeNegative,
   compareResponseValues,
@@ -12,6 +11,7 @@ import {
   mapResponse,
   mapResponsePoint,
 } from './responseDeclarations.js';
+import { getResponseFullCredit } from './responseFullCredit.js';
 
 const parseXML = (xml: string): Document => new DOMParser().parseFromString(xml, 'text/xml');
 

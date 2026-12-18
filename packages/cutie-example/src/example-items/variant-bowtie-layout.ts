@@ -61,17 +61,11 @@ identifier="variant-bowtie-layout" title="Bowtie Layout Variants"
 adaptive="false" time-dependent="false" xml:lang="en">
 ${variants.map(v => responseDecl(v.rid)).join('')}
 
-  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
-    <qti-default-value><qti-value>0</qti-value></qti-default-value>
-  </qti-outcome-declaration>
-
   <qti-item-body>
     <p><strong>Bowtie Layout Variants</strong></p>
     <p>Each bowtie below is a qti-match-interaction whose per-column word banks are placed with a different qti-choices-* class.</p>
 ${variants.map(v => buildBowtie(v.rid, v.cls, v.label)).join('\n    <hr/>\n')}
   </qti-item-body>
-
-  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
 </qti-assessment-item>`;
 
 export const interactionTypes: string[] = ['match'];

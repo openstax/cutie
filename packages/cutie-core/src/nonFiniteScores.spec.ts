@@ -62,16 +62,29 @@ describe('a score, maximum or scaled score that is not finite', () => {
     await expect(beginAttempt(item(response('string') + outcome('MAXSCORE', 'float', value), ''))).rejects.toThrow('MAXSCORE must be');
   });
 
-  test.each(['NaN', 'INF'])('a normal-maximum of %s throws', async (value) => {
-    const xml = item(response('string') + outcome('SCORE', 'float', undefined, `normal-maximum="${value}"`), setScoreTo('1'));
-    await expect(beginAttempt(xml)).rejects.toThrow(`normal-maximum must be a finite number, got ${value}`);
-  });
+  describe('a declared maximum that is not valid throws as the attempt begins and in a preview', () => {
+    const maxScore = (attributes: string, value = '2') =>
+      `<qti-outcome-declaration identifier="MAXSCORE" ${attributes}><qti-default-value><qti-value>${value}</qti-value></qti-default-value></qti-outcome-declaration>`;
+    test.each([
+      ['a normal-maximum of NaN', outcome('SCORE', 'float', undefined, 'normal-maximum="NaN"'), 'normal-maximum must be a positive number, got "NaN"'],
+      ['a normal-maximum of INF', outcome('SCORE', 'float', undefined, 'normal-maximum="INF"'), 'normal-maximum must be a positive number, got "INF"'],
+      ['a normal-maximum of 0', outcome('SCORE', 'float', undefined, 'normal-maximum="0"'), 'normal-maximum must be a positive number, got "0"'],
+      ['a negative normal-maximum', outcome('SCORE', 'float', undefined, 'normal-maximum="-2"'), 'normal-maximum must be a positive number, got "-2"'],
+      ['a normal-maximum that is not a number', outcome('SCORE', 'float', undefined, 'normal-maximum="1 pt"'), 'normal-maximum must be a positive number, got "1 pt"'],
+      ['a bad normal-maximum beside a MAXSCORE', outcome('SCORE', 'float', undefined, 'normal-maximum="0"') + outcome('MAXSCORE', 'float', '1'), 'normal-maximum must be a positive number'],
+      ['a bad normal-maximum on another outcome', outcome('SCORE', 'float') + outcome('OTHER', 'float', undefined, 'normal-maximum="-1"'), 'normal-maximum must be a positive number'],
+      ['a MAXSCORE declared as a string', outcome('SCORE', 'float') + maxScore('cardinality="single" base-type="string"'), 'MAXSCORE must be a single float or integer, but is declared single string'],
+      ['a MAXSCORE with multiple cardinality', outcome('SCORE', 'float') + maxScore('cardinality="multiple" base-type="float"'), 'MAXSCORE must be a single float or integer, but is declared multiple float'],
+    ])('%s', async (_, declarations, message) => {
+      const xml = item(response('string') + declarations, setScoreTo('1'));
+      await expect(beginAttempt(xml)).rejects.toThrow(message);
+      await expect(renderPreview(xml)).rejects.toThrow(message);
+    });
 
-  test('a normal-maximum that is not a positive number is still ignored', async () => {
-    for (const maximum of ['0', '-2', 'many']) {
-      const xml = item(response('string') + outcome('SCORE', 'float', undefined, `normal-maximum="${maximum}"`), setScoreTo('1'));
-      expect((await submit(xml)).state.score).toBeNull();
-    }
+    test('an integer MAXSCORE is fine', async () => {
+      const xml = item(response('string') + outcome('SCORE', 'float') + maxScore('cardinality="single" base-type="integer"'), setScoreTo('1'));
+      expect((await submit(xml)).state.score).toMatchObject({ raw: 1, max: 2 });
+    });
   });
 
   test('a MAXSCORE that is NULL falls through to the declared maximum', async () => {

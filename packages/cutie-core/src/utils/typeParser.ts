@@ -207,6 +207,17 @@ export function parseNumber(text: string): number | null {
   return finiteNumber(parseFloatLexical(text));
 }
 
+/**
+ * Parse a float or integer qti-base-value, or return null if the element isn't
+ * one, or doesn't hold a finite value of its type. Never throws.
+ */
+export function parseNumericBaseValue(element: Element): number | null {
+  if (element.localName !== 'qti-base-value') return null;
+  const baseType = element.getAttribute('base-type');
+  if (baseType !== 'float' && baseType !== 'integer') return null;
+  return finiteNumber(parseLexical(element.textContent ?? '', baseType));
+}
+
 /** Whether text of a base type is NULL: empty text of any type but string */
 export function isNullText(text: string, baseType: string): boolean {
   return baseType !== 'string' && trimXmlWhitespace(text) === '';

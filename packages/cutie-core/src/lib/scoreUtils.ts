@@ -13,6 +13,14 @@ export function roundScore(score: number): number {
 }
 
 /**
+ * Whether a maximum score can judge a try: a try has no verdict without a
+ * maximum above 0 (see evaluateTry).
+ */
+export function hasVerdictMaximum(max: number | null): boolean {
+  return max !== null && max > 0;
+}
+
+/**
  * Builds an xAPI-compatible Score object from raw score and max score values.
  * Raw, max and scaled are rounded (see roundScore), so a full score scales to exactly 1.
  *
@@ -43,8 +51,8 @@ export function scoreFor(raw: number, max: number | null): Score | null {
  * Extract standard outcome variables (SCORE, MAXSCORE) from variables object
  * and build an xAPI-compatible Score.
  *
- * Returns null if either raw score or max score cannot be determined: the item
- * sets no score, or its maximum isn't known.
+ * Returns null when the item sets no score or its maximum isn't known (see
+ * deriveMaxScore).
  *
  * @param variables - The current variable state
  * @param itemDoc - The QTI assessment item document
@@ -59,8 +67,7 @@ export function extractStandardOutcomes(
   const scoreValue = variables['SCORE'];
   const rawScore = typeof scoreValue === 'number' ? scoreValue : null;
 
-  // Derive MAXSCORE using shared function, which checks it before an item with
-  // no SCORE skips the rest
+  // Read first, so an item with no SCORE still has its maximum checked
   const maxScore = deriveMaxScore(itemDoc, variables);
 
   return rawScore === null ? null : scoreFor(rawScore, maxScore);

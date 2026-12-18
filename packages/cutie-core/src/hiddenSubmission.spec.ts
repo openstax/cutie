@@ -153,15 +153,6 @@ describe('an interaction in withheld feedback', () => {
     await rejects(submitAll(essay, edit, { showFeedback: true }));
   });
 
-  test('counts the same in the verdicts of a retry and of the finished attempt', async () => {
-    const judged = withCorrectResponses(appearsWhenDone(''));
-    const options = { showFeedback: false, showEvaluation: 'correctness', maxTries: 2 } as const;
-    const retry = await submitAll(judged, [{ FIRST: 'A' }], options);
-    expect(retry.state.retryVerdict).toBe('partial');
-    const finished = await submitAll(judged, [{ FIRST: 'A' }, { FIRST: 'A' }], options);
-    expect(finished.state.withheldFeedback).toHaveLength(1);
-    expect(finished.template).toContain('data-cutie-evaluation="partial"');
-  });
 });
 
 describe('an interaction in a template block', () => {
@@ -182,11 +173,10 @@ describe('an interaction in a template block', () => {
   });
 });
 
-test('an interaction in a rubric block for scorers needs no response, and is not judged', async () => {
+test('an interaction in a rubric block for scorers needs no response', async () => {
   const rubric = block('qti-rubric-block', 'view="scorer" use="scoring"', choice('SECOND'));
-  const judged = withCorrectResponses(item(choice('FIRST') + rubric));
-  const { template } = await submitAll(judged, [{ FIRST: 'A' }], { showEvaluation: 'correctness' });
-  expect(template).toContain('data-cutie-evaluation="correct"');
+  const { state } = await submitAll(withCorrectResponses(item(choice('FIRST') + rubric)), [{ FIRST: 'A' }]);
+  expect(state.completionStatus).toBe('completed');
 });
 
 test('where a template shows one of two interactions bound to a response, its constraints apply', async () => {

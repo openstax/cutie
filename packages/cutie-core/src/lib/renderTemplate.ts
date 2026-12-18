@@ -12,7 +12,6 @@ import {
   VERDICT_ATTRIBUTE,
 } from './content.js';
 import { canEvaluate } from './deliveryOptions.js';
-import { ResponseEvaluation } from './evaluateResponses.js';
 import { reorderInPlace, shuffleOrderKey } from './interactionHelpers/shuffleGroups.js';
 import { interactionsIn } from './interactions/index.js';
 import { markKeyAnswers } from './keyAnswer.js';
@@ -20,7 +19,7 @@ import { markKeyGrades } from './keyGrade.js';
 import { getCorrectResponse } from './responseDeclarations.js';
 import type { RuntimeState } from './runtimeState.js';
 import { inlineDockedStimuli } from './stimulus.js';
-import { evaluateTry } from './tries.js';
+import { evaluateTry, type ResponseEvaluation } from './tries.js';
 import { shownItem } from './visibility.js';
 
 /**
@@ -225,7 +224,7 @@ function applyEvaluation(root: Element, itemDoc: Document, state: RuntimeState):
   const { showEvaluation } = state.options;
   if (showEvaluation === 'none') return;
 
-  markItemVerdict(root, evaluateTry(itemDoc, state));
+  markItemVerdict(root, evaluateTry(state));
 
   if (showEvaluation === 'correctResponse') {
     addCorrectResponses(root, itemDoc);

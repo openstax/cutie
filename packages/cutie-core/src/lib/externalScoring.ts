@@ -37,7 +37,7 @@ export function isExternallyScored(itemDoc: Document): boolean {
  * @param itemDoc - Parsed QTI assessment item XML document
  * @param variables - The current variable state (passed through to deriveMaxScore)
  * @returns Object with maxScore (null when not known) if externally scored, or null if not
- * @throws When a declared maximum score isn't a finite number (see deriveMaxScore)
+ * @throws When a declared maximum isn't valid (see deriveMaxScore)
  */
 export function getExternalScoredInfo(
   itemDoc: Document,

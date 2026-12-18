@@ -128,7 +128,7 @@ All interactions must be answered correctly to receive a score of 1 (otherwise 0
 The correctness check for each interaction depends on whether a `qti-mapping` is present:
 
 - **Without mapping:** `qti-match` compares the response variable to its correct value. This is case-sensitive for strings.
-- **With mapping:** `qti-gte(qti-map-response, fullCredit)` checks that the response maps to at least its full-credit value: what its correct response maps to, or the most its interaction lets it reach when there's no correct response (cutie-core's `getResponseFullCredit`, the value delivery judges responses by). This leverages the mapping's case-insensitive matching.
+- **With mapping:** `qti-gte(qti-map-response, fullCredit)` checks that the response maps to at least its full-credit value: what its correct response maps to, or the most its interaction lets it reach when there's no correct response (cutie-core's `getResponseFullCredit`). This leverages the mapping's case-insensitive matching.
 
 **Template shortcut** (single interaction named `RESPONSE`, no mapping, no feedback):
 
@@ -215,7 +215,7 @@ The correctness check for each interaction depends on whether a `qti-mapping` is
 
 #### `sumScores` Mode
 
-Scores from each interaction are summed. Interactions with mappings use `qti-map-response`; those without get an intermediate `{id}_SCORE` variable set to 1 if correct, 0 if incorrect.
+Scores from each interaction are summed. Interactions with mappings use `qti-map-response`; those without get an intermediate `{id}_SCORE` variable set to 1 if correct, 0 if incorrect. MAXSCORE is the maximum score the author enters, or else the one calculated from the responses (the offset, 1 per unmapped response, and the most each mapping can award); when that can't be calculated, no MAXSCORE is declared.
 
 **Template shortcut** (single interaction named `RESPONSE` with mapping, no feedback):
 
@@ -263,7 +263,7 @@ Scores from each interaction are summed. Interactions with mappings use `qti-map
 
 #### `custom` Mode
 
-Any pattern not matching the above is preserved verbatim. The editor will not modify response processing in custom mode.
+Any pattern not matching the above is preserved verbatim. The editor will not modify response processing in custom mode, and keeps the maximum the item declares (`MAXSCORE`, `normal-maximum`), never adding one.
 
 **Triggers custom mode:**
 - Unknown template URL

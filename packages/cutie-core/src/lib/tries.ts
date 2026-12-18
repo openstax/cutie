@@ -1,9 +1,7 @@
 import { isAdaptive } from './adaptive.js';
-import { evaluateResponse, ResponseEvaluation } from './evaluateResponses.js';
-import { isExternallyScored } from './externalScoring.js';
 import { resetOutcomeVariables } from './initializeState.js';
 import type { RuntimeState } from './runtimeState.js';
-import { shownItem } from './visibility.js';
+import { hasVerdictMaximum } from './scoreUtils.js';
 
 /**
  * The state a submission leaves the attempt in, and whether it ended a try.
@@ -40,7 +38,7 @@ export function endTry(itemDoc: Document, priorState: RuntimeState, processedSta
   const triesRemaining = priorState.triesRemaining - 1;
   if (triesRemaining <= 0 || processedState.pendingManualScoring) return terminal;
 
-  const verdict = evaluateTry(itemDoc, processedState);
+  const verdict = evaluateTry(processedState);
   if (verdict !== 'incorrect' && verdict !== 'partial') return terminal;
 
   return {
@@ -60,51 +58,23 @@ function continueTry(priorState: RuntimeState, processedState: RuntimeState): Ru
 }
 
 /**
- * Judges a finished try as a whole: by its score when the item's maximum is
- * known, otherwise by the verdicts of the responses collected by the
- * interactions shown, counting any in withheld feedback (see evaluateResponse).
- * A try is only correct when every one of those responses was judged correct.
- * Null when neither can judge it: nor can the responses when a person scores
- * the item and its maximum isn't known, since they don't say what the person
- * gave points for.
+ * A verdict on the item as a whole (see evaluateTry)
  */
-export function evaluateTry(itemDoc: Document, state: RuntimeState): ResponseEvaluation | null {
-  if (state.score) {
-    const { raw, max } = state.score;
-    if (max <= 0) return null;
-    if (raw >= max) return 'correct';
-    return raw <= 0 ? 'incorrect' : 'partial';
-  }
-  if (isExternallyScored(itemDoc)) return null;
-
-  const evaluations = shownResponseIdentifiers(itemDoc, state).map((identifier) =>
-    evaluateResponse(itemDoc, identifier, state.variables)
-  );
-  const verdicts = evaluations.filter((verdict): verdict is ResponseEvaluation => verdict !== null);
-
-  if (verdicts.length === 0) return null;
-  if (verdicts.every((verdict) => verdict === 'correct')) {
-    // A response that can't be judged might not be correct
-    return verdicts.length === evaluations.length ? 'correct' : null;
-  }
-  if (verdicts.every((verdict) => verdict === 'incorrect')) return 'incorrect';
-  return 'partial';
-}
+export type ResponseEvaluation = 'correct' | 'incorrect' | 'partial';
 
 /**
- * The responses collected by the interactions a state shows (see shownItem):
- * one inside hidden feedback (an adaptive item's step not taken) collects
- * nothing to judge. Withheld feedback counts as shown: what to withhold is only
- * decided after a try is judged, and judging it again has to agree.
+ * Judges a finished try as a whole, by its score: correct at the maximum,
+ * incorrect at 0 or below, partial between. Null when there is no score to
+ * judge by: the item sets no score, its maximum isn't known, or the maximum
+ * isn't above 0. Responses aren't judged on their own here: response processing can
+ * combine them.
  */
-function shownResponseIdentifiers(itemDoc: Document, state: RuntimeState): string[] {
-  const itemBody = shownItem(itemDoc, { ...state, withheldFeedback: undefined }).getElementsByTagName('qti-item-body')[0];
-  if (!itemBody) return [];
-
-  const identifiers = Array.from(itemBody.getElementsByTagName('*'))
-    .map((element) => element.getAttribute('response-identifier'))
-    .filter((identifier): identifier is string => !!identifier);
-  return Array.from(new Set(identifiers));
+export function evaluateTry(state: RuntimeState): ResponseEvaluation | null {
+  if (!state.score) return null;
+  const { raw, max } = state.score;
+  if (!hasVerdictMaximum(max)) return null;
+  if (raw >= max) return 'correct';
+  return raw <= 0 ? 'incorrect' : 'partial';
 }
 
 /**

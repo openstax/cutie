@@ -944,6 +944,16 @@ describe('XML Round-trip Tests', () => {
       expect(item.querySelector('qti-response-processing qti-min')).toBeNull();
     });
 
+    it('should not add a MAXSCORE to an item with custom response processing', () => {
+      const input = choiceItem('<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="4.0"/>')
+        .replace(/<qti-response-processing.*\/>/, '<qti-response-processing><qti-set-outcome-value identifier="SCORE"><qti-product><qti-map-response identifier="RESPONSE"/><qti-base-value base-type="float">2</qti-base-value></qti-product></qti-set-outcome-value></qti-response-processing>');
+      const item = roundTrip(input);
+
+      expect((parseXmlToSlate(input)[0] as DocumentMetadata).responseProcessing?.mode).toBe('custom');
+      expect(declaration(item, 'MAXSCORE')).toBeNull();
+      expect(declaration(item, 'SCORE')?.getAttribute('normal-maximum')).toBe('4.0');
+    });
+
     it('should remove a SCORE normal-maximum when the maximum score is 0', () => {
       const nodes = parseXmlToSlate(choiceItem(
         '<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="2"/>'

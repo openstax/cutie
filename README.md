@@ -44,11 +44,16 @@ declare the same variables with the same types. It contains:
 - Standardized `completionStatus` field: `completed` once the attempt is terminal. No further submissions are
   taken, except that a response awaiting manual scoring (`pendingManualScoring`) can still be resubmitted
 - `score`, the xAPI-style score of the attempt (the last try's, with [multiple tries](#multiple-tries)). It is `null`
-  when the item has no scaled score to give, because it sets no score or its maximum isn't known. That is valid, not an
-  error. A maximum the item doesn't declare is a best guess, so authors should declare `MAXSCORE`. A score, a declared
-  maximum or a scaled score that isn't a finite number makes the operation throw instead.
+  when the item has no scaled score to give, because it sets no score or its maximum isn't known. The maximum is
+  `MAXSCORE`, else `normal-maximum` on `SCORE`, else what a standard response processing template can score
+  (`match_correct` 1, `map_response` and `map_response_point` the most `RESPONSE`'s mapping can award).
+  cutie-core never works one out from inline response processing, so such an item needs a declared maximum (the
+  editor declares one for its own scoring modes when it can). No maximum is valid, not an error. A declared maximum
+  that isn't valid (a `normal-maximum` that isn't a positive number, a `MAXSCORE` that isn't a single number) throws
+  from `beginAttempt` and `renderPreview`, and a score, maximum or scaled score that isn't a finite number makes the
+  operation throw.
 - `pendingManualScoring`, set once a submission completes an item whose `SCORE` is `external-scored="human"`, holds its
-  `maxScore`, or `null` when that isn't known. It is the only signal that a person needs to score the item, and
+  `maxScore`, or `null` when it isn't known. It is the only signal that a person needs to score the item, and
   `setScore` clears it. When the maximum is known, `setScore` refuses a score above it or below its negative
 - `options`, the [delivery options](#delivery-extensions) the attempt began under, and the
   [tries](#multiple-tries) counts `triesAllowed`, `triesUsed` and `triesRemaining`
@@ -277,10 +282,8 @@ Once the attempt is terminal, cutie-core can tell the client how the response wa
 the one before it:
 
 - **`'correctness'`**: a verdict on the item as a whole, `correct`, `incorrect` or `partial`, as
-  `data-cutie-evaluation` on `qti-item-body`. It goes by the score when the item's maximum is known. Otherwise
-  each response the variant shows is judged against its own declaration, using the same comparisons response
-  processing uses (a mapping with a known maximum, else the correct response), and the item is only correct
-  when every one of them was judged correct.
+  `data-cutie-evaluation` on `qti-item-body`, judged by the score: correct at the maximum, incorrect at 0 or
+  below, partial between. An item without a score or a maximum above 0 gets no verdict.
 - **`'correctResponse'`**: also a `qti-correct-response` in each response declaration that has one, holding
   this attempt's value (including one set by `qti-set-correct-response`).
 
@@ -305,7 +308,8 @@ item's rules (e.g. a hint after the second submission) start over too.
   attempt. `triesUsed` counts the tries that have ended, one per `tryConsumed`. The try in progress is
   `triesUsed + 1`, and once the attempt is terminal `triesUsed` is the try it ended on, so a host can show
   "try 2 of 3" without counting tries itself.
-- **Terminal** after a fully correct try, the last try, or a try that awaits manual scoring. `triesRemaining`
+- **Terminal** after a fully correct try, the last try, a try that awaits manual scoring, or a try with no
+  verdict (the item has no score or no maximum above 0, see `score`). `triesRemaining`
   is then `0`. The attempt is `completed`, but while a try awaits manual scoring its response can still be
   resubmitted, which edits that try rather than using another.
 - **Fresh try** after a try that falls short (incorrect or partial) with tries left:
@@ -338,7 +342,8 @@ item's rules (e.g. a hint after the second submission) start over too.
 
   A pairing counts when each side's `match-group` (if any) lists the other, so an option limited to one
   column counts once, for that column. Any other interaction (an essay, for one), an externally scored
-  item (`external-scored` by a human or machine), or an item with no options gets one try.
+  item (`external-scored` by a human or machine), an item with no maximum above 0 when the attempt begins (it can't be judged), or an
+  item with no options gets one try.
 
 ### Shuffle override (`shuffleOverride`)
 

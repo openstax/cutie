@@ -15,7 +15,9 @@ export interface Score {
   min: number;
 
   /**
-   * The highest possible score (derived from MAXSCORE or response mappings).
+   * The highest possible score: the item's MAXSCORE, else its SCORE's
+   * `normal-maximum`, else what its standard response processing template can
+   * score.
    */
   max: number;
 
@@ -117,9 +119,10 @@ export interface AttemptState {
   /**
    * xAPI-compatible score for this attempt.
    * Null when the item has no scaled score to give, because it sets no score
-   * or its maximum isn't known. That is valid, not an error: whether a person
-   * needs to score the item is signalled by `pendingManualScoring` alone.
-   * Always finite when set: a score, declared maximum or scaled score that isn't makes
+   * or its maximum isn't known (see `Score.max`). That is valid, not an error:
+   * whether a person needs to score the item is signalled by
+   * `pendingManualScoring` alone.
+   * Always finite when set: a score, maximum or scaled score that isn't makes
    * the operation throw.
    * While `pendingManualScoring` is set it reflects the outcomes before
    * external scoring (a numeric outcome with no default starts at 0) and
@@ -266,9 +269,11 @@ export interface DeliveryOptions {
    * for the item as a whole. A non-adaptive item keeps the learner's responses;
    * an adaptive item starts over.
    *
-   * The attempt is terminal once a try is fully correct, the tries run out, or
-   * a try awaits manual scoring. `'smart'` derives the number from the item's
-   * interactions. Defaults to `1`.
+   * The attempt is terminal once a try is fully correct, the tries run out, a
+   * try awaits manual scoring, or a try has no verdict because the item has no
+   * score or no maximum above 0. `'smart'` derives the number from the item's
+   * interactions, and gives 1 to an item with no maximum above 0 when the
+   * attempt begins. Defaults to `1`.
    */
   maxTries?: number | 'smart';
 

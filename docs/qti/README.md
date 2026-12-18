@@ -1,4 +1,4 @@
-<!-- spell-checker: ignore basetype fullwidth hottext -->
+<!-- spell-checker: ignore basetype fullwidth hottext FEEDBACKBASIC -->
 # QTI 3.0 Delivery Certification — Non-Interaction Features
 
 - spec: https://www.imsglobal.org/spec/qti/v3p0/impl
@@ -73,7 +73,7 @@ override, multiple tries) stand in for some item session controls; see
 | HTML5 subset | I8 | :white_check_mark: | passthrough handler preserves standard HTML |
 | response processing — fixed templates | I9b | :white_check_mark: | `match_correct`, `map_response` |
 | shared interaction vocabulary — subset | I19 | :white_check_mark: | see the interaction docs |
-| reporting invalid item files | — | :x: | malformed XML, a wrong namespace, malformed identifiers, most missing required attributes, interactions where the spec forbids them (such as in a template block) and contradictory attributes (such as `min-choices` above `max-choices`) are accepted without an error |
+| reporting invalid item files | — | :x: | malformed XML, a wrong namespace, malformed identifiers, most missing required attributes, interactions where the spec forbids them (such as in a template block), contradictory attributes (such as `min-choices` above `max-choices`) and a standard response processing template without a declared `RESPONSE` (it scores 0 every time) are accepted without an error |
 | alt text for graphics | A1 | :white_check_mark: | `alt` attributes pass through on `<img>` |
 
 ## Item features — advanced cert
@@ -173,6 +173,10 @@ level, but nothing tests them.
   without an error.
 - **`tolerance-mode` on `qti-equal`:** `absolute` and `relative` are compared exactly, without an
   error, so a near answer is marked wrong.
+- **A `template` with inline rules:** core runs the template and ignores the rules; QTI 3 (§4.6.1)
+  prefers the inline rules.
+- **CC2 templates:** core runs `CC2_match_basic` as `match_correct` (`SCORE` 1 on a match, not
+  `MAXSCORE`, and no `FEEDBACKBASIC`) and `CC2_map_response` as `map_response` (no `FEEDBACK`).
 
 1EdTech's
 [`Example04-feedbackBlock-templateBlock.xml`](https://github.com/1EdTech/qti-examples/blob/master/qtiv3-examples/packaging/items/Example04-feedbackBlock-templateBlock.xml)

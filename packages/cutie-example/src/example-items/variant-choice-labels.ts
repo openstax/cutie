@@ -42,10 +42,6 @@ adaptive="false" time-dependent="false" xml:lang="en">
     <qti-correct-response><qti-value>A</qti-value></qti-correct-response>
   </qti-response-declaration>
 
-  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float">
-    <qti-default-value><qti-value>0</qti-value></qti-default-value>
-  </qti-outcome-declaration>
-
   <qti-item-body>
 
     <p><strong>Choice Label Vocabulary Variants</strong></p>
@@ -132,8 +128,6 @@ adaptive="false" time-dependent="false" xml:lang="en">
     </qti-choice-interaction>
 
   </qti-item-body>
-
-  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
 </qti-assessment-item>`;
 
 export const interactionTypes: string[] = ['choice'];

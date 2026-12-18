@@ -80,3 +80,30 @@ unanswered.
 response processing (`qti-is-null` → 0, or an intermediate `<responseId>_SCORE`
 outcome as unmapped responses use). Keep returning 0 from `mapResponse`, which
 matches the templates.
+
+## Choices hidden by template processing still count toward the most a mapped response can award
+
+**Issue:** cutie-core's `inferResponseMaxScore`
+(`packages/cutie-core/src/lib/deriveMaxScore.ts`) counts every choice and map
+entry, including those template processing hides (`template-identifier` with
+`show-hide`). Three things use it:
+
+- cutie-core's maximum for an item scored by the `map_response` template.
+- The full-credit value the editor writes into its generated check
+  (`createCorrectnessCheck`, through `getResponseFullCredit`) for a mapped
+  response with no correct response.
+- The `MAXSCORE` the editor calculates for partial credit.
+
+The editor's two are stored in the item and are the same for every variant.
+
+**Impact:** with a hidden choice worth 2 and a shown best choice worth 1, the
+best possible answer scores 1 out of 2 and is judged partially correct, and
+under the editor's "All or nothing" it scores 0.
+
+**Possible direction:** for core's maximum, work it out from the
+template-processed item: `shownItem`
+(`packages/cutie-core/src/lib/visibility.ts`) and the smart number of tries
+each remove template-hidden content for themselves, and removing it once, in
+`instantiateTemplate`, would cover both and this. That can't correct what the
+editor stored: it should warn that a variant can hide a mapped choice, so the
+author enters a correct response and a maximum score.

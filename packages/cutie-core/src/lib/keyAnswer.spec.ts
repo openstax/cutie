@@ -168,7 +168,9 @@ describe('markKeyAnswers', () => {
   });
 
   test('marks nothing on a fresh try or in a preview', async () => {
-    const retry = await finish(eitherOrder, ['B X', 'C Y'], { showEvaluation: 'correctResponse', maxTries: 2 });
+    // A declared maximum gives the try a verdict, so a wrong answer gets a fresh try
+    const withMaximum = eitherOrder.replace('<qti-item-body>', '<qti-outcome-declaration identifier="MAXSCORE" cardinality="single" base-type="float"><qti-default-value><qti-value>2</qti-value></qti-default-value></qti-outcome-declaration><qti-item-body>');
+    const retry = await finish(withMaximum, ['B X', 'C Y'], { showEvaluation: 'correctResponse', maxTries: 2 });
     expect(stamped(retry)).toEqual([]);
     const preview = new DOMParser().parseFromString(await renderPreview(eitherOrder), 'text/xml');
     expect(stamped(preview as unknown as Document)).toEqual([]);
