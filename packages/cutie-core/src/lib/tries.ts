@@ -1,6 +1,7 @@
 import { isAdaptive } from './adaptive.js';
 import { resetOutcomeVariables } from './initializeState.js';
 import type { RuntimeState } from './runtimeState.js';
+import { hasVerdictMaximum } from './scoreUtils.js';
 
 /**
  * The state a submission leaves the attempt in, and whether it ended a try.
@@ -60,14 +61,6 @@ function continueTry(priorState: RuntimeState, processedState: RuntimeState): Ru
  * A verdict on the item as a whole (see evaluateTry)
  */
 export type ResponseEvaluation = 'correct' | 'incorrect' | 'partial';
-
-/**
- * Whether a maximum score can judge a try: a try has no verdict without a
- * maximum above 0 (see evaluateTry).
- */
-export function hasVerdictMaximum(max: number | null): max is number {
-  return max !== null && max > 0;
-}
 
 /**
  * Judges a finished try as a whole, by its score: correct at the maximum,

@@ -2,7 +2,7 @@ import { DeliveryOptions } from '../types.js';
 import { deriveMaxScore } from './deriveMaxScore.js';
 import { hasExternalScoring } from './externalScoring.js';
 import { countGuessableOptions } from './guessableOptions.js';
-import { hasVerdictMaximum } from './tries.js';
+import { hasVerdictMaximum } from './scoreUtils.js';
 import { processTemplateConditionals } from './visibility.js';
 
 /**

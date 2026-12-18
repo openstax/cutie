@@ -13,6 +13,14 @@ export function roundScore(score: number): number {
 }
 
 /**
+ * Whether a maximum score can judge a try: a try has no verdict without a
+ * maximum above 0 (see evaluateTry).
+ */
+export function hasVerdictMaximum(max: number | null): boolean {
+  return max !== null && max > 0;
+}
+
+/**
  * Builds an xAPI-compatible Score object from raw score and max score values.
  * Raw, max and scaled are rounded (see roundScore), so a full score scales to exactly 1.
  *
