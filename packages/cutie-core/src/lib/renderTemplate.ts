@@ -1,6 +1,6 @@
 /* spell-checker: ignore inlines MATHML */
 import { ProcessingOptions } from '../types.js';
-import { copyAttributes } from '../utils/dom.js';
+import { copyAttributes, unwrapElement } from '../utils/dom.js';
 import { isNullValue } from '../utils/nullValue.js';
 import { formatValue } from '../utils/typeParser.js';
 import { createValueContainer, normalizeValueContainer } from '../utils/valueContainer.js';
@@ -21,7 +21,7 @@ import { getCorrectResponse } from './responseDeclarations.js';
 import type { RuntimeState } from './runtimeState.js';
 import { inlineDockedStimuli } from './stimulus.js';
 import { evaluateTry } from './tries.js';
-import { shownItem, unwrapElement } from './visibility.js';
+import { shownItem } from './visibility.js';
 
 /**
  * Renders a sanitized QTI template for client consumption.

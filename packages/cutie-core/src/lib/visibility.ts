@@ -6,7 +6,7 @@
  */
 
 import type { FeedbackIdentity } from '../types.js';
-import { requireAttribute } from '../utils/dom.js';
+import { requireAttribute, unwrapElement } from '../utils/dom.js';
 import type { RuntimeState } from './runtimeState.js';
 
 /**
@@ -74,20 +74,6 @@ export function processTemplateConditionals(
       element.parentNode?.removeChild(element);
     }
   }
-}
-
-/**
- * Replaces an element with the child nodes of `content` (the element itself
- * by default), in the element's place. Does nothing for an element with no parent.
- */
-export function unwrapElement(element: Element, content: Element = element): void {
-  const parent = element.parentNode;
-  if (!parent) return;
-
-  while (content.firstChild) {
-    parent.insertBefore(content.firstChild, element);
-  }
-  parent.removeChild(element);
 }
 
 function getTemplateControlledElements(root: Element): Element[] {
