@@ -1,12 +1,14 @@
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
-// Test fixtures only: the example app's items exercise every supported feature
 import { examples } from '../../cutie-example/src/example-items/index.js';
+import { typedResponses } from './testing/plainValues.js';
+// Test fixtures only: the example app's items exercise every supported feature
 import {
   type AttemptResult,
   type AttemptState,
   beginAttempt,
   type DeliveryOptions,
+  type ResponseData,
   ResponseValidationError,
   resumeAttempt,
   setScore,
@@ -27,7 +29,7 @@ const optionSets: DeliveryOptions[] = [
  * and evaluation. Text responses with no correct response get filler text long
  * enough to pass length constraints.
  */
-function correctSubmission(itemXml: string, state: AttemptState): Record<string, unknown> {
+function correctSubmission(itemXml: string, state: AttemptState): ResponseData {
   const doc = new DOMParser().parseFromString(itemXml.trim(), 'text/xml');
   const submission: Record<string, unknown> = {};
 
@@ -48,7 +50,7 @@ function correctSubmission(itemXml: string, state: AttemptState): Record<string,
     }
   }
 
-  return submission;
+  return typedResponses(doc, submission);
 }
 
 async function expectResumable(result: AttemptResult, itemXml: string): Promise<void> {

@@ -67,7 +67,7 @@ override, multiple tries) stand in for some item session controls; see
 | feature | ID | cutie | notes |
 |---|---|---|---|
 | assessment item root | I0 | :white_check_mark: | `qti-assessment-item` attributes parsed |
-| response declaration | I1 | :yellow_circle: | all base-types; see [Variables](#variables) for what isn't supported |
+| response declaration | I1 | :yellow_circle: | all base-types but `file`; see [Variables](#variables) for what isn't supported |
 | outcome declaration | I2 | :yellow_circle: | default values (incl. record), multiple/single/ordered; lookup tables not supported |
 | item body | I7 | :white_check_mark: | recursive transform of block + inline content |
 | HTML5 subset | I8 | :white_check_mark: | passthrough handler preserves standard HTML |
@@ -158,6 +158,7 @@ level, but nothing tests them.
 - **`duration`:** not maintained, so it reads as NULL.
 - **`completionStatus`:** kept on the attempt state. It isn't a variable until response processing
   sets it.
+- **`file`:** a value can't be submitted.
 - **Record responses:** a `qti-correct-response` of record cardinality is ignored. Only custom
   interactions and PCIs commonly use one.
 

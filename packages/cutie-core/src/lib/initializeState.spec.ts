@@ -367,7 +367,10 @@ describe('initializeState', () => {
 
       expect(state.variables.SINGLE_VAR).toBe(7);
       expect(state.variables.MULTI_VAR).toEqual(['a', 'b']);
-      expect(state.variables.RECORD_VAR).toEqual({ count: 3, label: 'three' });
+      expect(state.variables.RECORD_VAR).toEqual({
+        count: { baseType: 'integer', value: 3 },
+        label: { baseType: 'string', value: 'three' },
+      });
       expect('NO_DEFAULT' in state.variables).toBe(false);
     });
 
@@ -435,35 +438,6 @@ describe('initializeState', () => {
       const state = initializeState(itemDoc);
 
       expect(state.variables.ORDERED_VAR).toEqual(['first', 'second', 'third']);
-    });
-
-    test('declares template variable with record cardinality', () => {
-      const xml = `<?xml version="1.0" encoding="UTF-8"?>
-        <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
-          identifier="cardinality-record" title="Record Cardinality">
-          <qti-template-declaration identifier="RECORD_VAR" cardinality="record"/>
-          <qti-template-processing>
-            <qti-set-template-value identifier="RECORD_VAR">
-              <qti-record>
-                <qti-field-value field-identifier="name">
-                  <qti-base-value base-type="string">John</qti-base-value>
-                </qti-field-value>
-                <qti-field-value field-identifier="age">
-                  <qti-base-value base-type="integer">30</qti-base-value>
-                </qti-field-value>
-              </qti-record>
-            </qti-set-template-value>
-          </qti-template-processing>
-          <qti-item-body><p>Test</p></qti-item-body>
-        </qti-assessment-item>`;
-
-      const itemDoc = parser.parseFromString(xml, 'text/xml');
-      const state = initializeState(itemDoc);
-
-      expect(state.variables.RECORD_VAR).toEqual({
-        name: 'John',
-        age: 30
-      });
     });
 
     // QTI 3 §2.11.3.8: a qti-multiple with no sub-expressions is NULL
@@ -2296,7 +2270,10 @@ describe('initializeState', () => {
 
       const state = initializeState(parser.parseFromString(xml, 'text/xml'));
 
-      expect(state.variables.REC).toEqual({ score: 1.5, passed: true });
+      expect(state.variables.REC).toEqual({
+        score: { baseType: 'float', value: 1.5 },
+        passed: { baseType: 'boolean', value: true },
+      });
     });
 
     test('initializes outcome variables with default values', () => {
@@ -2427,19 +2404,14 @@ describe('initializeState', () => {
       const xml = `<?xml version="1.0" encoding="UTF-8"?>
         <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
           identifier="field-access" title="Field Access">
-          <qti-template-declaration identifier="PERSON" cardinality="record"/>
+          <qti-template-declaration identifier="PERSON" cardinality="record">
+            <qti-default-value>
+              <qti-value field-identifier="name" base-type="string">Alice</qti-value>
+              <qti-value field-identifier="age" base-type="integer">25</qti-value>
+            </qti-default-value>
+          </qti-template-declaration>
           <qti-template-declaration identifier="NAME" cardinality="single" base-type="string"/>
           <qti-template-processing>
-            <qti-set-template-value identifier="PERSON">
-              <qti-record>
-                <qti-field-value field-identifier="name">
-                  <qti-base-value base-type="string">Alice</qti-base-value>
-                </qti-field-value>
-                <qti-field-value field-identifier="age">
-                  <qti-base-value base-type="integer">25</qti-base-value>
-                </qti-field-value>
-              </qti-record>
-            </qti-set-template-value>
             <qti-set-template-value identifier="NAME">
               <qti-field-value field-identifier="name">
                 <qti-variable identifier="PERSON"/>

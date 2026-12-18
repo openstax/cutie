@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { resolveDeliveryOptions } from './lib/deliveryOptions.js';
+import { submitValues } from './testing/plainValues.js';
 import type { AttemptState } from './types.js';
 import {
   beginAttempt,
@@ -7,7 +8,6 @@ import {
   renderPreview,
   ResponseValidationError,
   setScore,
-  submitResponse,
 } from './index.js';
 
 const externalScoredItem = `<?xml version="1.0" encoding="UTF-8"?>
@@ -53,7 +53,7 @@ const baseState: AttemptState = {
 
 describe('submitResponse - external scoring', () => {
   test('returns pendingManualScoring for externally-scored item', async () => {
-    const result = await submitResponse(
+    const result = await submitValues(
       { RESPONSE: 'Photosynthesis converts light energy into chemical energy.' },
       baseState,
       externalScoredItem,
@@ -67,7 +67,7 @@ describe('submitResponse - external scoring', () => {
   });
 
   test('does not set pendingManualScoring for regular item', async () => {
-    const result = await submitResponse(
+    const result = await submitValues(
       { RESPONSE: 'A' },
       baseState,
       regularScoredItem,
@@ -103,12 +103,12 @@ describe('submitResponse - response validation', () => {
 
   test('throws ResponseValidationError when min-choices violated', async () => {
     await expect(
-      submitResponse({ RESPONSE: ['A'] }, baseState, minChoicesItem)
+      submitValues({ RESPONSE: ['A'] }, baseState, minChoicesItem)
     ).rejects.toThrow(ResponseValidationError);
   });
 
   test('passes validation when min-choices satisfied', async () => {
-    const result = await submitResponse(
+    const result = await submitValues(
       { RESPONSE: ['A', 'B'] },
       baseState,
       minChoicesItem,
@@ -120,7 +120,7 @@ describe('submitResponse - response validation', () => {
     const { state } = await beginAttempt(minChoicesItem);
     const before = structuredClone(state);
     await expect(
-      submitResponse({ RESPONSE: ['B', 'C'], SCORE: 1 }, state, minChoicesItem)
+      submitValues({ RESPONSE: ['B', 'C'], SCORE: 1 }, state, minChoicesItem)
     ).rejects.toThrow(ResponseValidationError);
     expect(state).toEqual(before);
   });
@@ -129,7 +129,7 @@ describe('submitResponse - response validation', () => {
 describe('setScore', () => {
   test('applies score and comments, clears pendingManualScoring', async () => {
     // First submit to get a state with pendingManualScoring
-    const submitResult = await submitResponse(
+    const submitResult = await submitValues(
       { RESPONSE: 'Some essay text' },
       baseState,
       externalScoredItem,
@@ -272,7 +272,7 @@ describe('pair values from base values', () => {
 
   async function scoreOf(itemXml: string): Promise<unknown> {
     const { state } = await beginAttempt(itemXml);
-    const result = await submitResponse({ RESPONSE: ['S2 T1', 'S1 T2'] }, state, itemXml);
+    const result = await submitValues({ RESPONSE: ['S2 T1', 'S1 T2'] }, state, itemXml);
     return result.state.variables.SCORE;
   }
 
@@ -297,7 +297,7 @@ describe('pair values from base values', () => {
   test('shows a templated correct response as one value per pair', async () => {
     const itemXml = pairItem(templatedCorrect, matchCorrect);
     const { state } = await beginAttempt(itemXml, undefined, { showEvaluation: 'correctResponse' });
-    const { template } = await submitResponse({ RESPONSE: ['S1 T1'] }, state, itemXml);
+    const { template } = await submitValues({ RESPONSE: ['S1 T1'] }, state, itemXml);
     expect(template).toContain(
       '<qti-correct-response><qti-value>S1 T2</qti-value><qti-value>S2 T1</qti-value></qti-correct-response>'
     );
@@ -328,7 +328,7 @@ describe('undirected pairs', () => {
   // Each pair is given in the opposite order to the item's own values
   async function scoreOf(itemXml: string): Promise<unknown> {
     const { state } = await beginAttempt(itemXml);
-    const result = await submitResponse({ RESPONSE: ['B A', 'D C'] }, state, itemXml);
+    const result = await submitValues({ RESPONSE: ['B A', 'D C'] }, state, itemXml);
     return result.state.variables.SCORE;
   }
 
@@ -372,7 +372,7 @@ describe('undirected pairs', () => {
   test('keeps the order of a directed pair', async () => {
     const itemXml = pairItem('', '').replace('base-type="pair"', 'base-type="directedPair"');
     const { state } = await beginAttempt(itemXml);
-    const result = await submitResponse({ RESPONSE: ['B A'] }, state, itemXml);
+    const result = await submitValues({ RESPONSE: ['B A'] }, state, itemXml);
     expect(result.state.variables.RESPONSE).toEqual(['B A']);
   });
 });

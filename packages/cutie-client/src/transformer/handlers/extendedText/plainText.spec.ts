@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ItemStateImpl } from '../../../state/itemState.js';
+import { plainResponses } from '../../../testing/plainValues.js';
 import { createIdScope } from '../../idScope.js';
 import { registry } from '../../registry.js';
 import type { TransformContext } from '../../types.js';
@@ -188,15 +189,15 @@ describe('extendedTextInteraction', () => {
       ['ordered', ['hello']],
     ])('submits the text in the shape of a %s response', (cardinality, expected) => {
       const textarea = render(cardinality);
-      expect(itemState.collectAll().responses).toEqual({ R1: null });
+      expect(plainResponses(itemState.collectAll().responses)).toEqual({ R1: null });
       textarea.value = 'hello';
-      expect(itemState.collectAll().responses).toEqual({ R1: expected });
+      expect(plainResponses(itemState.collectAll().responses)).toEqual({ R1: expected });
     });
 
     it.each(['multiple', 'ordered'])('restores the default of a %s response into the field', (cardinality) => {
       const textarea = render(cardinality, '<qti-default-value><qti-value>hello</qti-value></qti-default-value>');
       expect(textarea.value).toBe('hello');
-      expect(itemState.collectAll().responses).toEqual({ R1: ['hello'] });
+      expect(plainResponses(itemState.collectAll().responses)).toEqual({ R1: ['hello'] });
     });
   });
 
@@ -215,7 +216,7 @@ describe('extendedTextInteraction', () => {
       textarea.value = '  hello world  ';
 
       const result = itemState.collectAll();
-      expect(result.responses).toEqual({ R1: 'hello world' });
+      expect(plainResponses(result.responses)).toEqual({ R1: 'hello world' });
     });
 
     it('returns null for empty string', () => {
@@ -232,7 +233,7 @@ describe('extendedTextInteraction', () => {
       textarea.value = '';
 
       const result = itemState.collectAll();
-      expect(result.responses).toEqual({ R1: null });
+      expect(plainResponses(result.responses)).toEqual({ R1: null });
     });
 
     it('returns null for whitespace-only input', () => {
@@ -249,7 +250,7 @@ describe('extendedTextInteraction', () => {
       textarea.value = '   \n\t  ';
 
       const result = itemState.collectAll();
-      expect(result.responses).toEqual({ R1: null });
+      expect(plainResponses(result.responses)).toEqual({ R1: null });
     });
   });
 
@@ -525,7 +526,7 @@ second line</qti-value>
 
       const result = itemState.collectAll();
       expect(result.valid).toBe(true);
-      expect(result.responses).toEqual({ R1: null });
+      expect(plainResponses(result.responses)).toEqual({ R1: null });
     });
 
     it('returns valid:true when min-strings constraint is met', () => {
@@ -543,7 +544,7 @@ second line</qti-value>
 
       const result = itemState.collectAll();
       expect(result.valid).toBe(true);
-      expect(result.responses).toEqual({ R1: 'Some response' });
+      expect(plainResponses(result.responses)).toEqual({ R1: 'Some response' });
     });
 
     it('returns valid:false when min-strings constraint is not met', () => {
@@ -1295,7 +1296,7 @@ second line</qti-value>
 
       const result = itemState.collectAll();
       expect(result.valid).toBe(true);
-      expect(result.responses).toEqual({ R1: '12345' });
+      expect(plainResponses(result.responses)).toEqual({ R1: '12345' });
     });
 
     it('returns valid:false when value does not match pattern', () => {
@@ -1385,7 +1386,7 @@ second line</qti-value>
 
       const result = itemState.collectAll();
       expect(result.valid).toBe(false);
-      expect(result.responses).toEqual({ R1: null });
+      expect(plainResponses(result.responses)).toEqual({ R1: null });
     });
 
     it('returns valid:false when non-empty but under limit', () => {
@@ -1403,7 +1404,7 @@ second line</qti-value>
 
       const result = itemState.collectAll();
       expect(result.valid).toBe(false);
-      expect(result.responses).toEqual({ R1: 'short' });
+      expect(plainResponses(result.responses)).toEqual({ R1: 'short' });
     });
 
     it('sets aria-invalid and constraint error when under limit', () => {
@@ -1643,5 +1644,66 @@ describe('extendedTextInteraction evaluation', () => {
     expect(summary.querySelector('.cutie-correct-answer')!.textContent!.replace('\u2060', '')).toBe('Correct answer: world.');
     expect(textarea.getAttribute('aria-describedby')).toContain(summary.id);
     expect(textarea.value).toBe('hello');
+  });
+});
+
+describe('an extended text bound to a numeric response', () => {
+  const render = (baseType: string, attributes = '', declarationAttributes = '') => {
+    const itemState = new ItemStateImpl();
+    const container = document.createElement('div');
+    container.appendChild(transformInteraction(createQtiDocument(`
+      <qti-response-declaration identifier="R1" cardinality="single" base-type="${baseType}" ${declarationAttributes}></qti-response-declaration>
+      <qti-extended-text-interaction response-identifier="R1" ${attributes}></qti-extended-text-interaction>
+    `), itemState));
+    return { itemState, textarea: container.querySelector('textarea')!, constraint: container.querySelector('.cutie-constraint-text')! };
+  };
+
+  it.each([['integer', 'Enter a whole number.'], ['float', 'Enter a number.']])('says what to enter for %s', (baseType, text) => {
+    const { textarea, constraint } = render(baseType);
+    expect(constraint.textContent).toBe(text);
+    expect(textarea.getAttribute('aria-describedby')).toBe(constraint.id);
+  });
+
+  it('refuses text that is not a number, and submits one that is', () => {
+    const { itemState, textarea, constraint } = render('float');
+    textarea.value = '9.8 m/s';
+    expect(itemState.collectAll()).toMatchObject({ responses: { R1: { base: null } }, valid: false });
+    expect(textarea.getAttribute('aria-invalid')).toBe('true');
+    expect(constraint.classList.contains('cutie-constraint-error')).toBe(true);
+    expect(constraint.textContent).toBe('Enter a number.');
+
+    textarea.value = ' 9.8 ';
+    expect(itemState.collectAll()).toMatchObject({ responses: { R1: { base: { float: '9.8' } } }, valid: true });
+    expect(textarea.hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('keeps the author\'s hint at rest, and says what is wrong with text that is not a number', () => {
+    const { itemState, textarea, constraint } = render('float', 'pattern-mask="[0-9]+\\.[0-9]{2}" data-patternmask-message="Two decimal places."');
+    expect(constraint.textContent).toBe('Two decimal places.');
+    textarea.value = '9.8 m/s';
+    itemState.collectAll();
+    expect(constraint.textContent).toBe('Enter a number.');
+    textarea.value = '9.81';
+    expect(itemState.collectAll().valid).toBe(true);
+    expect(constraint.textContent).toBe('Two decimal places.');
+  });
+
+  // cutie-core checks the mask against the text submitted, so the client does too
+  it('checks a pattern-mask against the integer submitted', () => {
+    const { itemState, textarea } = render('integer', 'pattern-mask="[0-9]{1,4}"');
+    textarea.value = '150.0';
+    expect(itemState.collectAll()).toMatchObject({ responses: { R1: { base: { integer: '150' } } }, valid: true });
+  });
+
+  it('refuses an integer that a mask asking for decimal places can never match', () => {
+    const { itemState, textarea } = render('integer', 'pattern-mask="[0-9]+\\.[0-9]{2}"');
+    textarea.value = '150.00';
+    expect(itemState.collectAll().valid).toBe(false);
+  });
+
+  it('still reports its other constraints', () => {
+    const { itemState, constraint } = render('integer', 'min-strings="1"');
+    expect(itemState.collectAll().valid).toBe(false);
+    expect(constraint.textContent).toBe('Enter a response.');
   });
 });

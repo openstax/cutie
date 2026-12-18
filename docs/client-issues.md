@@ -183,8 +183,8 @@ match and gap-match interactions let the learner make several selections or
 associations even if the response is single. That is an invalid item (QTI 3
 Information Model §5.30.2, §5.89.2, §5.57.3).
 
-**Impact:** several values are submitted (`toDeclaredShape` in
-`handlers/responseUtils.ts`), and core rejects them (`shape`), so the learner
+**Impact:** several values are submitted (`typedResponse` in
+`handlers/responseUtils.ts`), and core rejects them (`type`), so the learner
 sees a failed submission.
 
 **Possible direction:** cap the selections at 1 for a single response.
@@ -211,3 +211,16 @@ standing hint ("Select up to 2 items.") shows. Advanced certification (Q11) requ
 to be presented.
 
 **Possible direction:** show the notice as choice does.
+
+## Text entries and drop-downs show an error only as a color and a tooltip
+
+**Issue:** when a text entry or drop-down can't be submitted, its `*` marker and border turn red.
+The message itself is only the marker's `title` and text for screen readers
+(`createInlineRequiredIndicator` in `errors/validationDisplay.ts`). Other interactions, gap
+match included, show theirs as text.
+
+**Impact:** a sighted learner who doesn't hover over the marker sees that something is wrong, but
+not what (WCAG 2.2 SC 3.3.1, level A). Keyboard and touch users can't open the tooltip.
+
+**Possible direction:** needs a visual-design call (`docs/visual-design.md`): where these controls
+show an error as text.

@@ -16,7 +16,7 @@ import {
   readCorrectResponse,
 } from '../evaluation/index.js';
 import { type MatchGroupMember, parseMatchGroup } from '../matchGroup.js';
-import { getDefaultValue, toDeclaredShape } from '../responseUtils.js';
+import { getDefaultValue, typedResponse } from '../responseUtils.js';
 import { GapMatchController } from './controller.js';
 import { GAP_MATCH_INTERACTION_STYLES } from './styles.js';
 import { type BankGap, parseBankLabel, planWordBanks } from './wordBanks.js';
@@ -355,7 +355,7 @@ export class GapMatchInteractionHandler implements ElementHandler {
     if (context.itemState) {
       context.itemState.registerResponse(responseIdentifier, (options) => {
         const response = controller.getResponse();
-        const value = toDeclaredShape(element.ownerDocument, responseIdentifier, response);
+        const value = typedResponse(element.ownerDocument, responseIdentifier, response);
         const isValid =
           (minAssociations <= 0 || response.length >= minAssociations) &&
           (maxAssociations <= 0 || response.length <= maxAssociations);

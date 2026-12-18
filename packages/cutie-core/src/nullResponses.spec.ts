@@ -3,7 +3,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 // Test fixtures only: example app items that exercise NULL handling
 import * as hottextHighlightFindings from '../../cutie-example/src/example-items/hottext-highlight-findings.js';
 import * as adaptiveMontyHall from '../../cutie-example/src/example-items/spec-adaptive-monty-hall.js';
-import { type AttemptResult, beginAttempt, setScore, submitResponse } from './index.js';
+import { submitValues } from './testing/plainValues.js';
+import { type AttemptResult, beginAttempt, setScore } from './index.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -28,7 +29,7 @@ describe('Adaptive - Monty Hall plays through', () => {
   test('switching doors wins the prize and the right strategy scores 3', async () => {
     let result = await begin();
 
-    result = await submitResponse({ DOOR: 'DoorB' }, result.state, item);
+    result = await submitValues({ DOOR: 'DoorB' }, result.state, item);
     expect(result.state.variables).toMatchObject({
       STORY: 'tempter',
       FIRSTDOOR: 'DoorB',
@@ -38,7 +39,7 @@ describe('Adaptive - Monty Hall plays through', () => {
     });
     expect(result.state.completionStatus).toBe('incomplete');
 
-    result = await submitResponse({ DOOR: 'DoorA' }, result.state, item);
+    result = await submitValues({ DOOR: 'DoorA' }, result.state, item);
     expect(result.state.variables).toMatchObject({
       STORY: 'prize',
       PRIZE: 'DoorA',
@@ -48,7 +49,7 @@ describe('Adaptive - Monty Hall plays through', () => {
     });
     expect(result.state.completionStatus).toBe('incomplete');
 
-    result = await submitResponse({ RESPONSE: 'switchStrategy' }, result.state, item);
+    result = await submitValues({ RESPONSE: 'switchStrategy' }, result.state, item);
     expect(result.state.variables).toMatchObject({ FEEDBACK: 'switchStrategy', SCORE: 3 });
     expect(result.state.completionStatus).toBe('completed');
     expect(result.state.score?.raw).toBe(3);
@@ -57,8 +58,8 @@ describe('Adaptive - Monty Hall plays through', () => {
   test('sticking with the first door finds a goat and the wrong strategy scores 0', async () => {
     let result = await begin();
 
-    result = await submitResponse({ DOOR: 'DoorB' }, result.state, item);
-    result = await submitResponse({ DOOR: 'DoorB' }, result.state, item);
+    result = await submitValues({ DOOR: 'DoorB' }, result.state, item);
+    result = await submitValues({ DOOR: 'DoorB' }, result.state, item);
     expect(result.state.variables).toMatchObject({
       STORY: 'goat',
       GOATS: ['DoorC', 'DoorB'],
@@ -68,7 +69,7 @@ describe('Adaptive - Monty Hall plays through', () => {
     });
     expect(result.state.completionStatus).toBe('incomplete');
 
-    result = await submitResponse({ RESPONSE: 'stickStrategy' }, result.state, item);
+    result = await submitValues({ RESPONSE: 'stickStrategy' }, result.state, item);
     expect(result.state.variables).toMatchObject({ FEEDBACK: 'stickStrategy', SCORE: 0 });
     expect(result.state.completionStatus).toBe('completed');
     expect(result.state.score?.raw).toBe(0);
@@ -77,7 +78,7 @@ describe('Adaptive - Monty Hall plays through', () => {
   test('choosing the prize door first reveals one of the other doors at random', async () => {
     let result = await begin();
 
-    result = await submitResponse({ DOOR: 'DoorA' }, result.state, item);
+    result = await submitValues({ DOOR: 'DoorA' }, result.state, item);
     expect(result.state.variables).toMatchObject({
       STORY: 'tempter',
       REVEALED: 'DoorB',
@@ -89,7 +90,7 @@ describe('Adaptive - Monty Hall plays through', () => {
   test('a blank first turn leaves the story where it was', async () => {
     let result = await begin();
 
-    result = await submitResponse({}, result.state, item);
+    result = await submitValues({}, result.state, item);
     expect(result.state.variables.STORY).toBe('openingGambit');
     expect(result.state.completionStatus).toBe('incomplete');
   });
@@ -98,7 +99,7 @@ describe('Adaptive - Monty Hall plays through', () => {
 describe('blank submissions score 0 instead of failing', () => {
   test('Hottext Interaction - Highlight Critical Findings (qti-container-size of a NULL response)', async () => {
     const item = hottextHighlightFindings.item;
-    const result = await submitResponse({}, (await beginAttempt(item)).state, item);
+    const result = await submitValues({}, (await beginAttempt(item)).state, item);
 
     expect(result.state.variables.SCORE).toBe(0);
     expect(result.state.completionStatus).toBe('completed');
@@ -163,7 +164,7 @@ describe('blank submissions score 0 instead of failing', () => {
     </qti-response-condition>
   </qti-response-processing>
 </qti-assessment-item>`;
-    const result = await submitResponse({}, (await beginAttempt(item)).state, item);
+    const result = await submitValues({}, (await beginAttempt(item)).state, item);
 
     expect(result.state.variables.SCORE).toBe(0);
     expect(result.state.variables.FEEDBACK).toBeUndefined();
@@ -198,19 +199,19 @@ describe('NULL conditions in response processing', () => {
       '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="boolean"/>',
       '<qti-variable identifier="RESPONSE"/>'
     );
-    const result = await submitResponse({}, (await beginAttempt(item)).state, item);
+    const result = await submitValues({}, (await beginAttempt(item)).state, item);
 
     expect(result.state.variables.BRANCH).toBe('else');
   });
 
-  test('a blank float text entry stays an empty string, and qti-lt of it is NULL', async () => {
+  test('a blank float text entry is NULL, and so is qti-lt of it', async () => {
     const item = itemWith(
       '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="float"/>',
       '<qti-lt><qti-variable identifier="RESPONSE"/><qti-base-value base-type="float">1</qti-base-value></qti-lt>'
     );
-    const result = await submitResponse({ RESPONSE: '' }, (await beginAttempt(item)).state, item);
+    const result = await submitValues({ RESPONSE: '' }, (await beginAttempt(item)).state, item);
 
-    expect(result.state.variables.RESPONSE).toBe('');
+    expect(result.state.variables.RESPONSE).toBeNull();
     expect(result.state.variables.BRANCH).toBe('else');
   });
 });
@@ -266,7 +267,7 @@ describe('numeric outcomes without a default start at 0', () => {
   });
 
   test('so qti-sum of one and a number is that number', async () => {
-    const result = await submitResponse({ RESPONSE: 'A' }, (await beginAttempt(item)).state, item);
+    const result = await submitValues({ RESPONSE: 'A' }, (await beginAttempt(item)).state, item);
 
     expect(result.state.variables.COUNT).toBe(1);
     expect(result.state.variables.SCORE).toBe(1);
@@ -276,12 +277,12 @@ describe('numeric outcomes without a default start at 0', () => {
   test('again for a fresh try', async () => {
     const begun = await beginAttempt(item, undefined, { maxTries: 2 });
 
-    const retry = await submitResponse({ RESPONSE: 'B' }, begun.state, item);
+    const retry = await submitValues({ RESPONSE: 'B' }, begun.state, item);
     expect(retry.state.retryVerdict).toBe('incorrect');
     expect(retry.state.variables.COUNT).toBe(0);
     expect(retry.state.variables.SCORE).toBe(0);
 
-    const result = await submitResponse({ RESPONSE: 'A' }, retry.state, item);
+    const result = await submitValues({ RESPONSE: 'A' }, retry.state, item);
     expect(result.state.variables.COUNT).toBe(1);
     expect(result.state.variables.SCORE).toBe(1);
   });
@@ -306,12 +307,12 @@ describe('numeric outcomes without a default start at 0', () => {
     const begun = await beginAttempt(essay);
     expect(begun.state.variables.SCORE).toBe(0);
 
-    const first = await submitResponse({ RESPONSE: 'An answer' }, begun.state, essay);
+    const first = await submitValues({ RESPONSE: 'An answer' }, begun.state, essay);
     expect(first.state.variables.SCORE).toBe(0);
     expect(first.state.variables.COUNT).toBe(1);
     expect(first.state.pendingManualScoring).toEqual({ maxScore: 5 });
 
-    const result = await submitResponse({ RESPONSE: 'A better answer' }, first.state, essay);
+    const result = await submitValues({ RESPONSE: 'A better answer' }, first.state, essay);
     expect(result.state.variables.COUNT).toBe(1);
     expect(result.state.pendingManualScoring).toEqual({ maxScore: 5 });
 
@@ -373,7 +374,7 @@ describe('a summed score with a blank response keeps its partial credit', () => 
     [{ R2: ['C'] }, 2],
     [{}, 0],
   ])('%o scores %d', async (submission, expected) => {
-    const result = await submitResponse(submission, (await beginAttempt(item)).state, item);
+    const result = await submitValues(submission, (await beginAttempt(item)).state, item);
     expect(result.state.variables.SCORE).toBe(expected);
   });
 });

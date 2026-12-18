@@ -1,7 +1,8 @@
 /* spell-checker: ignore hottext */
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
-import { beginAttempt, renderPreview, submitResponse } from '../index.js';
+import { beginAttempt, renderPreview } from '../index.js';
+import { submitValues } from '../testing/plainValues.js';
 import type { DeliveryOptions } from '../types.js';
 
 interface GapItem {
@@ -55,7 +56,7 @@ const finished: DeliveryOptions = { showEvaluation: 'correctResponse', maxTries:
 
 async function finish(itemXml: string, response: string[], options: DeliveryOptions = finished): Promise<Document> {
   const begun = await beginAttempt(itemXml, undefined, options);
-  const result = await submitResponse({ RESPONSE: response }, begun.state, itemXml);
+  const result = await submitValues({ RESPONSE: response }, begun.state, itemXml);
   return new DOMParser().parseFromString(result.template, 'text/xml') as unknown as Document;
 }
 

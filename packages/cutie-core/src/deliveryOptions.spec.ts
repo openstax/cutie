@@ -1,6 +1,7 @@
 /* spell-checker: ignore Paris */
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
+import { submitValues } from './testing/plainValues.js';
 import type { AssetRequest } from './types.js';
 import {
   type AttemptResult,
@@ -8,7 +9,6 @@ import {
   type DeliveryOptions,
   resumeAttempt,
   setScore,
-  submitResponse,
 } from './index.js';
 
 const parser = new DOMParser();
@@ -314,7 +314,7 @@ describe('delivery options', () => {
         retryMessage: 'Try again ({n} left)',
       };
       const begun = await beginAttempt(externalScoredItem, undefined, options);
-      const submitted = await submitResponse({ CHOICE: 'A', ESSAY: 'Text' }, begun.state, externalScoredItem);
+      const submitted = await submitValues({ CHOICE: 'A', ESSAY: 'Text' }, begun.state, externalScoredItem);
       const scored = await setScore(5, 'Good', submitted.state, externalScoredItem);
 
       expect(submitted.state.options).toEqual(options);
@@ -331,7 +331,7 @@ describe('delivery options', () => {
 
       const results = await Promise.all(variants.map(async (options) => {
         const begun = await beginAttempt(mappedMultipleItem, undefined, options);
-        return submitResponse({ RESPONSE: ['A', 'C'] }, begun.state, mappedMultipleItem);
+        return submitValues({ RESPONSE: ['A', 'C'] }, begun.state, mappedMultipleItem);
       }));
 
       for (const { state } of results) {
@@ -383,7 +383,7 @@ describe('delivery options', () => {
 
     test('keeps the order the attempt began with on later turns', async () => {
       const begun = await beginAttempt(shuffleItem(), undefined, { shuffleOverride: 'shuffle' });
-      const submitted = await submitResponse({ ABSENT: 'C1', TRUE: 'C2', FALSE: 'C3' }, begun.state, shuffleItem());
+      const submitted = await submitValues({ ABSENT: 'C1', TRUE: 'C2', FALSE: 'C3' }, begun.state, shuffleItem());
       expect(choiceOrder(submitted.template)).toEqual(choiceOrder(begun.template));
       expect(submitted.state.shuffleOrders).toEqual(begun.state.shuffleOrders);
     });
@@ -392,7 +392,7 @@ describe('delivery options', () => {
   describe('showFeedback', () => {
     test('true shows feedback as the item decides', async () => {
       const begun = await beginAttempt(feedbackChoiceItem);
-      const result = await submitResponse({ RESPONSE: 'B' }, begun.state, feedbackChoiceItem);
+      const result = await submitValues({ RESPONSE: 'B' }, begun.state, feedbackChoiceItem);
       expect(feedbackIdentifiers(result.template)).toEqual(['INTRO', 'WRONG']);
       expect(result.state.withheldFeedback).toBeUndefined();
     });
@@ -401,7 +401,7 @@ describe('delivery options', () => {
       const begun = await beginAttempt(feedbackChoiceItem, undefined, { showFeedback: false });
       expect(feedbackIdentifiers(begun.template)).toEqual(['INTRO']);
 
-      const result = await submitResponse({ RESPONSE: 'B' }, begun.state, feedbackChoiceItem);
+      const result = await submitValues({ RESPONSE: 'B' }, begun.state, feedbackChoiceItem);
       // INTRO was visible before the terminal turn, so it stays
       expect(feedbackIdentifiers(result.template)).toEqual(['INTRO']);
       expect(result.state.withheldFeedback).toEqual([
@@ -413,12 +413,12 @@ describe('delivery options', () => {
     test('false keeps feedback shown on earlier turns of an adaptive item', async () => {
       const begun = await beginAttempt(adaptiveItem, undefined, { showFeedback: false });
 
-      const first = await submitResponse({ RESPONSE: 'B' }, begun.state, adaptiveItem);
+      const first = await submitValues({ RESPONSE: 'B' }, begun.state, adaptiveItem);
       expect(first.state.completionStatus).toBe('incomplete');
       expect(feedbackIdentifiers(first.template)).toEqual(['HINT']);
       expect(first.hasNewFeedback).toBe(true);
 
-      const second = await submitResponse({ RESPONSE: 'A' }, first.state, adaptiveItem);
+      const second = await submitValues({ RESPONSE: 'A' }, first.state, adaptiveItem);
       expect(second.state.completionStatus).toBe('completed');
       expect(feedbackIdentifiers(second.template)).toEqual([]);
       expect(second.state.withheldFeedback).toEqual([
@@ -428,7 +428,7 @@ describe('delivery options', () => {
 
     test('false withholds the final submission\'s feedback while manual scoring is pending', async () => {
       const begun = await beginAttempt(externalScoredItem, undefined, { showFeedback: false });
-      const submitted = await submitResponse({ CHOICE: 'A', ESSAY: 'Text' }, begun.state, externalScoredItem);
+      const submitted = await submitValues({ CHOICE: 'A', ESSAY: 'Text' }, begun.state, externalScoredItem);
 
       expect(submitted.state.pendingManualScoring).toBeDefined();
       expect(feedbackIdentifiers(submitted.template)).toEqual([]);
@@ -445,7 +445,7 @@ describe('delivery options', () => {
 
     test('true shows feedback while manual scoring is pending', async () => {
       const begun = await beginAttempt(externalScoredItem);
-      const submitted = await submitResponse({ CHOICE: 'A', ESSAY: 'Text' }, begun.state, externalScoredItem);
+      const submitted = await submitValues({ CHOICE: 'A', ESSAY: 'Text' }, begun.state, externalScoredItem);
 
       expect(feedbackIdentifiers(submitted.template)).toEqual(['SUBMITTED']);
       expect(submitted.hasNewFeedback).toBe(true);
@@ -455,7 +455,7 @@ describe('delivery options', () => {
   describe('showEvaluation', () => {
     test('\'none\' adds no evaluation', async () => {
       const begun = await beginAttempt(feedbackChoiceItem);
-      const result = await submitResponse({ RESPONSE: 'B' }, begun.state, feedbackChoiceItem);
+      const result = await submitValues({ RESPONSE: 'B' }, begun.state, feedbackChoiceItem);
       expect(itemVerdict(result.template)).toBeNull();
       expect(correctResponseOf(result.template, 'RESPONSE')).toBeNull();
     });
@@ -464,12 +464,12 @@ describe('delivery options', () => {
       const begun = await beginAttempt(feedbackChoiceItem, undefined, { showEvaluation: 'correctness' });
       expect(itemVerdict(begun.template)).toBeNull();
 
-      const wrong = await submitResponse({ RESPONSE: 'B' }, begun.state, feedbackChoiceItem);
+      const wrong = await submitValues({ RESPONSE: 'B' }, begun.state, feedbackChoiceItem);
       expect(itemVerdict(wrong.template)).toBe('incorrect');
       expect(interactionVerdicts(wrong.template)).toEqual([]);
       expect(correctResponseOf(wrong.template, 'RESPONSE')).toBeNull();
 
-      const right = await submitResponse({ RESPONSE: 'A' }, begun.state, feedbackChoiceItem);
+      const right = await submitValues({ RESPONSE: 'A' }, begun.state, feedbackChoiceItem);
       expect(itemVerdict(right.template)).toBe('correct');
     });
 
@@ -477,7 +477,7 @@ describe('delivery options', () => {
       const begun = await beginAttempt(feedbackChoiceItem, undefined, { showEvaluation: 'correctResponse' });
       expect(correctResponseOf(begun.template, 'RESPONSE')).toBeNull();
 
-      const result = await submitResponse({ RESPONSE: 'B' }, begun.state, feedbackChoiceItem);
+      const result = await submitValues({ RESPONSE: 'B' }, begun.state, feedbackChoiceItem);
       expect(itemVerdict(result.template)).toBe('incorrect');
       expect(correctResponseOf(result.template, 'RESPONSE')).toEqual(['A']);
     });
@@ -485,11 +485,11 @@ describe('delivery options', () => {
     test('shows nothing until an adaptive attempt is terminal', async () => {
       const begun = await beginAttempt(adaptiveItem, undefined, { showEvaluation: 'correctResponse' });
 
-      const first = await submitResponse({ RESPONSE: 'B' }, begun.state, adaptiveItem);
+      const first = await submitValues({ RESPONSE: 'B' }, begun.state, adaptiveItem);
       expect(itemVerdict(first.template)).toBeNull();
       expect(correctResponseOf(first.template, 'RESPONSE')).toBeNull();
 
-      const second = await submitResponse({ RESPONSE: 'A' }, first.state, adaptiveItem);
+      const second = await submitValues({ RESPONSE: 'A' }, first.state, adaptiveItem);
       expect(itemVerdict(second.template)).toBe('correct');
       expect(correctResponseOf(second.template, 'RESPONSE')).toEqual(['A']);
     });
@@ -505,11 +505,11 @@ describe('delivery options', () => {
         [[], 'incorrect'],
       ];
       for (const [response, expected] of cases) {
-        const result = await submitResponse({ RESPONSE: response }, begun.state, mappedMultipleItem);
+        const result = await submitValues({ RESPONSE: response }, begun.state, mappedMultipleItem);
         expect(itemVerdict(result.template)).toBe(expected);
       }
 
-      const result = await submitResponse({ RESPONSE: ['A'] }, begun.state, mappedMultipleItem);
+      const result = await submitValues({ RESPONSE: ['A'] }, begun.state, mappedMultipleItem);
       const doc = parseTemplate(result.template);
       expect(doc.getElementsByTagName('qti-mapping').length).toBe(0);
     });
@@ -533,11 +533,11 @@ describe('delivery options', () => {
 </qti-assessment-item>`;
       const begun = await beginAttempt(itemXml, undefined, { showEvaluation: 'correctness' });
 
-      const both = await submitResponse({ RESPONSE: ['100 100', '200 200'] }, begun.state, itemXml);
+      const both = await submitValues({ RESPONSE: ['100 100', '200 200'] }, begun.state, itemXml);
       expect(both.state.score?.max).toBe(4);
       expect(itemVerdict(both.template)).toBe('correct');
 
-      const one = await submitResponse({ RESPONSE: ['200 200', '205 195'] }, begun.state, itemXml);
+      const one = await submitValues({ RESPONSE: ['200 200', '205 195'] }, begun.state, itemXml);
       expect(itemVerdict(one.template)).toBe('partial');
     });
 
@@ -576,11 +576,11 @@ describe('delivery options', () => {
 </qti-assessment-item>`;
       const begun = await beginAttempt(itemXml, undefined, { showEvaluation: 'correctness' });
 
-      const full = await submitResponse({ R1: ['A', 'B'], R2: ['B', 'C'] }, begun.state, itemXml);
+      const full = await submitValues({ R1: ['A', 'B'], R2: ['B', 'C'] }, begun.state, itemXml);
       expect(full.state.score).toBeNull();
       expect(itemVerdict(full.template)).toBe('correct');
 
-      const partial = await submitResponse({ R1: ['A', 'B'], R2: ['C'] }, begun.state, itemXml);
+      const partial = await submitValues({ R1: ['A', 'B'], R2: ['C'] }, begun.state, itemXml);
       expect(itemVerdict(partial.template)).toBe('partial');
     });
 
@@ -589,7 +589,7 @@ describe('delivery options', () => {
       expect(itemVerdict(begun.template)).toBeNull();
 
       // Each interaction is correct, but the item's processing only awards CITY: 1 of 2
-      const result = await submitResponse({ CITY: 'Paris', COUNT: '4' }, begun.state, multiInteractionItem);
+      const result = await submitValues({ CITY: 'Paris', COUNT: '4' }, begun.state, multiInteractionItem);
       expect(itemVerdict(result.template)).toBe('partial');
       expect(interactionVerdicts(result.template)).toEqual([]);
 
@@ -604,7 +604,7 @@ describe('delivery options', () => {
       // Kept in the state, apart from the item's variables
       expect(begun.state.correctResponses).toEqual({ RESPONSE: 'B' });
       expect(Object.keys(begun.state.variables)).toEqual(expect.not.arrayContaining(['__correct_RESPONSE']));
-      const result = await submitResponse({ RESPONSE: 'B' }, begun.state, templatedCorrectItem);
+      const result = await submitValues({ RESPONSE: 'B' }, begun.state, templatedCorrectItem);
 
       expect(itemVerdict(result.template)).toBe('correct');
       expect(correctResponseOf(result.template, 'RESPONSE')).toEqual(['B']);
@@ -625,7 +625,7 @@ describe('delivery options', () => {
   <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
 </qti-assessment-item>`;
       const begun = await beginAttempt(item, undefined, { showEvaluation: 'correctResponse' });
-      const result = await submitResponse({ RESPONSE: 'null' }, begun.state, item);
+      const result = await submitValues({ RESPONSE: 'null' }, begun.state, item);
 
       expect(result.state.variables.SCORE).toBe(0);
       expect(itemVerdict(result.template)).toBe('incorrect');
@@ -634,7 +634,7 @@ describe('delivery options', () => {
 
     test('shows nothing while manual scoring is pending', async () => {
       const begun = await beginAttempt(externalScoredItem, undefined, { showEvaluation: 'correctResponse' });
-      const submitted = await submitResponse({ CHOICE: 'A', ESSAY: 'Text' }, begun.state, externalScoredItem);
+      const submitted = await submitValues({ CHOICE: 'A', ESSAY: 'Text' }, begun.state, externalScoredItem);
       expect(itemVerdict(submitted.template)).toBeNull();
       expect(correctResponseOf(submitted.template, 'CHOICE')).toBeNull();
 
@@ -653,28 +653,28 @@ describe('delivery options', () => {
 
     test('is true when a feedback element appears', async () => {
       const begun = await beginAttempt(feedbackChoiceItem);
-      const result = await submitResponse({ RESPONSE: 'B' }, begun.state, feedbackChoiceItem);
+      const result = await submitValues({ RESPONSE: 'B' }, begun.state, feedbackChoiceItem);
       expect(result.hasNewFeedback).toBe(true);
     });
 
     test('is false when the same feedback stays visible', async () => {
       const begun = await beginAttempt(adaptiveItem);
-      const first = await submitResponse({ RESPONSE: 'B' }, begun.state, adaptiveItem);
-      const second = await submitResponse({ RESPONSE: 'B' }, first.state, adaptiveItem);
+      const first = await submitValues({ RESPONSE: 'B' }, begun.state, adaptiveItem);
+      const second = await submitValues({ RESPONSE: 'B' }, first.state, adaptiveItem);
       expect(feedbackIdentifiers(second.template)).toEqual(['HINT']);
       expect(second.hasNewFeedback).toBe(false);
     });
 
     test('is true when only a verdict appears', async () => {
       const begun = await beginAttempt(mappedMultipleItem, undefined, { showEvaluation: 'correctness' });
-      const result = await submitResponse({ RESPONSE: ['A'] }, begun.state, mappedMultipleItem);
+      const result = await submitValues({ RESPONSE: ['A'] }, begun.state, mappedMultipleItem);
       expect(feedbackIdentifiers(result.template)).toEqual([]);
       expect(result.hasNewFeedback).toBe(true);
     });
 
     test('is false when nothing new is shown', async () => {
       const begun = await beginAttempt(mappedMultipleItem);
-      const result = await submitResponse({ RESPONSE: ['A'] }, begun.state, mappedMultipleItem);
+      const result = await submitValues({ RESPONSE: ['A'] }, begun.state, mappedMultipleItem);
       expect(result.hasNewFeedback).toBe(false);
     });
   });
@@ -690,10 +690,10 @@ describe('delivery options', () => {
       const begun = await beginAttempt(adaptiveItem, undefined, options);
       await expectResumable(begun, adaptiveItem);
 
-      const first = await submitResponse({ RESPONSE: 'B' }, begun.state, adaptiveItem);
+      const first = await submitValues({ RESPONSE: 'B' }, begun.state, adaptiveItem);
       await expectResumable(first, adaptiveItem);
 
-      const second = await submitResponse({ RESPONSE: 'A' }, first.state, adaptiveItem);
+      const second = await submitValues({ RESPONSE: 'A' }, first.state, adaptiveItem);
       await expectResumable(second, adaptiveItem);
     });
 
@@ -704,7 +704,7 @@ describe('delivery options', () => {
 
     test.each(optionSets)('reproduces an externally scored attempt (%o)', async (options) => {
       const begun = await beginAttempt(externalScoredItem, undefined, options);
-      const submitted = await submitResponse({ CHOICE: 'B', ESSAY: 'Text' }, begun.state, externalScoredItem);
+      const submitted = await submitValues({ CHOICE: 'B', ESSAY: 'Text' }, begun.state, externalScoredItem);
       await expectResumable(submitted, externalScoredItem);
 
       const scored = await setScore(5, 'Good', submitted.state, externalScoredItem);
@@ -716,7 +716,7 @@ describe('delivery options', () => {
       const processing = { resolveAssets: async (assets: AssetRequest[]) => assets.map(({ url }) => `https://cdn/${url}`) };
 
       const begun = await beginAttempt(itemXml, processing);
-      const result = await submitResponse({ RESPONSE: 'A' }, begun.state, itemXml, processing);
+      const result = await submitValues({ RESPONSE: 'A' }, begun.state, itemXml, processing);
       const resumed = await resumeAttempt(result.state, itemXml, processing);
 
       expect(result.template).toContain('https://cdn/a.png');

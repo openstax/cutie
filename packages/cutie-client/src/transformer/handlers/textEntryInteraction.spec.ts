@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ItemStateImpl } from '../../state/itemState.js';
+import { plainResponses } from '../../testing/plainValues.js';
 import { createIdScope } from '../idScope.js';
 import { registry } from '../registry.js';
 import type { TransformContext } from '../types.js';
@@ -264,7 +265,7 @@ describe('textEntryInteraction', () => {
       input.value = '  trimmed  ';
 
       const result = itemState.collectAll();
-      expect(result.responses.R1).toBe('trimmed');
+      expect(plainResponses(result.responses).R1).toBe('trimmed');
     });
 
     it('returns null for empty string', () => {
@@ -280,7 +281,7 @@ describe('textEntryInteraction', () => {
       input.value = '';
 
       const result = itemState.collectAll();
-      expect(result.responses.R1).toBeNull();
+      expect(plainResponses(result.responses).R1).toBeNull();
     });
 
     it('returns null for whitespace-only input', () => {
@@ -296,7 +297,7 @@ describe('textEntryInteraction', () => {
       input.value = '   ';
 
       const result = itemState.collectAll();
-      expect(result.responses.R1).toBeNull();
+      expect(plainResponses(result.responses).R1).toBeNull();
     });
   });
 
@@ -479,7 +480,7 @@ describe('textEntryInteraction', () => {
 
       const result = itemState.collectAll();
       expect(result.valid).toBe(true);
-      expect(result.responses).toEqual({ R1: '42' });
+      expect(plainResponses(result.responses)).toEqual({ R1: '42' });
     });
 
     it('returns valid:false when response does not match pattern', () => {
@@ -531,7 +532,7 @@ describe('textEntryInteraction', () => {
 
       const result = itemState.collectAll();
       expect(result.valid).toBe(true);
-      expect(result.responses).toEqual({ R1: '42' });
+      expect(plainResponses(result.responses)).toEqual({ R1: '42' });
     });
 
     it('validates empty string against pattern', () => {
@@ -835,5 +836,92 @@ describe('textEntryInteraction evaluation', () => {
     // The required indicator sits right after the box holding the value and the mark
     const indicator = container.querySelector('.cutie-required-indicator')!;
     expect(mark.compareDocumentPosition(indicator) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('a numeric text entry', () => {
+  const CONSTRAINT_ERROR = 'cutie-constraint-error';
+
+  const render = (baseType: string, attributes = '') => {
+    const itemState = new ItemStateImpl();
+    const container = document.createElement('div');
+    container.appendChild(transformInteraction(createQtiDocument(`
+      <qti-response-declaration identifier="R1" cardinality="single" base-type="${baseType}"></qti-response-declaration>
+      <qti-text-entry-interaction response-identifier="R1" ${attributes}></qti-text-entry-interaction>
+    `), itemState));
+    const input = container.querySelector('input')!;
+    const indicator = container.querySelector<HTMLElement>('.cutie-required-indicator')!;
+    const type = (text: string) => {
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+    };
+    return { itemState, input, indicator, type };
+  };
+
+  it('shows no marker until the entry is not a number', () => {
+    const { input, indicator } = render('integer');
+    expect(indicator.hidden).toBe(true);
+    expect(input.getAttribute('aria-describedby')).toBe(indicator.id);
+  });
+
+  it.each([
+    ['integer', '150', '150'],
+    ['integer', '150.0', '150'],
+    ['integer', '1e3', '1000'],
+    ['float', '1.50', '1.50'],
+  ])('submits a %s typed as %s', (baseType, text, value) => {
+    const { itemState, type } = render(baseType);
+    type(text);
+    expect(itemState.collectAll()).toEqual({ responses: { R1: { base: { [baseType]: value } } }, valid: true, invalidCount: 0 });
+  });
+
+  it('accepts a blank', () => {
+    expect(render('integer').itemState.collectAll()).toMatchObject({ responses: { R1: { base: null } }, valid: true });
+  });
+
+  it('refuses a decimal for an integer, with a message, until it is fixed', () => {
+    const { itemState, input, indicator, type } = render('integer');
+    type('2.5');
+    expect(input.hasAttribute('aria-invalid')).toBe(false);
+
+    expect(itemState.collectAll()).toMatchObject({ responses: { R1: { base: null } }, valid: false });
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(indicator.hidden).toBe(false);
+    expect(indicator.classList.contains(CONSTRAINT_ERROR)).toBe(true);
+    expect(indicator.title).toBe('Enter a whole number.');
+
+    type('2');
+    expect(input.hasAttribute('aria-invalid')).toBe(false);
+    expect(indicator.hidden).toBe(true);
+  });
+
+  // A number input gives no value for text it can't read, such as "1e"
+  it('refuses text the number input cannot read, rather than submitting a blank', () => {
+    const { itemState, input, indicator } = render('float');
+    Object.defineProperty(input, 'validity', { value: { badInput: true } });
+    expect(itemState.collectAll().valid).toBe(false);
+    expect(indicator.title).toBe('Enter a number.');
+  });
+
+  it('checks a pattern-mask against the text as typed, and says which check failed', () => {
+    const { itemState, indicator, type } = render('float', 'pattern-mask="[0-9]+\\.[0-9]{2}" data-patternmask-message="Two decimal places"');
+    expect(indicator.hidden).toBe(false);
+    type('1.50');
+    expect(itemState.collectAll()).toMatchObject({ responses: { R1: { base: { float: '1.50' } } }, valid: true });
+
+    type('1.5');
+    expect(itemState.collectAll().valid).toBe(false);
+    expect(indicator.title).toBe('Two decimal places');
+  });
+
+  // cutie-core checks the mask against the text submitted, so the client does too
+  it.each([
+    ['150.0', '[0-9]{1,4}', true],
+    ['1e3', '[0-9]{1,4}', true],
+    ['150.0', '[0-9]+\\.0', false],
+  ])('checks a pattern-mask against the integer submitted for %s', (text, mask, valid) => {
+    const { itemState, type } = render('integer', `pattern-mask="${mask}"`);
+    type(text);
+    expect(itemState.collectAll().valid).toBe(valid);
   });
 });

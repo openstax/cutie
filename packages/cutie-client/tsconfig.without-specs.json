@@ -1,6 +1,7 @@
 {
   "extends": "./tsconfig",
   "exclude": [
-    "**/*.spec.ts"
+    "**/*.spec.ts",
+    "src/testing"
   ]
 }

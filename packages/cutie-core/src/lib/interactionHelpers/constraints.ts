@@ -1,11 +1,11 @@
 import { byIdentifier } from '../../utils/dom.js';
-import { splitDirectedPair, toStringList } from '../../utils/typeParser.js';
+import { splitDirectedPair, toStringList, toValueList } from '../../utils/typeParser.js';
 import { matchesXmlSchemaPattern } from '../../utils/xmlSchemaPattern.js';
 import { allowsPairing, type Target, targetById, usesOf } from './pairings.js';
 
 /**
  * Checks of a submitted response against the constraints its interaction
- * declares (see validateSubmission).
+ * declares (see readSubmission).
  */
 
 /** A constraint a submitted response breaks, named by the attribute or rule that declares it */
@@ -152,9 +152,33 @@ function disallowedPairViolations(sources: Element[], targets: Target[], pairs: 
   });
 }
 
+/**
+ * The strings of a response that its length constraints are checked on: one
+ * empty string for NULL, and none for a number. A number's length isn't
+ * checked: the data-max-characters and data-min-characters attributes are
+ * Cutie's, and the character count of a number is the learner's formatting.
+ */
+export function textsToCheck(response: unknown): string[] {
+  const values = toValueList(response);
+  return values.length > 0 ? values.filter((value): value is string => typeof value === 'string') : [''];
+}
+
 /** The interaction's pattern-mask, when it has one that a text value doesn't match */
 export function patternMaskViolations(interaction: Element, value: string): ConstraintViolation[] {
   const patternMask = interaction.getAttribute('pattern-mask');
   if (!patternMask || matchesXmlSchemaPattern(patternMask, value)) return [];
   return [{ constraint: 'pattern-mask', message: `Value does not match pattern "${patternMask}"` }];
+}
+
+/**
+ * The pattern-mask violations of a response's texts, one empty string for NULL.
+ * The mask applies to the text of any base type ("the candidate's response must
+ * match in order to be considered valid", QTI 3 Information Model §5.162.5,
+ * §5.48.4), so a number is checked on the text it was submitted as. A number
+ * submitted as a JSON number has no text, so it's checked on its canonical
+ * lexical text: a rule that doesn't depend on how a host would have written it.
+ */
+export function patternMaskViolationsOfTexts(interaction: Element, response: unknown, texts: string[]): ConstraintViolation[] {
+  const toCheck = toValueList(response).length > 0 ? texts : [''];
+  return toCheck.flatMap((text) => patternMaskViolations(interaction, text));
 }

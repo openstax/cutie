@@ -16,4 +16,5 @@ export type {
   ResponseAccessor,
   ResponseChangeListener,
   StateObserver,
+  TypedValue,
 } from './transformer/types.js';

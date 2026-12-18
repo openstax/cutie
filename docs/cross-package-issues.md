@@ -80,6 +80,3 @@ unanswered.
 response processing (`qti-is-null` → 0, or an intermediate `<responseId>_SCORE`
 outcome as unmapped responses use). Keep returning 0 from `mapResponse`, which
 matches the templates.
-
-`mapResponse` also maps an empty string response (a blank text entry) as a
-value rather than treating it as NULL (§2.2.2).

@@ -17,10 +17,12 @@ export interface InteractionHooks {
   guessableOptions?(interaction: Element, itemDoc: Document): number | null;
 
   /**
-   * The constraints a submitted response breaks (see validateSubmission). The
-   * response has its declared shape, or is NULL.
+   * The constraints a submitted response breaks (see readSubmission). The
+   * response has its declared type, or is NULL. `texts` holds the text of each of
+   * its values: for a number, the text it was submitted as, which a plain
+   * number has lost (see submittedNumberTexts).
    */
-  validate?(interaction: Element, response: unknown): ConstraintViolation[];
+  validate?(interaction: Element, response: unknown, texts: string[]): ConstraintViolation[];
 
   /** The groups of choices it shuffles (see initializeState and renderTemplate) */
   shuffleGroups?(interaction: Element): ShuffleGroup[];

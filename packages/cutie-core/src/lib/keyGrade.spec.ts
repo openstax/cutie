@@ -1,7 +1,8 @@
 /* spell-checker: ignore hypoglycemia hyperglycemia hydrogn hottext hottexts */
 import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
-import { beginAttempt, renderPreview, submitResponse } from '../index.js';
+import { beginAttempt, renderPreview } from '../index.js';
+import { submitValues } from '../testing/plainValues.js';
 import type { DeliveryOptions } from '../types.js';
 
 const wrap = (declarations: string, body: string, scoring = '') => `<?xml version="1.0" encoding="UTF-8"?>
@@ -80,7 +81,7 @@ const finished: DeliveryOptions = { showEvaluation: 'correctResponse', maxTries:
 
 async function finish(itemXml: string, response: unknown, options: DeliveryOptions = finished): Promise<Document> {
   const begun = await beginAttempt(itemXml, undefined, options);
-  const result = await submitResponse({ RESPONSE: response }, begun.state, itemXml);
+  const result = await submitValues({ RESPONSE: response }, begun.state, itemXml);
   return new DOMParser().parseFromString(result.template, 'text/xml') as unknown as Document;
 }
 
@@ -153,8 +154,7 @@ describe('markKeyGrades', () => {
       </qti-response-declaration>`,
       '<p>Count: <qti-text-entry-interaction response-identifier="RESPONSE"/></p>',
     );
-    // Core reads "3.7" as the integer 3, as response processing would
-    expect(marked(await finish(integerItem, '3.7'), 'qti-text-entry-interaction')).toEqual(['RESPONSE']);
+    expect(marked(await finish(integerItem, '+3'), 'qti-text-entry-interaction')).toEqual(['RESPONSE']);
     expect(marked(await finish(integerItem, '4'), 'qti-text-entry-interaction')).toEqual([]);
   });
 
@@ -550,7 +550,7 @@ describe('markKeyGrades', () => {
         mapScore(),
       );
       expect(graded(await finish(item, '2'), textEntry)).toEqual(['RESPONSE:partial']);
-      expect(graded(await finish(item, 'abc'), textEntry)).toEqual(['RESPONSE:incorrect']);
+      expect(graded(await finish(item, '3'), textEntry)).toEqual(['RESPONSE:incorrect']);
     });
 
     test.each(['INF', '-INF'])('grades a float response of %s by its map entry', async (response) => {

@@ -1,6 +1,5 @@
-import { AttemptState, ResponseData } from '../types.js';
+import type { AttemptState } from '../types.js';
 import { getChildElements, getFirstChildElement } from '../utils/dom.js';
-import { canonicalValue, parseBoolean, parseFloatLexical } from '../utils/typeParser.js';
 import { isAdaptive } from './adaptive.js';
 import {
   conditionHolds,
@@ -12,51 +11,10 @@ import { resetOutcomeVariables } from './initializeState.js';
 import {
   compareResponseValues,
   getCorrectResponse,
-  getResponseDeclaration,
   mapResponse,
   mapResponsePoint,
 } from './responseDeclarations.js';
 import { extractStandardOutcomes } from './scoreUtils.js';
-
-/**
- * Coerce a submitted response value to match the expected type from the response declaration.
- * This handles string values submitted from text inputs that need to be converted to numbers.
- */
-function coerceResponseValue(itemDoc: Document, identifier: string, value: unknown): unknown {
-  // If value is null/undefined or already a number, no coercion needed for numeric types
-  if (value === null || value === undefined) {
-    return value;
-  }
-
-  // Find the response declaration to get the base-type
-  const baseType = getResponseDeclaration(itemDoc, identifier)?.getAttribute('base-type') ?? null;
-
-  // If no declaration found or no base-type, return value as-is
-  if (!baseType) {
-    return value;
-  }
-
-  // Coerce each member of a multiple or ordered response
-  if (Array.isArray(value)) {
-    return value.map((member) => coerceResponseValue(itemDoc, identifier, member));
-  }
-
-  // Put identifiers, pairs, directedPairs and points in canonical form, and
-  // coerce string values to numbers and booleans for those types; text that
-  // isn't in the type's lexical form is kept as submitted
-  if (typeof value === 'string') {
-    const text = canonicalValue(value, baseType);
-    if (baseType === 'integer') {
-      const parsed = parseInt(text, 10);
-      return isNaN(parsed) ? text : parsed;
-    }
-    if (baseType === 'float') return parseFloatLexical(text) ?? text;
-    if (baseType === 'boolean') return parseBoolean(text) ?? text;
-    return text;
-  }
-
-  return value;
-}
 
 /**
  * Processes a response submission by executing response processing rules
@@ -72,13 +30,13 @@ function coerceResponseValue(itemDoc: Document, identifier: string, value: unkno
  * Template variables are not modified - they remain constant.
  *
  * @param itemDoc - Parsed QTI assessment item XML document
- * @param submission - Learner's response data (response IDs mapped to values)
+ * @param responses - The submitted values in plain form (see readSubmission)
  * @param currentState - Current attempt state before this submission
  * @returns Updated attempt state after processing the response
  */
 export function processResponse(
   itemDoc: Document,
-  submission: ResponseData,
+  responses: Record<string, unknown>,
   currentState: AttemptState
 ): AttemptState {
   // Create a copy of the current state's variables
@@ -94,10 +52,7 @@ export function processResponse(
   variables.numAttempts = (typeof variables.numAttempts === 'number' ? variables.numAttempts : 0) + 1;
 
   // Step 1: Update response variables from submission
-  // Coerce string values to appropriate types based on response declarations
-  for (const [identifier, value] of Object.entries(submission)) {
-    variables[identifier] = coerceResponseValue(itemDoc, identifier, value);
-  }
+  Object.assign(variables, responses);
 
   // Step 2: Execute response processing rules
   const responseProcessing = itemDoc.getElementsByTagName('qti-response-processing')[0];

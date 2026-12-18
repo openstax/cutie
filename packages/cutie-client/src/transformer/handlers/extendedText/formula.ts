@@ -10,6 +10,7 @@ import {
   createReadOnlyResponse,
   fieldResponse,
   initialFieldText,
+  isNumeric,
   parseConstraints,
   processPrompt,
   showConstraintError,
@@ -47,7 +48,7 @@ class FormulaInteractionHandler implements ElementHandler {
     const responseIdentifier = element.getAttribute('response-identifier');
     if (!responseIdentifier) return false;
 
-    return isFormulaResponse(element.ownerDocument, responseIdentifier);
+    return isFormulaResponse(element.ownerDocument, responseIdentifier) && !isNumeric(element);
   }
 
   transform(element: Element, context: TransformContext): DocumentFragment {

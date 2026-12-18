@@ -1,4 +1,4 @@
-import { patternMaskViolations } from '../interactionHelpers/constraints.js';
+import { patternMaskViolationsOfTexts } from '../interactionHelpers/constraints.js';
 import type { InteractionHooks } from './types.js';
 
 /** qti-text-entry-interaction */
@@ -6,7 +6,7 @@ export const textEntryInteraction: InteractionHooks = {
   // A text or formula entry is no easier to answer for being retried, so it
   // adds no options
   guessableOptions: () => 0,
-  validate: (interaction, response) => patternMaskViolations(interaction, String(response ?? '')),
+  validate: patternMaskViolationsOfTexts,
   keyHolders: (interaction) => ({ holders: [interaction] }),
   // Anything can be typed
   alternatives: () => null,

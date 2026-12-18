@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { beginAttempt, type DeliveryOptions, renderPreview, setScore, submitResponse } from './index.js';
+import { submitValues } from './testing/plainValues.js';
+import { beginAttempt, type DeliveryOptions, renderPreview, setScore } from './index.js';
 
 const NS = 'http://www.imsglobal.org/xsd/imsqtiasi_v3p0';
 const response = (baseType: string, content = '', cardinality = 'single') =>
@@ -23,7 +24,7 @@ const scored = (value: string, max = outcome('MAXSCORE', 'float', '1')) =>
   item(response('string', correct) + outcome('SCORE', 'float') + max, setScoreTo(value));
 const submit = async (xml: string, options?: DeliveryOptions) => {
   const { state } = await beginAttempt(xml, undefined, options);
-  return submitResponse({ RESPONSE: 'B' }, state, xml);
+  return submitValues({ RESPONSE: 'B' }, state, xml);
 };
 const itemBodyOf = (template: string) => /<qti-item-body[^>]*>/.exec(template)?.[0] ?? '';
 
@@ -32,7 +33,7 @@ describe('a score, maximum or scaled score that is not finite', () => {
     const xml = scored(value);
     const { state } = await beginAttempt(xml);
     const before = structuredClone(state);
-    await expect(submitResponse({ RESPONSE: 'B' }, state, xml)).rejects.toThrow(`SCORE must be a finite number, got ${value}`);
+    await expect(submitValues({ RESPONSE: 'B' }, state, xml)).rejects.toThrow(`SCORE must be a finite number, got ${value}`);
     expect(state).toEqual(before);
   });
 
@@ -54,7 +55,7 @@ describe('a score, maximum or scaled score that is not finite', () => {
       processing(set('outcome-value', 'SCORE', base('float', '1')) + set('outcome-value', 'MAXSCORE', base('float', value)))
     );
     const { state } = await beginAttempt(set2);
-    await expect(submitResponse({ RESPONSE: 'B' }, state, set2)).rejects.toThrow(message);
+    await expect(submitValues({ RESPONSE: 'B' }, state, set2)).rejects.toThrow(message);
   });
 
   test.each(['NaN', 'INF'])('a MAXSCORE of %s throws for an item that sets no SCORE', async (value) => {
@@ -129,8 +130,8 @@ describe('a score, maximum or scaled score that is not finite', () => {
     // Its maximum is no guess, so the item begins and the score is null
     await renderPreview(xml);
     const { state } = await beginAttempt(xml);
-    await expect(submitResponse({ RESPONSE: 'B' }, state, xml)).rejects.toThrow('SCORE must be a finite number, got NaN');
-    expect((await submitResponse({ RESPONSE: 'A' }, state, xml)).state).toMatchObject({ completionStatus: 'completed', score: null });
+    await expect(submitValues({ RESPONSE: 'B' }, state, xml)).rejects.toThrow('SCORE must be a finite number, got NaN');
+    expect((await submitValues({ RESPONSE: 'A' }, state, xml)).state).toMatchObject({ completionStatus: 'completed', score: null });
   });
 
   describe('a mapping with a value that isn\'t finite', () => {
@@ -147,7 +148,7 @@ describe('a score, maximum or scaled score that is not finite', () => {
     const map = '<qti-map-response identifier="RESPONSE"/>';
     const submitChoice = async (xml: string, identifier: string) => {
       const { state } = await beginAttempt(xml);
-      return submitResponse({ RESPONSE: identifier }, state, xml);
+      return submitValues({ RESPONSE: identifier }, state, xml);
     };
     const matchCorrect = '<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>';
 
@@ -298,7 +299,7 @@ describe('an item a person scores, with no maximum', () => {
     );
     const options = { showEvaluation: 'correctness' } as const;
     const { state } = await beginAttempt(mixed, undefined, options);
-    const submitted = await submitResponse({ RESPONSE: 'B', ESSAY: 'x' }, state, mixed);
+    const submitted = await submitValues({ RESPONSE: 'B', ESSAY: 'x' }, state, mixed);
     const final = await setScore(2, '', submitted.state, mixed);
     expect(itemBodyOf(final.template)).not.toContain('data-cutie-evaluation');
   });

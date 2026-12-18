@@ -191,8 +191,14 @@ class ExtendedTextInteractionHandler implements ElementHandler {
           return { text: constraintResult?.minCharactersText ?? null };
         }
 
+        // Number check: the response is numeric but the text isn't
+        if (constraints.numberFormat && !constraints.numberFormat.isMet(value)) {
+          return { text: constraints.numberFormat.text };
+        }
+
         // Pattern-mask check: non-empty but wrong format
-        if (constraints.patternMask && !matchesPatternMask(constraints.patternMask, value)) {
+        const submitted = constraints.numberFormat?.submittedText(value) ?? value;
+        if (constraints.patternMask && !matchesPatternMask(constraints.patternMask, submitted)) {
           return { text: constraintResult?.patternText ?? null };
         }
 

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { ItemStateImpl } from '../../state/itemState.js';
+import { plainResponses } from '../../testing/plainValues.js';
 import { createIdScope } from '../idScope.js';
 import { registry } from '../registry.js';
 import type { TransformContext } from '../types.js';
@@ -194,7 +195,7 @@ describe('choiceInteraction validation', () => {
 
       const result = itemState.collectAll();
       expect(result.valid).toBe(true);
-      expect(result.responses).toEqual({ R1: ['A', 'B'] });
+      expect(plainResponses(result.responses)).toEqual({ R1: ['A', 'B'] });
     });
 
     it('returns invalid result from collectAll when too few selected', () => {
@@ -270,7 +271,7 @@ describe('choiceInteraction validation', () => {
       inputs[1]!.checked = true;
       const result = itemState.collectAll();
       expect(result.valid).toBe(true);
-      expect(result.responses).toEqual({ R1: ['A', 'B'] });
+      expect(plainResponses(result.responses)).toEqual({ R1: ['A', 'B'] });
       expect(fieldset.hasAttribute('aria-invalid')).toBe(false);
     });
 
@@ -335,7 +336,7 @@ describe('choiceInteraction validation', () => {
       // No selections — should still be valid (no min constraint)
       const result = itemState.collectAll();
       expect(result.valid).toBe(true);
-      expect(result.responses).toEqual({ R1: null });
+      expect(plainResponses(result.responses)).toEqual({ R1: null });
     });
   });
 
@@ -353,7 +354,7 @@ describe('choiceInteraction validation', () => {
       for (const value of selected) {
         container.querySelector<HTMLInputElement>(`input[value="${value}"]`)!.checked = true;
       }
-      return { container, response: itemState.collectAll().responses.R1 };
+      return { container, response: plainResponses(itemState.collectAll().responses).R1 };
     };
 
     it('submits an array from radios bound to a multiple response', () => {

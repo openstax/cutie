@@ -1,6 +1,7 @@
 /* spell-checker: ignore hottext hottexts radiogroup */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ItemStateImpl } from '../../state/itemState.js';
+import { plainResponses } from '../../testing/plainValues.js';
 import { createIdScope } from '../idScope.js';
 import { registry } from '../registry.js';
 import type { TransformContext } from '../types.js';
@@ -192,7 +193,7 @@ describe('hottextInteraction', () => {
 
       const result = itemState.collectAll();
       expect(result.valid).toBe(true);
-      expect(result.responses).toEqual({ RESPONSE: ['B', 'C'] });
+      expect(plainResponses(result.responses)).toEqual({ RESPONSE: ['B', 'C'] });
     });
 
     it('blocks selection beyond max-choices and keeps the response at max', () => {
@@ -209,7 +210,7 @@ describe('hottextInteraction', () => {
 
       expect(buttons[2]!.getAttribute('aria-pressed')).toBe('false');
       const result = itemState.collectAll();
-      expect(result.responses).toEqual({ RESPONSE: ['A', 'B'] });
+      expect(plainResponses(result.responses)).toEqual({ RESPONSE: ['A', 'B'] });
     });
 
     it('returns null response when nothing is selected', () => {
@@ -222,7 +223,7 @@ describe('hottextInteraction', () => {
       expect(container).toBeTruthy();
 
       const result = itemState.collectAll();
-      expect(result.responses).toEqual({ RESPONSE: null });
+      expect(plainResponses(result.responses)).toEqual({ RESPONSE: null });
       expect(result.valid).toBe(true);
     });
   });
@@ -289,7 +290,7 @@ describe('hottextInteraction', () => {
       expect(container.querySelector('.cutie-hottext-interaction')!.getAttribute('role')).toBe('radiogroup');
 
       container.querySelector<HTMLElement>('.cutie-hottext')!.click();
-      expect(itemState.collectAll().responses).toEqual({ RESPONSE: 'A' });
+      expect(plainResponses(itemState.collectAll().responses)).toEqual({ RESPONSE: 'A' });
     });
 
     it('sets aria-required when min-choices >= 1', () => {
@@ -326,7 +327,7 @@ describe('hottextInteraction', () => {
       expect(buttons[2]!.getAttribute('aria-checked')).toBe('true');
 
       const result = itemState.collectAll();
-      expect(result.responses).toEqual({ RESPONSE: 'C' });
+      expect(plainResponses(result.responses)).toEqual({ RESPONSE: 'C' });
     });
 
     it('does not deselect a radio when re-activated (no toggle-off)', () => {
@@ -340,7 +341,7 @@ describe('hottextInteraction', () => {
       buttons[2]!.click();
       buttons[2]!.click();
       expect(buttons[2]!.getAttribute('aria-checked')).toBe('true');
-      expect(itemState.collectAll().responses).toEqual({ RESPONSE: 'C' });
+      expect(plainResponses(itemState.collectAll().responses)).toEqual({ RESPONSE: 'C' });
     });
 
     it('keeps exactly one tab stop and moves it to the selection (roving tabindex)', () => {
@@ -374,7 +375,7 @@ describe('hottextInteraction', () => {
       );
       expect(document.activeElement).toBe(buttons[1]);
       expect(buttons[1]!.getAttribute('aria-checked')).toBe('true');
-      expect(itemState.collectAll().responses).toEqual({ RESPONSE: 'B' });
+      expect(plainResponses(itemState.collectAll().responses)).toEqual({ RESPONSE: 'B' });
 
       buttons[1]!.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })
@@ -382,7 +383,7 @@ describe('hottextInteraction', () => {
       expect(document.activeElement).toBe(buttons[0]);
       expect(buttons[0]!.getAttribute('aria-checked')).toBe('true');
       expect(buttons[1]!.getAttribute('aria-checked')).toBe('false');
-      expect(itemState.collectAll().responses).toEqual({ RESPONSE: 'A' });
+      expect(plainResponses(itemState.collectAll().responses)).toEqual({ RESPONSE: 'A' });
     });
 
     it('lets arrow keys reach every hottext once final, a missed correct one included, selecting nothing', () => {
@@ -409,14 +410,14 @@ describe('hottextInteraction', () => {
       key(buttons[2]!, ' ');
       expect(buttons[0]!.getAttribute('aria-checked')).toBe('true');
       expect(buttons[2]!.getAttribute('aria-checked')).toBe('false');
-      expect(itemState.collectAll().responses).toEqual({ RESPONSE: 'A' });
+      expect(plainResponses(itemState.collectAll().responses)).toEqual({ RESPONSE: 'A' });
 
       // Disabled (a submission pending), the keys do nothing at all
       itemState.setInteractionState('disabled');
       buttons[2]!.focus();
       key(buttons[2]!, 'ArrowUp');
       expect(document.activeElement).toBe(buttons[2]);
-      expect(itemState.collectAll().responses).toEqual({ RESPONSE: 'A' });
+      expect(plainResponses(itemState.collectAll().responses)).toEqual({ RESPONSE: 'A' });
     });
 
     it('puts the tab stop back on the pick when focus leaves a final group', () => {
@@ -482,7 +483,7 @@ describe('hottextInteraction', () => {
 
       expect(buttons[2]!.getAttribute('aria-checked')).toBe('true');
       expect(buttons.filter((b) => b.getAttribute('tabindex') === '0')).toEqual([buttons[2]]);
-      expect(itemState.collectAll().responses).toEqual({ RESPONSE: 'C' });
+      expect(plainResponses(itemState.collectAll().responses)).toEqual({ RESPONSE: 'C' });
     });
   });
 
@@ -562,7 +563,7 @@ describe('hottextInteraction', () => {
 
       const result = itemState.collectAll();
       expect(result.valid).toBe(true);
-      expect(result.responses).toEqual({ RESPONSE: ['B'] });
+      expect(plainResponses(result.responses)).toEqual({ RESPONSE: ['B'] });
     });
 
     it('applies default selections from the response declaration', () => {
@@ -577,7 +578,7 @@ describe('hottextInteraction', () => {
       expect(buttons[1]!.getAttribute('aria-pressed')).toBe('true');
 
       const result = itemState.collectAll();
-      expect(result.responses).toEqual({ RESPONSE: ['B'] });
+      expect(plainResponses(result.responses)).toEqual({ RESPONSE: ['B'] });
     });
 
     it('reads the response silently without rendering validation', () => {
@@ -587,7 +588,7 @@ describe('hottextInteraction', () => {
       );
       const container = render(doc, itemState);
 
-      expect(itemState.peekAll()).toEqual({ RESPONSE: null });
+      expect(plainResponses(itemState.peekAll())).toEqual({ RESPONSE: null });
 
       const group = container.querySelector('.cutie-hottext-interaction')!;
       expect(group.hasAttribute('aria-invalid')).toBe(false);
@@ -611,7 +612,7 @@ describe('hottextInteraction', () => {
       buttons[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       buttons[0]!.click();
 
-      expect(onResponseChange.mock.calls.map((call) => call[0])).toEqual([
+      expect(onResponseChange.mock.calls.map((call) => plainResponses(call[0]))).toEqual([
         { RESPONSE: ['A'] },
         { RESPONSE: ['A', 'B'] },
         { RESPONSE: ['B'] },
@@ -655,7 +656,7 @@ describe('hottextInteraction', () => {
       // Re-selecting the checked radio changes nothing
       buttons[1]!.click();
 
-      expect(onResponseChange.mock.calls.map((call) => call[0])).toEqual([
+      expect(onResponseChange.mock.calls.map((call) => plainResponses(call[0]))).toEqual([
         { RESPONSE: 'A' },
         { RESPONSE: 'B' },
       ]);
@@ -739,7 +740,7 @@ describe('hottextInteraction', () => {
 
     it('keeps the response and identifiers intact with marks drawn', () => {
       renderEvaluated(['A', 'C'], ['A', 'B']);
-      expect(itemState.collectAll().responses).toEqual({ RESPONSE: ['A', 'C'] });
+      expect(plainResponses(itemState.collectAll().responses)).toEqual({ RESPONSE: ['A', 'C'] });
     });
 
     it('draws no marks without a correct response', () => {
@@ -766,7 +767,7 @@ describe('hottextInteraction', () => {
       // Activation is a no-op while disabled.
       buttons[0]!.click();
       expect(buttons[0]!.getAttribute('aria-pressed')).toBe('false');
-      expect(itemState.collectAll().responses).toEqual({ RESPONSE: null });
+      expect(plainResponses(itemState.collectAll().responses)).toEqual({ RESPONSE: null });
 
       itemState.setInteractionState('enabled');
       expect(buttons[0]!.hasAttribute('aria-disabled')).toBe(false);
@@ -821,7 +822,7 @@ describe('hottextInteraction', () => {
       expect(buttons.every((b) => b.getAttribute('aria-disabled') === 'true')).toBe(true);
       // Activation is still refused
       buttons[1]!.click();
-      expect(itemState.collectAll().responses).toEqual({ RESPONSE: buttons[2]!.getAttribute('data-hottext-identifier') });
+      expect(plainResponses(itemState.collectAll().responses)).toEqual({ RESPONSE: buttons[2]!.getAttribute('data-hottext-identifier') });
     });
 
     it('starts out of the tab order when rendered disabled', () => {

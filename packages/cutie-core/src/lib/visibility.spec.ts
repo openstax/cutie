@@ -2,7 +2,8 @@ import { DOMParser } from '@xmldom/xmldom';
 import { describe, expect, test } from 'vitest';
 // Test fixture only: the official 1EdTech example the example app carries
 import { item as templateImageItem } from '../../../cutie-example/src/example-items/spec-template-image.js';
-import { beginAttempt, renderPreview, resumeAttempt, submitResponse } from '../index.js';
+import { beginAttempt, renderPreview, resumeAttempt } from '../index.js';
+import { submitValues } from '../testing/plainValues.js';
 
 const speeds: Record<string, number> = { plane: 600, train: 200, bus: 50 };
 
@@ -20,7 +21,7 @@ describe('template conditionals on the official template_image example', () => {
 
     // The correct response template processing set is this attempt's
     expect(state.correctResponses).toEqual({ RESPONSE: 3 * speeds[transport] });
-    const result = await submitResponse({ RESPONSE: String(3 * speeds[transport]) }, state, templateImageItem);
+    const result = await submitValues({ RESPONSE: String(3 * speeds[transport]) }, state, templateImageItem);
     expect(result.state.variables.SCORE).toBe(1);
   });
 });
@@ -57,14 +58,14 @@ describe('feedback without show-hide', () => {
     const xml = visibilityItem(body);
     const { state, template } = await beginAttempt(xml);
     expect(template).not.toContain('SECRET');
-    expect((await submitResponse({ RESPONSE: 'B' }, state, xml)).template).not.toContain('SECRET');
-    expect((await submitResponse({ RESPONSE: 'A' }, state, xml)).template).toContain('SECRET');
+    expect((await submitValues({ RESPONSE: 'B' }, state, xml)).template).not.toContain('SECRET');
+    expect((await submitValues({ RESPONSE: 'A' }, state, xml)).template).toContain('SECRET');
   });
 
   test('an interaction in it is not judged while the feedback is hidden', async () => {
     const xml = visibilityItem(feedbackBlock('outcome-identifier="FEEDBACK" identifier="B"', choiceInteraction('R2')), { score: false });
     const { state } = await beginAttempt(xml, undefined, { showEvaluation: 'correctness' });
-    const result = await submitResponse({ RESPONSE: 'A' }, state, xml);
+    const result = await submitValues({ RESPONSE: 'A' }, state, xml);
     expect(result.template).toContain('data-cutie-evaluation="correct"');
   });
 
@@ -85,7 +86,7 @@ describe('feedback with show and hide', () => {
       const { state, template } = await beginAttempt(xml);
       // Each occurrence is one element: hidden feedback leaves one piece of text, shown leaves three
       expect(template.split('SECRET')).toHaveLength(showHide === 'hide' ? 3 : 1);
-      const result = await submitResponse({ RESPONSE: answer }, state, xml);
+      const result = await submitValues({ RESPONSE: answer }, state, xml);
       expect(result.template.split('SECRET')).toHaveLength(shown ? 3 : 1);
     }
   });

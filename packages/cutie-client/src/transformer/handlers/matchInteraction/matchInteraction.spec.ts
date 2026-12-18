@@ -1,6 +1,7 @@
 // cspell:ignore distractors Prospero unstub
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ItemStateImpl } from '../../../state/itemState.js';
+import { plainResponses } from '../../../testing/plainValues.js';
 import { announce } from '../../../utils/liveRegion.js';
 import { createIdScope } from '../../idScope.js';
 import { registry } from '../../registry.js';
@@ -136,8 +137,8 @@ describe('matchInteraction', () => {
     container.appendChild(transformInteraction(createQtiDocument(qti, cardinality), itemState));
     return container;
   };
-  const response = () => itemState.collectAll().responses[
-    Object.keys(itemState.collectAll().responses)[0]
+  const response = () => plainResponses(itemState.collectAll().responses)[
+    Object.keys(plainResponses(itemState.collectAll().responses))[0]
   ];
 
   describe('constraint text rendering', () => {
@@ -1302,7 +1303,7 @@ describe('matchInteraction tabular (qti-match-tabular)', () => {
 
   const cell = (container: HTMLElement, sourceId: string, targetId: string) =>
     container.querySelector<HTMLInputElement>(`.cutie-match-table input[value="${sourceId} ${targetId}"]`)!;
-  const response = () => itemState.collectAll().responses.R1;
+  const response = () => plainResponses(itemState.collectAll().responses).R1;
   const idsText = (container: HTMLElement, input: HTMLInputElement, attribute: string) =>
     (input.getAttribute(attribute) ?? '').split(' ').filter(Boolean)
       .map((id) => container.querySelector(`[id="${id}"]`)!.textContent!.trim())

@@ -106,8 +106,8 @@ function parsePoint(text: string): string | null {
 /**
  * Text in the form values are compared in: identifiers, pairs, directedPairs and
  * points as parseLexical writes them, trimmed when they aren't a value of their
- * type, and other types unchanged. Never throws, so it suits submissions and
- * the authored defaults sent to the client.
+ * type, and other types unchanged. Never throws, so it suits the authored
+ * defaults sent to the client.
  */
 export function canonicalValue(text: string, baseType: string): string {
   switch (baseType) {

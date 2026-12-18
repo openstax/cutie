@@ -22,7 +22,7 @@ import {
 } from './lib/stimulus.js';
 import { instantiateTemplate } from './lib/templateInstance.js';
 import { endTry } from './lib/tries.js';
-import { validateSubmission } from './lib/validateResponses.js';
+import { readSubmission } from './lib/validateResponses.js';
 import {
   AttemptState,
   DeliveryOptions,
@@ -100,21 +100,24 @@ export async function resumeAttempt(
  * any newly visible feedback or content changes, under the delivery options
  * the attempt began with.
  *
- * @param submission - Learner's response data (response IDs mapped to values)
+ * @param submission - Learner's response data (response IDs mapped to typed values, see TypedValue)
  * @param state - Current attempt state from previous operation
  * @param itemXml - Complete QTI v3 assessment item XML definition
  * @param processing - Optional processing options (e.g., asset resolver)
  * @returns Promise resolving to updated state and sanitized template XML
  * @throws When the attempt is complete (terminal), unless its response awaits
  *   manual scoring; and a ResponseValidationError when the submission names an
- *   undeclared response, gives a value in the wrong shape for its cardinality,
+ *   undeclared response, gives a value that doesn't have its declared type,
  *   breaks the constraints of an interaction shown, or has a key, even a NULL
  *   one, for one that isn't (a backstop to the client's own checks); also when the
  *   score, a declared maximum or the scaled score isn't a finite number
  *
  * @example
  * ```typescript
- * const submission = { RESPONSE_1: 'choiceA', RESPONSE_2: [1, 3] };
+ * const submission = {
+ *   RESPONSE_1: { base: { identifier: 'choiceA' } },
+ *   RESPONSE_2: { list: { integer: [1, 3] } },
+ * };
  * const { state, template } = await submitResponse(submission, currentState, itemXml);
  *
  * // Check if attempt is complete
@@ -137,11 +140,11 @@ export async function submitResponse(
 
   const itemDoc = instantiateTemplate(parseQtiDocument(itemXml), state);
 
-  // Validate the submission against what the learner was shown, before processing
-  validateSubmission(submission, itemDoc, state);
+  // Read the submission, checking it against what the learner was shown, before processing
+  const responses = readSubmission(submission, itemDoc, state);
 
   // Process the response submission to update state
-  const processedState = processResponse(itemDoc, submission, state);
+  const processedState = processResponse(itemDoc, responses, state);
 
   // Count the try it ended, continuing with a fresh one if it fell short
   const { state: updatedState, tryConsumed } = endTry(itemDoc, state, processedState);
@@ -357,9 +360,11 @@ export type {
   AssetRequest,
   AssetResolver,
   AttemptState,
+  BaseTypeValues,
   DeliveryOptions,
   FeedbackIdentity,
   ItemDependencies,
+  NonFinite,
   PreviewOptions,
   ProcessingOptions,
   ResponseData,
@@ -368,4 +373,8 @@ export type {
   StimulusDependency,
   StimulusReference,
   StimulusResolver,
+  TypedField,
+  TypedList,
+  TypedSingle,
+  TypedValue,
 } from './types.js';
